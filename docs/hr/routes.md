@@ -36,9 +36,10 @@ The route map is frontend integration truth, not backend product truth:
 | Document settings         | `/hr/setting`                                                                                           | `HR.Employee.Setting.DocumentTypes`                                        |
 | Payroll overview          | `/hr/payroll`                                                                                           | `HR.PayrollManagement.Overview`                                            |
 | Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required before loading the preview. |
-| Run payroll               | `/hr/payroll/run-payroll`                                                                               | `HR.PayrollManagement.RunPayroll` plus lock, audit, and adjustment actions |
+| Run payroll | `/hr/payroll/run-payroll` | `HR.PayrollManagement.RunPayroll.View` for the register or `.ReviewSection` for the assigned section inbox only. Submission, lock, audit and adjustment actions have separate grants. |
 | Payslip & statement settings | `/hr/payroll/setting/payslip-statement-settings` | Payroll Settings visibility plus `HR.PayrollManagement.GenerateSalarySlip.View`; editing uses `.Add` and server HR-wide scope. |
 | Monthly Payslips          | `/hr/payroll/payslip-generation`      | `HR.PayrollManagement.GenerateSalarySlip.View` |
+| Salary payments | `/hr/payroll/payslip-generation?view=payments` | `HR.PayrollManagement.GenerateSalarySlip.View`; recording uses `.Add`, and the bank sheet also needs `HR.PayrollManagement.PayrollStructure.Add` and `HR.Employee.EmployeeList.Edit`. |
 | Employee Statements       | `/hr/payroll/employee-statements`     | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | School Payroll Register   | `/hr/payroll/school-payroll-register` | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | Staff salaries      | `/hr/payroll/structure/{employeeId}/edit`                                            | `HR.PayrollManagement.PayrollStructure` plus Compensation View or Manage   |
@@ -102,7 +103,7 @@ These routes require source verification before product claims:
 
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
-| `/hr/attendance-notification` | Redirects to the guarded Attendance Management tab at `/hr/hr-notification?tab=attendanceLeave` for school-wide email rules and delivery history. |
+| `/hr/attendance-notification` | Redirects to the guarded Attendance tab at `/hr/hr-notification?tab=attendanceLeave` for school-wide email rules and delivery history. |
 | `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Redirect to School CPD                                             |
 | `/hr/performance`         | Redirect to Performance Management                                 |

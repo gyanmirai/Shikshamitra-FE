@@ -12,6 +12,7 @@ import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { DecisionDialog } from './payroll-approval-confirmations';
 
 const mocks = vi.hoisted(() => ({
+  routes: [] as { employeeId: string; stages: { id: string; name: string }[] }[],
   detail: undefined as PayrollBatch | undefined,
   refreshing: false,
   resolving: false,
@@ -20,6 +21,12 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   resolve: vi.fn(),
   onSubmitted: vi.fn(),
+  selected: vi.fn(),
+}));
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
@@ -30,8 +37,10 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
 }));
 
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
-  usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches }),
+  usePayrollReviewRoutesQuery: () => ({ currentData: mocks.routes }),
+  usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches, isSuccess: true }),
   usePayrollSubmissionQuery: (id: string) => {
+    mocks.selected(id);
     const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
     return {
       isFetching: mocks.refreshing,
@@ -42,11 +51,31 @@ vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
             employeeId: 'staff-1',
             employeeName: 'Test Staff',
             employeeIdentifier: 'QA01',
+            reviewSectionId: 'stage-1',
+            reviewSectionName: 'Primary',
             payableDays: 22,
+            presentDays: 19,
+            totalWorkingDays: 25,
+            leaveUnitsByTypeJson: '{"leave-type-1":2,"leave-type-2":1.5}',
             totalEarnings: 52_000,
             totalDeduction: 2_000,
             netPay: 50_000,
           },
+          ...(submission.staffCount > 1
+            ? [
+                {
+                  employeeId: 'staff-2',
+                  employeeName: 'Other Staff',
+                  employeeIdentifier: 'QA02',
+                  reviewSectionId: 'stage-2',
+                  reviewSectionName: 'Secondary',
+                  payableDays: 19,
+                  totalEarnings: 30_000,
+                  totalDeduction: 0,
+                  netPay: 30_000,
+                },
+              ]
+            : []),
         ],
       },
     };
@@ -76,6 +105,7 @@ const pending: PayrollBatch = {
   reviewerRoleName: 'Primary principal',
   state: 'Pending',
   staffCount: 1,
+  salaryVisible: true,
   netPay: 50_000,
   approverId: '',
   submitterId: 'hr-user',
@@ -87,15 +117,16 @@ const pending: PayrollBatch = {
 
 const theme = createTheme(defaultSettings);
 
-function panel(canSubmit = false, version = 7, netPay = 50_000) {
+function panel(canSubmit = false, version = 7, netPay = 50_000, combined = false, paused = false) {
   return (
     <ThemeProvider theme={theme}>
       <PayrollApprovalPanel
         period={{ month: '2026-08', academicYearId: 'year-1' }}
         settings={{
-          mode: 'SectionReview',
+          mode: combined ? 'Combined' : 'SectionReview',
+          paused,
           version,
-          approverId: null,
+          approverId: combined ? 'principal' : null,
           allowSelfFinalization: false,
         }}
         selection={{ previewRunId: 'run-1', employeeIds: ['staff-1'], netPay }}
@@ -115,6 +146,7 @@ function view(canSubmit = false) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.batches = [pending];
+  mocks.routes = [];
   mocks.detail = undefined;
   mocks.refreshing = false;
   mocks.resolving = false;
@@ -122,6 +154,220 @@ beforeEach(() => {
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
   });
+});
+
+it('opens the batch a notification links to and then drops it from the address', async () => {
+  const id = '3f0b7c1e-5a52-4a2e-9d0c-1f2e3d4c5b6a';
+  mocks.batches = [pending, { ...pending, id }];
+  window.history.replaceState(null, '', `/hr/payroll/run-payroll?month=2026-08&submission=${id}`);
+  view();
+  expect(await screen.findByRole('dialog', { name: 'Section Review Batches' })).toBeVisible();
+  expect(mocks.selected).toHaveBeenLastCalledWith(id);
+  expect(window.location.search).toBe('?month=2026-08');
+});
+
+it('keeps salary and final decisions out of the attendance-only inbox even with cached payroll data', async () => {
+  mocks.batches = [
+    { ...pending, allowedActions: ['review', 'return', 'finalize'] },
+    { ...pending, id: 'parent', stageId: undefined, stageName: 'Principal only' },
+  ];
+  render(
+    <ThemeProvider theme={theme}>
+      <PayrollApprovalPanel
+        period={{ month: '2026-08', academicYearId: 'year-1' }}
+        canSubmit={false}
+        canSelfFinalize={false}
+        canExport={false}
+        selection={null}
+      />
+    </ThemeProvider>
+  );
+  expect(screen.queryByText('Principal only')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Primary' }));
+  expect(screen.getByText('3.5')).toBeVisible();
+  expect(screen.getByText('19')).toBeVisible();
+  expect(screen.queryByText(/₹|Net pay|Earnings/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Finalize batch' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Mark section reviewed' }));
+  expect(screen.queryByText(/₹|Net pay|Earnings/i)).not.toBeInTheDocument();
+});
+
+it('requires a section choice for ambiguous staff before sending a combined handoff', async () => {
+  mocks.routes = [
+    {
+      employeeId: 'staff-1',
+      stages: [
+        { id: 'primary', name: 'Primary' },
+        { id: 'secondary', name: 'Secondary' },
+      ],
+    },
+  ];
+  render(panel(true, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: 'Send for section review' }));
+  const confirm = screen.getByRole('button', { name: 'Confirm and send' });
+  expect(confirm).toBeDisabled();
+  await userEvent.click(screen.getByRole('combobox', { name: /Review section for/ }));
+  await userEvent.click(screen.getByRole('option', { name: 'Secondary' }));
+  await userEvent.click(confirm);
+  expect(mocks.sectionSubmit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ sectionAssignments: { 'staff-1': 'secondary' } })
+  );
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
+
+it('counts only the latest decision per section after a resubmission', async () => {
+  const child = { ...pending, cycleId: 'cycle' };
+  mocks.batches = [
+    child,
+    { ...child, id: 'older', state: 'Reviewed' },
+    { ...child, id: 'secondary', stageId: 's2', stageName: 'Secondary', state: 'Reviewed' },
+  ];
+  render(panel(true, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  expect(screen.getByText('1 of 2 section reviews complete · 1 pending')).toBeVisible();
+  expect(screen.getAllByRole('button', { name: 'Primary' })).toHaveLength(1);
+});
+
+it('shows a waiting parent, keeps it withdrawable and prevents finalization or direct submission when paused', async () => {
+  mocks.batches = [
+    {
+      ...pending,
+      id: 'cycle',
+      cycleId: 'cycle',
+      stageId: undefined,
+      stageName: undefined,
+      state: 'Waiting',
+      returnedEmployeeIds: ['staff-1'],
+      allowedActions: ['withdraw', 'finalize'],
+    },
+  ];
+  render(panel(true, 7, 50_000, true, true));
+  expect(screen.queryByRole('button', { name: 'Send for section review' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  expect(screen.getByText(/Correct and resubmit/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Withdraw batch' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Approve and finalize' })).not.toBeInTheDocument();
+});
+
+it.each([true, false])(
+  'requires explicit staff and remarks for targeted returns, section %s',
+  async (section) => {
+    mocks.batches = [
+      {
+        ...pending,
+        staffCount: 2,
+        cycleId: 'cycle',
+        ...(section
+          ? {}
+          : {
+              stageId: undefined,
+              stageName: undefined,
+              allowedActions: ['return', 'finalize'] as PayrollBatch['allowedActions'],
+            }),
+      },
+    ];
+    render(panel(false, 7, 50_000, true));
+    await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+    if (!section)
+      expect(screen.getByRole('button', { name: 'Approve and finalize' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+    const action = screen.getByRole('button', { name: 'Return to HR' });
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Verify check-in' } });
+    expect(action).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: /Staff to return/ }));
+    await userEvent.click(screen.getByRole('option', { name: /Other Staff/ }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(action);
+    expect(mocks.resolve).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        action: 'return',
+        reason: 'Verify check-in',
+        employeeIds: ['staff-2'],
+      })
+    );
+    expect(mocks.resolve.mock.calls[0][0]).not.toHaveProperty('bankAccountId');
+  }
+);
+
+it('blocks stale principal approval and explains why the whole batch must go back', async () => {
+  mocks.batches = [
+    {
+      ...pending,
+      stageId: undefined,
+      stageName: undefined,
+      cycleId: 'cycle',
+      staffCount: 2,
+      isStale: true,
+      allowedActions: ['return', 'finalize'],
+    },
+  ];
+  render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  expect(screen.getByText('Fresh review needed')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /finalize/i })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  expect(screen.getByText(/All 2 staff/)).toBeVisible();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+});
+
+it('reports a full return when the API finds changed evidence during a targeted return', async () => {
+  const parent: PayrollBatch = {
+    ...pending,
+    stageId: undefined,
+    stageName: undefined,
+    cycleId: 'cycle',
+    staffCount: 2,
+    allowedActions: ['return'],
+  };
+  mocks.batches = [parent];
+  mocks.resolve.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({
+        ...parent,
+        isStale: true,
+        state: 'Waiting',
+        returnedEmployeeIds: ['staff-1', 'staff-2'],
+      }),
+  });
+  render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Add section to return' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Primary' }));
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Check hours' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ employeeIds: ['staff-1'] }));
+  expect(await screen.findByText(/entire batch was returned/)).toBeVisible();
+});
+
+it('adds an entire section to the principal return without losing individual selections', async () => {
+  mocks.batches = [
+    {
+      ...pending,
+      staffCount: 2,
+      cycleId: 'cycle',
+      stageId: undefined,
+      stageName: undefined,
+      allowedActions: ['return'],
+    },
+  ];
+  render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  await userEvent.click(screen.getByRole('combobox', { name: /Staff to return/ }));
+  await userEvent.click(screen.getByRole('option', { name: /Other Staff/ }));
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('combobox', { name: 'Add section to return' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Primary' }));
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Check leave' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  expect(mocks.resolve).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      employeeIds: ['staff-1', 'staff-2'],
+      action: 'return',
+      reason: 'Check leave',
+    })
+  );
 });
 
 it('hands the current selection to section review using the saved settings version', async () => {
@@ -300,7 +546,13 @@ it('blocks approval finalization with an insufficient default bank and submits t
   render(
     <ThemeProvider theme={theme}>
       <DecisionDialog
-        confirmation={{ period: { month: '2026-08', academicYearId: 'year-1' }, settings: { mode: 'Active', version: 7, approverId: 'approver', allowSelfFinalization: false }, action: 'finalize', batch: pending }}
+        confirmation={{
+          period: { month: '2026-08', academicYearId: 'year-1' },
+          settings: { mode: 'Active', version: 7, approverId: 'approver', allowSelfFinalization: false },
+          action: 'finalize',
+          batch: pending,
+          staff: [{ employeeId: 'staff-1', employeeName: 'Test Staff', employeeIdentifier: 'QA01' }],
+        }}
         warning={undefined}
         feedbackAlert={null}
         setFeedback={vi.fn()}
@@ -315,5 +567,8 @@ it('blocks approval finalization with an insufficient default bank and submits t
   await userEvent.click(screen.getByRole('option', { name: 'Funded bank' }));
   expect(confirm).toBeEnabled();
   await userEvent.click(confirm);
-  expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ action: 'finalize', bankAccountId: 'funded-bank' }));
+  expect(mocks.resolve).toHaveBeenCalledWith(
+    expect.objectContaining({ action: 'finalize', bankAccountId: 'funded-bank' })
+  );
+  expect(mocks.resolve.mock.calls[0][0]).not.toHaveProperty('employeeIds');
 });

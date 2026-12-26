@@ -21,6 +21,10 @@ const tenantContext = {
 };
 const response = (value: unknown) => ({ ok: true, json: async () => value });
 const session = { profile: { sub: 'user-1' }, accessToken: 'valid-token' };
+const schoolSession = {
+  ...session,
+  profile: { ...session.profile, tenantid: tenantContext.tenantId },
+};
 
 describe('loadUser authentication bootstrap', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -109,6 +113,85 @@ describe('loadUser authentication bootstrap', () => {
       permissions: [{ name: 'ShikshaMitra.Module.Students', isGranted: true }],
     });
   });
+
+  it('starts school permission and context reads together but keeps grants private until verified', async () => {
+    const tenantId = 'd32aa340-5a18-4b42-9551-6949536ca121';
+    let verify!: (value: unknown) => void;
+    const context = new Promise((resolve) => {
+      verify = resolve;
+    });
+    const grant = { name: 'ShikshaMitra.Module.HR', isGranted: true };
+    const fetch = vi.fn().mockReturnValueOnce(context).mockResolvedValueOnce(
+      response({ groups: [{ permissions: [grant] }] })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const store = createStore();
+    const pending = store.dispatch(
+      loadUser({ ...session, profile: { ...session.profile, tenantid: tenantId.toUpperCase() } })
+    );
+    await Promise.resolve();
+    const started = fetch.mock.calls.map(([url]) => url);
+    expect(store.getState().auth).toMatchObject({
+      loading: true,
+      permissionsInitialized: false,
+      isAuthenticated: false,
+      permissions: [],
+    });
+    verify(response({ ...tenantContext, tenantId }));
+    await pending;
+    expect(started).toEqual([
+      expect.stringContaining('/api/host/session-context'),
+      expect.stringContaining('/api/permission-management/permissions?providerName=U&providerKey=user-1'),
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(store.getState().auth.permissions).toEqual([grant]);
+  });
+
+  it.each([
+    ['host', response(hostContext)],
+    ['another school', response({ ...tenantContext, tenantId: 'other-school' })],
+    ['invalid context', response({})],
+    ['expired session', { ok: false, status: 401 }],
+  ] as const)('cancels the school permission request for %s', async (reason, context) => {
+    const fetch = vi.fn().mockResolvedValueOnce(context).mockImplementationOnce(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
+        })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const store = createStore();
+    await store.dispatch(loadUser(schoolSession));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][1].signal.aborted).toBe(true);
+    const { auth } = store.getState();
+    if (reason === 'host') {
+      expect(auth.sessionContext).toEqual(hostContext);
+      expect(auth.permissions).toHaveLength(4);
+    } else {
+      expect(auth.isAuthenticated).toBe(false);
+      expect(auth.permissions).toEqual([]);
+    }
+  });
+
+  it.each(['throw', 'reject'])(
+    'prioritizes an inactive school over an earlier permission failure (%s)',
+    async (mode) => {
+      const fetch = vi.fn()
+        .mockResolvedValueOnce({ ...response({ errorCode: 'TENANT_INACTIVE' }), ok: false, status: 403 })
+        .mockImplementationOnce(() => {
+          const error = new TypeError('Permission network failure');
+          if (mode === 'throw') throw error;
+          return Promise.reject(error);
+        });
+      vi.stubGlobal('fetch', fetch);
+      const store = createStore();
+      const result = await store.dispatch(loadUser(schoolSession));
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(result.payload).toMatchObject({ status: 403, errorCode: 'TENANT_INACTIVE' });
+      expect(store.getState().auth.isAuthenticated).toBe(false);
+    }
+  );
 
   it('keeps school authentication denied when its permission API fails', async () => {
     vi.stubGlobal(

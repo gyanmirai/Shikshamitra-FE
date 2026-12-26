@@ -13,16 +13,21 @@ audience: humans-and-agents
 Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that staff cannot change their own role, overwrite a restricted role or reverse a completed exit.
 Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, exit corrections, read-only access and separate clearance reviews on narrow screens.
 Run `staff-exit-corrections.test.tsx` to cover second-person approval and the exit impact list.
+Run `staff-final-settlement.test.tsx` to cover settlement validation, access, stale saves and removal.
 Run the rehire case in `e2e/hr/hr-navigation-performance.guest.spec.ts` with the local Next.js server to verify that a returning employee starts with a blank linked form.
 The same suite covers independent Staff Directory and Staff Onboarding access, read-only actions on phones, empty status filters, retrying failed candidate reads and a single request for a sorted directory page.
 Use `employee-onboarding/initial-load.test.tsx` for individual action grants and filtered paging.
 Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
 Run `leave-early-return.test.tsx` to cover ending leave early and reviewing a balance credit.
 Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
+Run `hr-event-settings.test.tsx` to cover reviewed batch edits, stale versions, read-only access, removed rules and the missing email provider.
+The leave approvals, payroll approval panel and monthly payslips tests also open a record from a notification link.
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
 
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
+The same file checks the HR Events layout at three widths, previews, unsaved navigation, filtering and one reviewed write including hidden changes.
+It also checks that leave and appraisal notices open their records.
 Run the same fixture with `-g "attendance notification|attendance email|device events|delivery history filters"` for history recovery, rule opt-in and removal, rejected saves, paging, scope loss and explicit retries.
 The narrow delivery view checks a pending bookmark, oldest-first server ordering, queue age, ten-row pages, an empty refresh, a cleared filter, denied access and browser Back.
 The fixture uses synthetic responses and does not send mail or record punches.
@@ -130,6 +135,11 @@ Confirm authenticated flows separately.
 ## Payroll and documents
 
 Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the synthetic fixture in `e2e/hr/payroll-overview.config.ts`.
+The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
+The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
+The monthly regressions cover stale batches, mixed resubmissions and opening the current decision after a return.
+Check that the reviewer requests only submissions, HR cannot lock directly and the principal can finalize after review.
+The approval panel component tests cover ambiguous section routing, targeted returns, waiting batches and salary redaction.
 Use a disposable school with synthetic staff for any persisted test.
 Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md#final-calculation-audit-matrix) before changing salary behavior.
 
@@ -137,11 +147,19 @@ Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob
 | --- | --- |
 | Salary setup | Switching templates invalidates stale previews and keeps protected fields read-only |
 | Open an existing month | Loading the register does not recalculate payroll |
+| Record many salary payments | An unanswered request retries with the same key, and anyone not recorded is listed with a reason |
 | Change staff or month during a request | Late responses cannot replace the current register, payslip or recipient |
 | Review and handoff | Missing attendance and stale results block review, and only eligible rows reach the named batch |
 | Lock and retry | Confirm the exact batch, recover its receipt and verify a single issuance |
 | Delivery | Test missing recipients, partial failures, revoked access and duplicate submissions |
 | Export | Check the saved file, authorized rows, selected columns and order |
+
+### Salary template loading
+
+Run [the editor tests](../../src/screens/hr/payroll/setting/salary-template-editor.test.tsx) to catch accidental imports of employee address data.
+Open the new and edit routes from [Salary Templates](./routes.md) with an empty browser cache against a production build.
+Check the requests through the first editable Template name field and confirm the global city catalog stays unloaded.
+Import `SectionCard` from `staff-information-card` directly to keep address controls out of the editor.
 
 ### Browser settlement regressions
 

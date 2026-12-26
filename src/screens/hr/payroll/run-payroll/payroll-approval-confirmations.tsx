@@ -3,22 +3,16 @@ import type { PayrollBatch } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import CustomSelect from 'src/components/custom-select';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import {
-  Alert,
-  Stack,
-  Button,
-  MenuItem,
-  TextField,
-  Typography,
-  DialogActions,
-} from '@mui/material';
+import { Alert, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
 import {
   useSubmitPayrollMutation,
+  usePayrollReviewRoutesQuery,
   useResolvePayrollSubmissionMutation,
   useSubmitPayrollSectionReviewsMutation,
 } from 'src/redux/runPayroll/payroll-approval-api';
@@ -32,8 +26,12 @@ export type Feedback = {
   workflowIssue?: boolean;
 };
 
+const correctionWarning =
+  'Send corrections for one batch at a time. Select only returned staff from that batch and send new staff separately.';
+
 function approvalError(error: unknown): Feedback {
   const code = parseApiProblemDetail(error).errorCode;
+  if (code === 'PAYROLL_RESUBMISSION_INVALID') return { kind: 'error', text: correctionWarning };
   return {
     kind: 'error',
     text:
@@ -101,7 +99,36 @@ export function HandoffDialog({
   const [submit, submitState] = useSubmitPayrollMutation();
   const [submitSections, sectionSubmitState] = useSubmitPayrollSectionReviewsMutation();
   const submitting = submitState.isLoading || sectionSubmitState.isLoading;
-  const sectionMode = send.settings.mode === 'SectionReview';
+  const combined = send.settings.mode === 'Combined';
+  const sectionMode = send.settings.mode === 'SectionReview' || combined;
+  const selected = new Set(send.selection.employeeIds);
+  const corrections = combined
+    ? batches.filter(
+        (batch) =>
+          batch.state === 'Waiting' && batch.returnedEmployeeIds?.some((id) => selected.has(id))
+      )
+    : [];
+  const returned = new Set(corrections[0]?.returnedEmployeeIds);
+  const mixed =
+    corrections.length > 1 ||
+    (corrections.length === 1 && send.selection.employeeIds.some((id) => !returned.has(id)));
+  const [assignments, setAssignments] = useState<Record<string, string>>({});
+  const routes = usePayrollReviewRoutesQuery(
+    { ...send.period, employeeIds: send.selection.employeeIds },
+    {
+      skip: !combined || mixed,
+      refetchOnMountOrArgChange: true,
+    }
+  );
+  const choices = combined ? (routes.currentData ?? []) : [];
+  const incomplete =
+    combined &&
+    (!routes.currentData ||
+      routes.isFetching ||
+      routes.isError ||
+      choices.some(
+        ({ employeeId, stages }) => !stages.some((stage) => stage.id === assignments[employeeId])
+      ));
   const previous = batches.filter(
     (batch) => !batch.allowedActions.length && ['Returned', 'Withdrawn'].includes(batch.state)
   );
@@ -109,11 +136,17 @@ export function HandoffDialog({
     previousSubmissionId &&
     (refreshing || !previous.some((batch) => batch.id === previousSubmissionId));
   const blocked =
-    warning || (previousUnavailable && 'Check the previous batch or select New batch.');
+    warning ||
+    (combined && refreshing && 'Checking current approval batches.') ||
+    (mixed && correctionWarning) ||
+    (previousUnavailable && 'Check the previous batch or select New batch.');
   const run = useApprovalCommand(setFeedback);
   const sendSelected = () => {
-    if (blocked || submitting) return;
-    run(previousSubmissionId, async (commandKey) => {
+    if (blocked || submitting || incomplete) return;
+    const sectionAssignments = choices.length
+      ? Object.fromEntries(choices.map(({ employeeId }) => [employeeId, assignments[employeeId]]))
+      : undefined;
+    run(JSON.stringify([previousSubmissionId, sectionAssignments]), async (commandKey) => {
       const request = {
         ...send.period,
         previewRunId: send.selection.previewRunId,
@@ -122,7 +155,7 @@ export function HandoffDialog({
         commandKey,
       };
       const results = sectionMode
-        ? await submitSections(request).unwrap()
+        ? await submitSections({ ...request, sectionAssignments }).unwrap()
         : [
             await submit({
               ...request,
@@ -130,14 +163,17 @@ export function HandoffDialog({
               previousSubmissionId: previousSubmissionId || undefined,
             }).unwrap(),
           ];
-      onSent(results[0]?.id ?? '');
+      const summary = combined ? results.find((batch) => !batch.stageId) : undefined;
+      onSent(summary?.id ?? results[0]?.id ?? '');
       setFeedback({
         kind: 'success',
-        text: sectionMode
-          ? `Sent ${results.length} ${results.length === 1 ? 'batch' : 'batches'} for section review.`
-          : send.selfFinalize
-            ? 'Batch is ready for your final confirmation.'
-            : 'Batch sent for approval.',
+        text: combined
+          ? 'Payroll submitted. Check Approval progress for the next decision.'
+          : sectionMode
+            ? `Sent ${results.length} ${results.length === 1 ? 'batch' : 'batches'} for section review.`
+            : send.selfFinalize
+              ? 'Batch is ready for your final confirmation.'
+              : 'Batch sent for approval.',
       });
     });
   };
@@ -164,27 +200,67 @@ export function HandoffDialog({
             {formatPayrollCurrency(send.selection.netPay)} net pay
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {sectionMode
-              ? 'Staff are grouped by school section and sent to eligible reviewers. HR locks payroll after review.'
-              : send.selfFinalize
-                ? 'You will confirm the batch in Approval batches.'
-                : 'The school’s designated principal or admin will receive this batch.'}
+            {combined
+              ? 'All required section reviews must be complete before payroll goes automatically to the principal. Approving the consolidated batch issues payslips.'
+              : sectionMode
+                ? 'Staff are grouped by school section and sent to eligible reviewers. HR locks payroll after review.'
+                : send.selfFinalize
+                  ? 'You will confirm the batch in Approval batches.'
+                  : 'The school’s designated principal or admin will receive this batch.'}
           </Typography>
+          {corrections.length === 1 && !mixed && (
+            <Alert severity="info">
+              Resubmitting {selected.size} of {returned.size} returned staff. The original batch
+              stays together. Pending reviews and any changed staff will be checked again.
+            </Alert>
+          )}
+          {combined && routes.isFetching && (
+            <Typography role="status">Checking staff sections…</Typography>
+          )}
+          {combined && routes.isError && (
+            <Alert
+              severity="error"
+              action={<Button onClick={() => routes.refetch()}>Retry</Button>}
+            >
+              Staff sections could not be checked.
+            </Alert>
+          )}
+          {choices.length > 0 && (
+            <Typography>
+              Choose one review section for each staff member with multiple assignments.
+            </Typography>
+          )}
+          {choices.map(({ employeeId, stages }) => (
+            <CustomSelect
+              key={employeeId}
+              required
+              label={`Review section for ${send.selection.staffNames?.[employeeId] ?? 'staff member'}`}
+              value={assignments[employeeId] ?? ''}
+              options={stages}
+              labelKey="name"
+              valueKey="id"
+              disabled={submitting || routes.isFetching || routes.isError}
+              onChange={(stage) =>
+                setAssignments((current) => ({ ...current, [employeeId]: String(stage) }))
+              }
+              searchPlaceholder="Search sections"
+            />
+          ))}
           {!sectionMode && (previous.length > 0 || previousSubmissionId) && (
-            <TextField
-              select
+            <CustomSelect
               disabled={submitting}
               label="Resubmitting a previous batch?"
               value={previousSubmissionId}
-              onChange={(event) => setPreviousSubmissionId(event.target.value)}
-            >
-              <MenuItem value="">New batch</MenuItem>
-              {previous.map((batch) => (
-                <MenuItem key={batch.id} value={batch.id}>
-                  {batch.state} · {batch.staffCount} staff · {batch.id.slice(0, 8)}
-                </MenuItem>
-              ))}
-            </TextField>
+              searchPlaceholder="Search previous batches"
+              options={[
+                { value: '', label: 'New batch' },
+                ...previous.map((batch) => ({
+                  value: batch.id,
+                  label: `${batch.state} · ${batch.staffCount} staff · Batch ${batches.length - batches.indexOf(batch)}`,
+                })),
+              ]}
+              onChange={(id) => setPreviousSubmissionId(String(id))}
+            />
           )}
           {blocked && <Alert severity="warning">{blocked}</Alert>}
           {feedbackAlert}
@@ -199,7 +275,7 @@ export function HandoffDialog({
           startIcon={<Iconify icon="mdi:send-outline" />}
           onClick={sendSelected}
           loading={submitting}
-          disabled={Boolean(blocked)}
+          disabled={Boolean(blocked) || incomplete}
         >
           {send.selfFinalize ? 'Create batch for myself' : 'Confirm and send'}
         </Button>
@@ -216,27 +292,52 @@ export function DecisionDialog({
   onClose,
 }: ConfirmationProps & { confirmation: Decision }) {
   const [reason, setReason] = useState('');
+  const [returned, setReturned] = useState<string[]>([]);
+  const combined = Boolean(confirmation.batch.cycleId);
+  const targeted =
+    confirmation.action === 'return' &&
+    !confirmation.batch.isStale &&
+    combined &&
+    confirmation.staff.length > 1;
+  const sections = new Map<string, string>();
+  if (targeted && !confirmation.batch.stageId) {
+    confirmation.staff.forEach(({ reviewSectionId, reviewSectionName }) => {
+      if (reviewSectionId && reviewSectionName) sections.set(reviewSectionId, reviewSectionName);
+    });
+  }
+  const showPay = confirmation.settings && confirmation.batch.salaryVisible;
   const [resolve, resolveState] = useResolvePayrollSubmissionMutation();
   const reasonsRequired = confirmation.action === 'withdraw' || confirmation.action === 'return';
   const trimmed = reason.trim();
   const requiresFunding = confirmation.action === 'finalize' && !confirmation.batch.isStale;
-  const funding = usePayrollFunding(confirmation.period.academicYearId, confirmation.batch.netPay, requiresFunding);
-  const blocked = Boolean(warning) || (reasonsRequired && !trimmed) || (requiresFunding && !funding.canConfirm);
+  const funding = usePayrollFunding(
+    confirmation.period.academicYearId,
+    confirmation.batch.netPay,
+    requiresFunding
+  );
+  const blocked =
+    Boolean(warning) ||
+    (reasonsRequired && !trimmed) ||
+    (targeted && !returned.length) ||
+    (requiresFunding && !funding.canConfirm);
   const run = useApprovalCommand(setFeedback);
   const resolveBatch = () => {
     if (blocked || resolveState.isLoading) return;
-    run(JSON.stringify([trimmed, requiresFunding ? funding.selectedId : null]), async (commandKey) => {
+    const employeeIds = targeted ? [...returned].sort() : undefined;
+    const bankAccountId = requiresFunding ? funding.selectedId : undefined;
+    run(JSON.stringify([trimmed, employeeIds, bankAccountId]), async (commandKey) => {
       const result = await resolve({
         id: confirmation.batch.id,
         action: confirmation.action,
         expectedVersion: confirmation.batch.version,
         commandKey,
         reason: trimmed || undefined,
-        bankAccountId: requiresFunding ? funding.selectedId : undefined,
+        ...(employeeIds && { employeeIds }),
+        ...(bankAccountId && { bankAccountId }),
       }).unwrap();
       onClose();
       setFeedback(
-        result.reasonCode === 'EvidenceChanged'
+        result.isStale || result.reasonCode === 'EvidenceChanged'
           ? {
               kind: 'warning',
               text: 'Payroll figures changed. The entire batch was returned to HR for fresh review.',
@@ -244,9 +345,11 @@ export function DecisionDialog({
           : {
               kind: 'success',
               text:
-                result.state === 'Finalized'
-                  ? `${result.staffCount} staff finalized.`
-                  : `Batch ${result.state.toLowerCase()}.`,
+                confirmation.action === 'return'
+                  ? 'Returned to HR for correction.'
+                  : result.state === 'Finalized'
+                    ? `${result.staffCount} staff finalized.`
+                    : `Batch ${result.state.toLowerCase()}.`,
             }
       );
     });
@@ -256,28 +359,70 @@ export function DecisionDialog({
       open
       onClose={onClose}
       disableCancel={resolveState.isLoading}
+      disableBackdropClick={resolveState.isLoading}
+      disableEscapeKeyDown={resolveState.isLoading}
       icon="warning"
-      title={
-        confirmation.action === 'finalize' && confirmation.batch.isStale
-          ? 'Return Changed Batch'
-          : actionLabels[confirmation.action]
-      }
+      title={actionLabels[confirmation.action]}
       content={
         <Stack spacing={2}>
           <Typography>
-            {confirmation.batch.staffCount} staff ·{' '}
-            {formatPayrollCurrency(confirmation.batch.netPay)} net pay
+            {confirmation.batch.staffCount} staff
+            {showPay && ` · ${formatPayrollCurrency(confirmation.batch.netPay)} net pay`}
           </Typography>
-          {confirmation.action === 'finalize' && !confirmation.batch.isStale && (
+          {confirmation.batch.isStale && confirmation.action !== 'withdraw' && (
+            <Alert severity="warning">
+              Payroll evidence changed. All {confirmation.batch.staffCount} staff in this batch will
+              go back to HR for fresh review.
+            </Alert>
+          )}
+          {confirmation.action === 'finalize' && (
             <Typography>
               Finalization issues payslips for everyone in this batch together.
             </Typography>
           )}
-          {requiresFunding && <PayrollFundingFields funding={funding} disabled={resolveState.isLoading} />}
+          {requiresFunding && (
+            <PayrollFundingFields funding={funding} disabled={resolveState.isLoading} />
+          )}
           {confirmation.action === 'review' && (
             <Typography>
-              Mark this section’s payroll figures and payable days reviewed. HR will lock payroll.
+              Confirm you checked attendance, leave and payable days for this section.
+              {combined && ' The principal receives payroll after all required reviews.'}
             </Typography>
+          )}
+          {sections.size > 0 && (
+            <CustomSelect
+              label="Add section to return"
+              searchPlaceholder="Search sections"
+              disabled={resolveState.isLoading}
+              value=""
+              options={Array.from(sections, ([value, label]) => ({ value, label }))}
+              onChange={(id) => {
+                const members = confirmation.staff.filter((row) => row.reviewSectionId === id);
+                setReturned((ids) =>
+                  Array.from(new Set([...ids, ...members.map((row) => row.employeeId)]))
+                );
+              }}
+            />
+          )}
+          {targeted && (
+            <CustomSelect
+              multiple
+              required
+              allowSelectAll
+              disabled={resolveState.isLoading}
+              label="Staff to return"
+              value={returned}
+              searchPlaceholder="Search by name or staff code"
+              {...(returned.length > 3 && {
+                renderValue: () => `${returned.length} staff selected`,
+              })}
+              options={confirmation.staff.map((row) => ({
+                value: row.employeeId,
+                label: `${row.employeeName} (${row.employeeIdentifier})`,
+              }))}
+              onChange={(ids) => setReturned(ids.map(String))}
+              helperText={`Return ${returned.length} of ${confirmation.staff.length} staff. ${confirmation.batch.stageId ? 'The remaining staff will be marked reviewed.' : 'Only selected staff will need correction.'}`}
+            />
           )}
           {reasonsRequired && (
             <TextField
@@ -304,9 +449,7 @@ export function DecisionDialog({
           startIcon={<Iconify icon="mdi:check" />}
         >
           {confirmation.action === 'finalize'
-            ? confirmation.batch.isStale
-              ? 'Return changed batch'
-              : 'Confirm finalization'
+            ? 'Confirm finalization'
             : actionLabels[confirmation.action]}
         </Button>
       }

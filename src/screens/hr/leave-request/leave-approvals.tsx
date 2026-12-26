@@ -14,19 +14,29 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import { useGetLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { Box, Card, MenuItem, MenuList, TextField, Typography } from '@mui/material';
+import { useGetLeaveRequestsQuery, useGetLeaveRequestByIdQuery } from 'src/redux/hr/leaveApi';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   EmployeeLeaveStatusType,
   EmployeeLeaveStatusOptions,
 } from 'src/enums/employee-leave-status';
+import {
+  Box,
+  Card,
+  Button,
+  MenuItem,
+  MenuList,
+  TextField,
+  Typography,
+  DialogActions,
+} from '@mui/material';
 
 import { LeaveRequestForm } from './leave-calender';
 import { LeaveCreditForm } from './leave-credit-form';
@@ -135,14 +145,51 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   } | null>(null);
   const [editData, setEditData] = useState<LeaveSelection | null>(null);
 
+  const allowedDecisions = useCallback(
+    (row: LeaveSelection) => {
+      const status = normalizeLeaveStatus(row.status);
+      const isOwnLeave = String(row.employeeId ?? '') === String(employee?.id ?? '');
+      return {
+        isOwnLeave,
+        canAct:
+          !isOwnLeave &&
+          (status === 'PENDING' || status === 'REVIEWED') &&
+          (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave),
+        canReviewCredit: !isOwnLeave && row.creditPending === true,
+      };
+    },
+    [employee?.id, canActOnShiftLeave]
+  );
+
+  const [linkedLeaveId, clearLinkedLeave] = useLinkedRecord('leave');
+  const linkedDetail = useGetLeaveRequestByIdQuery(
+    { id: linkedLeaveId },
+    { skip: !linkedLeaveId, refetchOnMountOrArgChange: true }
+  );
+  const linkedItem = linkedLeaveId && !linkedDetail.isError ? linkedDetail.currentData : undefined;
+  const linkedLeave: LeaveSelection | null = linkedItem
+    ? {
+        id: linkedLeaveId,
+        name: linkedItem.employeeName,
+        employeeId: linkedItem.employeeId,
+        status: linkedItem.status,
+        shiftHalf: linkedItem.shiftHalf,
+        approvedSchoolTimeZoneId: linkedItem.approvedSchoolTimeZoneId,
+        creditPending: linkedItem.earlyReturn?.creditStatus === 'Pending',
+      }
+    : null;
+  const linkedDecisions = linkedLeave && allowedDecisions(linkedLeave);
+  const decideLinked = (type: EmployeeLeaveStatusType) => {
+    if (!linkedLeave) return;
+    setEditData({ ...linkedLeave, type });
+    approveOrRejectConfirmation.onTrue();
+    clearLinkedLeave();
+  };
+
   const actions = useCallback(
     ({ popover }: LeaveActionMenu, row: LeaveSelection) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
-      const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
-      const canAct =
-        !isOwnLeave &&
-        (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
-        (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave);
+      const { isOwnLeave, canAct, canReviewCredit } = allowedDecisions(row);
       const canEndEarly =
         !isOwnLeave &&
         normalizedStatus === 'APPROVED' &&
@@ -198,7 +245,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
               End leave early
             </MenuItem>
           )}
-          {!isOwnLeave && row.creditPending && (
+          {canReviewCredit && (
             <MenuItem
               onClick={() => {
                 setBalanceAction({ kind: 'credit', leave: row });
@@ -212,7 +259,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         </MenuList>
       );
     },
-    [employee?.id, viewDialog, approveOrRejectConfirmation, canActOnShiftLeave]
+    [allowedDecisions, viewDialog, approveOrRejectConfirmation]
   );
 
   const tableData = useMemo(() => {
@@ -440,10 +487,11 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       />
 
       <CustomDialog
-        open={viewDialog.value}
+        open={viewDialog.value || Boolean(linkedLeaveId)}
         handleClose={() => {
           viewDialog.onFalse();
           setEditData(null);
+          clearLinkedLeave();
         }}
         title={
           <Box display="flex" flexDirection="row" gap={1} alignItems="center">
@@ -459,7 +507,42 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           </Box>
         }
       >
-        <LeaveRequestForm editData={editData} />
+        <LeaveRequestForm editData={linkedLeaveId ? { id: linkedLeaveId } : editData} />
+        {(linkedDecisions?.canAct || linkedDecisions?.canReviewCredit) && (
+          <DialogActions>
+            {linkedDecisions.canAct && (
+              <>
+                <Button
+                  size="small"
+                  color="error"
+                  variant="outlined"
+                  onClick={() => decideLinked(EmployeeLeaveStatusType.Rejected)}
+                >
+                  Reject
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={() => decideLinked(EmployeeLeaveStatusType.Approved)}
+                >
+                  {linkedLeave?.shiftHalf ? 'Review shift hours' : 'Approve'}
+                </Button>
+              </>
+            )}
+            {linkedDecisions.canReviewCredit && (
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => {
+                  setBalanceAction({ kind: 'credit', leave: linkedLeave! });
+                  clearLinkedLeave();
+                }}
+              >
+                Review balance credit
+              </Button>
+            )}
+          </DialogActions>
+        )}
       </CustomDialog>
 
       {balanceAction && (

@@ -2,10 +2,17 @@ import { employeeType, financeModuleType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
 
+export type PayrollWorkflowMode = 'Legacy' | 'SectionReview' | 'Active' | 'Combined';
+
 export type PayrollApprovalSettings = {
-  mode: 'Legacy' | 'Active' | 'Paused' | 'SectionReview';
+  mode: PayrollWorkflowMode | 'Paused';
+  paused?: boolean;
+  canManage?: boolean;
   version: number;
   approverId: string | null;
+  approverName?: string | null;
+  alternateApproverId?: string | null;
+  alternateApproverName?: string | null;
   allowSelfFinalization: boolean;
   sectionRoutes?: PayrollSectionRoute[];
 };
@@ -14,7 +21,7 @@ type PayrollSectionOption = { id: string; name: string };
 
 export type PayrollSectionRoute = { stageId: string; roleId: string };
 
-type PayrollSectionOptions = {
+export type PayrollSectionOptions = {
   stages: PayrollSectionOption[];
   roles: PayrollSectionOption[];
 };
@@ -23,10 +30,13 @@ export type PayrollMonth = { month: string; academicYearId: string };
 export type PayrollBatchAction = 'finalize' | 'withdraw' | 'return' | 'return-stale' | 'review';
 export type PayrollBatch = {
   id: string;
-  state: 'Pending' | 'Finalized' | 'Returned' | 'Withdrawn' | 'Reviewed';
+  state: 'Pending' | 'Finalized' | 'Returned' | 'Withdrawn' | 'Reviewed' | 'Waiting';
+  cycleId?: string | null;
+  returnedEmployeeIds?: string[] | null;
   version: number;
   staffCount: number;
   netPay: number;
+  salaryVisible?: boolean;
   submitterId: string;
   approverId: string;
   isStale: boolean;
@@ -42,10 +52,16 @@ export type PayrollBatch = {
   allowedActions: PayrollBatchAction[];
 };
 
-type PayrollBatchRow = {
+export type PayrollBatchRow = {
   employeeId: string;
   employeeName: string;
   employeeIdentifier: string;
+  reviewSectionId?: string;
+  reviewSectionName?: string;
+  presentDays?: number;
+  totalWorkingDays?: number;
+  halfWorkingDays?: number;
+  leaveUnitsByTypeJson?: string | null;
   payableDays: number;
   totalEarnings: number;
   totalDeduction: number;
@@ -53,6 +69,14 @@ type PayrollBatchRow = {
 };
 
 type SettingCommand = { expectedVersion: number; reason: string };
+
+export type PayrollWorkflow = {
+  mode: PayrollWorkflowMode;
+  approverId: string | null;
+  alternateApproverId: string | null;
+  allowSelfFinalization: boolean;
+  sectionRoutes: PayrollSectionRoute[];
+};
 
 type SubmitPayrollRequest = PayrollMonth & {
   previewRunId: string;
@@ -80,18 +104,11 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       query: (params) => ({ url: '/payroll/run/approval-settings/section-reviewers', params }),
       providesTags: approvalTags,
     }),
-    configurePayrollSections: builder.mutation<
+    configurePayrollWorkflow: builder.mutation<
       PayrollApprovalSettings,
-      SettingCommand & { sectionRoutes: PayrollSectionRoute[] }
+      SettingCommand & PayrollWorkflow
     >({
-      query: (body) => ({ url: '/payroll/run/approval-settings/sections', method: 'PUT', body }),
-      invalidatesTags: (_result, error) => (error ? [] : approvalTags),
-    }),
-    configurePayrollApproval: builder.mutation<
-      PayrollApprovalSettings,
-      SettingCommand & { approverId: string; allowSelfFinalization: boolean }
-    >({
-      query: (body) => ({ url: '/payroll/run/approval-settings', method: 'PUT', body }),
+      query: (body) => ({ url: '/payroll/run/approval-settings/workflow', method: 'PUT', body }),
       invalidatesTags: (_result, error) => (error ? [] : approvalTags),
     }),
     changePayrollApprovalMode: builder.mutation<
@@ -123,7 +140,17 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       query: (body) => ({ url: '/payroll/run/submissions', method: 'POST', body }),
       invalidatesTags: (_result, error) => (error ? [] : approvalTags),
     }),
-    submitPayrollSectionReviews: builder.mutation<PayrollBatch[], SubmitPayrollRequest>({
+    payrollReviewRoutes: builder.query<
+      { employeeId: string; stages: PayrollSectionOption[] }[],
+      PayrollMonth & { employeeIds: string[] }
+    >({
+      query: (body) => ({ url: '/payroll/run/section-options', method: 'POST', body }),
+      providesTags: approvalTags,
+    }),
+    submitPayrollSectionReviews: builder.mutation<
+      PayrollBatch[],
+      SubmitPayrollRequest & { sectionAssignments?: Record<string, string> }
+    >({
       query: (body) => ({ url: '/payroll/run/section-reviews', method: 'POST', body }),
       invalidatesTags: (_result, error) => (error ? [] : approvalTags),
     }),
@@ -136,6 +163,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
         commandKey: string;
         reason?: string;
         bankAccountId?: string;
+        employeeIds?: string[];
       }
     >({
       query: ({ id, action, ...body }) => ({
@@ -153,12 +181,12 @@ export const {
   usePayrollApproversQuery,
   usePayrollSectionOptionsQuery,
   usePayrollSectionReviewersQuery,
-  useConfigurePayrollSectionsMutation,
-  useConfigurePayrollApprovalMutation,
+  useConfigurePayrollWorkflowMutation,
   useChangePayrollApprovalModeMutation,
   usePayrollSubmissionsQuery,
   usePayrollSubmissionQuery,
   useSubmitPayrollMutation,
+  usePayrollReviewRoutesQuery,
   useSubmitPayrollSectionReviewsMutation,
   useResolvePayrollSubmissionMutation,
 } = payrollApprovalApi;

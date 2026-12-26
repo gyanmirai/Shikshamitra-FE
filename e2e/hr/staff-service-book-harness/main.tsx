@@ -10,11 +10,16 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import StaffServiceBook from 'src/screens/hr/employee/staff-service-book';
 
+const { search } = window.location;
 const auth = {
-  permissions: (window.location.search === '?readOnly=1' ? ['View'] : ['View', 'Edit']).map((action) => ({
-    name: `HR.Employee.EmployeeList.${action}`,
-    isGranted: true,
-  })),
+  permissions: [
+    ...(search === '?readOnly=1' ? ['View'] : ['View', 'Edit']).map(
+      (action) => `HR.Employee.EmployeeList.${action}`
+    ),
+    ...(search === '?payroll=1'
+      ? ['View', 'Adjustments'].map((action) => `HR.PayrollManagement.RunPayroll.${action}`)
+      : []),
+  ].map((name) => ({ name, isGranted: true })),
 };
 const store = configureStore({
   reducer: {

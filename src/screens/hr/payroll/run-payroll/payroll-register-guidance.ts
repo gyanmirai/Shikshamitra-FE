@@ -25,7 +25,7 @@ type RegisterContext = {
   lockableIds: string[];
   selectedPendingIds: string[];
   selectedReviewedIds: string[];
-  sendableRows: PayrollRow[];
+  sendableRows: Pick<PayrollRow, 'id' | 'netSalary'>[];
 };
 
 function getLockGuidance({
@@ -99,6 +99,18 @@ export function getRegisterGuidance(context: RegisterContext) {
   } = context;
   if (registerBusy || preview.error || preview.isStale || !isDataForSelectedMonth) return null;
   if (!selectableRows.length && tableData.some(isPayrollReviewBlocked)) return null;
+  if (approvalMode === 'Paused') return null;
+  if (approvalMode === 'Combined') {
+    if (!canReviewPayroll && !canSubmitPayroll)
+      return 'Open Approval progress to check your assigned batches.';
+    if (!preview.isCurrent || payrollActionBusy) return 'Wait for the current payroll rows.';
+    if (sendableRows.length && canSubmitPayroll)
+      return `${sendableRows.length} of ${selectedRows.length} selected staff ready for section review. Principal approval follows automatically.`;
+    if (selectedPendingIds.length) return 'Check the selected staff and mark them reviewed.';
+    if (selectedRows.some((row) => row.hasPendingSectionReview))
+      return 'Review is already in progress. Check Approval progress for the next decision.';
+    return 'Select reviewed staff to send for section review. Only the final approver can issue payslips.';
+  }
   if (
     approvalMode === 'SectionReview' &&
     canSubmitPayroll &&
@@ -108,7 +120,7 @@ export function getRegisterGuidance(context: RegisterContext) {
   ) {
     return 'Send reviewed staff for section review. Check the section batches before locking payroll.';
   }
-  if (approvalMode !== 'Active' && approvalMode !== 'Paused') return getLockGuidance(context);
+  if (approvalMode !== 'Active') return getLockGuidance(context);
   if (!canReviewPayroll && !canSubmitPayroll)
     return canLockPayroll
       ? 'Open Approval batches to review staff and salary amounts before finalizing.'

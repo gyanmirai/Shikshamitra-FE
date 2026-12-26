@@ -15,6 +15,7 @@ Only the create request sends `previousEmploymentId` inside the multipart `Data`
 Status changes refresh `staff-service-book-api.ts` and record a permanent exit on the server.
 Its scoped clearance query reads current Library visibility plus the two review flags after exit.
 Equipment and settlement reviews use milestone types 11 and 12.
+`staff-final-settlement-api.ts` reads, saves and withdraws the final settlement, and refreshes employee and Run Payroll data after each attempt.
 
 `employee-icard-template-api.ts` retains the existing template, scoped school-logo, protected asset, and PDF endpoints. The staff builder writes schema version 2 through `employee-builder-state.ts`: `layoutJson` preserves front/back canvas elements and explicit `widthMm`/`heightMm`; `printSettingsJson` declares millimetre units and duplex/output settings. The legacy adapter converts prior margin/gap points once and keeps custom styles and palette bindings. The saved legacy field list is synchronized with visible configured staff bindings so backend field gates remain meaningful. Backend rendering and validation remain owned by [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
@@ -153,7 +154,13 @@ The bookmark stores the optional `deliveryStatus` and one-based `deliveryPage`.
 The client sends only known statuses to the API and resets paging when the filter changes.
 Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
 Other requests sort by descending queue time and ID.
-Both clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
+The [HR event client](../../src/redux/hr/hr-notification-events-api.ts) reads and saves `/api/hr/notifications/events` with the concurrency stamp from the last read.
+The collection PUT sends only changed events and replaces the matching session's cached settings with the response.
+A failed write refreshes the server versions without replaying the draft.
+The bounded catalogue is filtered locally using `eventSearch` and `eventState`.
+The URL retains the existing `events`, `attendanceLeave` and `employee` tab keys.
+Record links use [useLinkedRecord](../../src/screens/hr/hooks/use-linked-record.ts), which accepts only a record ID and clears itself when the record closes.
+All three clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 The remarks input is a draft editor and is excluded from sorting, filtering and export.
 
@@ -197,6 +204,9 @@ Dependent write actions stay disabled during a refresh so the next dialog opens 
 It uses the shared authenticated API service and invalidates salary-slip tags after mutations.
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
+`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download and bulk payment recording.
+The bank sheet is passed straight to the browser download, so full account numbers never enter the Redux store.
+Recording invalidates salary-slip and payroll views.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 The client cannot submit arbitrary monetary figures or a conflicting calculation basis.
@@ -228,7 +238,13 @@ Review, export, and locking continue to use the full register and their existing
 The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
 Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
+Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.
 Section review handoff reuses the selected generation and staff IDs.
+The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.
+The combined progress table links each section submission to its principal submission by `cycleId`.
+Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
+Review-only access mounts the submissions inbox without loading the register, settings or preview clients.
+Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.
 Pending review sheets reuse the HR table export client with an exact selection or submission version.

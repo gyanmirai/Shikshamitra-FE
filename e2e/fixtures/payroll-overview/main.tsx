@@ -1,3 +1,4 @@
+import 'src/components/scrollbar/styles.css';
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';
@@ -37,6 +38,7 @@ const rolePermissions = new Map<string, string[]>([
   ['overview-only', [overviewView, payroll.runPayroll]],
   ['overview-payslips', [overviewView, payslipsView]],
   ['run-only', [runPayrollView]],
+  ['review-only', [payroll.runPayrollReviewSection]],
   ['denied', []],
 ]);
 const permissions =

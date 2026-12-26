@@ -78,8 +78,7 @@ const tasks: {
   {
     title: 'Approval Workflow',
     icon: 'mdi:clipboard-check-outline',
-    description:
-      'Manage section review roles and how payroll is reviewed before finalization.',
+    description: 'Choose who reviews payroll, who approves it and when payslips are issued.',
     links: [
       {
         label: 'Open approval workflow',

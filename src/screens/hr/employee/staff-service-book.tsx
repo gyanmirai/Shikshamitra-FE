@@ -18,6 +18,7 @@ import {
 
 import ChangeStatusForm from './chnage-status-form';
 import { StaffExitChecklist } from './staff-exit-checklist';
+import { StaffFinalSettlement } from './staff-final-settlement';
 import { StaffExitCorrections } from './staff-exit-corrections';
 import { isTerminalEmployeeStatus } from './change-status-utils';
 import StaffServiceMilestoneDialog from './staff-service-milestone-dialog';
@@ -145,6 +146,7 @@ function StaffServiceRecord({ employeeId }: { employeeId: string }) {
           onReview={canEdit && lastWorkingDay && lastWorkingDay === book.statusEffectiveDate ? setDialog : undefined}
         />
       )}
+      {exited && <StaffFinalSettlement employeeId={employeeId} employeeName={book.employeeName} />}
       <StaffExitCorrections
         employeeId={employeeId}
         employeeName={book.employeeName}

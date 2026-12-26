@@ -15,6 +15,7 @@ type Props = {
   isCurrent: boolean;
   selectedCount: number;
   otherPendingCount: number;
+  otherReviewedCount: number;
   clearSelection: () => void;
   hasSelection: boolean;
   canReviewPayroll: boolean;
@@ -33,6 +34,7 @@ export function PayrollRegisterHeader({
   isCurrent,
   selectedCount,
   otherPendingCount,
+  otherReviewedCount,
   clearSelection,
   hasSelection,
   canReviewPayroll,
@@ -84,7 +86,7 @@ export function PayrollRegisterHeader({
           </Typography>
         )}
       </Box>
-      {hasSelection && (!usesApproval || canReviewPayroll) && (
+      {hasSelection && (!usesApproval || canReviewPayroll || otherReviewedCount > 0) && (
         <Stack
           direction="row"
           spacing={1}
@@ -97,7 +99,7 @@ export function PayrollRegisterHeader({
             usesApproval ? 'Review selected payroll rows' : 'Review and lock selected payroll rows'
           }
         >
-          {selectedPendingIds.length > 0 && (
+          {(selectedPendingIds.length > 0 || otherReviewedCount > 0) && (
             <Button size="small" onClick={clearSelection} disabled={payrollActionBusy}>
               Clear selection
             </Button>

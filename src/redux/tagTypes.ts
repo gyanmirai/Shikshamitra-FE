@@ -273,6 +273,7 @@ export const employeeType = {
   attendance: 'Attendance',
   attendanceImport: 'Attendance-Import',
   attendanceEmailRules: 'Attendance-Email-Rules',
+  hrNotificationEvents: 'HR-Notification-Events',
   attendanceDeviceEvents: 'Attendance-Device-Events',
   employeeICardTemplate: 'Employee-Icard-Template',
   professionalReview: 'Professional-Review',

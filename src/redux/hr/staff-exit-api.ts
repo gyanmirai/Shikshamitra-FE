@@ -16,6 +16,8 @@ export interface StaffExitImpact {
     action: 'CANCEL' | 'SHORTEN' | 'CREDIT_REVIEW' | 'UNCHANGED';
   }[];
   paidMonths: { month: string; isPaid: boolean; paidUntil: string | null }[];
+  openSettlementMonth: string | null;
+  lockedSettlementMonths: string[];
 }
 
 export interface StaffExitCorrection {

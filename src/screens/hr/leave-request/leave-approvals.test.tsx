@@ -67,6 +67,10 @@ vi.mock('src/components/customizabaleTable', () => ({
     return null;
   },
 }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('./leave-calender', () => ({ LeaveRequestForm: () => null }));
 vi.mock('src/screens/hr/hooks/useAcademicOrganizationOptions', () => ({
   useAcademicOrganizationOptions: () => ({ byId: {} }),
@@ -218,4 +222,49 @@ it('filters pending balance credits and offers the matching row actions', async 
     screen.unmount();
     store.dispatch(api.util.resetApiState());
   }
+});
+
+it('opens the request a notification links to and offers the decision directly', async () => {
+  const id = '8c5d8f0e-0c0b-4a63-9a4e-6f2d3b1a7c55';
+  let employeeId = 'synthetic-staff';
+  mswServer.use(
+    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.get('*/api/leave-management', () => HttpResponse.json({ items: [], totalCount: 0 })),
+    http.get(`*/api/leave-management/${id}`, () =>
+      HttpResponse.json({ id, employeeId, employeeName: 'Synthetic staff', status: 'Pending' })
+    )
+  );
+  const open = () => {
+    window.history.replaceState(null, '', `/hr/leave-center?tab=approvals&leave=${id}`);
+    const store = configureStore({
+      reducer: {
+        [api.reducerPath]: api.reducer,
+        auth: () => ({ employee: { id: 'me' } }),
+        confirmPopup: confirmPopupReducer,
+        globalState: globalStateReducer,
+      },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+    });
+    store.dispatch(setCurrentYear({ id: 'school-year-1', startDate: '2026-04-01', endDate: '2027-03-31' }));
+    return render(
+      <Provider store={store}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <LeaveApprovals showBreadcrumbs={false} />
+        </LocalizationProvider>
+      </Provider>
+    );
+  };
+  const screen = open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  expect(await screen.findByRole('heading', { level: 5, name: 'Approve Leave Request' })).toBeVisible();
+  expect(window.location.search).toBe('?tab=approvals');
+  screen.unmount();
+
+  // A person never decides their own request, even through the link.
+  employeeId = 'me';
+  const own = open();
+  expect(await own.findByRole('heading', { level: 5, name: 'View Leave Request' })).toBeVisible();
+  await waitFor(() => expect(own.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument());
+  own.unmount();
+  window.history.replaceState(null, '', '/');
 });

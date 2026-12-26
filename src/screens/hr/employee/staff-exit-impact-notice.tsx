@@ -5,6 +5,8 @@ import { Alert, Stack, Button, AlertTitle, Typography } from '@mui/material';
 
 const formatDate = (value: string | null) => (value ? dayjs(value).format('DD/MM/YYYY') : '');
 
+const formatMonth = (month: string) => dayjs(`${month}-01`).format('MMMM YYYY');
+
 const leaveOutcome: Record<StaffExitImpact['leaves'][number]['action'], string> = {
   CANCEL: 'will be cancelled',
   SHORTEN: 'will end on the last working day',
@@ -48,7 +50,10 @@ export function StaffExitImpactNotice({
     );
 
   const { attendanceAfterLastDayCount: attendance, leaves, paidMonths } = impact;
-  if (!attendance && !leaves.length && !paidMonths.length)
+  const settlements = [impact.openSettlementMonth, ...impact.lockedSettlementMonths].filter(
+    Boolean
+  );
+  if (!attendance && !leaves.length && !paidMonths.length && !settlements.length)
     return (
       <Alert severity="info" variant="outlined">
         No attendance, leave or locked pay was found after {formatDate(impact.lastDay)}.
@@ -75,9 +80,20 @@ export function StaffExitImpactNotice({
         ))}
         {paidMonths.map((month) => (
           <li key={month.month}>
-            {dayjs(`${month.month}-01`).format('MMMM YYYY')} pay is{' '}
-            {month.isPaid ? 'marked paid' : 'locked'} up to {formatDate(month.paidUntil)}. Correct
-            that payslip separately.
+            {formatMonth(month.month)} pay is {month.isPaid ? 'marked paid' : 'locked'} up to{' '}
+            {formatDate(month.paidUntil)}. Correct that payslip separately.
+          </li>
+        ))}
+        {impact.openSettlementMonth && (
+          <li>
+            The final settlement in the {formatMonth(impact.openSettlementMonth)} payroll will be
+            removed. Prepare it again afterwards.
+          </li>
+        )}
+        {impact.lockedSettlementMonths.map((month) => (
+          <li key={month}>
+            The final settlement in the {formatMonth(month)} payroll is locked and stays. Settle any
+            difference separately.
           </li>
         ))}
       </Stack>

@@ -21,18 +21,23 @@ vi.mock('src/components/form-slider', () => ({
 vi.mock('./Components/EmployeeNoticationManagement', () => ({
   default: () => <div>Staff notifications</div>,
 }));
+vi.mock('./Components/hr-event-settings', () => ({ default: () => <div>HR events</div> }));
 vi.mock('./Components/AttendanceLeaveNotificationManagement', () => ({
   default: () => <div>Attendance notifications</div>,
 }));
 
-it('opens the default staff panel when a notification bookmark has an unknown tab', () => {
+it('opens the default events panel when a notification bookmark has an unknown tab', () => {
   renderWithProviders(<HRNotificationScreen />);
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Staff notifications');
-  expect(screen.getByRole('tab', { name: 'Staff' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Staff');
-  expect(screen.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
+  expect(screen.getByRole('tabpanel')).toHaveTextContent('HR events');
+  expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('HR Events');
+  expect(screen.getByRole('tab', { name: 'Attendance' })).toHaveAttribute(
     'href',
     '/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING'
+  );
+  expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=events&deliveryStatus=PENDING'
   );
 });
 

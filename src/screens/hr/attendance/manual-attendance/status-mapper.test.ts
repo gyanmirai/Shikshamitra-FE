@@ -7,11 +7,13 @@ import {
   MANUAL_ATTENDANCE_UI_STATUS,
   mapTakeAttendanceStatusToUi,
   restoreManualAttendanceRows,
+  reapplyManualAttendanceDraft,
   getDirtyManualAttendanceRows,
   canMutateManualAttendanceDay,
   applyManualAttendanceRowStatus,
   mapManualAttendanceStatusToWire,
   applyManualAttendanceBulkStatus,
+  MANUAL_CORRECTION_BLOCKED_REASON,
   getTimeBasedAttendanceTimeIssues,
   buildManualAttendanceSaveEntries,
   normalizeManualAttendanceRowsForSave,
@@ -930,6 +932,36 @@ describe('manual attendance status mapper', () => {
       { label: 'Absent', value: MANUAL_ATTENDANCE_UI_STATUS.Absent },
       { label: 'On Leave', value: MANUAL_ATTENDANCE_UI_STATUS.OnLeave },
       { label: 'Pending', value: MANUAL_ATTENDANCE_UI_STATUS.Pending },
+    ]);
+  });
+
+  it('keeps a mark the policy protects, except its remarks', () => {
+    const [saved] = mapManualAttendanceDayResponseToRows({
+      items: [
+        { employeeId: 'e1', status: 1, hasSavedAttendance: true, manualCorrectionBlocked: true },
+      ],
+    });
+    const absent = MANUAL_ATTENDANCE_UI_STATUS.Absent;
+    expect(getManualAttendanceStatusDisabledReason(saved, absent)).toBe(
+      MANUAL_CORRECTION_BLOCKED_REASON
+    );
+    expect(applyManualAttendanceBulkStatus([saved], absent)).toEqual([saved]);
+    expect(isManualAttendanceBulkStatusDisabled([saved], absent, {})).toBe(true);
+    // Another person saved the mark while this draft was open.
+    const open = { ...saved, status: MANUAL_ATTENDANCE_UI_STATUS.Pending };
+    const [kept] = reapplyManualAttendanceDraft(
+      [saved],
+      [{ ...open, status: absent, remarks: 'Side gate' }],
+      [open]
+    );
+    expect(kept).toMatchObject({ status: saved.status, remarks: 'Side gate' });
+    expect(buildManualAttendanceSaveEntries([kept])).toEqual([
+      {
+        employeeId: 'e1',
+        inPunchEdit: { operation: 'keep' },
+        outPunchEdit: { operation: 'keep' },
+        remarks: 'Side gate',
+      },
     ]);
   });
 });

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Box, Tab, Paper } from '@mui/material';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useSearchParams } from 'next/navigation';
@@ -10,21 +11,28 @@ import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
+import HrEventSettings from './Components/hr-event-settings';
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
 import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveNotificationManagement';
 
 const TABS = [
   {
-    value: 'employee',
-    label: 'Staff',
-    icon: 'mdi:account-tie-outline',
-    Panel: EmployeeNotificationManagement,
+    value: 'events',
+    label: 'HR Events',
+    icon: GlobalIcons.bell,
+    Panel: HrEventSettings,
   },
   {
     value: 'attendanceLeave',
-    label: 'Attendance Management',
+    label: 'Attendance',
     icon: 'mdi:clipboard-list-outline',
     Panel: AttendanceLeaveNotificationManagement,
+  },
+  {
+    value: 'employee',
+    label: 'Invitations',
+    icon: 'mdi:account-tie-outline',
+    Panel: EmployeeNotificationManagement,
   },
 ];
 
@@ -43,21 +51,23 @@ export default function HRNotificationScreen() {
     >
       <CustomBreadcrumbs
         heading="Notification"
-        description="Review staff invitations, manage attendance emails and check delivery history."
+        description="Review staff invitations, manage attendance emails and choose which HR events notify people."
         hideRedundantLink
         links={[{ name: 'Notification' }]}
         sx={{ px: 1 }}
       />
       <Paper sx={{ flexShrink: 0, mb: 1 }}>
         <CustomTabs
+          density="compact"
           value={value}
           onChange={(_, tab: string) => {
             setIsBackClick(currentIndex > TABS.findIndex((item) => item.value === tab));
           }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
+          sx={{ borderRadius: 2 }}
           aria-label="Notification settings"
           variant="scrollable"
           scrollButtons="auto"
+          slotProps={{ tab: { px: { xs: 1, sm: 1.5 } } }}
         >
           {TABS.map((tab) => (
             <Tab
@@ -72,7 +82,13 @@ export default function HRNotificationScreen() {
               aria-controls="hr-notification-panel"
               value={tab.value}
               label={tab.label}
-              icon={<Iconify icon={tab.icon} width={20} />}
+              icon={
+                <Iconify
+                  icon={tab.icon}
+                  width={18}
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+                />
+              }
               iconPosition="start"
             />
           ))}
@@ -93,7 +109,7 @@ export default function HRNotificationScreen() {
             minHeight: 0,
             minWidth: 0,
             overflowY: 'auto',
-            p: { xs: 1.5, sm: 2 },
+            p: value === 'events' ? 0 : { xs: 1.5, sm: 2 },
           }}
         >
           <Panel />

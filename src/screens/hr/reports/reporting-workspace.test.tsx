@@ -96,7 +96,7 @@ function render(component: React.ReactNode) {
   );
 }
 
-it.each(['payroll_statement', 'payroll_register'])(
+it.each(['payroll_statement', 'payroll_register', 'payroll_pf', 'payroll_esi', 'payroll_pt'])(
   'does not offer draft inclusion for a saved %s template',
   (dataSource) => {
     render(
@@ -115,6 +115,23 @@ it.each(['payroll_statement', 'payroll_register'])(
     expect(
       screen.getByText('Only issued payslips from locked payroll are included.')
     ).toBeVisible();
+  }
+);
+
+it.each(['payroll_register', 'payroll_pf', 'payroll_esi', 'payroll_pt'])(
+  'offers only whole months for %s',
+  (dataSource) => {
+    render(
+      <ReportGenerate
+        template={{ ...template, definition: { ...template.definition, dataSource } }}
+      />
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /period/i }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'This month',
+      'Last month',
+      'Choose month',
+    ]);
   }
 );
 
@@ -426,7 +443,11 @@ it('keeps diagnostics out of a failed generation and preserves the period', asyn
   }));
   render(<ReportGenerate template={template} />);
   fireEvent.click(screen.getByRole('button', { name: 'Generate report' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('did not finish with a confirmed result');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'did not finish with a confirmed result'
+  );
   expect(screen.queryByText(/secret/)).toBeNull();
-  expect(screen.getByRole('combobox', { name: 'Reporting period' })).toHaveTextContent('This month');
+  expect(screen.getByRole('combobox', { name: 'Reporting period' })).toHaveTextContent(
+    'This month'
+  );
 });

@@ -5,10 +5,10 @@ import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from '../service';
 import LoadSession from './load-session';
-import { resetSessionRecovery, SESSION_EXPIRED_LOGIN } from './session-recovery';
 import { clearCachedAuthSession } from '../session-cache';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import globalStateReducer, { setCurrentYear } from '../globalState/globalSlice';
+import { resetSessionRecovery, SESSION_EXPIRED_LOGIN } from './session-recovery';
 import authReducer, {
   setUser,
   loadUser,
@@ -374,19 +374,22 @@ describe('obsolete session initialization', () => {
     vi.stubGlobal('fetch', fetch);
     auth.session = staffSession('account-a');
     const { store, redraw } = renderSession();
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
 
     auth.session = {
       accessToken: 'account-b',
       profile: { sub: 'other-user', tenantid: 'other-school', role: 'admin' },
     };
     redraw();
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual([
+      'context', 'permissions', 'context', 'permissions',
+    ]);
     auth.session = staffSession('account-a');
     redraw();
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
     expect(obsoleteSignals).toHaveLength(2);
     expect(obsoleteSignals.every((signal) => signal?.aborted)).toBe(true);
+    expect(fetch.mock.calls.slice(0, 4).every(([, init]) => init?.signal?.aborted)).toBe(true);
 
     await act(async () => {
       resolveFirst(jsonResponse({}, 401));
@@ -467,7 +470,7 @@ describe('obsolete session initialization', () => {
     vi.stubGlobal('fetch', fetch);
     auth.session = staffSession('old-token');
     const { store, redraw } = renderSession();
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
     auth.session = staffSession('new-token');
     redraw();
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
@@ -500,14 +503,15 @@ describe('obsolete session initialization', () => {
       });
       vi.stubGlobal('fetch', fetch);
       const { store, redraw } = renderSession();
-      await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
       auth.segments = ['(public-route)', 'admission-inquiry', 'fixture-token'];
       redraw();
       expect(oldSignal?.aborted).toBe(true);
+      expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
       await act(async () => {
         resolveOld(jsonResponse({}, status));
       });
-      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
       expect(auth.signOut).not.toHaveBeenCalled();
 
       auth.segments = ['(auth-route)', 'dashboard'];
