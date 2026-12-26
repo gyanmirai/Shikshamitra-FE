@@ -40,7 +40,7 @@ const eventText: Record<string, [label: string, recipients: string]> = {
   'HR.Appraisal.Published': ['Appraisal published', 'The staff member'],
 };
 
-export function eventInfo(event: HrNotificationEvent) {
+export function eventInfo(event: Pick<HrNotificationEvent, 'eventKey' | 'sampleSubject'>) {
   const [name, audience] = eventText[event.eventKey] ?? [
     event.sampleSubject,
     'Eligible recipients',
