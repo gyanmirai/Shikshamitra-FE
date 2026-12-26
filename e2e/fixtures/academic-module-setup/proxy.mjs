@@ -84,21 +84,6 @@ export const server = http.createServer(async (request, response) => {
     send(200, {});
     return;
   }
-  if (url.pathname === '/api/permission-management/permissions') {
-    send(200, {
-      groups: [
-        {
-          permissions: [...insightsPermissions(fixture.state.insights), ...(notificationRules ? ['Academics.Notification.Add'] : []),
-            ...(whatsappApproval ? ['Communication.Settings.ProviderSettings.View', 'Communication.Settings.ProviderSettings.Add'] : []),
-            ...(manualNotification ? manualNotificationPermissions : [])].map((name) => ({
-            name,
-            isGranted: true,
-          })),
-        },
-      ],
-    });
-    return;
-  }
   const token = request.headers.authorization?.split('.')[1];
   const claims = token ? JSON.parse(Buffer.from(token, 'base64url').toString()) : {};
   if (url.pathname === '/api/me/preferences' && request.method === 'GET') {
@@ -193,6 +178,14 @@ export const server = http.createServer(async (request, response) => {
     payload.sub = 'synthetic-second-academic-user';
     parts[1] = Buffer.from(JSON.stringify(payload)).toString('base64url');
     result.access_token = parts.join('.');
+  }
+  if (url.pathname === '/api/host/session-context' && upstreamResponse.ok && result.accountMode === 'tenant') {
+    result.permissions = [...insightsPermissions(fixture.state.insights), ...(notificationRules ? ['Academics.Notification.Add'] : []),
+      ...(whatsappApproval ? ['Communication.Settings.ProviderSettings.View', 'Communication.Settings.ProviderSettings.Add'] : []),
+      ...(manualNotification ? manualNotificationPermissions : [])].map((name) => ({
+      name,
+      isGranted: true,
+    }));
   }
   send(upstreamResponse.status, result);
 });

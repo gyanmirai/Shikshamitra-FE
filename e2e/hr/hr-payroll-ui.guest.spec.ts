@@ -153,6 +153,10 @@ async function mockPayroll(
     else if (path.endsWith('/me/preferences')) body = { toast: defaultToastPreferences };
     else if (path.endsWith('/host/session-context'))
       body = {
+        permissions: permissions.map((name) => ({
+          name,
+          isGranted: !(options.denyCalculation && name.endsWith('.ConfigureCalculation')),
+        })),
         accountMode: 'tenant',
         tenantId: '11111111-1111-1111-1111-111111111111',
         setupCompleted: true,
@@ -161,18 +165,6 @@ async function mockPayroll(
         canCreateTenants: false,
         canUpdateTenants: false,
         canManageTenantStatus: false,
-      };
-    else if (path.includes('permission-management'))
-      body = {
-        groups: [
-          {
-            name: 'Payroll UI test',
-            permissions: permissions.map((name) => ({
-              name,
-              isGranted: !(options.denyCalculation && name.endsWith('.ConfigureCalculation')),
-            })),
-          },
-        ],
       };
     else if (path.includes('academic-year')) {
       await options.academicYearResponse;

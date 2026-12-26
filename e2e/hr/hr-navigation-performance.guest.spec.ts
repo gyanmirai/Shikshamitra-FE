@@ -30,6 +30,7 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
       };
     else if (pathname.endsWith('/host/session-context'))
       body = {
+        permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: tenant,
         setupCompleted: true,
@@ -43,15 +44,6 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
       body = {
         currentUser: { isAuthenticated: true, id: user, userName: user, roles: [role] },
         auth: { grantedPolicies: Object.fromEntries(grantedPermissions.map((name) => [name, true])) },
-      };
-    else if (pathname.includes('permission-management'))
-      body = {
-        groups: [
-          {
-            name: 'Navigation test',
-            permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
-          },
-        ],
       };
     else if (pathname.includes('user-scope-hierarchy'))
       body = { userId: user, isAdmin: true, accessibleHierarchy: [] };
@@ -183,6 +175,34 @@ const secondaryReads = [
   '/api/communication/notifications/me/unread-count',
 ];
 
+test('direct approval entry waits for verified permissions and skips the permission editor', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, workflowPermissions);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/host/session-context?includePermissions=true', async (route) => {
+    await pending;
+    await route.fallback();
+  });
+  await page.route(`**${approvalSettings}`, async (route) => {
+    calls.push(approvalSettings);
+    await route.fulfill({ json: { mode: 'Legacy', version: 1, canManage: true } });
+  });
+  const verification = page.waitForRequest((request) =>
+    new URL(request.url()).searchParams.get('includePermissions') === 'true'
+  );
+  try {
+    await page.goto(approvalPath, { waitUntil: 'domcontentloaded' });
+    await verification;
+    await expect(page.getByRole('status', { name: 'Loading ShikshaMitra' })).toBeVisible();
+    expect(calls).not.toContain(approvalSettings);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('heading', { name: 'Approval Process' })).toBeVisible();
+  expect(calls.filter((path) => path === approvalSettings)).toHaveLength(1);
+  expect(calls).not.toContain('/api/permission-management/permissions');
+});
+
 test('direct approval entry prioritizes settings and restores the header on failure', async ({ page }) => {
   const calls = await mockWorkspace(page, 0, workflowPermissions);
   let attempts = 0;
@@ -197,10 +217,9 @@ test('direct approval entry prioritizes settings and restores the header on fail
   await expect(page.getByText('Approval settings could not be loaded.')).toBeVisible();
   await expect.poll(() => secondaryReads.every((path) => calls.includes(path))).toBe(true);
   const first = calls.indexOf(approvalSettings);
-  expect(calls.slice(0, first)).toEqual(expect.arrayContaining([
-    '/api/host/session-context',
-    '/api/permission-management/permissions',
-  ]));
+  expect(calls.slice(0, first)).toContain('/api/host/session-context');
+  expect(calls.filter((path) => path === '/api/host/session-context')).toHaveLength(1);
+  expect(calls).not.toContain('/api/permission-management/permissions');
   expect(calls.slice(0, first).filter((path) => secondaryReads.includes(path))).toEqual([]);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approval Process' })).toBeVisible();

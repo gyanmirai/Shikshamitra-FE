@@ -117,34 +117,30 @@ const server = http.createServer(async (request, response) => {
   );
   const isSchool = Boolean(claims.tenantid);
   if (isSchool && (await setup.handle(url, request.method, body, send, disconnect))) return;
+  const effectivePermissions = () => (isSchool
+    ? [
+        'InstituteSetup.BasicInformation.Edit',
+        'InstituteSetup.AcademicSetup.View',
+        'InstituteSetup.AcademicSetup.Add',
+        'InstituteSetup.AcademicSetup.Edit',
+        'AbpIdentity.Users.Create',
+        'AbpIdentity.Roles',
+        'ShikshaMitra.Module.Dashboard',
+      ]
+    : permissions
+  ).map((name) => ({
+    name,
+    isGranted: canWrite || name === permissions[0],
+  }));
   if (url.pathname === '/api/permission-management/permissions') {
-    send(200, {
-      groups: [
-        {
-          permissions: (isSchool
-            ? [
-                'InstituteSetup.BasicInformation.Edit',
-                'InstituteSetup.AcademicSetup.View',
-                'InstituteSetup.AcademicSetup.Add',
-                'InstituteSetup.AcademicSetup.Edit',
-                'AbpIdentity.Users.Create',
-                'AbpIdentity.Roles',
-                'ShikshaMitra.Module.Dashboard',
-              ]
-            : permissions
-          ).map((name) => ({
-            name,
-            isGranted: canWrite || name === permissions[0],
-          })),
-        },
-      ],
-    });
+    send(200, { groups: [{ permissions: effectivePermissions() }] });
     return;
   }
   if (url.pathname === '/api/host/session-context') {
     if (isSchool) {
       send(200, {
         accountMode: 'tenant',
+        permissions: effectivePermissions(),
         tenantId: claims.tenantid,
         canViewTenants: false,
         canCreateTenants: false,

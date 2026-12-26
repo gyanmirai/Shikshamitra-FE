@@ -14,6 +14,7 @@ import { DecisionDialog } from './payroll-approval-confirmations';
 const mocks = vi.hoisted(() => ({
   routes: [] as { employeeId: string; stages: { id: string; name: string }[] }[],
   detail: undefined as PayrollBatch | undefined,
+  loadingBatches: false,
   refreshing: false,
   resolving: false,
   batches: [] as PayrollBatch[],
@@ -39,7 +40,11 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
 
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollReviewRoutesQuery: () => ({ currentData: mocks.routes }),
-  usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches, isSuccess: true }),
+  usePayrollSubmissionsQuery: () => ({
+    currentData: mocks.loadingBatches ? undefined : mocks.batches,
+    isFetching: mocks.loadingBatches,
+    isSuccess: !mocks.loadingBatches,
+  }),
   usePayrollSubmissionQuery: (id: string) => {
     mocks.selected(id);
     const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
@@ -151,12 +156,30 @@ beforeEach(() => {
   mocks.batches = [pending];
   mocks.routes = [];
   mocks.detail = undefined;
+  mocks.loadingBatches = false;
   mocks.refreshing = false;
   mocks.resolving = false;
   mocks.sectionSubmit.mockReturnValue({ unwrap: () => Promise.resolve([pending]) });
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
   });
+});
+
+it('selects the actionable batch when approval progress opens before submissions arrive', async () => {
+  mocks.loadingBatches = true;
+  mocks.batches = [{ ...pending, id: 'other', allowedActions: [] }, pending];
+  const { rerender } = render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  expect(screen.getByRole('progressbar', { name: 'Loading payroll batches' })).toBeVisible();
+
+  mocks.loadingBatches = false;
+  rerender(panel(false, 7, 50_000, true));
+  expect(mocks.selected).toHaveBeenLastCalledWith(pending.id);
+  expect(screen.getByText(/Test Staff/)).toBeVisible();
+
+  mocks.batches = [{ ...pending, id: 'newer' }, pending];
+  rerender(panel(false, 7, 50_000, true));
+  expect(mocks.selected).toHaveBeenLastCalledWith(pending.id);
 });
 
 it('opens the batch a notification links to and then drops it from the address', async () => {

@@ -41,6 +41,7 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
       };
     else if (url.pathname.endsWith('/host/session-context'))
       body = {
+        permissions: permissions.map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: year.id,
         setupCompleted: true,
@@ -54,15 +55,6 @@ async function mockPayrollSearch(page: Page, statusFilter: string | null) {
       body = {
         currentUser: { isAuthenticated: true, id: user, userName: user, roles: [role] },
         auth: { grantedPolicies: Object.fromEntries(permissions.map((name) => [name, true])) },
-      };
-    else if (url.pathname.includes('permission-management'))
-      body = {
-        groups: [
-          {
-            name: 'Payroll search test',
-            permissions: permissions.map((name) => ({ name, isGranted: true })),
-          },
-        ],
       };
     else if (url.pathname.includes('academic-year')) body = { items: [year], totalCount: 1 };
     else if (url.pathname.includes('user-scope-hierarchy'))

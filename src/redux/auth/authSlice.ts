@@ -21,19 +21,26 @@ interface AuthState {
   initializationVersion: number;
   employeeRequestId: string | null;
 }
-export function extractGrantedPermissions(groups: any): GrantedPermission[] {
-  if (!Array.isArray(groups)) return [];
 
-  return groups.flatMap((group: any) =>
-    group.permissions.map((permission: any): GrantedPermission => {
-      const grant = { name: permission.name, isGranted: permission.isGranted };
-      const adminSource = grant.isGranted && Array.isArray(permission.grantedProviders) &&
-        permission.grantedProviders.some((provider: { providerName?: string; providerKey?: string } | null) =>
-          provider?.providerName === 'R' && provider.providerKey === 'admin'
-        );
-      return adminSource ? { ...grant, grantedByBuiltInAdmin: true } : grant;
-    })
-  );
+function readSessionPermissions(value: unknown): GrantedPermission[] | null {
+  if (!Array.isArray(value)) return null;
+  const permissions: GrantedPermission[] = [];
+  for (const item of value) {
+    if (
+      !item ||
+      typeof item.name !== 'string' ||
+      !item.name.trim() ||
+      typeof item.isGranted !== 'boolean' ||
+      (item.grantedByBuiltInAdmin !== undefined && typeof item.grantedByBuiltInAdmin !== 'boolean')
+    ) {
+      return null;
+    }
+    const grant = { name: item.name, isGranted: item.isGranted };
+    permissions.push(
+      item.isGranted && item.grantedByBuiltInAdmin ? { ...grant, grantedByBuiltInAdmin: true } : grant
+    );
+  }
+  return permissions;
 }
 
 const mainModulePermissionOrder = [
@@ -75,9 +82,6 @@ async function readFailureCode(response: Response): Promise<string | undefined> 
 export const loadUser = createAsyncThunk(
   'auth/loadUser',
   async (userSession: any, { rejectWithValue, signal }) => {
-    const permissionController = new AbortController();
-    const cancelPermissions = () => permissionController.abort();
-    signal.addEventListener('abort', cancelPermissions, { once: true });
     try {
       const userId = userSession?.profile?.sub;
       const tenantId = userSession?.profile?.tenantid;
@@ -87,29 +91,10 @@ export const loadUser = createAsyncThunk(
         return rejectWithValue({ status: 401, message: 'The authentication session is invalid.' });
       }
 
-      const headers = {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      };
-      const contextRequest = fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/host/session-context`,
-        { headers, signal }
+      const contextResponse = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/host/session-context?includePermissions=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, signal, cache: 'no-store' }
       );
-      const readPermissions = async () => {
-        try {
-          const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/permission-management/permissions?providerName=U&providerKey=${encodeURIComponent(userId)}`,
-            { method: 'GET', headers, signal: permissionController.signal }
-          );
-          return { response };
-        } catch (error) {
-          // Account verification takes precedence even if the permission read fails first.
-          return { error };
-        }
-      };
-      const schoolClaim = typeof tenantId === 'string' && tenantId.trim().length > 0;
-      const pendingPermissions = schoolClaim ? readPermissions() : undefined;
-      const contextResponse = await contextRequest;
 
       if (!contextResponse.ok) {
         return rejectWithValue({
@@ -118,10 +103,11 @@ export const loadUser = createAsyncThunk(
           message: 'Unable to verify the account context.',
         });
       }
-      const sessionContext: unknown = await contextResponse.json();
-      if (!isHostSessionContext(sessionContext))
+      const response: unknown = await contextResponse.json();
+      if (!isHostSessionContext(response))
         return rejectWithValue({ status: 'INVALID_RESPONSE', message: 'Invalid account context.' });
 
+      const { permissions, ...sessionContext }: HostSessionContext & { permissions?: unknown } = response;
       if (sessionContext.accountMode === 'host') {
         const permissionData = [
           { name: hostTenantPermissions.view, isGranted: sessionContext.canViewTenants },
@@ -140,23 +126,16 @@ export const loadUser = createAsyncThunk(
         };
       }
 
-      if (schoolClaim && sessionContext.tenantId?.toLowerCase() !== tenantId.toLowerCase())
+      if (
+        typeof tenantId === 'string' &&
+        tenantId.trim() &&
+        sessionContext.tenantId?.toLowerCase() !== tenantId.toLowerCase()
+      )
         return rejectWithValue({ status: 'INVALID_RESPONSE', message: 'Invalid account context.' });
 
-      const result = await (pendingPermissions ?? readPermissions());
-      if ('error' in result) throw result.error;
-      const permissionResponse = result.response;
-
-      if (!permissionResponse.ok) {
-        return rejectWithValue({
-          status: permissionResponse.status,
-          errorCode: await readFailureCode(permissionResponse),
-          message: 'Unable to initialize user permissions.',
-        });
-      }
-
-      const jsonData = await permissionResponse.json();
-      const permissionData = extractGrantedPermissions(jsonData?.groups || []);
+      const permissionData = readSessionPermissions(permissions);
+      if (!permissionData)
+        return rejectWithValue({ status: 'INVALID_RESPONSE', message: 'Invalid account permissions.' });
 
       return {
         user: userSession.profile,
@@ -166,9 +145,6 @@ export const loadUser = createAsyncThunk(
       };
     } catch (error) {
       return rejectWithValue({ status: 'FETCH_ERROR', message: String(error) });
-    } finally {
-      signal.removeEventListener('abort', cancelPermissions);
-      cancelPermissions();
     }
   }
 );

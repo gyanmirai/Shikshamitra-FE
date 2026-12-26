@@ -57,6 +57,7 @@ async function mockHr(page: Page, grantedPermissions = permissions, role = 'admi
       };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
+        permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: 'hr-ui-tenant',
         setupCompleted: true,

@@ -2,6 +2,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page, type Route, type Locator } from '@playwright/test';
 
+import { mockSessionPermissions } from '../shared/session-permissions';
+
 const examId = '10000000-0000-0000-0000-000000000001';
 const planId = '20000000-0000-0000-0000-000000000001';
 const sessionKey = '2026-09-10|09:00:00|12:00:00';
@@ -219,38 +221,16 @@ async function mockGuidedSeating(page: Page, initialPublished = false, initialAp
     autoAllocateRequests: number;
     manualSaveBody?: { rooms?: Array<{ roomId: string; students: unknown[] }> };
   } = { autoAllocateRequests: 0 };
-  await page.route('**/api/permission-management/permissions**', async (route) => {
-    const request = route.request();
-    const origin = request.headers().origin || 'http://localhost:3000';
-    const headers = {
-      'access-control-allow-origin': origin,
-      'access-control-allow-headers': 'authorization,content-type',
-      'access-control-allow-methods': 'GET,OPTIONS',
-    };
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers });
-      return;
-    }
-    await route.fulfill({
-      headers,
-      json: {
-        groups: [
-          {
-            permissions: [
-              'ShikshaMitra.Module.Academics',
-              'ShikshaMitra.Module.Academics.Examination',
-              'Academics.Examination.SeatAllocation',
-              'Academics.Examination.SeatAllocation.Add',
-              'Academics.Examination.SeatAllocation.AutoAllocate',
-              'Academics.Examination.SeatAllocation.Finalize',
-              'Academics.Examination.SeatAllocation.Publish',
-              'Academics.Examination.SeatAllocation.Delete',
-            ].map((name) => ({ name, isGranted: true })),
-          },
-        ],
-      },
-    });
-  });
+  await mockSessionPermissions(page, [
+    'ShikshaMitra.Module.Academics',
+    'ShikshaMitra.Module.Academics.Examination',
+    'Academics.Examination.SeatAllocation',
+    'Academics.Examination.SeatAllocation.Add',
+    'Academics.Examination.SeatAllocation.AutoAllocate',
+    'Academics.Examination.SeatAllocation.Finalize',
+    'Academics.Examination.SeatAllocation.Publish',
+    'Academics.Examination.SeatAllocation.Delete',
+  ].map((name) => ({ name, isGranted: true })));
   await page.route(
     `**/api/academics/exams/${examId}/seat-allocation/divisions/*/students**`,
     async (route) => {
