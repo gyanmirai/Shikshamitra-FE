@@ -8,8 +8,8 @@ import dayjs from 'dayjs';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
-import { useMemo, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import { useMemo, useState, useEffect } from 'react';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useLazyGetEmployeeQuery } from 'src/redux/hr/employeeApi';
@@ -34,6 +34,7 @@ import {
   LEAVE_POLICY_NOT_FOUND,
   canEnterPastLeaveDates,
   LEAVE_MAX_DAYS_EXCEEDED,
+  getWorkedDatesToConfirm,
   isDateWithinAcademicYear,
   isSelectedPaidTypeVisible,
   LEAVE_INSUFFICIENT_BALANCE,
@@ -93,6 +94,16 @@ function assignLeaveError(
   }
 }
 
+const leaveRequestKey = ({ employee, startDate, endDate, halfDay, shiftHalf, paidType }: FormValues) =>
+  JSON.stringify([
+    employee?.id,
+    startDate?.format('YYYY-MM-DD'),
+    endDate?.format('YYYY-MM-DD'),
+    halfDay,
+    shiftHalf,
+    paidType,
+  ]);
+
 export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveRequestProps) {
   const isSelfMode = mode === 'self';
   const [getEmployees] = useQueryAndMutation({
@@ -105,6 +116,12 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     currentQueryAndMutation: isSelfMode
       ? useCreateMyLeaveRequestMutation
       : useCreateLeaveRequestMutation,
+    popupConfig: { handlesError: (error) => getWorkedDatesToConfirm(error).length > 0 },
+  });
+  // The confirmation covers only the request it was shown for.
+  const [workedDays, setWorkedDays] = useState<{ request: string; dates: string[] }>({
+    request: '',
+    dates: [],
   });
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -253,11 +270,16 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
         body: buildCreateLeaveRequestFormData(
           formValues,
           formValues.halfDay ? halfDayPreview : undefined,
-          formValues.halfDay && !isSelfMode ? effectivePreviewEmployeeId : undefined
+          formValues.halfDay && !isSelfMode ? effectivePreviewEmployeeId : undefined,
+          workedDays.request === leaveRequestKey(formValues) ? workedDays.dates : []
         ),
       });
       if (result?.error) {
         const { errorCode } = parseApiProblemDetail(result.error);
+        setWorkedDays({
+          request: leaveRequestKey(formValues),
+          dates: getWorkedDatesToConfirm(result.error),
+        });
         if (errorCode === 'HR:Leave:HalfDayPreviewStale') {
           await shiftPreviewQuery.refetch();
           report('shiftHalf', 'The shift hours changed. Review the refreshed hours and submit again.');
@@ -483,6 +505,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     leaveBalanceWarning,
     shiftPreviewQuery,
     halfDayPreview,
+    workedDatesToConfirm: workedDays.request === leaveRequestKey(values) ? workedDays.dates : [],
     allowsPastDates: canEnterPastLeaveDates(mode, values.employee, authEmployeeId),
     isLeaveRequestSubmitting: isSubmitting || isLoading,
   };

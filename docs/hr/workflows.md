@@ -331,6 +331,10 @@ Use the Credit pending status to list those requests.
 The request details show the return date, original end date, returned days and credit decision.
 HR can enter past dates when applying for another person, while everyone's own leave starts today or later.
 
+Approving unpaid leave on days already marked as worked shows those dates and warns that their pay would be removed.
+Approve anyway confirms exactly those dates.
+Apply Leave shows the same warning with Submit anyway when the unpaid rule needs no approval, and changing the request asks again.
+
 Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule for the signed-in person's own leave. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
 
 ## HR setup wizard
@@ -689,6 +693,11 @@ The backend owns the rejection rules and safe error metadata; see its [salary te
 
 Policy workspaces show page-specific guidance, keep save errors next to the submit action, and search employee assignment targets through the server after two characters.
 Work calendars prevent all seven days from becoming weekly offs and constrain effective-date years to 1900 through 2100 before submission.
+Holiday Review offers Follow the school calendar or Use only the holidays listed here.
+New work calendars follow the school calendar, and editing a calendar keeps its saved choice.
+A calendar that follows the school shows its current holidays live and saves only removed school holidays and manual holidays.
+Switching to a fixed list copies the holidays shown, so it waits until the school holidays have loaded.
+The payroll preview shows calendar days for a month without any working day.
 The leave-policy impact drawer is read-only, and archive confirmation is a separate explicit action.
 Attendance advanced-rule disclosure preserves both draft values and the save payload; a separate cancelable reset lists the values it will replace with existing form defaults.
 Changing the selected work calendar preserves the explicit default-policy choice.
@@ -1170,6 +1179,7 @@ Selecting Not covered under PF allows saving with just the coverage choice and m
 Selecting Handled outside ShikshaMitra also needs only the effective month and turns off in-app PF for all staff from that month.
 Salary setup displays the school decision in place of PF enrollment controls, and payroll registration review uses the same decision for the selected month.
 Its write requires the exact PF Add capability and backend-confirmed school-wide scope.
+The effective month can be in the past while payroll is not locked for the months it covers, and a refused month keeps the entries with the reason.
 The page shows a compact coverage summary and opens a focused configuration dialog on request.
 Loading and failed reads never claim that coverage is missing; failed reads offer Retry.
 Confirmed missing current-month coverage offers Set up PF coverage, while read-only users are directed to an authorized school-wide HR administrator.

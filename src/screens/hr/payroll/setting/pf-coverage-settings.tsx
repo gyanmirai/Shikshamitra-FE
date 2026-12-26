@@ -307,7 +307,9 @@ export function PfCoverageSettings({ onSaved }: { onSaved?: () => void } = {}) {
                             fullWidth: true,
                             onBlur: () => form.setFieldTouched('month'),
                             error: errorFor('month'),
-                            helperText: errorFor('month') ? form.errors.month : undefined,
+                            helperText: errorFor('month')
+                              ? form.errors.month
+                              : 'You can choose a past month if its payroll is not locked.',
                           },
                         }}
                       />

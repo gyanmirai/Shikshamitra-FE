@@ -3,6 +3,7 @@ import type { NotificationSeverity } from 'src/components/toast/toast-preference
 import { useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+
 import { isSessionRecoveryInProgress } from './auth/session-recovery';
 
 interface IQueryAndMutation<T> {
@@ -20,6 +21,8 @@ interface IQueryAndMutation<T> {
     errorMessage?: string;
     successMessage?: string;
     success?: boolean;
+    /** Errors the screen explains itself, so no popup is needed. */
+    handlesError?: (error: unknown) => boolean;
     resolveOutcome?: (data: unknown) => { severity: NotificationSeverity; message: string } | undefined;
   };
 }
@@ -53,6 +56,8 @@ function useQueryAndMutation<T>({
   const { data, isSuccess, isError, error } = type === 'query' ? resp : resp[1];
   const outcome = isSuccess && !isError ? popupConfig.resolveOutcome?.(data) : undefined;
   const businessFailure = data && typeof data === 'object' && data.success === false && 'error' in data;
+  const showsError =
+    shouldShowQueryMutationError(isError, Boolean(popupConfig.error)) && !popupConfig.handlesError?.(error);
   let severity = outcome?.severity;
   let message = outcome?.message;
   if (!outcome && popupConfig.success) {
@@ -61,11 +66,11 @@ function useQueryAndMutation<T>({
   }
 
   useEffect(() => {
-    if (shouldShowQueryMutationError(isError, Boolean(popupConfig.error)) && error?.name !== 'AbortError' && !isSessionRecoveryInProgress()) {
+    if (showsError && error?.name !== 'AbortError' && !isSessionRecoveryInProgress()) {
       const parsed = parseApiProblemDetail(error);
       shikshaMitraToast.error({ message: parsed.detail || popupConfig.errorMessage });
     }
-  }, [error, isError, popupConfig.error, popupConfig.errorMessage]);
+  }, [error, showsError, popupConfig.errorMessage]);
   useEffect(() => {
     if (isSuccess && !isError && severity && (severity !== 'error' || popupConfig.error)) {
       shikshaMitraToast[severity]({ message });

@@ -294,6 +294,30 @@ describe('Leave request policy-aware validation', () => {
     expect(mocks.create.mock.calls[0][0].body.get('reason')).toBe('Family appointment');
   });
 
+  it('asks before unpaid leave removes pay for a worked day and forgets the answer when dates change', async () => {
+    mocks.create.mockResolvedValue({
+      error: {
+        status: 409,
+        data: { errorCode: 'HR:Leave:WorkedDaysConfirmationRequired', data: { workedDates: ['2026-11-09'] } },
+      },
+    });
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09', '2026-11-09', 'Unpaid');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText(/already shows work on 09-11-2026/)).toBeVisible();
+    expect(mocks.create.mock.calls[0][0].body.has('confirmedWorkedDates')).toBe(false);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit anyway' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+    expect(mocks.create.mock.calls[1][0].body.getAll('confirmedWorkedDates')).toEqual(['2026-11-09']);
+
+    await fillRequest('2026-11-10', '2026-11-10', 'Unpaid');
+    expect(screen.queryByText(/already shows work/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(3));
+    expect(mocks.create.mock.calls[2][0].body.has('confirmedWorkedDates')).toBe(false);
+  });
+
   it('clears the shift selection when changing a request to full-day leave', async () => {
     render(<AddLeaveRequest mode="self" />);
     await fillRequest('2026-11-09');

@@ -5,7 +5,10 @@ import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
 import { HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
-import { useGetWorkCalendarPolicyHolidaysQuery } from 'src/redux/hr/hr-policy-api';
+import {
+  useGetWorkCalendarPolicyHolidaysQuery,
+  useGetWorkCalendarHolidayImportPreviewQuery,
+} from 'src/redux/hr/hr-policy-api';
 import {
   Box,
   Chip,
@@ -29,6 +32,7 @@ import {
 
 import { PolicyCalendarPicker } from './PolicyCalendarPicker';
 import { payrollPolicyPreview } from '../payroll-policy-preview';
+import { followsSchoolCalendar, getCalendarHolidayRows } from '../hooks/work-calendar-draft';
 import {
   PAYROLL_DAY_CALCULATION_OPTIONS,
   PAYROLL_SATURDAY_POLICY_OPTIONS,
@@ -83,18 +87,40 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
   );
   const {
     currentData: selectedPayrollCalendarHolidays = [],
-    isFetching: payrollCalendarHolidaysLoading,
+    isFetching: savedHolidaysLoading,
+    isError: savedHolidaysFailed,
   } = useGetWorkCalendarPolicyHolidaysQuery(
     { id: payrollForm.workCalendarPolicyId },
     { skip: drawer?.kind !== 'payroll' || !payrollForm.workCalendarPolicyId }
   );
+  const calendarFollowsSchool = followsSchoolCalendar(selectedPayrollCalendar?.holidaySyncMode);
+  const {
+    currentData: schoolHolidays = [],
+    isFetching: schoolHolidaysLoading,
+    isError: schoolHolidaysFailed,
+  } = useGetWorkCalendarHolidayImportPreviewQuery(
+    { academicYearId: selectedPayrollCalendar?.academicYearId ?? '' },
+    {
+      skip: drawer?.kind !== 'payroll' || !calendarFollowsSchool,
+      refetchOnMountOrArgChange: true,
+    }
+  );
+  const payrollCalendarHolidaysLoading = savedHolidaysLoading || schoolHolidaysLoading;
+  const payrollCalendarHolidaysFailed =
+    savedHolidaysFailed || (calendarFollowsSchool && schoolHolidaysFailed);
   const selectedPayrollCalendarForPreview = selectedPayrollCalendar
     ? {
         ...selectedPayrollCalendar,
-        holidays:
-          selectedPayrollCalendarHolidays.length > 0
-            ? selectedPayrollCalendarHolidays
-            : selectedPayrollCalendar.holidays || [],
+        holidays: getCalendarHolidayRows(
+          {
+            holidaySyncMode: selectedPayrollCalendar.holidaySyncMode,
+            holidays:
+              selectedPayrollCalendarHolidays.length > 0
+                ? selectedPayrollCalendarHolidays
+                : selectedPayrollCalendar.holidays,
+          },
+          schoolHolidays
+        ).map((row) => row.holiday),
       }
     : undefined;
 
@@ -362,6 +388,11 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
             <HrLoadingNotice>
               Loading work-calendar holidays for payroll basis preview.
             </HrLoadingNotice>
+          ) : null}
+          {selectedPayrollCalendar && !payrollCalendarHolidaysLoading && payrollCalendarHolidaysFailed ? (
+            <Alert severity="warning">
+              Could not load the calendar holidays, so this preview may show too many working days.
+            </Alert>
           ) : null}
           {payrollPreviewMissingManualDays ? (
             <Alert severity="warning">
