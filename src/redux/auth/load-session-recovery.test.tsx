@@ -52,9 +52,8 @@ const schoolContext = {
   canUpdateTenants: false,
   canManageTenantStatus: false,
 };
-const effectivePermissions = {
-  groups: [{ permissions: [{ name: 'ShikshaMitra.Module.Students', isGranted: true }] }],
-};
+const effectivePermissions = [{ name: 'ShikshaMitra.Module.Students', isGranted: true }];
+const verifiedSchool = { ...schoolContext, permissions: effectivePermissions };
 const jsonResponse = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -91,7 +90,6 @@ it('starts the direct Run Payroll academic context while account verification is
     const request = input instanceof Request ? input : new Request(input, init);
     const { pathname } = new URL(request.url);
     if (pathname.endsWith('/host/session-context')) return context;
-    if (pathname.endsWith('/permission-management/permissions')) return jsonResponse(effectivePermissions);
 
     expect(request.headers.get('Authorization')).toBe('Bearer current-token');
     contextReads.push(pathname);
@@ -107,18 +105,19 @@ it('starts the direct Run Payroll academic context while account verification is
     ])));
     expect(store.getState().auth.permissionsInitialized).toBe(false);
   } finally {
-    finishContext(jsonResponse(schoolContext));
+    finishContext(jsonResponse(verifiedSchool));
   }
   await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
 });
 const requestStage = (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : String(input);
   if (url.includes('/host/session-context')) return 'context';
-  if (url.includes('/permission-management/permissions')) return 'permissions';
   throw new Error(`Unexpected bootstrap request: ${url}`);
 };
-const successfulResponse = (input: RequestInfo | URL) =>
-  jsonResponse(requestStage(input) === 'context' ? schoolContext : effectivePermissions);
+const successfulResponse = (input: RequestInfo | URL) => {
+  requestStage(input);
+  return jsonResponse(verifiedSchool);
+};
 
 beforeEach(() => {
     resetSessionRecovery();
@@ -172,7 +171,7 @@ describe('public route session isolation', () => {
     vi.stubGlobal('fetch', fetch);
     const store = createStore();
     store.dispatch(setUser(staffSession().profile));
-    store.dispatch(setPermissions(effectivePermissions.groups[0].permissions));
+    store.dispatch(setPermissions(effectivePermissions));
     store.dispatch(setCurrentYear({ id: 'private-year' }));
     renderSession(store);
     expect(store.getState().auth).toMatchObject({
@@ -198,7 +197,7 @@ describe('private session validity', () => {
       vi.stubGlobal('fetch', fetch);
       const store = createStore();
       store.dispatch(setUser(staffSession().profile));
-      store.dispatch(setPermissions(effectivePermissions.groups[0].permissions));
+      store.dispatch(setPermissions(effectivePermissions));
       store.dispatch(setCurrentYear({ id: 'private-year' }));
       const { redraw } = renderSession(store);
       await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
@@ -228,14 +227,14 @@ describe('private session validity', () => {
     vi.stubGlobal('fetch', fetch);
     const store = createStore();
     store.dispatch(setUser(staffSession().profile));
-    store.dispatch(setPermissions(effectivePermissions.groups[0].permissions));
+    store.dispatch(setPermissions(effectivePermissions));
     store.dispatch(setCurrentYear({ id: 'private-year' }));
     renderSession(store);
     await act(async () => {
       await Promise.resolve();
     });
     expect(store.getState().auth.user).toEqual(staffSession().profile);
-    expect(store.getState().auth.permissions).toEqual(effectivePermissions.groups[0].permissions);
+    expect(store.getState().auth.permissions).toEqual(effectivePermissions);
     expect(store.getState().globalState.currentYear).toEqual({ id: 'private-year' });
     expect(fetch).not.toHaveBeenCalled();
     expect(auth.signOut).not.toHaveBeenCalled();
@@ -267,7 +266,7 @@ describe('session initialization recovery', () => {
     });
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
     expect(store.getState().auth.initializationError).toBeNull();
-    expect(store.getState().auth.permissions).toEqual(effectivePermissions.groups[0].permissions);
+    expect(store.getState().auth.permissions).toEqual(effectivePermissions);
     expect(fetch.mock.calls.filter(([input]) => requestStage(input) === 'context')).toHaveLength(3);
     expect(auth.signOut).not.toHaveBeenCalled();
   });
@@ -277,9 +276,7 @@ describe('session initialization recovery', () => {
     ['context', 'network'],
     ['context', 'forbidden'],
     ['context', 'malformed'],
-    ['permissions', 'server'],
-    ['permissions', 'network'],
-    ['permissions', 'forbidden'],
+    ['context', 'missing permissions'],
   ])(
     'keeps a %s %s failure closed and recovers after retry without signing out',
     async (stage, kind) => {
@@ -287,6 +284,7 @@ describe('session initialization recovery', () => {
       const fetch = vi.fn(async (input: RequestInfo | URL) => {
         if (failing && requestStage(input) === stage) {
           if (kind === 'network') throw new TypeError('Network unavailable');
+          if (kind === 'missing permissions') return jsonResponse(schoolContext);
           if (kind === 'malformed') return jsonResponse({ accountMode: 'tenant' });
           return jsonResponse({ errorCode: 'AccessDenied' }, kind === 'forbidden' ? 403 : 500);
         }
@@ -309,7 +307,7 @@ describe('session initialization recovery', () => {
       });
       await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
       expect(store.getState().auth.initializationError).toBeNull();
-      expect(store.getState().auth.permissions).toEqual(effectivePermissions.groups[0].permissions);
+      expect(store.getState().auth.permissions).toEqual(effectivePermissions);
       expect(store.getState().auth.sessionContext).toEqual(schoolContext);
       expect(auth.signOut).not.toHaveBeenCalled();
     }
@@ -317,9 +315,7 @@ describe('session initialization recovery', () => {
 
   it.each([
     ['context', 401, undefined, SESSION_EXPIRED_LOGIN],
-    ['permissions', 401, undefined, SESSION_EXPIRED_LOGIN],
     ['context', 403, 'TENANT_INACTIVE', '/login?reason=tenant-inactive'],
-    ['permissions', 403, 'TENANT_INACTIVE', '/login?reason=tenant-inactive'],
   ])(
     'invalidates the current session for %s %s %s',
     async (stage, status, errorCode, callbackUrl) => {
@@ -374,7 +370,7 @@ describe('obsolete session initialization', () => {
     vi.stubGlobal('fetch', fetch);
     auth.session = staffSession('account-a');
     const { store, redraw } = renderSession();
-    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
+    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context']);
 
     auth.session = {
       accessToken: 'account-b',
@@ -382,14 +378,14 @@ describe('obsolete session initialization', () => {
     };
     redraw();
     expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual([
-      'context', 'permissions', 'context', 'permissions',
+      'context', 'context',
     ]);
     auth.session = staffSession('account-a');
     redraw();
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
     expect(obsoleteSignals).toHaveLength(2);
     expect(obsoleteSignals.every((signal) => signal?.aborted)).toBe(true);
-    expect(fetch.mock.calls.slice(0, 4).every(([, init]) => init?.signal?.aborted)).toBe(true);
+    expect(fetch.mock.calls.slice(0, 2).every(([, init]) => init?.signal?.aborted)).toBe(true);
 
     await act(async () => {
       resolveFirst(jsonResponse({}, 401));
@@ -420,13 +416,11 @@ describe('obsolete session initialization', () => {
           }
           return jsonResponse({ id: 'employee-new' });
         }
-        if (requestStage(input) === 'context') {
-          return jsonResponse({
-            ...schoolContext,
-            tenantId: token === 'Bearer old-token' ? 'school-1' : nextTenant,
-          });
-        }
-        return jsonResponse(effectivePermissions);
+        requestStage(input);
+        return jsonResponse({
+          ...verifiedSchool,
+          tenantId: token === 'Bearer old-token' ? 'school-1' : nextTenant,
+        });
       });
       vi.stubGlobal('fetch', fetch);
       auth.session = {
@@ -470,7 +464,7 @@ describe('obsolete session initialization', () => {
     vi.stubGlobal('fetch', fetch);
     auth.session = staffSession('old-token');
     const { store, redraw } = renderSession();
-    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
+    expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context']);
     auth.session = staffSession('new-token');
     redraw();
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
@@ -503,15 +497,14 @@ describe('obsolete session initialization', () => {
       });
       vi.stubGlobal('fetch', fetch);
       const { store, redraw } = renderSession();
-      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
+      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context']);
       auth.segments = ['(public-route)', 'admission-inquiry', 'fixture-token'];
       redraw();
       expect(oldSignal?.aborted).toBe(true);
-      expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
       await act(async () => {
         resolveOld(jsonResponse({}, status));
       });
-      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context', 'permissions']);
+      expect(fetch.mock.calls.map(([input]) => requestStage(input))).toEqual(['context']);
       expect(auth.signOut).not.toHaveBeenCalled();
 
       auth.segments = ['(auth-route)', 'dashboard'];

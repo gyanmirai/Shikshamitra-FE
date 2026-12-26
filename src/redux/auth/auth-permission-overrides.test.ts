@@ -26,11 +26,9 @@ describe('effective user overrides during sign-in', () => {
     const permissions = modules.map((name) => ({
       name: `ShikshaMitra.Module.${name}`,
       isGranted: true,
-      grantedProviders: [{ providerName: 'U', providerKey: session.profile.sub }],
     }));
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions }] })));
+      .mockResolvedValueOnce(response({ ...context, permissions })));
     const store = configureStore({ reducer: { auth: authReducer } });
 
     await store.dispatch(loadUser(session));
@@ -45,8 +43,7 @@ describe('effective user overrides during sign-in', () => {
   it('keeps navigation hidden when only action overrides are allowed', async () => {
     const permissions = [{ name: 'Finance.Fees.Refund.View', isGranted: true }];
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions }] })));
+      .mockResolvedValueOnce(response({ ...context, permissions })));
     const store = configureStore({ reducer: { auth: authReducer } });
 
     await store.dispatch(loadUser(session));
@@ -58,14 +55,12 @@ describe('effective user overrides during sign-in', () => {
   it('identifies the live built-in admin grant independently of the token role', async () => {
     const permission = { name: 'Academic.LessonPlan.View', isGranted: true };
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions: [
-        { ...permission, grantedProviders: [{ providerName: 'R', providerKey: 'admin' }] },
-      ] }] }))
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions: [
-        { ...permission, grantedProviders: [{ providerName: 'R', providerKey: 'super-admin' }] },
-      ] }] })));
+      .mockResolvedValueOnce(response({ ...context, permissions: [
+        { ...permission, grantedByBuiltInAdmin: true },
+      ] }))
+      .mockResolvedValueOnce(response({ ...context, permissions: [
+        { ...permission, grantedByBuiltInAdmin: false },
+      ] })));
     const store = configureStore({ reducer: { auth: authReducer } });
 
     await store.dispatch(loadUser(session));
@@ -77,14 +72,12 @@ describe('effective user overrides during sign-in', () => {
 
   it('removes a denied module on a subsequent initialization without trusting token claims', async () => {
     const fetch = vi.fn()
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions: [
+      .mockResolvedValueOnce(response({ ...context, permissions: [
         { name: 'ShikshaMitra.Module.Finance', isGranted: true },
-      ] }] }))
-      .mockResolvedValueOnce(response(context))
-      .mockResolvedValueOnce(response({ groups: [{ permissions: [
+      ] }))
+      .mockResolvedValueOnce(response({ ...context, permissions: [
         { name: 'ShikshaMitra.Module.Finance', isGranted: false },
-      ] }] }));
+      ] }));
     vi.stubGlobal('fetch', fetch);
     const store = configureStore({ reducer: { auth: authReducer } });
 

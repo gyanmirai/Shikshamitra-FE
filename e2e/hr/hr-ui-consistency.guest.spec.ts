@@ -59,6 +59,7 @@ async function mockHr(page: Page) {
       body = { toast: defaultToastPreferences };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
+        permissions: permissions.map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: 'hr-ui-tenant',
         setupCompleted: true,

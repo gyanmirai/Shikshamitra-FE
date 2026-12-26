@@ -239,8 +239,9 @@ async function installPermissionRoutes(
   await page.route('**/api/multi-tenancy/tenants/leave-policy-center-school-e2e', (route) =>
     fulfillJson(route, { id: 'leave-policy-center-school-e2e', name: 'Leave Policy Test School' })
   );
-  await page.route('**/api/host/session-context', (route) =>
+  await page.route('**/api/host/session-context**', (route) =>
     fulfillJson(route, {
+      permissions: grants.map((name) => ({ name, isGranted: true })),
       accountMode: 'tenant',
       tenantId: 'leave-policy-center-school-e2e',
       setupCompleted: true,

@@ -55,6 +55,18 @@ async function mockImport(
       };
     } else if (pathname.endsWith('/host/session-context')) {
       json = {
+        permissions: [
+          'ShikshaMitra.Module.HR',
+          'ShikshaMitra.Module.HR.AttendanceManagement',
+          'HR.AttendanceAndLeave.BiometricAttendance',
+          'HR.AttendanceAndLeave.BiometricAttendance.View',
+          'HR.AttendanceAndLeave.BiometricAttendance.Add',
+          'HR.AttendanceAndLeave.ImportAttendance',
+          'HR.AttendanceAndLeave.ImportAttendance.View',
+          'HR.AttendanceAndLeave.ImportAttendance.Add',
+        ]
+          .filter((name) => mode !== 'read-only' || !name.endsWith('.Add'))
+          .map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: month.id,
         setupCompleted: true,
@@ -63,26 +75,6 @@ async function mockImport(
         canCreateTenants: false,
         canUpdateTenants: false,
         canManageTenantStatus: false,
-      };
-    } else if (pathname.includes('permission-management')) {
-      json = {
-        groups: [
-          {
-            name: 'Attendance',
-            permissions: [
-              'ShikshaMitra.Module.HR',
-              'ShikshaMitra.Module.HR.AttendanceManagement',
-              'HR.AttendanceAndLeave.BiometricAttendance',
-              'HR.AttendanceAndLeave.BiometricAttendance.View',
-              'HR.AttendanceAndLeave.BiometricAttendance.Add',
-              'HR.AttendanceAndLeave.ImportAttendance',
-              'HR.AttendanceAndLeave.ImportAttendance.View',
-              'HR.AttendanceAndLeave.ImportAttendance.Add',
-            ]
-              .filter((name) => mode !== 'read-only' || !name.endsWith('.Add'))
-              .map((name) => ({ name, isGranted: true })),
-          },
-        ],
       };
     } else if (pathname.endsWith('/me/preferences')) {
       json = { toast: { position: 'bottom-end', buttonMode: 'none', displayTimeMs: 5000 } };

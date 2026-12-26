@@ -45,7 +45,8 @@ async function installPilotFixture(page: Page, actions: string[], session?: Fixt
       body = { accessToken: 'synthetic-pilot-session', expires: '2099-01-01T00:00:00Z',
         profile: { sub: user, tenantid: tenant, name: 'Sample Teacher', role: 'teacher' } };
     } else if (path.endsWith('/host/session-context')) {
-      body = { accountMode: 'tenant', tenantId: tenant, setupCompleted: true, canManageSetup: false,
+      body = { permissions: grants.map((name) => ({ name, isGranted: true })),
+        accountMode: 'tenant', tenantId: tenant, setupCompleted: true, canManageSetup: false,
         canViewTenants: false, canCreateTenants: false, canUpdateTenants: false, canManageTenantStatus: false };
     } else if (path.endsWith('/abp/application-configuration')) {
       body = { currentUser: { isAuthenticated: true, id: user, userName: 'pilot-teacher', roles: ['teacher'] },

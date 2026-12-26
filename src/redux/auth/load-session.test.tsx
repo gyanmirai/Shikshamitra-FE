@@ -68,6 +68,7 @@ it.each([
         body = {
           accountMode: 'tenant',
           tenantId: token,
+          permissions: [],
           canViewTenants: false,
           canCreateTenants: false,
           canUpdateTenants: false,
@@ -75,8 +76,6 @@ it.each([
           setupCompleted: true,
           canManageSetup: false,
         };
-      } else if (request.url.includes('/permission-management/permissions')) {
-        body = { groups: [] };
       } else if (request.url.includes('/employees/me')) {
         body = { id: token };
       } else if (request.url.includes('/app/shift-management')) {

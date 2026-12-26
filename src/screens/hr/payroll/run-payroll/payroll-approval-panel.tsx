@@ -266,6 +266,16 @@ export function PayrollApprovalPanel({
   const corrections = visibleBatches.find(
     (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
   );
+  const defaultBatchId =
+    pending.find((batch) => batch.allowedActions.length)?.id ??
+    corrections?.id ??
+    pending[0]?.id ??
+    visibleBatches[0]?.id ??
+    '';
+  useEffect(() => {
+    if (open && !selectedId && !linkedId && defaultBatchId) setSelectedId(defaultBatchId);
+  }, [open, selectedId, linkedId, defaultBatchId]);
+
   const { detail, refreshing, summary, current, consistent, actions } = useBatchDetails(
     selectedId,
     open,
@@ -321,17 +331,7 @@ export function PayrollApprovalPanel({
           <Button
             size="small"
             variant={!canSubmit && pending.length ? 'contained' : 'text'}
-            onClick={() => {
-              setFeedback(undefined);
-              setSelectedId(
-                pending.find((batch) => batch.allowedActions.length)?.id ??
-                  corrections?.id ??
-                  pending[0]?.id ??
-                  visibleBatches[0]?.id ??
-                  ''
-              );
-              setOpen(true);
-            }}
+            onClick={() => openBatch(defaultBatchId)}
           >
             {batchLabel}
             {pending.length ? ` (${pending.length} pending)` : ''}

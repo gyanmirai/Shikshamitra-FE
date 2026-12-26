@@ -4,6 +4,8 @@ import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-w
 
 import { test, expect } from '@playwright/test';
 
+import { mockSessionPermissions } from '../shared/session-permissions';
+
 const workflowId = '10000000-0000-0000-0000-000000000001';
 const inquiryId = '20000000-0000-0000-0000-000000000001';
 const admissionId = '20000000-0000-0000-0000-000000000002';
@@ -76,20 +78,10 @@ const stageTypes = [
 ];
 
 const grantWorkflowPermissions = (page: Page) =>
-  page.route('**/api/permission-management/permissions*', (route) =>
-    route.fulfill({
-      json: {
-        groups: [
-          {
-            permissions: ['View', 'Add', 'Delete', 'Approve', 'ManageGovernance'].map((action) => ({
-              name: `Students.Admissions.Workflows.${action}`,
-              isGranted: true,
-            })),
-          },
-        ],
-      },
-    })
-  );
+  mockSessionPermissions(page, ['View', 'Add', 'Delete', 'Approve', 'ManageGovernance'].map((action) => ({
+    name: `Students.Admissions.Workflows.${action}`,
+    isGranted: true,
+  })));
 
 test.describe('Admission workflow builder', { tag: ['@student', '@critical'] }, () => {
   test.use({ storageState: 'playwright/.auth/academic-admin.json' });

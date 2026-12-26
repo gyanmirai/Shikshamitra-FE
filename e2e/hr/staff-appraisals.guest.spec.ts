@@ -37,7 +37,8 @@ async function installFixture(
       json = { accessToken: 'synthetic-appraisals', expires: '2099-01-01T00:00:00Z',
         profile: { sub: user, tenantid: tenant, name: 'Sample user', role: 'teacher' } };
     } else if (path.endsWith('/host/session-context')) {
-      json = { accountMode: 'tenant', tenantId: tenant, setupCompleted: true, canManageSetup: false, canViewTenants: false, canCreateTenants: false, canUpdateTenants: false, canManageTenantStatus: false };
+      json = { permissions: grants.map((name) => ({ name, isGranted: true })),
+        accountMode: 'tenant', tenantId: tenant, setupCompleted: true, canManageSetup: false, canViewTenants: false, canCreateTenants: false, canUpdateTenants: false, canManageTenantStatus: false };
     } else if (path.endsWith('/abp/application-configuration')) {
       json = { currentUser: { isAuthenticated: true, id: user, userName: user, roles: ['teacher'] },
         auth: { grantedPolicies: Object.fromEntries(grants.map((name) => [name, true])) } };

@@ -31,9 +31,10 @@ The HR availability query loads when its row dialog opens and does not fetch per
 Availability updates send the viewed revision and preserve the reason if a reload is required.
 Identity changes clear school selectors and API caches through ReduxProvider.
 Sign-in and direct page loads verify account mode through the backend session context.
-With a school identifier in the signed-in profile, the client starts the current user's permission read alongside that verification.
-The client waits for matching school context before applying any grants and cancels the permission read if verification fails.
-Without a school identifier, it waits for account mode before requesting school permissions.
+Private page initialization requests `GET /api/host/session-context?includePermissions=true`.
+The server supplies the current school's effective permissions with the verified context.
+The client rejects an invalid permission list or a school that differs from the signed-in profile before exposing any grants.
+Account checks that only need context omit the query option.
 Host sessions use only the four backend-confirmed tenant capabilities.
 Table pagination converts the shared table's one-based callbacks into the API's zero-based offset.
 The shared API interceptor signs out an inactive school session after a TENANT_INACTIVE response.

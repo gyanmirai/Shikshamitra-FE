@@ -147,6 +147,8 @@ Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the s
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
 Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.
+Hold the session response to confirm no payroll settings are requested before the school and its permissions are verified.
+Confirm the browser makes one combined account request and does not open the permission editor catalogue.
 Check that the settings request precedes secondary workspace reads and that the header recovers from failure, denial and stalled settings.
 Measure direct visits separately from in-app navigation and record both the page heading and the Approval Process controls.
 Use staging request timings to separate server latency from browser queuing.
