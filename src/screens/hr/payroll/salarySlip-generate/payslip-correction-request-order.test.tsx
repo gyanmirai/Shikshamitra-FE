@@ -54,6 +54,10 @@ const initial: PayslipCorrection = {
     timeIn: null,
     timeOut: null,
   })),
+  adjustments: [],
+  originalAdjustments: [],
+  originalEarningComponents: [],
+  originalDeductionComponents: [],
   originalEarnings: 10000,
   originalDeductions: 75,
   originalNetPay: 9925,
@@ -67,7 +71,10 @@ const initial: PayslipCorrection = {
 const stores: ReturnType<typeof makeStore>[] = [];
 function makeStore() {
   return configureStore({
-    reducer: { [payslipApi.reducerPath]: payslipApi.reducer },
+    reducer: {
+      [payslipApi.reducerPath]: payslipApi.reducer,
+      confirmPopup: () => ({ isChanges: false }),
+    },
     middleware: (defaults) => defaults().concat(payslipApi.middleware),
   });
 }

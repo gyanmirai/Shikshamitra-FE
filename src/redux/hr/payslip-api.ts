@@ -104,6 +104,27 @@ export type PayslipCorrectionApproval = {
   canComplete: boolean;
   blockedCode: string | null;
 };
+export type PayslipCorrectionLine = {
+  id: string;
+  earningComponentId: string | null;
+  name: string;
+  amount: number;
+  isEarning: boolean;
+  reason: string;
+  description: string | null;
+  sourceType: string | null;
+  isSystemGenerated: boolean;
+};
+export type PayslipCorrectionLineEdit = {
+  id?: string;
+  earningComponentId?: string;
+  name: string;
+  amount: number;
+  isEarning: boolean;
+  reason: string;
+  description?: string;
+  salaryTds?: { annualSalary: number; priorWithholding: number; confirmedResidentSalaryOnly: boolean };
+};
 export type PayslipCorrection = {
   id: string;
   sourceMonth: string;
@@ -113,6 +134,10 @@ export type PayslipCorrection = {
   concurrencyStamp: string;
   attendance: PayslipCorrectionAttendance[];
   attendanceEvidenceVersion?: number | null;
+  adjustments: PayslipCorrectionLine[];
+  originalAdjustments: PayslipCorrectionLine[];
+  originalEarningComponents: { name: string; amount: number }[];
+  originalDeductionComponents: { name: string; amount: number }[];
   originalEarnings: number;
   originalDeductions: number;
   originalNetPay: number;
@@ -164,7 +189,8 @@ export const payslipApi = api.injectEndpoints({
     }),
     calculatePayslipCorrection: builder.mutation<
       PayslipCorrection,
-      CorrectionAction & ({ attendance: PayslipCorrectionAttendance[] } | { attendanceEdits: PayslipAttendanceEdit[] })
+      CorrectionAction & { adjustments?: PayslipCorrectionLineEdit[] } &
+        ({ attendance: PayslipCorrectionAttendance[] } | { attendanceEdits: PayslipAttendanceEdit[] })
     >({
       query: ({ id, ...body }) => ({
         url: `/payroll/payslip-corrections/${id}/calculate`,
