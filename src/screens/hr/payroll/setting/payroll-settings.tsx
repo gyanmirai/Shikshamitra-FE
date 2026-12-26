@@ -11,6 +11,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import { salaryTemplateApi } from 'src/redux/hr/salary-template-api';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
+import { payrollApprovalApi, approvalSettingsFreshSeconds } from 'src/redux/runPayroll/payroll-approval-api';
 
 const { settings } = hrPaths.payroll;
 const permissions = hrPermissions.payroll.settings;
@@ -105,6 +106,9 @@ const tasks: {
 
 export default function PayrollSettings() {
   const auth = useSelector((state: RootState) => state.auth);
+  const prefetchApproval = payrollApprovalApi.usePrefetch('payrollApprovalSettings', {
+    ifOlderThan: approvalSettingsFreshSeconds,
+  });
   const prefetchSalaryTemplates = salaryTemplateApi.usePrefetch('getSalaryTemplates', {
     ifOlderThan: 30,
   });
@@ -150,17 +154,17 @@ export default function PayrollSettings() {
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
                 {task.links.map((link) => {
-                  const warmTemplates =
-                    link.path === settings.salaryTemplates
-                      ? () => prefetchSalaryTemplates(undefined)
-                      : undefined;
+                  const warmSettings = () => {
+                    if (link.path === settings.salaryTemplates) prefetchSalaryTemplates(undefined);
+                    if (link.path === settings.approvalWorkflow) prefetchApproval(undefined);
+                  };
                   return (
                     <Button
                       key={link.path}
                       component={RouterLink}
                       href={link.path}
-                      onMouseEnter={warmTemplates}
-                      onFocus={warmTemplates}
+                      onMouseEnter={warmSettings}
+                      onFocus={warmSettings}
                       size="small"
                       variant="outlined"
                       color="inherit"

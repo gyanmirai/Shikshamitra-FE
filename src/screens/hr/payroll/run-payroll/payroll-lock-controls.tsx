@@ -2,6 +2,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 
+import { PayrollFundingFields } from './payroll-funding';
 import { useUndecidedLeave } from './use-undecided-leave';
 
 import type { usePayrollLock } from './use-payroll-lock';
@@ -95,6 +96,7 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
             Verify TDS for this month. Review exceptions and any manual deductions before locking payroll.
           </HrNotice>
           {undecidedLeave.notice}
+          <PayrollFundingFields funding={lock.funding} disabled={lockLoading} />
           {sectionReview && (
             <TextField
               label="Section review override reason"

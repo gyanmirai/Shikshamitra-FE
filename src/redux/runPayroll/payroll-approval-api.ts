@@ -1,4 +1,4 @@
-import { employeeType } from 'src/redux/tagTypes';
+import { employeeType, financeModuleType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
 
@@ -22,7 +22,7 @@ type PayrollSectionOption = { id: string; name: string };
 export type PayrollSectionRoute = { stageId: string; roleId: string };
 
 export type PayrollSectionOptions = {
-  stages: PayrollSectionOption[];
+  stages: (PayrollSectionOption & { academicYearId?: string | null })[];
   roles: PayrollSectionOption[];
 };
 
@@ -93,6 +93,9 @@ type SubmitPayrollRequest = PayrollMonth & {
 };
 
 const approvalTags = [employeeType.runPayroll];
+
+// Keep link prefetch and the subsequent editor mount on the same short freshness window.
+export const approvalSettingsFreshSeconds = 10;
 
 export const payrollApprovalApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -175,6 +178,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
         expectedVersion: number;
         commandKey: string;
         reason?: string;
+        bankAccountId?: string;
         employeeIds?: string[];
       }
     >({
@@ -183,7 +187,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, error) => (error ? [] : approvalTags),
+      invalidatesTags: (_result, error) => (error ? [] : [...approvalTags, financeModuleType.bankAccount, financeModuleType.expenseDetails, employeeType.salarySlip]),
     }),
   }),
 });

@@ -128,7 +128,13 @@ export default defineConfig({
           if (path === '/api/payroll/run/approval-settings')
             return json({ ...approvalSettings, canManage: actor === 'manager' });
           if (path === '/api/payroll/run/approval-settings/section-options')
-            return json({ stages: [section], roles: [reviewerRole] });
+            return json({
+              stages: [
+                { id: 'old', name: 'Primary (previous year)', academicYearId: 'year-2025' },
+                { ...section, academicYearId: 'year-2026' },
+              ],
+              roles: [reviewerRole],
+            });
           if (path === '/api/payroll/run/approval-settings/section-reviewers') return json([reviewer]);
           if (path === '/api/payroll/run/approval-settings/workflow' && req.method === 'PUT') {
             approvalSettings = {
@@ -143,6 +149,18 @@ export default defineConfig({
             return json({ ...approvalSettings, canManage: actor === 'manager' });
           }
           if (path === '/api/payroll/run/section-options') return json([]);
+          if (path === '/api/payroll/run/funding-options')
+            return json([
+              {
+                id: 'fixture-payroll-bank',
+                name: 'School payroll bank',
+                isDefault: true,
+                openingBalance: 1_000_000,
+                credits: 0,
+                debits: 0,
+                availableBalance: 1_000_000,
+              },
+            ]);
           if (path === '/api/payroll/run/section-reviews' && req.method === 'POST') {
             sectionBatch = { state: 'Pending', version: 1 };
             return json(approvalBatches(actor));

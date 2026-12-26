@@ -210,6 +210,7 @@ export const communicationType = {
   sentNotificationHistory: 'SentNotificationHistory',
   notifications: 'Notifications',
   communicationDashboard: 'CommunicationDashboard',
+  communicationAppointments: 'CommunicationAppointments',
   communicationProviderSettings: 'CommunicationProviderSettings',
   communicationDeliveryAttempts: 'CommunicationDeliveryAttempts',
   communicationReplies: 'CommunicationReplies',

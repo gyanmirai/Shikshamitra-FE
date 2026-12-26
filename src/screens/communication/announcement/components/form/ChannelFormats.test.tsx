@@ -111,45 +111,35 @@ describe('inline announcement formats', () => {
     });
   });
 
-  it('previews the document link when the In-App template includes the Document field', async () => {
-    renderFormats(['In-App', 'Email']);
+  it.each(['announcement', 'schedule'])('keeps the %s in-app Document preview unchecked by default', async (kind) => {
+    if (kind === 'announcement') {
+      renderFormats(['In-App'], [new File(['PDF'], 'Circular.pdf', { type: 'application/pdf' })]);
+    } else {
+      render(<ThemeProvider theme={createTheme(defaultSettings)}>
+        <ChannelFormatPanel schedule channels={['In-App']} formats={[]} title="Parent meeting"
+          description="Attend the meeting." link="" documentNames={['Agenda.pdf']} startDate={null}
+          endDate={null} onFormatChange={vi.fn()} />
+      </ThemeProvider>);
+    }
     const body = await screen.findByRole('textbox', { name: 'Message body' });
-    const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
-    expect(screen.queryByRole('group', { name: 'Attachments' })).not.toBeInTheDocument();
-    expect(preview.queryByText('View documents')).not.toBeInTheDocument();
-
-    const user = await typeFieldMention(body, 'document');
-    await user.click(await screen.findByRole('option', { name: /Document/ }));
     expect(within(body).getByText('Document')).toBeVisible();
+    const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Opened view' }));
-    expect(await preview.findByText('View documents')).toBeVisible();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
-    expect(screen.queryByRole('option', { name: /Document/ })).not.toBeInTheDocument();
+    const document = preview.getByRole('checkbox', { name: 'Document' });
+    expect(document).not.toBeChecked();
     expect(preview.queryByText('View documents')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'In-App' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Opened view' }));
-    expect(await preview.findByText('View documents')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
-    expect(preview.queryByText('View documents')).not.toBeInTheDocument();
+    fireEvent.click(document);
+    expect(preview.getByText('View documents')).toBeVisible();
   });
 
-  it('offers Document in email and previews the selected announcement files', async () => {
-    renderFormats(
-      ['In-App', 'Email'],
-      [new File(['PDF'], 'Circular.pdf', { type: 'application/pdf' })]
-    );
+  it('previews links for selected announcement attachments in the default email format', async () => {
+    renderFormats(['In-App', 'Email'], [new File(['PDF'], 'Circular.pdf', { type: 'application/pdf' })]);
     fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
     const body = await screen.findByRole('textbox', { name: 'Message body' });
-    const user = await typeFieldMention(body, 'document');
-    await user.click(await screen.findByRole('option', { name: /Document/ }));
     expect(within(body).getByText('Document')).toBeVisible();
     const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
-    expect(await preview.findByText(/See attached documents\./)).toBeVisible();
+    expect(preview.getByText(/Open attachment links:/)).toBeVisible();
     expect(preview.getByText('Circular.pdf')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
-    expect(preview.queryByText('Circular.pdf')).not.toBeInTheDocument();
   });
 
   it('renders only the selected channels', () => {

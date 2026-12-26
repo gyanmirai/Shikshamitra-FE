@@ -669,7 +669,7 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
   await page.getByRole('button', { name: 'Finalize batch' }).click();
   await page.getByRole('button', { name: 'Confirm finalization' }).click();
   await expect(page.getByText('1 staff finalized.')).toBeVisible();
-  expect(confirmation).toMatchObject({ expectedVersion: 1 });
+  expect(confirmation).toMatchObject({ expectedVersion: 1, bankAccountId: 'fixture-payroll-bank' });
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('Partially finalized', { exact: true })).toBeVisible();
 });
@@ -917,6 +917,65 @@ test('fits approval choices and the combined workflow to the available payroll w
   await expect.poll(rowCount).toBe(4);
   expect((await final.boundingBox())!.y).toBeGreaterThan((await reviewers.boundingBox())!.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('prefetches only approval settings on manager intent and reuses the request', async ({ page }) => {
+  const reads: string[] = [];
+  await page.route('**/api/payroll/run/approval-settings**', (route) => {
+    reads.push(new URL(route.request().url()).pathname);
+    return route.continue();
+  });
+  await page.goto('/hr/payroll/setting?actor=manager');
+  const link = page.getByRole('link', { name: 'Open approval workflow' });
+  await expect(link).toBeVisible();
+  expect(reads).toEqual([]);
+  const response = page.waitForResponse('**/api/payroll/run/approval-settings');
+  await link.focus();
+  expect((await response).ok()).toBe(true);
+  await link.hover();
+  await link.blur();
+  await link.focus();
+  expect(reads).toEqual(['/api/payroll/run/approval-settings']);
+});
+
+test('keeps the breadcrumb visible with two routes on a tablet and phone', async ({ page }) => {
+  await page.goto('/hr/payroll/setting/approval-workflow?actor=manager');
+  await page.getByRole('radio', { name: /^Section Review \+/ }).check();
+  const add = page.getByRole('button', { name: 'Add section' });
+  await add.click();
+  await add.click();
+  await expect(page.getByRole('combobox', { name: 'School section' })).toHaveCount(2);
+  const checkLayout = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    const crumb = page.getByRole('link', { name: 'Settings', exact: true });
+    await expect(crumb).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Save workflow' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  };
+  await checkLayout(390, 844);
+  await checkLayout(768, 1024);
+});
+
+test('prioritizes the selected year and retains existing routes from other years', async ({ page }) => {
+  await page.route('**/api/payroll/run/approval-settings', (route) =>
+    route.fulfill({ json: {
+      mode: 'SectionReview', canManage: true, version: 3,
+      sectionRoutes: [{ stageId: 'old', roleId: 'role-primary' }],
+    } })
+  );
+  await page.goto('/hr/payroll/setting/approval-workflow?actor=manager');
+  const field = page.getByRole('combobox', { name: 'School section' });
+  await expect(field).toHaveText('Primary (previous year)');
+  await page.getByRole('button', { name: 'Add section' }).click();
+  await field.last().click();
+  const menu = page.getByRole('listbox');
+  await expect(menu.getByRole('option').first()).toHaveText('Primary');
+  await expect(menu.getByText('Selected academic year')).toBeVisible();
+  await expect(menu.getByText('Other academic years')).toBeVisible();
+  await expect(menu.getByRole('option', { name: /previous year/ })).toBeDisabled();
+  await menu.getByRole('textbox').fill('previous');
+  await expect(menu.getByRole('option')).toHaveCount(1);
+  await expect(menu.getByRole('option')).toContainText('previous year');
 });
 
 test('requires school-wide access before showing payroll workflow configuration', async ({ page }) => {

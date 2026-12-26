@@ -5,7 +5,10 @@ import { shikshaMitraToast } from 'src/components/toast';
 import AdjustmentForm from './AdjustmentForm';
 
 const state = vi.hoisted(() => ({ year: { id: 'year' }, eligibility: {} as any }));
-vi.mock('react-redux', () => ({ useSelector: () => ({ currentYear: state.year }) }));
+vi.mock('react-redux', () => ({
+  useSelector: () => ({ currentYear: state.year, isChanges: true }),
+  useDispatch: () => vi.fn(),
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/scrollbar', () => ({ Scrollbar: ({ children }: any) => children }));
 vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
@@ -164,7 +167,9 @@ it('reviews a new adjustment before submitting and keeps the draft when dismisse
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByRole('dialog', { name: 'Submit Adjustment?' })).toBeVisible();
   expect(screen.getByText('Example Student')).toBeVisible();
-  expect(screen.getByText(/June 2026/)).toHaveTextContent(/25\.00.*75\.00/);
+  const installment = screen.getByRole('listitem');
+  expect(installment).toHaveTextContent('June 2026');
+  expect(installment).toHaveTextContent(/25\.00.*75\.00 pending after approval/);
   expect(onSubmit).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
   expect(screen.getByRole('textbox', { name: /remarks/i })).toHaveValue('QA adjustment');

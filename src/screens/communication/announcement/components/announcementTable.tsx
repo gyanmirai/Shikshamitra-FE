@@ -47,7 +47,13 @@ const AnnouncementTable = ({
   onView,
   ...actions
 }: Props) => {
-  const { getColumns } = useAnnouncementTable(actions);
+  const { getColumns } = useAnnouncementTable({
+    ...actions,
+    status: criteria.status,
+    showCompletedSending: Boolean(
+      data?.hasCompletedSending || data?.items.some((row) => row.sendingCount)
+    ),
+  });
 
   const statusOptions = AnnouncementStatusOptions.map((option) => ({
     value: option.label,

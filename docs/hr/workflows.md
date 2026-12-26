@@ -621,6 +621,8 @@ Review sheet Excel and Review sheet PDF use the exact ready selection or pending
 ### Run Payroll section review
 
 In Payroll Settings → Approval Workflow, a school-wide workflow manager can assign one review role per school section and see the currently eligible reviewers.
+When sections span academic years, School section lists matches for the selected academic year first.
+Other years remain searchable because the workflow covers the school and saving replaces the complete set of routes.
 HR marks payable rows reviewed in the register and uses Send for section review to hand off the selected staff.
 Section review batches shows each available section, its role, the payroll and payable-day evidence, and any recorded decision.
 An eligible reviewer can mark the batch reviewed or return it to HR with a reason.
@@ -1387,3 +1389,7 @@ Ask Library staff to verify restricted, limited or unavailable counts.
 Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
 Choose a review date between the last working day and today.
 These checks do not record Library returns, issue payments or change staff access.
+
+## Payroll bank funding
+
+The Lock Reviewed Payroll dialog and final approval dialog select an active school bank account for the academic year. The default account is preselected when configured. The dialog shows net salary payable, available and remaining recorded balances. An unconfigured opening balance, unavailable bank or insufficient balance blocks confirmation. Successful locking refreshes the payroll register, bank activity and Finance Expenses. Payroll expense rows are source-owned and appear with the Payroll category.

@@ -26,6 +26,7 @@ import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { Box, Alert, Stack, Paper, Button, Skeleton, TextField, Typography } from '@mui/material';
 import {
+  approvalSettingsFreshSeconds,
   usePayrollSectionOptionsQuery,
   usePayrollApprovalSettingsQuery,
   useConfigurePayrollWorkflowMutation,
@@ -327,7 +328,7 @@ export default function PayrollApprovalWorkflow() {
     hasGrantedPermission(auth.permissions, `${hrPermissions.payroll.runPayroll}.View`);
   const query = usePayrollApprovalSettingsQuery(undefined, {
     skip: !ready || !canManage,
-    refetchOnMountOrArgChange: true,
+    refetchOnMountOrArgChange: approvalSettingsFreshSeconds,
   });
   return (
     <Stack
@@ -336,6 +337,7 @@ export default function PayrollApprovalWorkflow() {
     >
       <CustomBreadcrumbs
         heading="Approval Workflow"
+        sx={{ flexShrink: 0 }}
         description="Manage how payroll is reviewed before it is finalized."
         links={[
           { name: 'Payroll Management', href: hrPaths.payroll.root },

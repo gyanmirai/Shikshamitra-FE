@@ -9,6 +9,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import { PayrollApprovalPanel } from './payroll-approval-panel';
+import { DecisionDialog } from './payroll-approval-confirmations';
 
 const mocks = vi.hoisted(() => ({
   routes: [] as { employeeId: string; stages: { id: string; name: string }[] }[],
@@ -27,6 +28,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
+vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useGetPayrollFundingOptionsQuery: () => ({
+    currentData: [{ id: 'default-bank', name: 'Default bank', isDefault: true, availableBalance: 40000 }, { id: 'funded-bank', name: 'Funded bank', isDefault: false, availableBalance: 60000 }],
+    isFetching: false, isLoading: false, isError: false, refetch: vi.fn(),
+  }),
 }));
 
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
@@ -280,6 +288,7 @@ it.each([true, false])(
         employeeIds: ['staff-2'],
       })
     );
+    expect(mocks.resolve.mock.calls[0][0]).not.toHaveProperty('bankAccountId');
   }
 );
 
@@ -545,4 +554,36 @@ it('resends the exact handoff key after a failed attempt', async () => {
   expect(mocks.sectionSubmit.mock.calls[0][0].commandKey).toBeTruthy();
   expect(mocks.sectionSubmit.mock.calls[1]).toEqual(mocks.sectionSubmit.mock.calls[0]);
   expect(mocks.onSubmitted).toHaveBeenCalledOnce();
+});
+
+it('blocks approval finalization with an insufficient default bank and submits the alternate bank', async () => {
+  mocks.resolve.mockReturnValue({ unwrap: () => Promise.resolve({ ...pending, state: 'Finalized' }) });
+  render(
+    <ThemeProvider theme={theme}>
+      <DecisionDialog
+        confirmation={{
+          period: { month: '2026-08', academicYearId: 'year-1' },
+          settings: { mode: 'Active', version: 7, approverId: 'approver', allowSelfFinalization: false },
+          action: 'finalize',
+          batch: pending,
+          staff: [{ employeeId: 'staff-1', employeeName: 'Test Staff', employeeIdentifier: 'QA01' }],
+        }}
+        warning={undefined}
+        feedbackAlert={null}
+        setFeedback={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </ThemeProvider>
+  );
+  const confirm = screen.getByRole('button', { name: 'Confirm finalization' });
+  expect(confirm).toBeDisabled();
+  expect(screen.getByText(/Insufficient bank balance/)).toBeVisible();
+  await userEvent.click(screen.getByRole('combobox', { name: 'Paying bank account' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Funded bank' }));
+  expect(confirm).toBeEnabled();
+  await userEvent.click(confirm);
+  expect(mocks.resolve).toHaveBeenCalledWith(
+    expect.objectContaining({ action: 'finalize', bankAccountId: 'funded-bank' })
+  );
+  expect(mocks.resolve.mock.calls[0][0]).not.toHaveProperty('employeeIds');
 });

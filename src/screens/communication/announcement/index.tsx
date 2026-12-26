@@ -2,7 +2,10 @@
 
 import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
-import type { AnnouncementWorklistQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
+import type {
+  AnnouncementDeliverySelection,
+  AnnouncementWorklistQuery,
+} from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
@@ -15,6 +18,7 @@ import { AnnouncementStatusOptions } from 'src/enums/communication_announcement_
 import { useGetAnnouncementByIdQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import AnnouncementForm from './components/AnnouncementForm';
+import AnnouncementDeliveryDialog from './components/AnnouncementDeliveryDialog';
 import AnnouncementTable from './components/announcementTable';
 import { useAnnouncementLogic } from './hooks/useAnnouncementLogic';
 import AnnouncementBreadcrumbs from './components/AnnouncementBreadcrumbs';
@@ -41,6 +45,9 @@ const AnnouncementWorkspace = ({
     maxResultCount: 10,
   });
   const { state, dialogs, handlers } = useAnnouncementLogic(criteria);
+  const [deliverySelection, setDeliverySelection] = useState<AnnouncementDeliverySelection | null>(
+    null
+  );
   const { handleCreate } = handlers;
   const requestedCreate = searchParams.get('create') === '1';
   useEffect(() => {
@@ -112,9 +119,19 @@ const AnnouncementWorkspace = ({
           onRemove={handlers.handleRemoveClick}
           onView={handlers.handleViewClick}
           onPublish={handlers.handlePublishClick}
+          onViewDelivery={(announcement, status) => setDeliverySelection({ announcement, status })}
         />
       )}
 
+      {deliverySelection && academicYearId && (
+        <AnnouncementDeliveryDialog
+          key={`${deliverySelection.announcement.id}-${deliverySelection.status}`}
+          selection={deliverySelection}
+          academicYearId={academicYearId}
+          canPublish={canPublish}
+          onClose={() => setDeliverySelection(null)}
+        />
+      )}
       <SchoolManagementViewDetails
         open={dialogs.viewDialog.value}
         announcement={state.viewAnnouncement}
