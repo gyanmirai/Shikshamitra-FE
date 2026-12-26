@@ -78,7 +78,9 @@ createRoot(document.getElementById('root')!).render(
             Synthetic local payroll data. No school records are changed.
           </Alert>
           {pathname.endsWith('/approval-workflow') ? (
-            <PayrollApprovalWorkflow />
+            <Box sx={{ display: 'flex', height: 'calc(100dvh - 128px)', minWidth: 0 }}>
+              <PayrollApprovalWorkflow />
+            </Box>
           ) : pathname.endsWith('/setting') ? (
             <PayrollSettings />
           ) : pathname.endsWith('/payslip-generation') ? (

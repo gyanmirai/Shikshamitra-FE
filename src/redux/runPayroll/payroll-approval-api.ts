@@ -22,7 +22,7 @@ type PayrollSectionOption = { id: string; name: string };
 export type PayrollSectionRoute = { stageId: string; roleId: string };
 
 export type PayrollSectionOptions = {
-  stages: PayrollSectionOption[];
+  stages: (PayrollSectionOption & { academicYearId?: string | null })[];
   roles: PayrollSectionOption[];
 };
 
@@ -86,6 +86,9 @@ type SubmitPayrollRequest = PayrollMonth & {
 };
 
 const approvalTags = [employeeType.runPayroll];
+
+// Keep link prefetch and the subsequent editor mount on the same short freshness window.
+export const approvalSettingsFreshSeconds = 10;
 
 export const payrollApprovalApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({

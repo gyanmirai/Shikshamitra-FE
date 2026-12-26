@@ -38,6 +38,7 @@ vi.mock('react-redux', () => ({
   }),
 }));
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
+  approvalSettingsFreshSeconds: 10,
   usePayrollApprovalSettingsQuery: () => ({
     currentData: api.settings,
     refetch: api.reload,

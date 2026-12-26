@@ -1207,7 +1207,8 @@
           "steps": [
             "Choose Direct Finalization if HR should issue payroll directly, or Section Review if HR should issue payroll after optional section checks.",
             "Choose Principal Approval for a final approver, or Section Review + Principal Approval to require section reviews before automatic handoff to the final approver. Check the Workflow preview.",
-            "For section reviews, choose each School section and its Review role. Check the eligible reviewers. Give reviewers only Review section access if they should see attendance and leave without salary amounts.",
+            "Choose Add section for each new route. School section lists matches for the selected academic year first. Search by name or year to find other sections. Keep any existing routes you still need for other years.",
+            "Choose the Review role for each section and check the eligible reviewers. Give reviewers only Review section access if they should see attendance and leave without salary amounts.",
             "In the combined workflow, reviewer counts exclude the selected final approver. If a section reviewer takes over as final approver, someone else must review the affected staff.",
             "For principal approval, select a Final approver. Select a different Alternate approver for submissions the principal cannot approve, including the principal’s own salary.",
             "Resolve or withdraw pending batches before switching workflows. Enter a Reason for change and choose Save workflow. For a paused workflow, use Resume workflow before switching."
