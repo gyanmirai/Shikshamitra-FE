@@ -14,6 +14,10 @@ import { renderAttendanceErrorRecovery } from '../attendance-toast-test-fixture'
 const summary = vi.hoisted(() => ({
   retry: vi.fn(),
   historyArgs: vi.fn(),
+  studentArgs: vi.fn(),
+  studentRetry: vi.fn(),
+  studentTotal: 1,
+  studentFailure: false,
   failure: true,
   fetching: false,
   awaitingCurrentMonth: false,
@@ -23,6 +27,10 @@ beforeEach(() => {
   summary.fetching = false;
   summary.awaitingCurrentMonth = false;
   summary.historyArgs.mockClear();
+  summary.studentArgs.mockClear();
+  summary.studentRetry.mockClear();
+  summary.studentTotal = 1;
+  summary.studentFailure = false;
 });
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: unknown) => unknown) =>
@@ -48,10 +56,14 @@ vi.mock('src/redux/student', () => ({
       refetch: summary.retry,
     };
   },
-  useGetStudentsByDivisionQuery: () => ({
-    data: { items: [{ studentId: 'student', studentName: 'Riya' }] },
-    isLoading: false,
-  }),
+  useGetStudentsByDivisionQuery: (input: { skipCount: number; maxResultCount: number }) => {
+    summary.studentArgs(input);
+    const data = summary.studentFailure ? undefined : {
+      totalCount: summary.studentTotal,
+      items: summary.studentTotal === 1 ? [{ studentId: 'student', studentName: 'Riya' }] : Array.from({ length: Math.min(input.maxResultCount, summary.studentTotal - input.skipCount) }, (_, index) => ({ studentId: `student-${input.skipCount + index + 1}`, studentName: `Student ${input.skipCount + index + 1}` })),
+    };
+    return { data, currentData: data, isLoading: false, isFetching: false, isError: summary.studentFailure, refetch: summary.studentRetry };
+  },
   useGetStudentAttendanceHistoryQuery: (input: unknown) => {
     summary.historyArgs(input);
     return {
@@ -157,4 +169,22 @@ it('keeps current-month classes during a refresh and shows skeletons for a diffe
     screen.queryByRole('button', { name: 'View class 1, division A' })
   ).not.toBeInTheDocument();
   expect(screen.queryByText('No attendance summary found.')).not.toBeInTheDocument();
+});
+
+it('pages across all 40 students and distinguishes a failed list from an empty division', () => {
+  summary.failure = false;
+  summary.studentTotal = 40;
+  const view = render(<ThemeProvider theme={createTheme(defaultSettings)}><StudentAttendanceDashboardScreen /></ThemeProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'View class 1, division A' }));
+  expect(screen.getByText('Student 25')).toBeVisible();
+  expect(screen.queryByText('Student 40')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+  expect(summary.studentArgs).toHaveBeenLastCalledWith(expect.objectContaining({ skipCount: 25, maxResultCount: 25 }));
+  expect(screen.getByText('Student 40')).toBeVisible();
+  summary.studentFailure = true;
+  view.rerender(<ThemeProvider theme={createTheme(defaultSettings)}><StudentAttendanceDashboardScreen /></ThemeProvider>);
+  expect(screen.getByText('Students could not be loaded.')).toBeVisible();
+  expect(screen.queryByText('No students found.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(summary.studentRetry).toHaveBeenCalledOnce();
 });

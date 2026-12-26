@@ -98,7 +98,7 @@ describe('saved applicant URL recovery', () => {
     render(<AdmissionApplicant360Screen />);
     await waitFor(() =>
       expect(state.replace).toHaveBeenCalledWith(
-        '/student/admissions/pipeline/applications/one?returnTo=%2Fstudent%2Fadmissions%2Fpipeline%3Fpage%3D2%26owner%3Dmine'
+        '/student/admissions/pipeline?page=2&owner=mine&application=one'
       )
     );
   });
@@ -113,8 +113,8 @@ describe('saved applicant URL recovery', () => {
         .getAllByRole('link', { name: 'Open Application' })
         .map((link) => link.getAttribute('href'))
     ).toEqual([
-      '/student/admissions/pipeline/applications/one?returnTo=%2Fstudent%2Fadmissions%2Fapplications',
-      '/student/admissions/pipeline/applications/two?returnTo=%2Fstudent%2Fadmissions%2Fapplications',
+      '/student/admissions/applications?application=one',
+      '/student/admissions/applications?application=two',
     ]);
     expect(screen.getByRole('button', { name: 'Edit Identity' })).toBeDisabled();
   });

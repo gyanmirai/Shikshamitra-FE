@@ -4,7 +4,7 @@ import { vi, it, expect, describe } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 
 import SeatLayoutPreview from './seat-layout-preview';
 import { defaultSeatLayout, initialSeatLayoutForCapacity } from './seat-layout-model';
@@ -39,5 +39,64 @@ describe('bus seat layout preview', () => {
     const bus = within(screen.getByRole('group', { name: 'Bus seating layout' }));
     expect(bus.getAllByRole('button', { name: /Student seat$/ })).toHaveLength(9);
     expect(bus.getByRole('button', { name: 'Seat 3C, Student seat' })).toBeEnabled();
+  });
+
+  it('retains the last valid layout while dimensions are edited and updates only the settled geometry', () => {
+    vi.useFakeTimers();
+    try {
+      const onSeatClick = vi.fn();
+      const theme = createTheme(defaultSettings);
+      const preview = (definition: SeatLayoutDefinition) => (
+        <ThemeProvider theme={theme}>
+          <SeatLayoutPreview
+            definition={definition}
+            onSeatClick={onSeatClick}
+            registeredCapacity={24}
+            stabilizeWhileEditing
+            embedded
+          />
+        </ThemeProvider>
+      );
+      const { rerender, unmount } = render(preview(defaultSeatLayout));
+      const bus = screen.getByRole('group', { name: 'Bus seating layout' });
+      const viewport = bus.closest('[data-simplebar]');
+      expect(viewport).toHaveStyle({ height: '384px' });
+      expect(within(bus).getAllByRole('button')).toHaveLength(24);
+      expect(screen.getByText('Capacity matched')).toBeVisible();
+
+      rerender(preview({ ...defaultSeatLayout, rows: NaN }));
+      expect(screen.getByRole('group', { name: 'Bus seating layout' })).toBe(bus);
+      expect(within(bus).getByRole('button', { name: 'Seat 1A, Student seat' })).toBeDisabled();
+      expect(screen.getByText(/Enter valid seating dimensions/)).toBeVisible();
+      expect(screen.getByText('Preview paused')).toBeVisible();
+      expect(screen.queryByText('Capacity matched')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('status', { name: /Updating layout preview/ })
+      ).not.toBeInTheDocument();
+
+      rerender(preview({ ...defaultSeatLayout, rows: 1 }));
+      expect(screen.getByRole('status', { name: /Updating layout preview/ })).toBeVisible();
+      expect(screen.getByText('Updating preview')).toBeVisible();
+      expect(screen.queryByText('Capacity matched')).not.toBeInTheDocument();
+      expect(within(bus).getAllByRole('button')).toHaveLength(24);
+      act(() => vi.advanceTimersByTime(100));
+      rerender(preview({ ...defaultSeatLayout, rows: 10 }));
+      act(() => vi.advanceTimersByTime(100));
+      expect(within(bus).getAllByRole('button')).toHaveLength(24);
+
+      act(() => vi.advanceTimersByTime(200));
+      expect(
+        screen.queryByRole('status', { name: /Updating layout preview/ })
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Bus seating layout' })).toBe(bus);
+      expect(within(bus).getAllByRole('button')).toHaveLength(40);
+      expect(viewport).toHaveStyle({ height: '384px' });
+      expect(screen.getByText('Capacity mismatch')).toBeVisible();
+      fireEvent.click(within(bus).getByRole('button', { name: 'Seat 10D, Student seat' }));
+      expect(onSeatClick).toHaveBeenCalledWith(10, 4);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

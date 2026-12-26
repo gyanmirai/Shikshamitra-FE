@@ -70,7 +70,7 @@ it('limits task filters to single choices and exposes only an explicit Unassigne
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent('Unassigned');
 });
 
-it('offers plain single-select Class and Division menus and resets Division when Class changes', async () => {
+it('offers searchable single-select Class and Division menus and resets Division when Class changes', async () => {
   const user = userEvent.setup();
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -91,7 +91,7 @@ it('offers plain single-select Class and Division menus and resets Division when
   );
   await user.click(screen.getByRole('combobox', { name: 'Class' }));
   expect(within(screen.getByRole('listbox')).queryByRole('checkbox')).not.toBeInTheDocument();
-  expect(within(screen.getByRole('listbox')).queryByRole('textbox')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('listbox')).getByRole('textbox', { name: 'Search Class' })).toBeVisible();
   await user.click(screen.getByRole('option', { name: 'Class 1' }));
   expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent(/^Class 1$/);

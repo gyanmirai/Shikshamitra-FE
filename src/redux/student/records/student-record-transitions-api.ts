@@ -53,6 +53,7 @@ export type TransitionPreview = {
 export type StudentTransition = {
   outstandingOverrideRequired?: boolean;
   outstandingItems?: TransitionIssue[];
+  readinessIssues?: TransitionIssue[];
   id: string;
   batchId: string;
   studentId: string;

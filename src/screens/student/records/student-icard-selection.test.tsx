@@ -422,7 +422,6 @@ it('opens the template editor full-screen without reading students and guards un
   expect(name).toHaveValue('Unsaved design');
 
   fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'close' }));
   fireEvent.click(
     within(await screen.findByRole('dialog', { name: 'Discard I-Card Changes?' })).getByRole(
       'button',

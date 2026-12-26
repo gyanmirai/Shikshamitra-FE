@@ -13,12 +13,14 @@ import { useRouter } from 'next/navigation';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { formatStr } from 'src/utils/format-time';
 import CustomSelect from 'src/components/custom-select';
 import { formatNumber } from 'src/utils/formate_number';
-import { fDate, formatStr } from 'src/utils/format-time';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { toDateOnly, formatDateOnly } from 'src/utils/date-only';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -32,8 +34,8 @@ import {
   usePreviewStudentRecordTransitionsMutation,
 } from 'src/redux/student/records/student-record-transitions-api';
 
-import StudentAssignmentDrawer from '../onboarding/student-setup/student-assignment-drawer';
 import { useStudentDrawerExit } from '../components/use-student-drawer-exit';
+import StudentAssignmentDrawer from '../onboarding/student-setup/student-assignment-drawer';
 
 const exitTypes = [
   { value: 'Withdraw', label: 'Withdrawal' },
@@ -45,6 +47,10 @@ const schema = Yup.object({
   date: Yup.string().required('Choose a leaving date.').test('date', 'Choose a valid leaving date.', (value) => Boolean(value && dayjs(value).isValid())),
   reason: Yup.string().trim().min(3, 'Explain the exit.').max(1000).required('Enter a reason.'),
 });
+const isRejectedRequest = (error: unknown) => {
+  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  return typeof status === 'number' && [400, 401, 403, 404, 409, 422].includes(status);
+};
 type Submission = { academicYearId: string; idempotencyKey: string; items: TransitionRow[] };
 type Props = {
   studentId: string;
@@ -82,9 +88,12 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
   const read = useGetStudentRecordTransitionQuery(transition?.id ?? '', { skip: !transition || !canView });
   // Never use the captured table row as current decision authority.
   const saved = transition && canView && !read.isError ? read.currentData : undefined;
+  const blockedReadiness = Boolean(saved?.readinessIssues?.length);
   const outcome = saved?.outcome ?? transition?.outcome ?? form.values.outcome as RecordsOutcome;
-  const validDate = Boolean(form.values.date && dayjs(form.values.date).isValid());
-  const effectiveDate = saved?.effectiveDate ?? transition?.effectiveDate ?? (validDate ? dayjs(form.values.date).toISOString() : undefined);
+  const selectedDate =
+    form.values.date && dayjs(form.values.date).isValid() ? form.values.date : undefined;
+  const effectiveDate =
+    toDateOnly(saved?.effectiveDate ?? transition?.effectiveDate ?? selectedDate) || undefined;
   const summary = useGetSchoolExitSummaryQuery({ studentId, academicYearId, outcome, effectiveDate }, { skip: yearChanged || !academicYearId || !canView || !effectiveDate });
   const data = canView ? summary.currentData : undefined;
   const pending = !transition && data?.pendingTransitions.length;
@@ -116,13 +125,20 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
     });
   };
   async function requestExit() {
-    if (inFlight.current || !data?.canSubmit || !canWrite || failedRead || !validDate || yearChanged || pending || transition) return;
+    if (inFlight.current || !data?.canSubmit || !canWrite || failedRead || !selectedDate || yearChanged || pending || transition) return;
     inFlight.current = true;
     setFailure(null);
+    let body = uncertain;
     try {
-      let body = uncertain;
       if (!body) {
-        const row: TransitionRow = { studentId, outcome: form.values.outcome as RecordsOutcome, effectiveDate: dayjs(form.values.date).toISOString(), reason: form.values.reason.trim(), studentConcurrencyStamp: data.studentConcurrencyStamp, enrollmentConcurrencyStamp: data.enrollmentConcurrencyStamp };
+        const row: TransitionRow = {
+          studentId,
+          outcome: form.values.outcome as RecordsOutcome,
+          effectiveDate: selectedDate,
+          reason: form.values.reason.trim(),
+          studentConcurrencyStamp: data.studentConcurrencyStamp,
+          enrollmentConcurrencyStamp: data.enrollmentConcurrencyStamp,
+        };
         const result = await preview({ academicYearId, items: [row] }).unwrap();
         if (!result.canSubmit || !result.items[0]?.ready || result.items[0]?.issues.length) {
           setFailure(result.items[0]?.issues.map((issue) => issue.message).join(' ') || 'This exit cannot be submitted. Refresh the summary and review the school rules.');
@@ -133,16 +149,22 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
         setUncertain(body);
       }
       const result = await submit(body).unwrap();
-      if (!result.items.length) { setUncertain(null); setFailure(result.exceptions.flatMap((item) => item.issues.map((issue) => issue.message)).join(' ') || 'The exit was not submitted. Refresh and retry.'); return; }
+      if (!result.items.length) { setUncertain(null); key.current = crypto.randomUUID(); setFailure(result.exceptions.flatMap((item) => item.issues.map((issue) => issue.message)).join(' ') || 'The exit was not submitted. Refresh and retry.'); return; }
       success('School exit submitted under school approval rules.');
-    } catch {
-      setFailure('The request could not be confirmed. Your details are kept. Retry the same submission to safely check its result.');
+    } catch (error) {
+      if (!body || (!uncertain && isRejectedRequest(error))) {
+        setUncertain(null);
+        key.current = crypto.randomUUID();
+        setFailure(isRejectedRequest(error) ? parseApiProblemDetail(error).detail : 'The exit preview could not be loaded. Your details are kept. Please retry.');
+      } else {
+        setFailure('The request could not be confirmed. Your details are kept. Retry the same submission to safely check its result.');
+      }
     } finally {
       inFlight.current = false;
     }
   }
   const decision = async (command: 'approve' | 'reject') => {
-    if (inFlight.current || !saved?.canApprove || locked) return;
+    if (inFlight.current || !saved?.canApprove || locked || (command === 'approve' && blockedReadiness)) return;
     setApprovalTouched(true);
     setRejectReasonRequired(command === 'reject');
     if ((requiresReason || command === 'reject') && approvalReason.trim().length < 3) return;
@@ -151,8 +173,8 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
     try {
       await decide({ id: saved.id, command, concurrencyStamp: saved.concurrencyStamp, remarks: approvalReason.trim(), ...(command === 'approve' ? { outstandingReason: approvalReason.trim() } : {}) }).unwrap();
       success(command === 'approve' ? 'School exit approval recorded.' : 'School exit rejected.');
-    } catch {
-      setFailure('The decision could not be confirmed. Your reason is kept. Refresh to check the current stage before retrying.');
+    } catch (error) {
+      setFailure(isRejectedRequest(error) ? parseApiProblemDetail(error).detail : 'The decision could not be confirmed. Your reason is kept. Refresh to check the current stage before retrying.');
     } finally {
       inFlight.current = false;
     }
@@ -170,7 +192,7 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
         actions={<Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ p: 2 }}>
           <Button size="small" variant="outlined" color="inherit" disabled={busy} startIcon={<Iconify icon={GlobalIcons.cancel} />} onClick={close}>{transition ? 'Close' : 'Cancel'}</Button>
           {transition && canWrite && saved?.canApprove && <Button size="small" color="error" disabled={locked} onClick={() => decision('reject')}>Reject</Button>}
-          {transition ? canWrite && saved?.canApprove && <Button size="small" variant="contained" color="inherit" disabled={locked} startIcon={<Iconify icon={GlobalIcons.approveDecision} />} onClick={() => decision('approve')}>Approve Exit</Button> : <Button size="small" variant="contained" color="inherit" disabled={busy || yearChanged || loading || missing || failedRead || !canWrite || !validDate || !data?.canSubmit || Boolean(pending)} startIcon={<Iconify icon={GlobalIcons.submit} />} onClick={() => uncertain ? requestExit() : form.submitForm()}>{uncertain ? 'Retry Submission' : 'Submit for Approval'}</Button>}
+          {transition ? canWrite && saved?.canApprove && !blockedReadiness && <Button size="small" variant="contained" color="inherit" disabled={locked} startIcon={<Iconify icon={GlobalIcons.approveDecision} />} onClick={() => decision('approve')}>Approve Exit</Button> : <Button size="small" variant="contained" color="inherit" disabled={busy || yearChanged || loading || missing || failedRead || !canWrite || !selectedDate || !data?.canSubmit || Boolean(pending)} startIcon={<Iconify icon={GlobalIcons.submit} />} onClick={() => uncertain ? requestExit() : form.submitForm()}>{uncertain ? 'Retry Submission' : 'Submit for Approval'}</Button>}
         </Stack>}>
         <FormBusyRegion busy={busy} label="Saving school exit…">
           <Stack spacing={2}>
@@ -180,6 +202,7 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
             </Stack>
             {canView && status !== undefined && <Typography variant="caption" color="text.secondary">Student status: {({ '6': 'Active', '7': 'Inactive', '8': 'Left' } as Record<string, string>)[String(status)] ?? (status === 'Enrolled' ? 'Active' : status)}</Typography>}
             {!canView && <Alert severity="warning">You no longer have permission to view school exits.</Alert>}
+            {blockedReadiness && <Alert severity="warning">{saved?.readinessIssues?.map((issue) => issue.message).join(' ')}</Alert>}
             {yearChanged && <Alert severity="warning">Academic year changed. Close and reopen School Exit in the required year.</Alert>}
             {(summary.isError || read.isError) && <Alert severity="error" action={canView && !yearChanged && effectiveDate ? <Button color="inherit" onClick={() => { summary.refetch(); if (transition) read.refetch(); }}>Retry</Button> : undefined}>School exit information could not be loaded. Clearance is unverified.</Alert>}
             {loading && <Stack spacing={1}><Skeleton height={60} /><Skeleton height={60} /><Skeleton height={60} /></Stack>}
@@ -192,7 +215,7 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
             </FormSectionCard>}
             {Boolean(pending) && <Alert severity="info">An exit request is already pending. Review it in Year-End &amp; Transitions.</Alert>}
             <FormSectionCard title="Exit Details" icon={GlobalIcons.transfer} descriptionTooltip="The submitted exit type, leaving date and reason are reviewed under the school's transition rules.">
-              {transition ? <Stack spacing={1}><Typography variant="body2">Exit type: {exitTypes.find((x) => x.value === outcome)?.label ?? outcome}</Typography><Typography variant="body2">Leaving date: {fDate(effectiveDate, formatStr.split.date)}</Typography><Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>Reason: {saved?.reason ?? 'Loading submitted reason…'}</Typography></Stack> : <Stack spacing={2}>
+              {transition ? <Stack spacing={1}><Typography variant="body2">Exit type: {exitTypes.find((x) => x.value === outcome)?.label ?? outcome}</Typography><Typography variant="body2">Leaving date: {effectiveDate && formatDateOnly(effectiveDate, formatStr.split.date)}</Typography><Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>Reason: {saved?.reason ?? 'Loading submitted reason…'}</Typography></Stack> : <Stack spacing={2}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
                   <ShakingTextField error={errorFor('outcome')}><CustomSelect label="Exit type" required value={form.values.outcome} options={exitTypes} onChange={(value) => form.setFieldValue('outcome', value)} disabled={editLocked} error={errorFor('outcome')} helperText={form.touched.outcome ? form.errors.outcome : undefined} /></ShakingTextField>
                   <ShakingTextField error={errorFor('date')}><TextField fullWidth size="small" required type="date" name="date" label="Leaving date" value={form.values.date} onChange={form.handleChange} onBlur={form.handleBlur} disabled={editLocked} error={errorFor('date')} helperText={form.touched.date ? form.errors.date : undefined} slotProps={{ inputLabel: { shrink: true } }} /></ShakingTextField>
@@ -208,7 +231,7 @@ export default function SchoolExitDrawer({ studentId, academicYearId, studentNam
             {!transition && requiresReason && <Alert severity="warning">Pending items need independent approval.</Alert>}
             {requiresReason && <Typography variant="body2" color="text.secondary">Fees and books remain pending after exit.</Typography>}
             {!transition && <Typography variant="body2" color="text.secondary">Student remains active while the request is pending.</Typography>}
-            {failure && <Alert severity="error" action={transition && canView && !yearChanged && effectiveDate ? <Button color="inherit" onClick={() => { read.refetch(); summary.refetch(); }}>Refresh</Button> : undefined}>{failure}</Alert>}
+            {failure && <Alert severity="error" action={canView && !yearChanged && effectiveDate ? <Button color="inherit" onClick={() => { if (transition) read.refetch(); summary.refetch(); }}>Refresh</Button> : undefined}>{failure}</Alert>}
           </Stack>
         </FormBusyRegion>
       </StudentAssignmentDrawer>

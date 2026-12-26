@@ -68,7 +68,7 @@ describe('Registration printable PDF artifacts', () => {
     }
   }, 30000);
   it.each(['blank', 'filled'] as const)(
-    'keeps handwriting rows readable in a four-column %s boxed form while preserving filled columns',
+    'keeps character-box rows readable in a four-column %s form',
     async (mode) => {
       const model = buildAdmissionPrintDocument({
         definition: {
@@ -129,14 +129,9 @@ describe('Registration printable PDF artifacts', () => {
           !('transform' in last)
         )
           throw new Error('Configured labels must be printed');
-        expect(email.transform[5] < first.transform[5]).toBe(mode === 'blank');
+        expect(email.transform[5]).toBeLessThan(first.transform[5]);
         expect(campus.transform[5]).toBe(last.transform[5]);
-        expect(email.transform[4]).toBeCloseTo(
-          mode === 'blank'
-            ? first.transform[4]
-            : campus.transform[4] + ((last.transform[4] - campus.transform[4]) * 2) / 3,
-          3
-        );
+        expect(email.transform[4]).toBeCloseTo(first.transform[4], 3);
       } finally {
         await loading.destroy();
       }
@@ -427,8 +422,8 @@ describe('Registration printable PDF artifacts', () => {
         expect(text).toContain('Residential address');
         expect(text).not.toContain('Photograph');
         expect(text.includes('REG-2026-00017')).toBe(mode === 'filled');
-        expect(text.includes('Aanya')).toBe(mode === 'filled');
-        expect(text.includes('parent@example.test')).toBe(mode === 'filled');
+        expect(text.replace(/\s/g, '').includes('Aanya')).toBe(mode === 'filled');
+        expect(text.replace(/\s/g, '').includes('parent@example.test')).toBe(mode === 'filled');
         expect(text).toContain('Page 1 of 1');
         const footer = content.items.find((item) => 'str' in item && item.str.includes('Page 1'));
         expect(footer && 'transform' in footer ? footer.transform[5] : -1).toBeGreaterThan(10);

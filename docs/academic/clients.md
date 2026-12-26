@@ -177,6 +177,8 @@ These clients replace broad initial reads while retaining existing mutation tags
 | Student Academic 360 drawer | `src/screens/academic/student-academic-360/hooks/useStudentAcademic360Detail.ts` | Query only while open; reset filters/page on student or tab changes. Overview requests 10 tasks/5 exams; detail pages request 20 tasks or 10 exams and retain historical pagination. |
 | Published seating and subject-card teachers | `src/screens/examination/seatingPlan/guided/published/use-published-seating-data.ts`, `src/screens/academic/curriculum-management/subjectAssignment/component/subjectAssignmentForm/hooks/useTeacherSelection.ts` | Keep reusable plan roster queries and delay optional teacher detail reads until needed. |
 
+The Student Academic 360 attendance snapshot displays the backend credit percentage. A null percentage shows an empty credit state even if recent excluded attendance history is available; the client does not derive a percentage from history counts.
+
 Lesson, rubric and reservation tables cap visible page size at 100.
 Their export hooks collect every matching page with the current criteria and cancellation support, rather than exporting only visible rows.
 Lesson and reservation exports fetch batches of 250; rubric export fetches batches of 100.

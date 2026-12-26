@@ -3,26 +3,22 @@
 import type { RootState } from 'src/redux/store';
 
 import { useState } from 'react';
-import { skipToken } from '@reduxjs/toolkit/query';
 import { useSelector } from 'react-redux';
-import { Box, Alert, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { Box, Alert, Button } from '@mui/material';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { transportPaths, transportPermissions } from 'src/constants/transport-menu';
 import {
-  vehicleSettingsApi,
   useGetZoneAreaOptionsQuery,
   useDeleteZoneAreaOptionsMutation,
 } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
 
 import ZoneAreaForm from './Components/ZoneForm';
 import ZoneAreaTable from './Components/ZoneAreaTable';
+import SettingDeleteDialog from '../../setting-delete-dialog';
 import { useTransportSettingsBack } from '../../use-transport-settings-back';
 
 import type { IZoneArea } from './Components/type';
@@ -46,7 +42,6 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
   const query = useGetZoneAreaOptionsQuery(academicYearId ? { academicYearId } : skipToken);
   const rows: IZoneArea[] = query.currentData ?? emptyZones;
   const [removeZone] = useDeleteZoneAreaOptionsMutation();
-  const { confirmWithUndo } = useConfirmWithUndo<IZoneArea>();
   const onAdd = canWrite && academicYearId ? () => setEditor({}) : undefined;
 
   const addButton = onAdd && (
@@ -55,58 +50,13 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
       size="small"
       variant="contained"
       color="inherit"
+      aria-label="Add Zone/Area"
       startIcon={<Iconify icon={GlobalIcons.addIcon} />}
       onClick={onAdd}
     >
-      Add Zone/Area
+      Zone/Area
     </Button>
   );
-
-  const confirmDelete = () => {
-    if (!canDelete || !academicYearId || !deleteRow) return;
-    const row = deleteRow;
-    const scope = { academicYearId };
-    confirmWithUndo({
-      item: row,
-      message: `${row.name || row.zoneName} removed.`,
-      onOptimisticRemove: (dispatch, setIndex) => {
-        dispatch(
-          vehicleSettingsApi.util.updateQueryData(
-            'getZoneAreaOptions',
-            scope,
-            (draft: IZoneArea[]) => {
-              const index = draft.findIndex((zone) => zone.id === row.id);
-              if (index < 0) return;
-              setIndex(index);
-              draft.splice(index, 1);
-            }
-          )
-        );
-      },
-      onUndoRestore: (dispatch, index) => {
-        dispatch(
-          vehicleSettingsApi.util.updateQueryData(
-            'getZoneAreaOptions',
-            scope,
-            (draft: IZoneArea[]) => {
-              if (index >= 0 && !draft.some((zone) => zone.id === row.id)) {
-                draft.splice(index, 0, row);
-              }
-            }
-          )
-        );
-      },
-      onCommit: async () => {
-        try {
-          await removeZone({ ...scope, zoneAreaId: row.id }).unwrap();
-        } catch (error) {
-          shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
-          throw error;
-        }
-      },
-    });
-    setDeleteRow(null);
-  };
 
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -149,30 +99,15 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
         />
       )}
 
-      {deleteRow && canDelete && (
-        <ConfirmDialog
-          open
-          compactBody
-          title="Delete Zone/Area?"
-          icon={<Iconify icon={GlobalIcons.delete} sx={{ color: 'error.main' }} />}
+      {deleteRow && canDelete && academicYearId && (
+        <SettingDeleteDialog
+          label="Zone/Area"
+          target={{ id: deleteRow.id, kind: 'zone-area', academicYearId }}
+          onDelete={(concurrencyStamp) =>
+            removeZone({ zoneAreaId: deleteRow.id, academicYearId, concurrencyStamp }).unwrap()
+          }
+          onListRefresh={query.refetch}
           onClose={() => setDeleteRow(null)}
-          content={
-            <>
-              Delete <strong>{deleteRow.name || deleteRow.zoneName}</strong>?
-            </>
-          }
-          action={
-            <Button
-              type="button"
-              size="small"
-              variant="contained"
-              color="error"
-              startIcon={<Iconify icon={GlobalIcons.delete} />}
-              onClick={confirmDelete}
-            >
-              Delete
-            </Button>
-          }
         />
       )}
     </Box>

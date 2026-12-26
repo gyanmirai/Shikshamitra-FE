@@ -1,11 +1,16 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, it, expect, describe, beforeEach } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+
 import SchoolExitDrawer from './school-exit-drawer';
-const state = vi.hoisted(() => ({ summary: null as any, transition: null as any, submit: vi.fn(), preview: vi.fn(), decide: vi.fn(), permissions: [{ name: 'Students.Records.Transitions.View', isGranted: true }, { name: 'Students.Records.Transitions.Add', isGranted: true }], error: false }));
+
+const state = vi.hoisted(() => ({ summary: null as any, summaryRequest: vi.fn(), transition: null as any, submit: vi.fn(), preview: vi.fn(), decide: vi.fn(), permissions: [{ name: 'Students.Records.Transitions.View', isGranted: true }, { name: 'Students.Records.Transitions.Add', isGranted: true }], error: false }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-redux', () => ({ useSelector: (fn: any) => fn({ auth: { permissions: state.permissions }, globalState: { currentYear: { id: 'year' } } }) }));
 vi.mock('src/redux/student/records/student-record-transitions-api', () => ({
- useGetSchoolExitSummaryQuery: () => ({ currentData: state.summary, isFetching: false, isError: state.error, refetch: vi.fn() }),
+ useGetSchoolExitSummaryQuery: (input: { effectiveDate?: string }) => {
+  state.summaryRequest(input);
+  return { currentData: state.summary, isFetching: false, isError: state.error, refetch: vi.fn() };
+ },
  useGetStudentRecordTransitionQuery: () => ({ currentData: state.transition, isFetching: false, refetch: vi.fn() }),
  usePreviewStudentRecordTransitionsMutation: () => [state.preview, { isLoading: false }],
  useSubmitStudentRecordTransitionsMutation: () => [state.submit, { isLoading: false }],
@@ -34,6 +39,14 @@ describe('School Exit drawer', () => {
   await waitFor(() => expect(screen.getByText('Enter a reason.')).toBeTruthy());
   expect(state.preview).not.toHaveBeenCalled();
  });
+ it('displays the stale exit reason and preserves rejection while preventing approval', () => {
+  state.transition = { id: 't', academicYearId: 'year', studentId: 'student', outcome: 'Withdraw', status: 'Submitted', effectiveDate: '2026-10-28T00:00:00Z', canApprove: true, concurrencyStamp: 't1', readinessIssues: [{ code: 'Students:Records:InvalidTransitionYear', message: 'This School Exit belongs to a previous academic year.' }] };
+  state.summary.canSubmit = false;
+  render(<SchoolExitDrawer {...props} transition={state.transition} />);
+  expect(screen.getByText('This School Exit belongs to a previous academic year.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Approve Exit' })).not.toBeInTheDocument();
+ });
  it('requires an independent reviewer reason for outstanding items', async () => {
   state.transition = { id: 't', academicYearId: 'year', studentId: 'student', outcome: 'Withdraw', status: 'PendingApproval', effectiveDate: '2026-10-28T00:00:00Z', reason: 'Family relocating', canApprove: true, concurrencyStamp: 't1', outstandingOverrideRequired: true, outstandingItems: [{ code: 'fees', message: 'Fees pending' }] };
   render(<SchoolExitDrawer {...props} transition={state.transition} />);
@@ -47,6 +60,26 @@ describe('School Exit drawer', () => {
   expect(screen.getByLabelText(/Leaving date/)).not.toBeDisabled();
   fireEvent.blur(screen.getByLabelText(/Leaving date/));
   await waitFor(() => expect(screen.getByText('Choose a leaving date.')).toBeTruthy());
+ });
+ it('sends the exact selected calendar date for the summary, preview and save', async () => {
+  const selectedDate = '2026-12-23';
+  state.preview.mockReturnValue({ unwrap: async () => ({ canSubmit: true, items: [{ ready: true, issues: [], studentConcurrencyStamp: 's2', enrollmentConcurrencyStamp: 'e2' }] }) });
+  state.submit.mockReturnValue({ unwrap: async () => ({ items: [{ id: 'created' }], exceptions: [] }) });
+  render(<SchoolExitDrawer {...props} />);
+  fireEvent.change(screen.getByLabelText(/Leaving date/), { target: { value: selectedDate } });
+  fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Family relocating' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit for Approval' }));
+
+  await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1));
+  expect(state.summaryRequest).toHaveBeenLastCalledWith(expect.objectContaining({ effectiveDate: selectedDate }));
+  expect(state.preview.mock.calls[0][0].items[0].effectiveDate).toBe(selectedDate);
+  expect(state.submit.mock.calls[0][0].items[0].effectiveDate).toBe(selectedDate);
+ });
+ it('shows the saved calendar date from a UTC-midnight response', () => {
+  state.transition = { id: 't', outcome: 'Withdraw', status: 'Submitted', effectiveDate: '2026-12-23T00:00:00Z', reason: 'Family relocating' };
+  render(<SchoolExitDrawer {...props} transition={state.transition} />);
+  expect(screen.getByText('Leaving date: 23/12/2026')).toBeVisible();
+  expect(state.summaryRequest).toHaveBeenLastCalledWith(expect.objectContaining({ effectiveDate: '2026-12-23' }));
  });
  it('blocks a cached summary after refresh fails', () => {
   state.error = true; render(<SchoolExitDrawer {...props} studentName="Private name" grNumber="GR-secret" className="Class secret" />);
@@ -71,6 +104,20 @@ describe('School Exit drawer', () => {
   await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(2));
   expect(state.submit.mock.calls[1][0]).toEqual(state.submit.mock.calls[0][0]);
   expect(state.preview).toHaveBeenCalledTimes(1);
+ });
+ it('keeps a definitively rejected exit editable, displays the reason and uses a fresh submission key', async () => {
+  state.preview.mockReturnValue({ unwrap: async () => ({ canSubmit: true, items: [{ ready: true, issues: [], studentConcurrencyStamp: 's2', enrollmentConcurrencyStamp: 'e2' }] }) });
+  state.submit.mockReturnValueOnce({ unwrap: async () => { throw { status: 400, data: { error: { message: 'The leaving date falls outside the permitted range.' } } }; } }).mockReturnValueOnce({ unwrap: async () => ({ items: [{ id: 'created' }], exceptions: [] }) });
+  render(<SchoolExitDrawer {...props} />);
+  fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Family relocating' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit for Approval' }));
+  await screen.findByText('The leaving date falls outside the permitted range.');
+  expect(screen.getByLabelText(/^Reason/)).not.toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Updated exit reason' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit for Approval' }));
+  await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(2));
+  expect(state.submit.mock.calls[1][0].idempotencyKey).not.toBe(state.submit.mock.calls[0][0].idempotencyKey);
+  expect(state.submit.mock.calls[1][0].items[0].reason).toBe('Updated exit reason');
  });
  it('shows a required reason when rejecting a clear exit', async () => {
   state.summary.fees = { status: 'Clear', detail: 'No fees pending', outstandingAmount: 0 };

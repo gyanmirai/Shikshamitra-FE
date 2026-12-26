@@ -147,7 +147,8 @@ describe('document requirement fields', { timeout: 15000 }, () => {
     const selector = screen.getByRole('combobox', { name: 'Student Document Category' });
     expect(selector).toHaveTextContent(category.name);
     await user.click(selector);
-    await user.keyboard('{Home}{Enter}');
+    expect(await screen.findByRole('textbox', { name: 'Search Student Document Category' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{Enter}');
     expect(selector).toHaveTextContent('Keep as Admission Evidence');
     expect(screen.getByRole('dialog', { name: 'Configure Document Requirement' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Submit' }));
