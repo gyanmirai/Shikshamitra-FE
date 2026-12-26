@@ -203,7 +203,7 @@ const FeeRefund = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Add Fee Refund
+                Fee Refund
               </Button>
             ) : undefined
           }
@@ -321,6 +321,7 @@ const FeeRefund = () => {
         }
         guardUnsavedChanges={false}
         disableClose={isApproving || isRejecting || isCancelling}
+        showCloseButton={selectedMode !== 'Approve'}
         handleClose={() => handleRequstClose()}
         maxWidth="xs"
       >

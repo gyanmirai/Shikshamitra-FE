@@ -90,6 +90,7 @@ export default function ZoneAreaForm({ academicYearId, onClose, editData, rows }
       <CustomDialog
         open
         title={editData ? 'Edit Zone/Area' : 'Add Zone/Area'}
+        titleInfo="Zones and areas group transport stops by location to help organize school bus routes. Enter a name and, optionally, describe the localities covered."
         handleClose={requestClose}
         closeButtonLabel="Close zone or area editor"
         guardUnsavedChanges={false}
