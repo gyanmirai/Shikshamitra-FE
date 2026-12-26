@@ -98,6 +98,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       salaryStructureHref,
       month: dayjs('2026-10-01'),
       selectedMonthKey: '2026-10',
+      canOpenOverview: true,
       currentTabLabel: 'Work Calendars',
       currentWorkspace: { value: 'reviews', label: 'Reviews' },
       view: 'history',
@@ -155,10 +156,14 @@ describe('HR breadcrumb route contract', () => {
   }
 
   it('matches the verified Run Payroll hierarchy and overview destination', () => {
-    expect(trails(`${screenRoot}payroll/run-payroll/runPayroll.tsx`)[0]).toEqual([
-      { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
-      { name: 'Run Payroll' },
+    const file = `${screenRoot}payroll/run-payroll/runPayroll.tsx`;
+    expect(trails(file)).toEqual([
+      [
+        { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
+        { name: 'Run Payroll' },
+      ],
     ]);
+    expect(trails(file, { canOpenOverview: false })).toEqual([[{ name: 'Run Payroll' }]]);
   });
 
   it.each(Object.values(payrollDocumentPages).map(({ title }) => title))(
