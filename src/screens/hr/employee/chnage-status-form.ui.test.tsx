@@ -147,6 +147,37 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     );
   });
 
+  it('says that Inactive turns off sign-in and Active turns it back on', async () => {
+    const user = userEvent.setup();
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Active);
+    expect(screen.queryByText(/turn off sign-in/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Inactive/ }));
+    expect(screen.getByText(/will turn off sign-in and end open sessions immediately/)).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Left/ }));
+    expect(screen.queryByText(/will turn off sign-in/)).not.toBeInTheDocument();
+  });
+
+  it('does not claim that sign-in is already off for someone who is Inactive', async () => {
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Inactive);
+    expect(
+      screen.getByText('Saving Inactive turns off sign-in until this staff member is marked Active.')
+    ).toBeVisible();
+  });
+
   it('makes access approval explicit for a returning hire', async () => {
     const user = userEvent.setup();
     renderWithProviders(changeStatusForm(EmployeeStatusType.Inactive, true));

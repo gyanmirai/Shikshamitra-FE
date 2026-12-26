@@ -139,6 +139,8 @@ Lookups support retries and ignore responses from a previous session.
 Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
 Review the assignment impact before confirming an override.
 
+Inactive turns off sign-in and ends open sessions immediately, and marking the person Active again turns sign-in back on.
+New hires waiting for activation keep their setup login until someone saves Inactive for them.
 Left and Retired immediately disable sign-in for the linked account and cannot be reversed from Change Status.
 Check the effective date and remarks before saving.
 The dialog lists attendance, leave and locked pay after the chosen day, and Update stays disabled until that check finishes.

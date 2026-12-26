@@ -326,6 +326,13 @@ const ChangeStatusForm = ({
                 : 'This will disable sign-in immediately and record the last working day in the Service Book. A later correction needs a second person’s approval in the Service Book. Complete clearance separately.'}
             </Alert>
           )}
+          {selectedStatus === EmployeeStatusType.Inactive && (
+            <Alert severity="warning">
+              {status === EmployeeStatusType.Inactive
+                ? 'Saving Inactive turns off sign-in until this staff member is marked Active.'
+                : 'This will turn off sign-in and end open sessions immediately. Marking this staff member Active again turns sign-in back on.'}
+            </Alert>
+          )}
           {formik.values.status.value !== EmployeeStatusType.Active && (
             <DatePicker
               label="Effective Date"
