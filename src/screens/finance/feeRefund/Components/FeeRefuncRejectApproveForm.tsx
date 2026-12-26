@@ -119,7 +119,7 @@ const FeeRefundReasonApprovalForm = ({
         <LoadingButton
           size="small"
           variant="contained"
-          color={mode === 'Reject' || mode === 'Cancel' ? 'error' : 'success'}
+          color={mode === 'Reject' || mode === 'Cancel' ? 'error' : 'inherit'}
           startIcon={<Iconify icon={mode === 'Reject' ? GlobalIcons.cancel : GlobalIcons.tick} />}
           loading={loading}
           disabled={Boolean(mode === 'Approve' && cashRefund && !cashRouting)}
