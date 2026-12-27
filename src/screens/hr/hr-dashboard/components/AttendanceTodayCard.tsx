@@ -5,7 +5,7 @@ import type { OperationalOverview } from 'src/redux/hr/hrOperationalDashboardApi
 import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
-import { Box, Stack, Button } from '@mui/material';
+import { Box, Stack, Button, Typography } from '@mui/material';
 import {
   DayStrip,
   SegmentBar,
@@ -37,6 +37,7 @@ export function AttendanceTodayCard({
 
   return (
     <DashboardSection
+      icon="mdi:calendar-check-outline"
       title={day && !isToday ? `Attendance on ${formatDayMonth(day.date)}` : 'Attendance Today'}
       action={
         ready && isToday && day.notMarked > 0 && links.markAttendance ? (
@@ -65,7 +66,7 @@ export function AttendanceTodayCard({
       ) : !ready ? (
         <SectionStateMessage state={data.attendanceState} subject="Attendance" />
       ) : (
-        <Stack spacing={2.5}>
+        <Stack spacing={1.75}>
           <Box aria-live="polite">
             <AttendanceHeadline day={day} />
           </Box>
@@ -76,12 +77,17 @@ export function AttendanceTodayCard({
             </>
           )}
           {trend.length > 1 && (
-            <DayStrip
-              label="Last seven days"
-              selected={day.date}
-              onSelect={setPicked}
-              {...attendanceStrip(trend)}
-            />
+            <Box>
+              <Typography component="h3" variant="subtitle2" sx={{ mb: 1 }}>
+                Last Seven Days
+              </Typography>
+              <DayStrip
+                label="Last seven days"
+                selected={day.date}
+                onSelect={setPicked}
+                {...attendanceStrip(trend)}
+              />
+            </Box>
           )}
         </Stack>
       )}

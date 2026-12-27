@@ -19,8 +19,8 @@ export function PayrollProgress({ cycle }: { cycle: PayrollCycle }) {
         payslips issued
       </Figure>
       <SegmentBar label="Payroll progress" segments={segments} />
-      <SegmentLegend segments={segments} />
-      {summary}
+      <SegmentLegend segments={segments} columns={2} />
+      <Stack sx={{ bgcolor: 'action.hover', px: 1.5, py: 1.25, borderRadius: 1 }}>{summary}</Stack>
     </Stack>
   );
 }

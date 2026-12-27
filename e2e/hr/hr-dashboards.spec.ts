@@ -14,6 +14,7 @@ const screens = [
     ready: 'Requests to Decide',
     read: '/api/leave-management/team-overview',
   },
+  { path: '/hr/policies', ready: 'School Defaults', read: null },
 ];
 const withParams = (path: string, params: string) =>
   `${path}${path.includes('?') ? '&' : '?'}${params}`;
@@ -29,13 +30,17 @@ const recordRequests = (page: Page) => {
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 screens.forEach(({ path, ready, read }) => {
-  [390, 768, 1440].forEach((width) => {
+  [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ].forEach(([width, height]) => {
     ['light', 'dark'].forEach((theme) => {
       test(`${path} is readable at ${width}px in ${theme}`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({ width, height });
         await page.goto(withParams(path, `theme=${theme}`));
-        await expect(section(page, ready).locator('.MuiSkeleton-root')).toHaveCount(0);
         await expect(section(page, ready)).toBeVisible();
+        await expect(section(page, ready).locator('.MuiSkeleton-root')).toHaveCount(0);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
         ).toBe(true);
@@ -47,6 +52,7 @@ screens.forEach(({ path, ready, read }) => {
     });
   });
 
+  if (!read) return;
   test(`${path} loads from one dashboard read and never writes`, async ({ page }) => {
     const requests = recordRequests(page);
     await page.goto(path);
@@ -59,11 +65,35 @@ screens.forEach(({ path, ready, read }) => {
   });
 });
 
+test('policy defaults are keyboard links and checks stay closed on entry', async ({ page }) => {
+  const requests = recordRequests(page);
+  await page.goto('/hr/policies');
+  await expect(page.getByRole('button', { name: 'Review School Policies' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  expect(requests).toEqual([]);
+  const defaults = section(page, 'School Defaults').getByRole('link');
+  await expect(defaults).toHaveCount(4);
+  await defaults.first().focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Attendance Policies' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Staff & Group Exceptions' })).toBeVisible();
+});
+
 test('the overview ranks work by urgency and links to where it is done', async ({ page }) => {
   await page.goto('/hr/dashboard');
   const attention = section(page, 'Needs Your Attention');
   const items = attention.getByRole('listitem');
   await expect(items).toHaveCount(9);
+  await expect(attention.getByText('9 tasks')).toBeVisible();
+  await Promise.all(
+    ['Today', 'Soon', 'Open'].map((name) =>
+      expect(attention.getByRole('list', { name, exact: true }).getByRole('listitem')).toHaveCount(
+        3
+      )
+    )
+  );
   await expect(items.first()).toContainText('Decide 2 leave requests');
   await expect(items.first().getByRole('link')).toHaveAttribute(
     'href',
@@ -71,8 +101,12 @@ test('the overview ranks work by urgency and links to where it is done', async (
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(items).toHaveCount(6);
-  await attention.getByRole('button', { name: 'Show 3 more' }).click();
+  await expect(attention.getByRole('heading', { name: 'Open' })).toBeHidden();
+  await attention.getByRole('button', { name: 'Show 3 more' }).press('Enter');
   await expect(items).toHaveCount(9);
+  await expect(attention.getByRole('heading', { name: 'Open' })).toBeVisible();
+  await attention.getByRole('button', { name: 'Show fewer' }).press('Space');
+  await expect(items).toHaveCount(6);
 });
 
 test('choosing an earlier day previews it without another read', async ({ page }) => {

@@ -14,8 +14,10 @@ import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import LeaveCenter from 'src/screens/hr/leave-request/leave-center';
 import AttendanceDashboard from 'src/screens/hr/attendance-dashboard';
+import HRPolicyOverview from 'src/screens/hr/policies/HRPolicyOverview';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import PayrollHome from 'src/screens/hr/payroll/payroll-home/payroll-home';
+import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { dashboardPermissions } from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
 
 const params = new URLSearchParams(window.location.search);
@@ -42,6 +44,10 @@ const everything = [
   leaveManagement.leaveCenter,
   `${leaveManagement.approvals}.Add`,
   policies.root,
+  policies.calendars,
+  policies.attendance,
+  policies.assignments,
+  hrLeavePolicyPermissions.view,
   policies.payroll,
   policyActions.view,
 ];
@@ -87,6 +93,8 @@ createRoot(document.getElementById('root')!).render(
             <PayrollHome />
           ) : pathname.endsWith('/leave-center') ? (
             <LeaveCenter context="hr" initialTab="balance" />
+          ) : pathname.endsWith('/policies') ? (
+            <HRPolicyOverview />
           ) : (
             <HrDashboard />
           )}

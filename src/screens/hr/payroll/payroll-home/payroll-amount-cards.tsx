@@ -14,11 +14,17 @@ import {
 
 function AmountRow({ label, value }: { label: string; value: number }) {
   return (
-    <Stack direction="row" gap={2} justifyContent="space-between">
+    <Stack
+      direction="row"
+      columnGap={2}
+      flexWrap="wrap"
+      justifyContent="space-between"
+      sx={{ py: 0.75, borderBottom: 1, borderColor: 'divider' }}
+    >
       <Typography component="dt" variant="body2" color="text.secondary">
         {label}
       </Typography>
-      <Typography component="dd" variant="subtitle2" sx={{ m: 0 }}>
+      <Typography component="dd" variant="subtitle1" sx={{ m: 0, ml: 'auto' }}>
         {formatPayrollCurrency(value)}
       </Typography>
     </Stack>
@@ -35,7 +41,11 @@ export function PayrollAmountsCard({
   const issued = issuedNetPay > 0;
   const lead = issued ? issuedNetPay : (workingNetPay ?? undefined);
   return (
-    <DashboardSection title="Net Pay" description="Amount payable to staff after deductions">
+    <DashboardSection
+      icon="mdi:wallet-outline"
+      title="Net Pay"
+      description="Amount payable to staff after deductions"
+    >
       {lead === undefined ? (
         <Typography variant="body2" color="text.secondary">
           No payslips are issued for this month.
@@ -73,18 +83,28 @@ export function PayrollAmountsCard({
 export function PayrollTrendCard({ trend }: { trend: NonNullable<PayrollOverview['trend']> }) {
   const max = Math.max(...trend.map((row) => row.netPay), 0);
   return (
-    <DashboardSection title="Net Pay by Month" description="Issued payslips, last six months">
+    <DashboardSection
+      icon="mdi:chart-bar"
+      title="Net Pay by Month"
+      description="Issued payslips, last six months"
+    >
       {max === 0 ? (
         <Typography variant="body2" color="text.secondary">
           No payslips were issued in this period.
         </Typography>
       ) : (
-        <Stack component="ul" spacing={1.5} sx={{ p: 0, m: 0, listStyle: 'none' }}>
+        <Stack component="ul" spacing={2} sx={{ p: 0, m: 0, listStyle: 'none' }}>
           {trend.map((row, index) => (
             <Box component="li" key={row.month}>
-              <Stack direction="row" gap={1} justifyContent="space-between" sx={{ mb: 0.5 }}>
-                <Typography variant="body2">{formatMonth(row.month)}</Typography>
-                <Typography variant="body2" sx={{ textAlign: 'right' }}>
+              <Stack
+                direction="row"
+                columnGap={1}
+                flexWrap="wrap"
+                justifyContent="space-between"
+                sx={{ mb: 0.75 }}
+              >
+                <Typography variant="subtitle2">{formatMonth(row.month)}</Typography>
+                <Typography variant="body2">
                   {row.staffCount > 0 ? (
                     <>
                       <Box component="span" sx={{ typography: 'subtitle2' }}>
@@ -101,14 +121,11 @@ export function PayrollTrendCard({ trend }: { trend: NonNullable<PayrollOverview
                   )}
                 </Typography>
               </Stack>
-              <Box
-                aria-hidden="true"
-                sx={{ height: 8, borderRadius: 0.5, bgcolor: 'action.hover' }}
-              >
+              <Box aria-hidden="true" sx={{ height: 10, borderRadius: 1, bgcolor: 'action.hover' }}>
                 <Box
                   sx={{
                     height: 1,
-                    borderRadius: 0.5,
+                    borderRadius: 1,
                     width: `${(row.netPay / max) * 100}%`,
                     bgcolor: index === trend.length - 1 ? 'primary.main' : 'grey.500',
                   }}

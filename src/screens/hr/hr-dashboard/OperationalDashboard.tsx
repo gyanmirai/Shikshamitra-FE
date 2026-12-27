@@ -64,7 +64,6 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     appraisal: granted(dashboardPermissions.appraisals) && data?.appraisalState !== 'Forbidden',
   };
   const showPeople = visible.workforce || visible.onboarding || visible.appraisal;
-  const showStatus = visible.attendance || visible.payroll;
   const anyVisible = Object.values(visible).some(Boolean);
   // Workforce alone has no work queue, so the attention list needs at least one checked area.
   const showAttention =
@@ -125,8 +124,14 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
         />
         {canView && !accessDenied && (
           <Box>
-            <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75} sx={{ px: 1, pb: 0.5 }}>
-              <Typography variant="caption">
+            <Stack
+              direction="row"
+              useFlexGap
+              flexWrap="wrap"
+              gap={1.25}
+              sx={{ px: 1, pt: { xs: 1, md: 0 }, pb: 0.5 }}
+            >
+              <Typography variant="caption" sx={{ fontWeight: 'fontWeightBold' }}>
                 {formatSchoolDate(data?.asOfDate || indiaToday())} · IST
               </Typography>
               <Typography variant="caption" color="text.secondary">
@@ -191,51 +196,23 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
           )}
           {(loading || data) && anyVisible && (
             <Stack spacing={2} aria-busy={loading}>
-              {showAttention && (
-                <Box
-                  sx={{
-                    gap: 2,
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: 'minmax(0, 1fr)',
-                      lg: showStatus ? 'minmax(0, 7fr) minmax(0, 5fr)' : 'minmax(0, 1fr)',
-                    },
-                  }}
-                >
-                  {/* Phones read the queue first. Desktop keeps today's figures on the left. */}
-                  <Box sx={{ minWidth: 0, order: { lg: 1 } }}>
-                    <AttentionCard data={data} links={links} />
-                  </Box>
-                  {showStatus && (
-                    <Stack
-                      spacing={2}
-                      sx={{
-                        minWidth: 0,
-                        '& > section': { height: 'auto', flexShrink: 0 },
-                        '& > section:last-of-type': { flexGrow: 1 },
-                      }}
-                    >
-                      {visible.attendance && <AttendanceTodayCard data={data} links={links} />}
-                      {visible.payroll && <PayrollCard data={data} links={links} />}
-                    </Stack>
-                  )}
-                </Box>
-              )}
-              {(visible.leave || showPeople) && (
-                <Box
-                  sx={{
-                    gap: 2,
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: 'minmax(0, 1fr)',
-                      md: 'repeat(auto-fit, minmax(300px, 1fr))',
-                    },
-                  }}
-                >
-                  {visible.leave && <AwayCard data={data} links={links} />}
-                  {showPeople && <PeopleCard data={data} links={links} visible={visible} />}
-                </Box>
-              )}
+              {showAttention && <AttentionCard data={data} links={links} />}
+              <Box
+                sx={{
+                  gap: 2,
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    lg: 'repeat(2, minmax(0, 1fr))',
+                  },
+                  '& > :last-of-type:nth-of-type(odd)': { gridColumn: '1 / -1' },
+                }}
+              >
+                {visible.attendance && <AttendanceTodayCard data={data} links={links} />}
+                {visible.payroll && <PayrollCard data={data} links={links} />}
+                {visible.leave && <AwayCard data={data} links={links} />}
+                {showPeople && <PeopleCard data={data} links={links} visible={visible} />}
+              </Box>
             </Stack>
           )}
         </>

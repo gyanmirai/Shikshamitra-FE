@@ -87,9 +87,9 @@ it.each(['calendars', 'attendance', 'payroll', 'leave', 'assignments'])(
     mocks.ctx.tab = tab;
     setup();
     expect(
-      screen.queryByRole('button', { name: 'Review School Policies' })
+      screen.queryByRole('button', { name: /^Review School Policies\b/ })
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Staff Policy Check\b/ })).not.toBeInTheDocument();
     expect(mocks.query).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Policies & Rules' })).toHaveAttribute(
       'href',
