@@ -170,7 +170,6 @@ const approvalSettings = '/api/payroll/run/approval-settings';
 const secondaryReads = [
   '/api/institute-setup/school-identity/branding/logo',
   '/api/app/academic-year',
-  '/api/app/education-board',
   '/api/app/user-scope/user-scope-hierarchy',
   '/api/communication/notifications/me/unread-count',
 ];
@@ -205,6 +204,7 @@ test('direct approval entry waits for verified permissions and skips the permiss
 });
 
 test('direct approval entry prioritizes settings and restores the header on failure', async ({ page }) => {
+  const scopeRequest = page.waitForRequest('**/api/app/user-scope/user-scope-hierarchy?*');
   const calls = await mockWorkspace(page, 0, workflowPermissions);
   let attempts = 0;
   await page.route(`**${approvalSettings}`, async (route) => {
@@ -217,6 +217,7 @@ test('direct approval entry prioritizes settings and restores the header on fail
   await page.goto(approvalPath);
   await expect(page.getByText('Approval settings could not be loaded.')).toBeVisible();
   await expect.poll(() => secondaryReads.every((path) => calls.includes(path))).toBe(true);
+  expect(new URL((await scopeRequest).url()).searchParams.get('yearsOnly')).toBe('true');
   const first = calls.indexOf(approvalSettings);
   expect(calls.slice(0, first)).toContain('/api/host/session-context');
   expect(calls.filter((path) => path === '/api/host/session-context')).toHaveLength(1);
@@ -225,6 +226,7 @@ test('direct approval entry prioritizes settings and restores the header on fail
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approval Process' })).toBeVisible();
   expect(attempts).toBe(2);
+  expect(calls).not.toContain('/api/app/education-board');
 });
 
 test('direct approval entry releases the header even while settings are stalled', async ({ page }) => {
