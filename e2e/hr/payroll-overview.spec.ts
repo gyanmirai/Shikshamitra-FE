@@ -78,12 +78,19 @@ test('the saved month includes status and avoids extra first-page requests', asy
   const reads: string[] = [];
   await page.clock.install({ time: new Date('2026-09-15T08:00:00Z') });
   await page.clock.pauseAt(new Date('2026-09-15T08:01:00Z'));
+  const saved = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/payroll/run/register'
+  );
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
     if (request.method() === 'GET' && /^\/api\/payroll\/run\/(register|previews)/.test(pathname))
       reads.push(pathname);
   });
   await page.goto('/hr/payroll/run-payroll?month=2026-09');
+  await page.clock.runFor(32);
+  await (await saved).finished();
+  // Let RTK publish the response to React while the delayed fallback is still idle.
+  await page.clock.runFor(110);
   const register = page.getByRole('region', { name: 'Payroll Register' });
   await expect(register.getByRole('button', { name: 'View', exact: true }).first()).toBeEnabled();
   await page.clock.fastForward(500);
@@ -650,11 +657,19 @@ test('missing attendance blocks payroll review and is skipped by select all', as
   await page.getByRole('checkbox', { name: /Select all .*payroll rows on this page/ }).check();
   await expect(blocked).not.toBeChecked();
   await expect(eligible).toBeChecked();
+  const refreshes: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'GET' && pathname.startsWith('/api/payroll/run/'))
+      refreshes.push(pathname);
+  });
   const review = page.waitForRequest((request) =>
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/payroll/run/reviews'
   );
   await page.getByRole('button', { name: 'Mark Reviewed', exact: true }).click();
   expect((await review).postDataJSON().employeeIds).toEqual(['fixture-staff-1']);
+  await expect(page.getByText('Marked 1 payroll row as reviewed.', { exact: true })).toBeVisible();
+  expect(refreshes).toEqual(['/api/payroll/run/register']);
 
   allAttendanceMissing = true;
   await page.reload();
