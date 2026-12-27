@@ -220,12 +220,12 @@ const PayrollHome = () => {
           {loading && (
             <Box aria-busy="true" sx={twoColumns}>
               {canViewCycle && (
-                <DashboardSection title="Payroll Progress">
+                <DashboardSection icon="mdi:cash-multiple" title="Payroll Progress">
                   <SectionSkeleton rows={4} />
                 </DashboardSection>
               )}
               {canViewAmounts && (
-                <DashboardSection title="Net Pay">
+                <DashboardSection icon="mdi:wallet-outline" title="Net Pay">
                   <SectionSkeleton rows={4} />
                 </DashboardSection>
               )}
@@ -235,6 +235,7 @@ const PayrollHome = () => {
             <Box sx={twoColumns}>
               {cycle && (
                 <DashboardSection
+                  icon="mdi:cash-multiple"
                   title="Payroll Progress"
                   description={
                     cycle.lastCalculatedAt

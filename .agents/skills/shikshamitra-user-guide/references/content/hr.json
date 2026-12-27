@@ -71,7 +71,7 @@
           "location": "HR › Dashboard",
           "access": "You need HR Dashboard view access. Your scope determines which summaries appear.",
           "steps": [
-            "Start with Needs Your Attention. Items marked Today affect staff today. Choose an item to open the screen where you can handle it. On a phone, choose Show more for the rest of the list.",
+              "Start with Needs Your Attention. Check Today first, then Soon and Open. The total counts tasks, and the same person can appear in several tasks. Choose a linked task to handle it. On a phone, use the button below the first six tasks to show the rest.",
             "Check Attendance Today for the attendance rate. Select an earlier day in the seven-day strip to see its breakdown.",
             "Review payroll progress for the month, Who’s Away for the next seven days, and People for staff, onboarding and appraisals. Use Refresh if you need a current reading."
           ],

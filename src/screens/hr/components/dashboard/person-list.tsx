@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { RouterLink } from 'src/routes/components';
-import { Box, Link, Stack, Typography } from '@mui/material';
+import { Box, Link, Stack, Avatar, Typography } from '@mui/material';
 
 export type PersonRow = {
   id: string;
@@ -14,6 +14,8 @@ export type PersonRow = {
   linkLabel?: string;
 };
 
+const initials = new Intl.Segmenter();
+
 export function PersonList({ rows, label }: { rows: PersonRow[]; label: string }) {
   return (
     <Stack component="ul" aria-label={label} sx={{ p: 0, m: 0, listStyle: 'none' }}>
@@ -22,15 +24,27 @@ export function PersonList({ rows, label }: { rows: PersonRow[]; label: string }
           key={row.id}
           component="li"
           sx={{
-            py: 1,
-            gap: 1.5,
+            py: 1.25,
+            gap: 1.25,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             '& + &': { borderTop: 1, borderColor: 'divider' },
           }}
         >
-          <Box sx={{ minWidth: 0 }}>
+          <Avatar
+            aria-hidden
+            sx={{
+              width: 32,
+              height: 32,
+              typography: 'subtitle2',
+              bgcolor: 'action.selected',
+              color: 'text.primary',
+            }}
+          >
+            {initials.segment(row.name.trim()).containing(0)?.segment.toUpperCase()}
+          </Avatar>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
             {row.href ? (
               <Link
                 component={RouterLink}
@@ -40,8 +54,11 @@ export function PersonList({ rows, label }: { rows: PersonRow[]; label: string }
                 color="inherit"
                 underline="always"
                 sx={{
-                  py: { xs: 1, md: 0 },
                   display: 'inline-block',
+                  py: { xs: 1, md: 0 },
+                  my: { xs: -1, md: 0 },
+                  textUnderlineOffset: '3px',
+                  textDecorationColor: (theme) => theme.palette.text.disabled,
                   overflowWrap: 'anywhere',
                 }}
               >
@@ -63,7 +80,7 @@ export function PersonList({ rows, label }: { rows: PersonRow[]; label: string }
               component="div"
               variant="body2"
               color="text.secondary"
-              sx={{ flexShrink: 0, textAlign: 'right' }}
+              sx={{ maxWidth: '40%', textAlign: 'right' }}
             >
               {row.trailing}
             </Typography>

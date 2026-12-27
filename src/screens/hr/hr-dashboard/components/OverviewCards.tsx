@@ -30,6 +30,7 @@ export function PayrollCard({ data, links }: CardProps) {
   const cycle = data?.payrollState === 'Available' ? data.payroll : undefined;
   return (
     <DashboardSection
+      icon="mdi:cash-multiple"
       title={cycle ? `${formatMonth(cycle.month)} Payroll` : 'Payroll'}
       link={links.payroll ? { href: links.payroll, label: 'Open payroll' } : undefined}
     >
@@ -49,6 +50,7 @@ export function AwayCard({ data, links }: CardProps) {
   const listed = leave && describeListed(leave.upcoming.length, leave.upcomingCount);
   return (
     <DashboardSection
+      icon="mdi:calendar-clock-outline"
       title="Who’s Away"
       description="Approved leave, next 7 days"
       link={links.leaveCenter ? { href: links.leaveCenter, label: 'Open Leave Center' } : undefined}
@@ -132,6 +134,7 @@ export function PeopleCard({
     : [];
   return (
     <DashboardSection
+      icon="mdi:account-group-outline"
       title="People"
       link={links.staff ? { href: links.staff, label: 'Open Staff Directory' } : undefined}
     >

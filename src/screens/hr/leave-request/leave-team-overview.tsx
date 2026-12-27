@@ -129,6 +129,7 @@ export function LeaveTeamOverviewPanel() {
         }}
       >
         <DashboardSection
+          icon="mdi:clipboard-text-clock-outline"
           title="Requests to Decide"
           link={{ href: APPROVALS_HREF, label: 'Open approvals' }}
         >
@@ -165,7 +166,11 @@ export function LeaveTeamOverviewPanel() {
             </Stack>
           )}
         </DashboardSection>
-        <DashboardSection title="Team Availability" description="Approved leave, next 14 days">
+        <DashboardSection
+          icon="mdi:calendar-clock-outline"
+          title="Team Availability"
+          description="Approved leave, next 14 days"
+        >
           {!data ? (
             <SectionSkeleton rows={4} />
           ) : (

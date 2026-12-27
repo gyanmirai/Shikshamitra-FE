@@ -120,7 +120,8 @@ Then run the browser suite against synthetic data:
 npx playwright test -c e2e/hr/hr-dashboards.config.ts
 ```
 
-It covers all four screens at 390, 768 and 1440 pixels in both themes with accessibility checks.
+It covers the four operational dashboards and Policies & Rules at 390, 768 and 1440 pixels in both themes with accessibility checks.
+Check the keyboard order of the policy links and expand the ranked tasks on a phone to verify that urgency groups follow the six-item limit.
 It also covers one read per screen, no writes, partial grants, failed areas, stale refreshes, revoked access, retired URL keys and stable headings while loading.
 Open the fixture with `?scenario=quiet`, `empty` or `failed`, `?theme=dark` or `?grants=` to inspect a state by hand.
 Module counts come from overview data and must not request or depend on a staff page.
