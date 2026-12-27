@@ -65,8 +65,8 @@ export type PayrollBatchRow = {
   employeeId: string;
   employeeName: string;
   employeeIdentifier: string;
-  reviewSectionId?: string;
-  reviewSectionName?: string;
+  reviewSectionId?: string | null;
+  reviewSectionName?: string | null;
   presentDays?: number;
   totalWorkingDays?: number;
   halfWorkingDays?: number;
@@ -113,6 +113,13 @@ type ReturnStaff = Pick<
   'employeeId' | 'employeeName' | 'employeeIdentifier' | 'reviewSectionId' | 'reviewSectionName'
 >;
 
+type ReturnRosterRequest = Pick<PayrollBatch, 'id' | 'version' | 'staffCount'>;
+type ReturnRoster = {
+  submission: ReturnRosterRequest & Pick<PayrollBatch, 'state' | 'isStale' | 'allowedActions'>;
+  items: ReturnStaff[];
+  totalCount: number;
+};
+
 export type PayrollUndecidedLeave = {
   employeeId: string;
   employeeName: string;
@@ -145,6 +152,31 @@ const changedPage = () => ({
 });
 
 type PageResult<T> = { data: T } | { error: FetchBaseQueryError };
+
+function returnOptions(items: ReturnStaff[]): PageResult<ReturnStaff[]> {
+  const ids = new Set<string>();
+  const options: ReturnStaff[] = [];
+  for (let index = 0; index < items.length; index += 1) {
+    const row = items[index];
+    if (typeof row?.employeeId !== 'string') return changedPage();
+    const { employeeId, employeeName, employeeIdentifier, reviewSectionId, reviewSectionName } = row;
+    const key = employeeId.toLowerCase();
+    if (
+      !key ||
+      key !== key.trim() ||
+      key === '00000000-0000-0000-0000-000000000000' ||
+      ids.has(key) ||
+      typeof employeeName !== 'string' ||
+      typeof employeeIdentifier !== 'string' ||
+      (reviewSectionId != null && typeof reviewSectionId !== 'string') ||
+      (reviewSectionName != null && typeof reviewSectionName !== 'string')
+    )
+      return changedPage();
+    ids.add(key);
+    options.push({ employeeId, employeeName, employeeIdentifier, reviewSectionId, reviewSectionName });
+  }
+  return { data: options };
+}
 
 // Read in order so a changed count, missing row or duplicate stops the next request.
 function collectApprovalPages<T>(
@@ -260,46 +292,40 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       providesTags: approvalTags,
     }),
     // Targeted returns need the complete, current picker even when the operator searched one page.
-    payrollReturnRoster: builder.query<
-      ReturnStaff[],
-      Pick<PayrollBatch, 'id' | 'version' | 'staffCount'>
-    >({
+    payrollReturnRoster: builder.query<ReturnStaff[], ReturnRosterRequest>({
       async queryFn({ id, version, staffCount }, api, _options, read) {
-        return collectApprovalPages<ReturnStaff>(
-          (person) => person.employeeId,
-          async (offset) => {
-            const response = await read({ url: staffUrl(id), params: { offset, size: 100 } });
-            if (response.error) return { error: response.error };
-            const { items, totalCount, submission } = response.data as ApprovalStaffPage;
-            if (
-              api.signal.aborted ||
-              submission.id !== id ||
-              submission.version !== version ||
-              submission.staffCount !== staffCount ||
-              totalCount !== staffCount ||
-              submission.state !== 'Pending' ||
-              submission.isStale ||
-              !submission.allowedActions.includes('return')
-            )
-              return changedPage();
-            const options = items.map(
-              ({
-                employeeId,
-                employeeName,
-                employeeIdentifier,
-                reviewSectionId,
-                reviewSectionName,
-              }) => ({
-                employeeId,
-                employeeName,
-                employeeIdentifier,
-                reviewSectionId,
-                reviewSectionName,
-              })
-            );
-            return { data: { items: options, totalCount } };
-          }
-        );
+        if (
+          api.signal.aborted ||
+          !id ||
+          !Number.isSafeInteger(version) ||
+          !Number.isSafeInteger(staffCount) ||
+          staffCount < 1
+        )
+          return changedPage();
+        const response = await read({
+          url: `/payroll/run/submissions/${encodeURIComponent(id)}/return-roster`,
+          params: { version },
+          cache: 'no-store',
+        });
+        if (response.error) return { error: response.error };
+        if (api.signal.aborted || !response.data) return changedPage();
+        const { items, totalCount, submission } = response.data as ReturnRoster;
+        if (
+          !submission ||
+          submission.id !== id ||
+          submission.version !== version ||
+          submission.staffCount !== staffCount ||
+          submission.state !== 'Pending' ||
+          submission.isStale !== false ||
+          !Array.isArray(submission.allowedActions) ||
+          !submission.allowedActions.includes('return') ||
+          totalCount !== staffCount ||
+          !Array.isArray(items) ||
+          items.length !== staffCount
+        )
+          return changedPage();
+
+        return returnOptions(items);
       },
       keepUnusedDataFor: 0,
       providesTags: approvalTags,

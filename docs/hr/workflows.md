@@ -650,6 +650,7 @@ For larger batches, review 25 staff at a time by default or search by name or st
 Staff, payable days and visible net pay sort across the whole batch.
 Search and page changes affect only the display.
 The confirmation shows the full staff count, and a targeted return checks all staff before the picker becomes available.
+If the full list cannot be verified, close the confirmation, check the latest batch and reopen Return to HR.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.

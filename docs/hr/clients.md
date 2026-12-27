@@ -294,10 +294,15 @@ The batch picker requests `GET /payroll/run/submissions/page` in groups of 25.
 A notification passes `focusId` directly so links work beyond the first page.
 Review-only and combined progress tables fetch the latest decisions across pages to keep their filters and totals complete.
 The staff table uses `GET /payroll/run/submissions/{id}/staff` with a maximum of 100 rows per read.
-A targeted return verifies every page before enabling staff selection.
+When a combined return needs staff beyond the current table, the picker makes one `GET /payroll/run/submissions/{id}/return-roster?version=N` request.
+It accepts only a current pending batch with the same ID, version and count, permission to return it and a complete list of distinct staff IDs.
+It keeps only staff identity and review section details.
+An unverified roster blocks submission.
+Reopen the confirmation for a fresh read after a failure.
 Handoff still checks the complete history for previous submissions and outstanding corrections.
 The client drops unused counts, lists and batch details so reopening can select a new principal decision after another operator resubmits.
-Only an HTTP 404 on a new read route enables the corresponding older read during rollout.
+Only an HTTP 404 on a supported paging route enables the corresponding older read during rollout.
+The return roster has no fallback to the salary detail pages.
 Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.

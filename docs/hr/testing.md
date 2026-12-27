@@ -178,7 +178,9 @@ Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the s
 The finalization refresh scenario checks that the register requests only the approval summary before the operator opens the batch list.
 Run `payroll-approval-panel.test.tsx` for linked decisions, review-only access, handoff and retry after a summary error.
 The linked approval scenario opens a decision beyond the first 25 batches.
-It pages through a 500-person batch and blocks a targeted return when the batch version changes between staff pages.
+It pages through a 500-person batch, checks one versioned roster read per targeted return attempt and blocks submission when only 499 people arrive.
+Reopening must recover the complete list without requesting more staff table pages.
+Run `src/redux/runPayroll/payroll-return-roster.test.ts` for version, count, identity, action, cancellation and HTTP error checks.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
 Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.

@@ -1459,7 +1459,11 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
   const sizes: number[] = [];
   const commands: string[] = [];
   const reads: string[] = [];
-  let changed = true;
+  const rosterReads: string[] = [];
+  const roster = staff.map(({ employeeId, employeeName, employeeIdentifier }) => ({
+    employeeId, employeeName, employeeIdentifier, reviewSectionId: null, reviewSectionName: null,
+  }));
+  let partial = true;
   await page.route('**/api/payroll/run/approval-settings', (route) => route.fulfill({
     json: { mode: 'Combined', version: 2, approverId: 'principal', allowSelfFinalization: false },
   }));
@@ -1479,8 +1483,16 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
       const size = Number(searchParams.get('size'));
       sizes.push(size);
       return route.fulfill({ json: {
-        submission: changed && offset === 100 ? { ...submission, version: 3 } : submission,
+        submission,
         totalCount: staff.length, items: staff.slice(offset, offset + size),
+      } });
+    }
+    if (pathname.endsWith(`/${id}/return-roster`)) {
+      rosterReads.push(searchParams.toString());
+      const { version, staffCount, state, isStale, allowedActions } = submission;
+      return route.fulfill({ json: {
+        submission: { id, version, staffCount, state, isStale, allowedActions },
+        totalCount: staff.length, items: partial ? roster.slice(0, -1) : roster,
       } });
     }
     return route.fulfill({ status: 404 });
@@ -1495,16 +1507,21 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
   await dialog.getByRole('button', { name: 'Approve and finalize' }).click();
   await expect(page.getByText(/500 staff.*net pay/)).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
+  expect(rosterReads).toEqual([]);
+  const tableReads = sizes.length;
   await dialog.getByRole('button', { name: 'Return to HR' }).click();
   await expect(page.getByText(/Could not verify the full staff list/)).toBeVisible();
+  expect(rosterReads).toEqual(['version=2']);
   await page.getByLabel(/Reason/).fill('Check attendance');
   await expect(page.getByRole('button', { name: 'Return to HR' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  changed = false;
+  partial = false;
   await dialog.getByRole('button', { name: 'Return to HR' }).click();
   await expect(page.getByText(/Return 0 of 500 staff/)).toBeVisible();
-  expect(sizes.slice(-5)).toEqual([100, 100, 100, 100, 100]);
-  expect(reads.filter((path) => !path.endsWith('/page') && !path.endsWith('/staff'))).toEqual([]);
+  expect(rosterReads).toEqual(['version=2', 'version=2']);
+  expect(sizes).toHaveLength(tableReads);
+  expect(new Set(sizes)).toEqual(new Set([25]));
+  expect(reads.filter((path) => !/\/(page|staff|return-roster)$/.test(path))).toEqual([]);
   expect(commands).toEqual([]);
 });
 
