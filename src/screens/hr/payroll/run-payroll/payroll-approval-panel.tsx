@@ -132,8 +132,10 @@ function BatchDetails({
         tableTitle="Staff in payroll approval batch"
         noDataText="No staff in this approval batch."
         variant={items.length <= 3 ? 'compact' : 'embedded'}
-        isPagination={items.length > 25}
-        isSearch={items.length > 10}
+        isPagination={false}
+        isSearch={false}
+        showToolbar={false}
+        tableContainerProps={{ sx: { maxHeight: 'min(50dvh, 560px)' } }}
         isShowedDense={false}
         showColumns={false}
         showExport={false}
@@ -438,6 +440,7 @@ export function PayrollApprovalPanel({
                 (batch) => batch.cycleId === summary.cycleId && batch.stageId
               ) && (
                 <PayrollApprovalProgress
+                  key={summary.cycleId}
                   batches={visibleBatches.filter((batch) => batch.cycleId === summary.cycleId)}
                   selectedId={selectedId}
                   onOpen={openBatch}

@@ -75,7 +75,7 @@ export function PayrollApprovalProgress({
         variant={rows.length <= 3 ? 'compact' : 'embedded'}
         isLoading={loading}
         rowsPerPage={loading ? 3 : undefined}
-        isFilter={false}
+        noDataText="No approval steps match your search or filters."
         isSearch={rows.length > 10}
         isPagination={rows.length > 10}
         isShowedDense={false}
@@ -88,7 +88,7 @@ export function PayrollApprovalProgress({
             id: 'stage',
             label: 'Step',
             rowHeader: true,
-            isFilter: false,
+            filterType: 'string',
             render: (stage, row) => (
               <Button
                 size="small"
@@ -100,12 +100,16 @@ export function PayrollApprovalProgress({
               </Button>
             ),
           },
-          { id: 'staffCount', label: 'Staff', isFilter: false, filterType: 'number' },
-          { id: 'reviewer', label: 'Reviewer', isFilter: false },
+          { id: 'staffCount', label: 'Staff', filterType: 'number', filterStep: 1 },
+          { id: 'reviewer', label: 'Reviewer', filterType: 'string' },
           {
             id: 'status',
             label: 'Status',
-            isFilter: false,
+            filterType: 'enum',
+            enumOptions: Array.from(new Set(rows.map((row) => row.status)), (value) => ({
+              value,
+              label: value,
+            })),
             render: (status, row) => <Label color={row.color}>{status}</Label>,
           },
         ]}
