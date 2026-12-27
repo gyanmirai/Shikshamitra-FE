@@ -17,7 +17,7 @@ function matchingDetail(
   month: string,
   academicYearId: string
 ) {
-  const run = page?.preview?.currentRun;
+  const run = page?.previewLookup?.currentRun;
   if (
     !page ||
     page.previewRunId !== previewRunId ||

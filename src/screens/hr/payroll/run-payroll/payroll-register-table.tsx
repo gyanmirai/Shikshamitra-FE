@@ -1,5 +1,3 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
-
 import { useMemo } from 'react';
 import { Box, LinearProgress } from '@mui/material';
 import { useResponsive } from 'src/hooks/use-responsive';
@@ -23,8 +21,6 @@ export function PayrollRegisterTable({
   selectedIds,
   setSelectedEmployeeIds,
   setActiveRow,
-  openingTableRows,
-  showingOpeningRows,
   previewError,
   registerBodyLoading,
   isDataForSelectedMonth,
@@ -67,14 +63,6 @@ export function PayrollRegisterTable({
       })),
     [columns, isDesktop]
   );
-  const openingColumns = useMemo(
-    () =>
-      pagedColumns.map((column): IColumn => {
-        if (column.id === 'employeeName') return column;
-        return { ...column, render: () => null };
-      }),
-    [pagedColumns]
-  );
   const registerSort = preview.registerCriteria?.sort;
   const sortedColumn = Object.keys(payrollRegisterSortFields).find(
     (column) => payrollRegisterSortFields[column] === registerSort
@@ -115,7 +103,7 @@ export function PayrollRegisterTable({
         tableTitle="Monthly payroll workbench"
         onExport={exportTable}
         isLoading={registerBodyLoading}
-        isPagination={!showingOpeningRows}
+        isPagination
         serverSidePagination
         serverSideSearch
         totalCount={preview.data?.totalCount || 0}
@@ -128,8 +116,8 @@ export function PayrollRegisterTable({
         onServerPagination={(page, pageSize) => {
           preview.updateQuery({ page: page - 1, pageSize });
         }}
-        columns={showingOpeningRows ? openingColumns : pagedColumns}
-        data={showingOpeningRows ? openingTableRows : tableData}
+        columns={pagedColumns}
+        data={tableData}
         wrapperProps={{
           sx: {
             flex: 1,

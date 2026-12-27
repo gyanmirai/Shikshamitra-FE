@@ -1725,7 +1725,7 @@ describe('Run Payroll preview feedback', () => {
         isCurrent: true,
         previewRunId: field === 'run' ? 'other' : 'run-1',
         readiness: { ...mocks.preview.data.readiness, month: field === 'month' ? '2026-09' : '2026-08' },
-        preview: { currentRun: { month: '2026-08', academicYearId: field === 'year' ? 'other' : 'year-1' } },
+        previewLookup: { currentRun: { month: '2026-08', academicYearId: field === 'year' ? 'other' : 'year-1' } },
         items: [{
           ...item,
           employeeId: field === 'employee' ? 'other' : item.employeeId,

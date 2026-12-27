@@ -18,7 +18,7 @@ Fixed table headers and search controls should appear before rows arrive.
 Keep actions that require saved settings, a period or an academic year unavailable until those prerequisites resolve.
 Delay year selection and check the policy headers, calendar grid and absence of selection warnings.
 After an empty period response, Development Setup and School CPD should keep their headers.
-In `hr-payroll-ui.guest.spec.ts`, hold both register responses and verify that preview and approval requests start before either is released.
+In `hr-payroll-ui.guest.spec.ts`, hold the combined register response and verify that approval settings load independently while payroll actions remain unavailable.
 For direct visits, time session verification, first visible columns, staff identities and final register separately.
 Open the salary editor with delayed registration data and cancel without editing, then repeat with an edit to verify navigation protection.
 Use `hr-ui-polish.guest.spec.ts` for the selected payroll register columns, policy prerequisites and section reviewers without salary access.

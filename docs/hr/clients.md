@@ -239,17 +239,20 @@ Onboarding finalization builds form defaults and the submitted API request in se
 The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
 The adjustment editor loads active earning options only while an authorized reviewed row is open and an earning is being edited. It sends the selected `earningComponentId` with the adjustment and retains it during edit. Register readiness blocks finalization when `payslipSchoolDetailsReady` is false.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
-On direct entry to Run Payroll or the policy pages, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
+Approval Workflow keeps its existing deferred header to prioritize the settings request.
+On other direct HR entries the school year list and the signed-in user's scope with `yearsOnly=true` begin alongside session verification.
+The header uses the same tenant and user cache key and leaves board and medium loading to screens that need them.
+A year-only response cannot grant access to a board.
 The HR access check renders no private content while the session is verified.
 The authorized workbench starts school approval settings independently of year selection.
-When the year is ready, the client requests `compact=true` and reads the saved preview status from the register where available.
-An explicit preview ID uses its own status read.
-Section-only reviewers never mount those register or preview reads.
-After 220 ms without a first page, the client requests at most 25 opening identities with `rowsOnly=true` and starts a separate preview lookup if needed.
-The register never waits for those identities to render complete rows.
+Once the period is ready, the default register request includes `compact=true` and `includePreview=true`.
+Its `previewLookup.currentRun` describes the latest scoped attempt, which may differ from the completed register on display.
+Linked preview IDs and running attempts still use the status endpoint.
+Keep column headers visible during the combined read and withhold actions until the verified result arrives.
+Section-only reviewers never mount register or preview reads.
 The compact `registerItems` carry the displayed columns, review and submission state, issue codes and the adjustment flag that protects Unmark.
 When the server omits `registerItems`, the client reads full `items` without requesting a second copy.
-Opening a compact row requests the same register with just `month`, `academicYearId`, `employeeId`, `page=0` and `pageSize=1`.
+Opening a compact row requests the same register with `includePreview=true`, `month`, `academicYearId`, `employeeId`, `page=0` and `pageSize=1`.
 Each drawer session and preview run has a separate cache key, and unused detail responses expire immediately.
 The drawer checks the staff identity, month, preview and row state before displaying the breakdown.
 Review, export and locking retain their existing permission and freshness checks.

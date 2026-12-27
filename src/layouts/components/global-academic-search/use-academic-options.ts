@@ -5,11 +5,11 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
+import { isHrWorkspace } from 'src/constants/hr-menus';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
-import { hrAcademicEntryPaths } from 'src/constants/hr-menus';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
 import { useGetUserScopeHierarchyQuery } from 'src/redux/userScope/userScopeApi';
@@ -35,8 +35,8 @@ export function useAcademicOptions(refreshOnMount = true) {
   const owner = useStaffSessionOwner();
   const session = data as AcademicSession | null;
   const pathname = usePathname();
-  const isAcademicEntry = hrAcademicEntryPaths.has(pathname.replace(/\/+$/, ''));
-  const refetchContext = refreshOnMount && (isAcademicEntry ? 30 : true);
+  const isHr = isHrWorkspace(pathname);
+  const refetchContext = refreshOnMount && (isHr ? 30 : true);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');
@@ -61,7 +61,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   const { data: boardData, isLoading: isBoardLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBoardsQuery,
-    options: { skip: !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
+    options: { skip: isHr || !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
   }) as { data?: { items: Board[] }; isLoading: boolean };
   const {
     currentData: scopeData,
@@ -70,6 +70,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   } = useGetUserScopeHierarchyQuery(
     {
       userId: session?.profile?.sub ?? '',
+      ...(isHr && { yearsOnly: true }),
       cacheTenantId:
         session?.profile?.tenantId || session?.profile?.tenantid || session?.profile?.tenant,
     },
@@ -96,9 +97,9 @@ export function useAcademicOptions(refreshOnMount = true) {
     () =>
       (years?.items ?? []).map((year) => ({
         ...year,
-        boards: boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
+        boards: isHr ? [] : boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
       })),
-    [boardData?.items, years?.items]
+    [boardData?.items, isHr, years?.items]
   );
   // Scope pruning traverses the hierarchy; cache it until the hierarchy or access changes.
   const scopedData = useMemo(
@@ -144,7 +145,7 @@ export function useAcademicOptions(refreshOnMount = true) {
     boardData,
     isLoading:
       isYearLoading ||
-      isBoardLoading ||
+      (!isHr && isBoardLoading) ||
       isScopeLoading ||
       (isAttendance && attendanceYearQuery.isFetching && !attendanceYearQuery.currentData),
     isStudentModule,
@@ -157,6 +158,7 @@ export function useAcademicOptions(refreshOnMount = true) {
         : 'No attendance year is available. Check your assignment with the transport office.'
       : undefined,
     isYearOnly,
+    isHr,
     scopedYears,
     options,
     yearOptions,

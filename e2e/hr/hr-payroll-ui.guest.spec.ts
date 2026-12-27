@@ -255,21 +255,21 @@ async function mockPayroll(
       if (options.failReadiness) {
         status = 500;
         body = { error: { message: 'Readiness could not be loaded.' } };
-      } else if (path.endsWith('/current')) {
-        const lookupMonth = new URL(route.request().url()).searchParams.get('month');
-        body = {
-          currentRun: lookupMonth === readiness.month ? {
-            id: 'ui-preview',
-            month: readiness.month,
-            academicYearId: year.id,
-            status: 'SUCCEEDED',
-            employeeCount: 3,
-            completedEmployees: 3,
-            isCurrent: true,
-          } : null,
-        };
       } else if (path.endsWith('/employees') || path.endsWith('/register'))
         body = {
+          previewLookup: {
+            currentRun: new URL(route.request().url()).searchParams.get('month') === readiness.month
+              ? {
+                  id: 'ui-preview',
+                  month: readiness.month,
+                  academicYearId: year.id,
+                  status: 'SUCCEEDED',
+                  employeeCount: 3,
+                  completedEmployees: 3,
+                  isCurrent: true,
+                }
+              : null,
+          },
           previewRunId: 'ui-preview',
           isCurrent: true,
           isGenerated: false,
@@ -848,7 +848,7 @@ test.describe('Payroll interface consistency', () => {
     await expect(page.getByText(/pending selected across pages/)).toHaveCount(0);
   });
 
-  test('payroll starts preview and approval reads while both register requests are pending', async ({
+  test('payroll starts approval settings while the combined register is pending', async ({
     page,
   }) => {
     await mockPayroll(page, { missingPfBasis: true, pendingReview: true });
@@ -864,15 +864,15 @@ test.describe('Payroll interface consistency', () => {
     });
     try {
       await page.goto('/hr/payroll/run-payroll?month=2026-10');
-      await expect.poll(() => requests.filter((path) => path.endsWith('/register')).length).toBe(2);
+      await expect.poll(() => requests.filter((path) => path.endsWith('/register')).length).toBe(1);
       await expect.poll(() => requests).toEqual(expect.arrayContaining([
-        '/api/payroll/run/previews/current',
         '/api/payroll/run/approval-settings',
       ]));
+      expect(requests).not.toContain('/api/payroll/run/previews/current');
       await expect(page.locator('main thead th').first()).toBeVisible();
       await expect(page.getByRole('checkbox', { name: /Select payroll for/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Lock Reviewed' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Recalculate payroll' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Generate payroll', exact: true })).toBeDisabled();
       await expect(page.getByRole('checkbox', { name: /Select all eligible payroll/ })).toBeDisabled();
     } finally {
       release.resolve();

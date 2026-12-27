@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   pathname: '/student/onboarding/setup',
   confirm: vi.fn().mockResolvedValue(false),
   dispatch: vi.fn(),
+  scopeArgs: vi.fn(),
+  boardOptions: vi.fn(),
   options: [] as GlobalAcademicSearchOption[],
   selectedOption: null as GlobalAcademicSearchOption | null,
   currentYear: { id: 'year-a', name: '2026-2027' } as { id?: string; name?: string },
@@ -63,13 +65,22 @@ vi.mock('src/redux/transport/attendance-api', () => ({
 vi.mock('src/redux/year/yearApi', () => ({ useGetYearQuery: 'years' }));
 vi.mock('src/redux/board/boardApi', () => ({ useGetBoardsQuery: 'boards' }));
 vi.mock('src/redux/userScope/userScopeApi', () => ({
-  useGetUserScopeHierarchyQuery: () => ({ currentData: mocks.scope }),
+  useGetUserScopeHierarchyQuery: (args: unknown) => {
+    mocks.scopeArgs(args);
+    return { currentData: mocks.scope };
+  },
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: ({ currentQueryAndMutation }: { currentQueryAndMutation: string }) => ({
-    data: currentQueryAndMutation === 'years' ? mocks.years : mocks.boards,
-    isLoading: mocks.isLoading,
-  }),
+  default: ({ currentQueryAndMutation, options }: {
+    currentQueryAndMutation: string;
+    options: { skip: boolean };
+  }) => {
+    if (currentQueryAndMutation === 'boards') mocks.boardOptions(options);
+    return {
+      data: options.skip ? undefined : currentQueryAndMutation === 'years' ? mocks.years : mocks.boards,
+      isLoading: mocks.isLoading,
+    };
+  },
 }));
 vi.mock('src/utils/driverBtnConfig', () => ({ setDriverNextEnabled: vi.fn() }));
 vi.mock('src/utils/academicHierarchyUtils', () => ({
@@ -91,6 +102,21 @@ describe('Global academic context confirmation', () => {
     mocks.selectedOption = null;
     mocks.currentYear = mocks.years.items[0];
     mocks.isLoading = false;
+  });
+
+  it('requests year scope without boards in HR and restores full requests outside HR', () => {
+    mocks.pathname = '/hr/leave-balance';
+    const view = render(<GlobalAcademicSearch />);
+    expect(mocks.boardOptions).toHaveBeenLastCalledWith(expect.objectContaining({ skip: true }));
+    expect(mocks.scopeArgs).toHaveBeenLastCalledWith({
+      userId: 'staff-user', cacheTenantId: 'school', yearsOnly: true,
+    });
+    expect(screen.getByRole('combobox', { name: 'Academic Year' })).toHaveValue('2026-2027');
+    mocks.pathname = '/academic/curriculumSubjects';
+    view.rerender(<GlobalAcademicSearch />);
+    expect(mocks.boardOptions).toHaveBeenLastCalledWith(expect.objectContaining({ skip: false }));
+    expect(mocks.scopeArgs).toHaveBeenLastCalledWith({ userId: 'staff-user', cacheTenantId: 'school' });
+    view.unmount();
   });
 
   it('offers the assigned year only on the attendance route without academic access', async () => {
