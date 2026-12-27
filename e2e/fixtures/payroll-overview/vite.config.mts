@@ -167,6 +167,16 @@ export default defineConfig({
             sectionBatch = { state: 'Pending', version: 1 };
             return json(approvalBatches(actor));
           }
+          if (path === '/api/payroll/run/submissions/summary') {
+            const batches = approvalBatches(actor);
+            return json({
+              totalCount: batches.length,
+              pendingSections: batches.filter((b) => b?.state === 'Pending' && 'stageId' in b).length,
+              pendingApprovals: batches.filter((b) => b?.state === 'Pending' && !('stageId' in b)).length,
+              hasCorrections: batches.some((b) =>
+                b?.state === 'Waiting' && 'returnedEmployeeIds' in b && b.returnedEmployeeIds.length),
+            });
+          }
           if (path === '/api/payroll/run/submissions') return json(approvalBatches(actor));
           if (path === '/api/payroll/run/submissions/cycle' && actor !== 'review-only')
             return json({ submission: parentBatch(actor), items: [staffEvidence] });

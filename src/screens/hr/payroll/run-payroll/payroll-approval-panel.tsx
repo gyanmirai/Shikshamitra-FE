@@ -19,6 +19,7 @@ import { Alert, Stack, Button, Typography, DialogActions, LinearProgress } from 
 import {
   usePayrollSubmissionQuery,
   usePayrollSubmissionsQuery,
+  usePayrollSubmissionSummaryQuery,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { PayrollReviewSheetButtons } from './payroll-review-sheet-buttons';
@@ -237,7 +238,22 @@ export function PayrollApprovalPanel({
   const [confirmation, setConfirmation] = useState<Decision | null>(null);
   const [send, setSend] = useState<Handoff | null>(null);
   const [feedback, setFeedback] = useState<Feedback>();
+  const [linkedId, clearLinked] = useLinkedRecord('submission');
+  const needsBatches = !settings || Boolean(linkedId || open || send);
+  const progress = usePayrollSubmissionSummaryQuery(period, {
+    skip: needsBatches,
+    refetchOnFocus: true,
+    refetchOnMountOrArgChange: true,
+  });
+  // During rollout an older API can lack the summary route. Never retry a denial as a list.
+  const { error } = progress;
+  const missingSummary =
+    error &&
+    'status' in error &&
+    (error.status === 404 || (error.status === 'PARSING_ERROR' && error.originalStatus === 404));
+  const readList = needsBatches || missingSummary;
   const batches = usePayrollSubmissionsQuery(period, {
+    skip: !readList,
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
@@ -251,9 +267,8 @@ export function PayrollApprovalPanel({
       : manualMode
         ? ['Payroll batches', 'Payroll Batches']
         : ['Approval batches', 'Payroll Approval Batches'];
-  const available = batches.isError ? [] : (batches.currentData ?? []);
+  const available = readList && !batches.isError ? (batches.currentData ?? []) : [];
   const visibleBatches = settings ? available : available.filter((batch) => batch.stageId);
-  const [linkedId, clearLinked] = useLinkedRecord('submission');
   const linkedExists = visibleBatches.some((batch) => batch.id === linkedId);
   const linkReady = Boolean(linkedId) && batches.isSuccess && !batches.isFetching;
   useEffect(() => {
@@ -268,6 +283,13 @@ export function PayrollApprovalPanel({
   const corrections = visibleBatches.find(
     (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
   );
+  const counts = !readList && !progress.isError ? progress.currentData : undefined;
+  const total = counts?.totalCount ?? visibleBatches.length;
+  const pendingSections = counts?.pendingSections ?? pending.filter((batch) => batch.stageId).length;
+  const pendingApprovals =
+    counts?.pendingApprovals ?? pending.filter((batch) => !batch.stageId).length;
+  const pendingCount = pendingSections + pendingApprovals;
+  const hasCorrections = counts?.hasCorrections ?? Boolean(corrections);
   const defaultBatchId =
     pending.find((batch) => batch.allowedActions.length)?.id ??
     corrections?.id ??
@@ -275,8 +297,9 @@ export function PayrollApprovalPanel({
     visibleBatches[0]?.id ??
     '';
   useEffect(() => {
-    if (open && !selectedId && !linkedId && defaultBatchId) setSelectedId(defaultBatchId);
-  }, [open, selectedId, linkedId, defaultBatchId]);
+    if (open && !selectedId && !linkedId && !batches.isFetching && defaultBatchId)
+      setSelectedId(defaultBatchId);
+  }, [open, selectedId, linkedId, batches.isFetching, defaultBatchId]);
 
   const { detail, refreshing, summary, current, consistent, actions } = useBatchDetails(
     selectedId,
@@ -311,7 +334,8 @@ export function PayrollApprovalPanel({
     </Alert>
   );
 
-  if (manualMode && !visibleBatches.length) return null;
+  const loadingError = readList ? batches.isError : progress.isError;
+  if (manualMode && !total && !open && !loadingError) return null;
 
   return (
     <Stack spacing={1}>
@@ -331,18 +355,18 @@ export function PayrollApprovalPanel({
         {settings && (
           <Button
             size="small"
-            variant={!canSubmit && pending.length ? 'contained' : 'text'}
+            variant={!canSubmit && pendingCount ? 'contained' : 'text'}
             onClick={() => openBatch(defaultBatchId)}
           >
             {batchLabel}
-            {pending.length ? ` (${pending.length} pending)` : ''}
+            {pendingCount ? ` (${pendingCount} pending)` : ''}
           </Button>
         )}
-        {combined && visibleBatches.length > 0 && (
+        {combined && total > 0 && (
           <Typography variant="caption" color="text.secondary" aria-live="polite">
-            {pending.filter((batch) => batch.stageId).length} awaiting section review ·{' '}
-            {pending.filter((batch) => !batch.stageId).length} awaiting principal approval
-            {corrections && ' · Corrections needed'}
+            {pendingSections} awaiting section review ·{' '}
+            {pendingApprovals} awaiting principal approval
+            {hasCorrections && ' · Corrections needed'}
           </Typography>
         )}
         {selection && canHandoff(settings, context, false) && (
@@ -373,10 +397,10 @@ export function PayrollApprovalPanel({
           {contactAdmin}
         </Alert>
       )}
-      {batches.isError && (
+      {loadingError && !open && (
         <Alert severity="error">
           Payroll batches could not be loaded.{' '}
-          <Button onClick={() => batches.refetch()}>Retry</Button>
+          <Button onClick={() => (readList ? batches.refetch() : progress.refetch())}>Retry</Button>
         </Alert>
       )}
 
@@ -396,7 +420,10 @@ export function PayrollApprovalPanel({
             {refreshing && <LinearProgress aria-label="Loading payroll batches" />}
             {!confirmation && feedbackAlert}
             {batches.isError && (
-              <Alert severity="error">Approval batches could not be loaded.</Alert>
+              <Alert severity="error">
+                Approval batches could not be loaded.{' '}
+                <Button onClick={() => batches.refetch()}>Retry</Button>
+              </Alert>
             )}
             {visibleBatches.length === 1 && summary ? (
               <Label

@@ -611,7 +611,12 @@ test('an open finalization pauses during refresh and rejects a changed batch', a
       json: { mode: 'Active', version: 2, approverId: 'principal', allowSelfFinalization: false },
     })
   );
+  const reads: string[] = [];
   await page.route('**/api/payroll/run/submissions**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    reads.push(path);
+    if (path.endsWith('/summary'))
+      return route.fulfill({ json: { totalCount: 1, pendingSections: 0, pendingApprovals: 1, hasCorrections: false } });
     if (route.request().method() === 'POST') {
       commands.push(route.request().url());
       return route.fulfill({ json: batch });
@@ -623,7 +628,10 @@ test('an open finalization pauses during refresh and rejects a changed batch', a
     return route.fulfill({ json: { submission: batch, items: [] } });
   });
   await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=principal');
-  await page.getByRole('button', { name: 'Approval batches (1 pending)' }).click();
+  const approval = page.getByRole('button', { name: 'Approval batches (1 pending)' });
+  await expect(approval).toBeVisible();
+  expect(reads).toEqual(['/api/payroll/run/submissions/summary']);
+  await approval.click();
   await page.getByRole('button', { name: 'Finalize batch' }).click();
   const confirm = page.getByRole('button', { name: 'Confirm finalization' });
   await expect(confirm).toBeEnabled();
@@ -668,6 +676,10 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
   } }));
   await page.route('**/api/payroll/run/submissions**', async (route) => {
     const request = route.request();
+    if (new URL(request.url()).pathname.endsWith('/summary'))
+      return route.fulfill({ json: {
+        totalCount: state ? 1 : 0, pendingSections: 0, pendingApprovals: state === 'Pending' ? 1 : 0, hasCorrections: false,
+      } });
     if (request.method() === 'POST' && request.url().endsWith('/finalize')) {
       confirmation = request.postDataJSON();
       state = 'Finalized';
@@ -1139,6 +1151,10 @@ test('corrected staff must be submitted separately from new staff', async ({ pag
     return route.fulfill({ json: [child, next] });
   });
   await page.route('**/api/payroll/run/submissions**', (route) => {
+    if (new URL(route.request().url()).pathname.endsWith('/summary'))
+      return route.fulfill({ json: {
+        totalCount: command ? 4 : 1, pendingSections: command ? 1 : 0, pendingApprovals: 0, hasCorrections: !command,
+      } });
     if (route.request().url().endsWith('/cycle-2'))
       return route.fulfill({ json: { submission: next, items: [] } });
     return route.fulfill({ json: command ? [
@@ -1182,13 +1198,20 @@ test('approval progress reopens the current decision after another actor resubmi
   await page.route('**/api/payroll/run/submissions**', (route) => {
     const previous = replaced ? { ...old, state: 'Returned', version: 3 } : old;
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/summary'))
+      return route.fulfill({ json: {
+        totalCount: replaced ? 2 : 1, pendingSections: 0, pendingApprovals: replaced ? 1 : 0, hasCorrections: !replaced,
+      } });
     if (path.endsWith('/submissions')) return route.fulfill({ json: replaced ? [next, previous] : [previous] });
     return route.fulfill({ json: { submission: path.endsWith('/cycle-2') ? next : previous, items: [] } });
   });
   await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=principal');
   await page.getByRole('button', { name: /Approval progress/ }).click();
   await expect(page.getByText(/Waiting for HR to correct and resubmit/)).toBeVisible();
+  const closed = page.waitForResponse('**/api/payroll/run/submissions/summary?*');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await closed;
+  await expect(page.getByText(/Corrections needed/)).toBeVisible();
   replaced = true;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByRole('button', { name: /Approval progress .*1 pending/ }).click();

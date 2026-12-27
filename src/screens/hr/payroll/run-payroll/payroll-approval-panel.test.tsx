@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   routes: [] as { employeeId: string; stages: { id: string; name: string }[] }[],
   detail: undefined as PayrollBatch | undefined,
   loadingBatches: false,
+  summaryStatus: 200,
+  loadSummary: vi.fn(),
+  loadList: vi.fn(),
+  retrySummary: vi.fn(),
   refreshing: false,
   resolving: false,
   batches: [] as PayrollBatch[],
@@ -40,11 +44,29 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
 
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollReviewRoutesQuery: () => ({ currentData: mocks.routes }),
-  usePayrollSubmissionsQuery: () => ({
-    currentData: mocks.loadingBatches ? undefined : mocks.batches,
-    isFetching: mocks.loadingBatches,
-    isSuccess: !mocks.loadingBatches,
-  }),
+  usePayrollSubmissionSummaryQuery: (period: unknown, { skip }: { skip: boolean }) => {
+    if (skip) return {};
+    mocks.loadSummary(period);
+    if (mocks.summaryStatus !== 200)
+      return { isError: true, error: { status: mocks.summaryStatus }, refetch: mocks.retrySummary };
+    return {
+      currentData: {
+        totalCount: 4,
+        pendingSections: 2,
+        pendingApprovals: 1,
+        hasCorrections: true,
+      },
+    };
+  },
+  usePayrollSubmissionsQuery: (period: unknown, { skip }: { skip: boolean }) => {
+    if (skip) return {};
+    mocks.loadList(period);
+    return {
+      currentData: mocks.loadingBatches ? undefined : mocks.batches,
+      isFetching: mocks.loadingBatches,
+      isSuccess: !mocks.loadingBatches,
+    };
+  },
   usePayrollSubmissionQuery: (id: string) => {
     mocks.selected(id);
     const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
@@ -153,6 +175,7 @@ function view(canSubmit = false) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.summaryStatus = 200;
   mocks.batches = [pending];
   mocks.routes = [];
   mocks.detail = undefined;
@@ -163,6 +186,33 @@ beforeEach(() => {
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
   });
+});
+
+it('loads only the counts until a decision needs live batches and evidence', async () => {
+  render(panel(false, 7, 50_000, true));
+  const period = { month: '2026-08', academicYearId: 'year-1' };
+  expect(mocks.loadSummary).toHaveBeenCalledWith(period);
+  expect(mocks.loadList).not.toHaveBeenCalled();
+  expect(screen.getByText(/2 awaiting section review.*1 awaiting principal approval.*Corrections needed/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Approval progress (3 pending)' }));
+  expect(mocks.loadList).toHaveBeenCalledWith(period);
+  expect(mocks.selected).toHaveBeenLastCalledWith(pending.id);
+  expect(screen.getByRole('button', { name: 'Mark section reviewed' })).toBeEnabled();
+});
+
+it('uses the list when the API does not yet expose a summary route', () => {
+  mocks.summaryStatus = 404;
+  view();
+  expect(mocks.loadList).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Section review batches (1 pending)' })).toBeVisible();
+});
+
+it.each([401, 403, 500])('retries only the summary after status %i', async (status) => {
+  mocks.summaryStatus = status;
+  view();
+  expect(mocks.loadList).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(mocks.retrySummary).toHaveBeenCalledOnce();
 });
 
 it('selects the actionable batch when approval progress opens before submissions arrive', async () => {
@@ -189,6 +239,7 @@ it('opens the batch a notification links to and then drops it from the address',
   view();
   expect(await screen.findByRole('dialog', { name: 'Section Review Batches' })).toBeVisible();
   expect(mocks.selected).toHaveBeenLastCalledWith(id);
+  expect(mocks.loadSummary).not.toHaveBeenCalled();
   expect(window.location.search).toBe('?month=2026-08');
 });
 
@@ -208,6 +259,7 @@ it('keeps salary and final decisions out of the attendance-only inbox even with 
       />
     </ThemeProvider>
   );
+  expect(mocks.loadSummary).not.toHaveBeenCalled();
   expect(screen.queryByText('Principal only')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Primary' }));
   expect(screen.getByText('3.5')).toBeVisible();
@@ -230,6 +282,7 @@ it('requires a section choice for ambiguous staff before sending a combined hand
   ];
   render(panel(true, 7, 50_000, true));
   await userEvent.click(screen.getByRole('button', { name: 'Send for section review' }));
+  expect(mocks.loadList).toHaveBeenCalled();
   const confirm = screen.getByRole('button', { name: 'Confirm and send' });
   expect(confirm).toBeDisabled();
   await userEvent.click(screen.getByRole('combobox', { name: /Review section for/ }));

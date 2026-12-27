@@ -28,6 +28,13 @@ export type PayrollSectionOptions = {
 
 export type PayrollMonth = { month: string; academicYearId: string };
 export type PayrollBatchAction = 'finalize' | 'withdraw' | 'return' | 'return-stale' | 'review';
+type PayrollSubmissionSummary = {
+  totalCount: number;
+  pendingSections: number;
+  pendingApprovals: number;
+  hasCorrections: boolean;
+};
+
 export type PayrollBatch = {
   id: string;
   state: 'Pending' | 'Finalized' | 'Returned' | 'Withdrawn' | 'Reviewed' | 'Waiting';
@@ -132,6 +139,10 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       }),
       invalidatesTags: (_result, error) => (error ? [] : approvalTags),
     }),
+    payrollSubmissionSummary: builder.query<PayrollSubmissionSummary, PayrollMonth>({
+      query: (params) => ({ url: '/payroll/run/submissions/summary', params }),
+      providesTags: approvalTags,
+    }),
     payrollSubmissions: builder.query<PayrollBatch[], PayrollMonth>({
       query: (params) => ({ url: '/payroll/run/submissions', params }),
       providesTags: approvalTags,
@@ -199,6 +210,7 @@ export const {
   usePayrollSectionReviewersQuery,
   useConfigurePayrollWorkflowMutation,
   useChangePayrollApprovalModeMutation,
+  usePayrollSubmissionSummaryQuery,
   usePayrollSubmissionsQuery,
   usePayrollSubmissionQuery,
   usePayrollUndecidedLeaveQuery,

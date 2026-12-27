@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-25
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -263,7 +263,10 @@ Section review handoff reuses the selected generation and staff IDs.
 The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.
 The combined progress table links each section submission to its principal submission by `cycleId`.
 Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
-Review-only access mounts the submissions inbox without loading the register, settings or preview clients.
+Run Payroll reads `GET /payroll/run/submissions/summary` for the selected month and academic year while the approval panel is closed.
+Opening the panel, following a batch link or preparing a handoff loads the full list directly.
+Only a missing summary route (HTTP 404) falls back to the list during rollout.
+Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.
