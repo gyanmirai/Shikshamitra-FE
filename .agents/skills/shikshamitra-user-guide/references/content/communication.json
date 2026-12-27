@@ -99,7 +99,13 @@
             "Open Approved or Rejected to review the updated request and note. Cancelled shows requests cancelled by the family."
           ],
           "result": "The appointment status and note are saved and the request moves to the corresponding status tab.",
-          "help": "If the action fails, review the message and retry when appropriate."
+          "help": "If the action fails, review the message and retry when appropriate.",
+          "sources": [
+            "src/constants/comminication-menu.ts",
+            "src/app/(auth-route)/communication/appointments/",
+            "src/screens/communication/appointments/",
+            "src/redux/communication/appointmentApi.ts"
+          ]
         }
       ]
     },
