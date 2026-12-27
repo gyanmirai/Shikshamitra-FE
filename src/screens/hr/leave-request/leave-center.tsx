@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 import type { GrantedPermission } from 'src/utils/permissions';
+import type { TabScrollButtonProps } from '@mui/material/TabScrollButton';
 
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
@@ -12,9 +13,9 @@ import { useRouter, useSearchParams } from 'src/routes/hooks';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Tab, Alert, Paper, Button, Skeleton } from '@mui/material';
 import { useMemo, useState, useEffect, type SyntheticEvent } from 'react';
 import { useGetMyEmployeesUnderManagerQuery } from 'src/redux/hr/employeeApi';
+import { Box, Tab, Alert, Paper, Button, Skeleton, IconButton, tabsClasses } from '@mui/material';
 
 import ApplyLeave from './apply-leave';
 import LeaveApprovals from './leave-approvals';
@@ -36,6 +37,31 @@ type LeaveCenterProps = {
 
 const HR_ROUTE = hrPaths.leaveManagement.leaveCenter;
 const SELF_ROUTE = '/dashboard/my-leave';
+
+function LeaveTabScrollButton({ direction, className, disabled, onClick }: TabScrollButtonProps) {
+  const left = direction === 'left';
+  return (
+    <IconButton
+      className={className}
+      aria-label={left ? 'Scroll leave tabs left' : 'Scroll leave tabs right'}
+      disabled={disabled}
+      sx={{ width: 40, flexShrink: 0 }}
+      onClick={(event) => {
+        const scroller = event.currentTarget.parentElement?.querySelector(
+          `.${tabsClasses.scroller}`
+        );
+        if (!scroller) {
+          onClick?.(event);
+          return;
+        }
+        // Finish paging before a subsequent keyboard focus change can be scrolled out of view.
+        scroller.scrollBy({ left: (left ? -1 : 1) * scroller.clientWidth, behavior: 'instant' });
+      }}
+    >
+      <Iconify icon={left ? 'mdi:chevron-left' : 'mdi:chevron-right'} />
+    </IconButton>
+  );
+}
 
 const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
   const isSelfContext = context === 'self';
@@ -164,9 +190,33 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
           value={activeTab}
           onChange={handleTabChange}
           aria-label={pageTitle}
+          density="compact"
           variant="scrollable"
           scrollButtons="auto"
-          sx={{ flex: { xs: '1 1 100%', md: 1 }, minWidth: 0 }}
+          slots={{ scrollButtons: LeaveTabScrollButton }}
+          sx={{
+            flex: { xs: '1 1 100%', md: 1 },
+            minWidth: 0,
+            containerType: 'inline-size',
+            '& .MuiTabs-indicator': { display: 'none' },
+          }}
+          slotProps={{
+            scroller: {
+              '@container (max-width: 36rem)': { px: 0, scrollSnapType: 'x mandatory' },
+            },
+            flexContainer: { gap: 1 },
+            tab: {
+              px: 1,
+              borderRadius: 1,
+              scrollSnapAlign: 'start',
+              // Fit two whole tabs around the gap, or one when the arrows leave too little room.
+              '@container (max-width: 36rem)': { flexBasis: 'calc(50% - 4px)', px: 0.5 },
+              ...(visibleTabs.length > 2 && {
+                '@container (max-width: 21rem)': { flexBasis: '100%' },
+              }),
+            },
+            selected: { bgcolor: 'action.selected', color: 'text.primary' },
+          }}
         >
           {visibleTabs.includes('team') && (
             <Tab
