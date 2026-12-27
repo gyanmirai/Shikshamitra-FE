@@ -49,6 +49,7 @@ Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, 
 Run `salary-payments.test.tsx` for independent review permissions, stale bank revisions, unanswered writes and partial payment results.
 Check server paging, unfiltered month totals, cross-page selections, the 1,000-person limit, rejected unknown outcomes, and clearing drafts after a school change or permission denial.
 Run the salary payments scenario in `e2e/hr/payroll-overview.spec.ts` with `e2e/hr/payroll-overview.config.ts` for a synthetic 32-person selection across two pages and a changed account on the second page.
+Check that clearing a filtered batch removes its original document IDs while preserving separate selections, even when off-page staff change and the match count stays the same.
 Run `node scripts/hr/sync-salary-payment-contract.mjs --check` to compare the versioned salary payment example against the sibling `Shikshamitra-BE` checkout.
 Use `--write` only after reviewing the wire changes, then rerun `salary-payments.contract.test.ts`.
 Use `runPayroll.test.tsx` and `payslip-correction-lines.test.tsx` to verify manual and calculated TDS are mutually exclusive, paid tax remains read-only and renamed manual lines retain their source.

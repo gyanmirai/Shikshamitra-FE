@@ -74,6 +74,8 @@ export function samePayment(before: SalaryPayment, after?: SalaryPayment) {
   return (
     before.documentId === after?.documentId &&
     before.employeeId === after.employeeId &&
+    before.employeeName === after.employeeName &&
+    before.employeeCode === after.employeeCode &&
     before.netPay === after.netPay &&
     before.isOwnPayslip === after.isOwnPayslip &&
     before.correctionPending === after.correctionPending &&

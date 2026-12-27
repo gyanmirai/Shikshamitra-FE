@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { syntheticPayments } from '../fixtures/payroll-overview/payments';
+
 test.beforeEach(async ({ request }) => {
   await request.post('/fixture/state');
 });
@@ -143,6 +145,41 @@ test('salary payments page the month and review the full filtered selection', as
   await expect(dialog.getByRole('checkbox')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('payment-phone.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('clearing a filtered batch keeps only separate selections after an off-page staff swap', async ({ page }) => {
+  const monthYear = '2026-09';
+  const params = new URLSearchParams({ monthYear, status: 'unpaid', maxResultCount: '100' });
+  const { items } = syntheticPayments(params);
+  let swapped = false;
+  const staff = () => items.map((row, index) => ({
+    ...row,
+    employeeCode: index > 0 && index !== (swapped ? 30 : 31) ? `Group-${index}` : null,
+  }));
+  const selected = () => staff().filter((row) => row.employeeCode);
+  await page.route('**/api/payroll/salary-payments?*', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const matches = query.get('search') === 'Group' ? selected() : staff();
+    return route.fulfill({ json: {
+      ...syntheticPayments(params), items: matches.slice(0, 25), totalCount: matches.length,
+    } });
+  });
+  await page.route('**/api/payroll/salary-payments/selection', (route) =>
+    route.fulfill({ json: { monthYear, items: selected(), totalCount: selected().length } })
+  );
+  await page.goto('/hr/payroll/payslip-generation?month=2026-09&view=payments&actor=payments');
+  await page.getByRole('checkbox', { name: 'Select salary payment for Team 01' }).check();
+  const search = page.getByPlaceholder('Search staff name or code');
+  await search.fill('Group');
+  const header = page.getByRole('checkbox', { name: /Select all 30 unpaid/ });
+  await header.click();
+  await expect(header).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Record payments (31)' })).toBeEnabled();
+  swapped = true;
+  await header.click();
+  await expect(page.getByRole('button', { name: 'Record payments (1)' })).toBeEnabled();
+  await search.clear();
+  await expect(page.getByRole('checkbox', { name: 'Select salary payment for Team 01' })).toBeChecked();
 });
 
 test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {

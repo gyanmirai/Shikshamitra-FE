@@ -122,12 +122,18 @@ export function usePaymentSelection({
     }
   };
   const toggleAll = (checked: boolean) => {
-    if (totalCount === rows.length) change(rows, checked, true);
+    if (!checked) {
+      // Undo the exact set we selected. The same query can now match different people.
+      const ids = matched?.key === key ? matched.ids : visible;
+      change(chosen.filter((row) => ids.has(row.documentId)), false, true);
+      return;
+    }
+    if (totalCount === rows.length) change(rows, true, true);
     else
       check(criteria, totalCount, (items) => {
         const byId = new Map(items.map((row) => [row.documentId, row]));
         if (rows.some((row) => !samePayment(row, byId.get(row.documentId)))) changed();
-        else change(items, checked, true);
+        else change(items, true, true);
       });
   };
   const open = (action: BatchAction) => {

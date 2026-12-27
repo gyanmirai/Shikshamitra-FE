@@ -1262,6 +1262,7 @@ Select staff to download a bank sheet or record one payment date and reference f
 The button counts show how many of the selected staff each action covers, and the Bank sheet column explains who is left off.
 Select all covers every staff member matching the current search and column filters, across pages.
 Earlier selections stay selected when you change the search or filters.
+Clearing the checked header removes the original matching group and keeps other selections.
 Use **Clear selection** to start over and select at most 1,000 staff at a time.
 When bank details have changed or the issued account cannot be verified, confirm the masked accounts with the listed staff and select the confirmation checkbox before downloading.
 If the selection or accounts change, choose **Refresh list** and review the payment details again.

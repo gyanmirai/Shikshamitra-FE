@@ -403,43 +403,50 @@ function withReview(overrides: Partial<SalaryPayment> = {}) {
   mswServer.use(http.get(root, ({ request }) => paymentPage(request, [...month, row])));
 }
 
-it('requests one bounded page, then rejects a changed bank revision outside that page', async () => {
-  const staff = Array.from({ length: 32 }, (_, i) => payment(i === 0 ? 'Asha' : `Test ${i}`));
-  const selections: unknown[] = [];
-  const pages: URLSearchParams[] = [];
-  mswServer.use(
-    http.get(root, ({ request }) => {
-      pages.push(new URL(request.url).searchParams);
-      return paymentPage(request, staff);
-    }),
-    http.post(`${root}/selection`, async ({ request }) => {
-      selections.push(await request.json());
-      const items = staff.map((row, index) =>
-        index === 31 && selections.length > 1 ? { ...row, bankRevision: 'new' } : row
-      );
-      return HttpResponse.json({ monthYear: '2026-11', items, totalCount: items.length });
-    })
-  );
-  await open();
-  expect(pages).toHaveLength(1);
-  expect(Object.fromEntries(pages[0])).toEqual({
-    monthYear: '2026-11',
-    skipCount: '0',
-    maxResultCount: '25',
-    status: 'unpaid',
-  });
-  expect(screen.queryByText('Test 31')).toBeNull();
-  await userEvent.click(screen.getByRole('checkbox', { name: /Select all 32/ }));
-  const prepare = await screen.findByRole('button', { name: 'Download bank sheet (32)' });
-  await userEvent.click(prepare);
-  expect(await screen.findByText(/selected payslips or bank details changed/)).toBeVisible();
-  expect(selections).toEqual([
-    { monthYear: '2026-11' },
-    { monthYear: '2026-11', documentIds: staff.map((row) => row.documentId) },
-  ]);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Download bank sheet (0)' })).toBeDisabled();
-});
+it.each([
+  { change: 'bank revision', update: { bankRevision: 'new' } },
+  { change: 'staff code', update: { employeeCode: 'outside-group' } },
+  { change: 'staff name', update: { employeeName: 'Revised name' } },
+])(
+  'requests one bounded page, then rejects a changed $change outside that page',
+  async ({ update }) => {
+    const staff = Array.from({ length: 32 }, (_, i) => payment(i === 0 ? 'Asha' : `Test ${i}`));
+    const selections: unknown[] = [];
+    const pages: URLSearchParams[] = [];
+    mswServer.use(
+      http.get(root, ({ request }) => {
+        pages.push(new URL(request.url).searchParams);
+        return paymentPage(request, staff);
+      }),
+      http.post(`${root}/selection`, async ({ request }) => {
+        selections.push(await request.json());
+        const items = staff.map((row, index) =>
+          index === 31 && selections.length > 1 ? { ...row, ...update } : row
+        );
+        return HttpResponse.json({ monthYear: '2026-11', items, totalCount: items.length });
+      })
+    );
+    await open();
+    expect(pages).toHaveLength(1);
+    expect(Object.fromEntries(pages[0])).toEqual({
+      monthYear: '2026-11',
+      skipCount: '0',
+      maxResultCount: '25',
+      status: 'unpaid',
+    });
+    expect(screen.queryByText('Test 31')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Select all 32/ }));
+    const prepare = await screen.findByRole('button', { name: 'Download bank sheet (32)' });
+    await userEvent.click(prepare);
+    expect(await screen.findByText(/selected payslips or bank details changed/)).toBeVisible();
+    expect(selections).toEqual([
+      { monthYear: '2026-11' },
+      { monthYear: '2026-11', documentIds: staff.map((row) => row.documentId) },
+    ]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download bank sheet (0)' })).toBeDisabled();
+  }
+);
 
 it('does not ask for a partial selection above the batch limit', async () => {
   const staff = Array.from({ length: 1001 }, (_, index) =>
