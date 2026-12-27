@@ -108,7 +108,7 @@ function BatchDetails({
             });
           },
         }
-      : {};
+      : { onServerPagination: undefined, onServerSearch: undefined, onServerSort: undefined };
   return (
     <>
       {submission.isStale && (
