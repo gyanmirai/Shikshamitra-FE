@@ -347,6 +347,111 @@ test('opens the staff behind a payroll check and resets the register without los
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('monthly payroll counts open the corresponding staff across search and page boundaries', async ({
+  page,
+}) => {
+  const seen: URLSearchParams[] = [];
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('rowsOnly')) return route.continue();
+    seen.push(new URLSearchParams(url.searchParams));
+    // Only the pending employee in this fixture has a blocker.
+    if (url.searchParams.get('reviewState') === 'BLOCKED') {
+      url.searchParams.delete('reviewState');
+      url.searchParams.set('issueClass', 'CRITICAL');
+    }
+    const response = await route.fetch({ url: url.href });
+    const body = await response.json();
+    Object.assign(body.readiness, { blockedCount: 1, readyForReviewCount: 0, submittedCount: 0 });
+    return route.fulfill({ response, json: body });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&search=Asha&actor=hr&registerSort=netPay');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  await expect(register.getByText('Asha Rao')).toBeVisible();
+  await page.getByRole('button', { name: 'Payroll checks' }).click();
+  const groups = page.getByRole('region', { name: 'All staff this month' });
+  await expect(groups.getByRole('button', { name: 'Ready to review 0' })).toBeDisabled();
+  await expect(groups.getByRole('button', { name: 'Pending finalization 0' })).toBeDisabled();
+  await expect(groups.getByRole('button', { name: 'Finalized 0' })).toBeDisabled();
+  await groups.getByRole('button', { name: 'Blocked 1' }).click();
+  await expect(register.getByText('Vikram Shah')).toBeVisible();
+  await expect(register.getByText('Asha Rao')).toHaveCount(0);
+  await expect(page).toHaveURL(/registerState=BLOCKED/);
+  await expect(page).not.toHaveURL(/search=/);
+  expect(seen.at(-1)?.get('reviewState')).toBe('BLOCKED');
+  expect(seen.at(-1)?.get('sort')).toBe('netPay');
+  expect(seen.at(-1)?.get('page')).toBe('0');
+});
+
+test('loads fresh compact register details for one employee and never shows a mismatched result', async ({
+  page,
+}) => {
+  const details: URLSearchParams[] = [];
+  let compactRequests = 0;
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.has('rowsOnly')) return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    if (params.get('compact') === 'true') {
+      compactRequests += 1;
+      body.registerItems = body.items.map((row: { employeeId: string; grossSalary: number; totalEarnings: number }) => ({
+        ...row,
+        fullGrossSalary: row.grossSalary,
+        additionalEarnings: row.totalEarnings - row.grossSalary,
+        hasPayrollAdjustments: row.employeeId === 'fixture-staff-1',
+      }));
+      body.items = [];
+    } else if (params.has('employeeId')) {
+      details.push(params);
+      if (details.length === 1) return route.fulfill({ status: 503, json: {} });
+      const employee = body.items[details.length === 2 ? 1 : 0];
+      body.totalCount = 1;
+      body.items = [{
+        ...employee,
+        fullGrossSalary: employee.grossSalary,
+        additionalEarnings: employee.totalEarnings - employee.grossSalary,
+        prorationFactor: 1,
+        dayCalculationMode: details.length === 2 ? 'Wrong staff detail' : 'Calendar days',
+        payrollAdjustments: [{ id: 'local', name: 'Local allowance', amount: 200, isEarning: true }],
+      }];
+    }
+    return route.fulfill({ response, json: body });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=hr&registerSort=netPay&registerDirection=desc');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  const staff = register.getByRole('row').filter({ hasText: 'Asha Rao' });
+  await expect(staff).toBeVisible();
+  expect(compactRequests).toBe(1);
+  expect(details).toHaveLength(0);
+  await staff.getByRole('checkbox').check();
+  await expect(register.getByRole('button', { name: 'Unmark' })).toBeDisabled();
+  await staff.getByRole('button', { name: 'View', exact: true }).click();
+  const drawer = page.getByLabel('Staff Payroll Details');
+  await expect(drawer.getByText('Asha Rao')).toBeVisible();
+  await expect(drawer.getByText('Pay Summary')).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Retry' }).click();
+  await expect(drawer.getByText(/no longer match/)).toBeVisible();
+  await expect(drawer.getByText('Wrong staff detail')).toHaveCount(0);
+  await expect(drawer.getByText('Pay Summary')).toHaveCount(0);
+  await expect(drawer).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(staff.getByRole('checkbox')).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await staff.getByRole('button', { name: 'View', exact: true }).click();
+  await expect(drawer.getByText('Local allowance')).toBeVisible();
+  await expect(drawer.getByText('Calendar days', { exact: true })).toBeVisible();
+  expect(details).toHaveLength(3);
+  details.forEach((params) => {
+    expect(Object.fromEntries(params)).toEqual({
+      employeeId: 'fixture-staff-1', month: '2026-09', academicYearId: 'year-2026',
+      page: '0', pageSize: '1',
+    });
+  });
+});
+
 test('tracks the active run and opens reviews to repeat after the calculation', async ({ page }) => {
   const progress = { status: 'QUEUED', employeeCount: 2, completedEmployees: 0 };
   await page.route('**/api/payroll/run/previews/run-1', async (route) => {

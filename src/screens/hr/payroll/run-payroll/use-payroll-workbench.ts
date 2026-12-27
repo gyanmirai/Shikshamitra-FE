@@ -15,10 +15,11 @@ import { isPayrollReviewBlocked } from './payroll-register-row';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { getRegisterGuidance } from './payroll-register-guidance';
 import { getPayrollRegisterView } from './register-table-criteria';
+import { usePayrollStaffDetails } from './use-payroll-staff-details';
 import { usePayrollSelection, isReadyForSubmission } from './use-payroll-selection';
 
 import type { PayrollRow } from './payroll-register-row';
-import type { PayrollRegisterFilters } from './register-table-criteria';
+import type { PayrollRegisterView, PayrollRegisterFilters } from './register-table-criteria';
 
 function getCalculationProgress(
   preview: ReturnType<typeof usePayrollPreviewRun>,
@@ -95,7 +96,6 @@ export function usePayrollWorkbench() {
     permissions,
     hrPermissions.payroll.runPayrollViewAudit
   );
-  const [activeRow, setActiveRow] = useState<PayrollRow | null>(null);
   const mutationPending = useRef(false);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
 
@@ -123,7 +123,8 @@ export function usePayrollWorkbench() {
     [preview.openingRows]
   );
   const showingOpeningRows = openingTableRows.length > 0;
-  const previewItems = preview.data?.items || EMPTY_PREVIEW_ITEMS;
+  const compact = Array.isArray(preview.data?.registerItems);
+  const previewItems = preview.data?.registerItems ?? preview.data?.items ?? EMPTY_PREVIEW_ITEMS;
   const checks = getPayrollChecks(preview, selectedMonthKey);
   const { previewReadiness } = checks;
   const previewError = preview.error;
@@ -172,11 +173,11 @@ export function usePayrollWorkbench() {
     () =>
       isDataForSelectedMonth
         ? previewItems.map((item) => ({
-            ...toPayrollRow(item),
+            ...toPayrollRow(item, compact),
             isOwnPayroll: Boolean(operatorEmployeeId && item.employeeId === operatorEmployeeId),
           }))
         : [],
-    [isDataForSelectedMonth, previewItems, operatorEmployeeId]
+    [isDataForSelectedMonth, previewItems, operatorEmployeeId, compact]
   );
 
   const selectableRows = useMemo(
@@ -221,13 +222,12 @@ export function usePayrollWorkbench() {
   const reviewRemovalRows = selectedRows.filter(
     (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
   );
-  const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
+  const unmarkBlocked = reviewRemovalRows.some((row) => row.hasPayrollAdjustments);
   const sendableRows = schoolDetailsReady
     ? [...otherReviewed, ...selectedRows.filter(isReadyForSubmission)]
     : [];
-  const activeRowIsCurrent = Boolean(
-    activeRow && tableData.includes(activeRow) && preview.isCurrent
-  );
+  const staffDetails = usePayrollStaffDetails(tableData, preview, selectedMonthKey, academicYearId);
+  const { selected: activeRow, setActiveRow, isCurrent: activeRowIsCurrent } = staffDetails;
   const commands = usePayrollCommands({
     activeRow,
     activeRowIsCurrent,
@@ -304,18 +304,6 @@ export function usePayrollWorkbench() {
     previewError,
   ]);
 
-  useEffect(() => {
-    setActiveRow(null);
-  }, [selectedMonthKey, academicYearId]);
-
-  useEffect(() => {
-    if (!activeRow) return;
-    const refreshedRow = tableData.find((row) => row.id === activeRow.id);
-    if (refreshedRow) {
-      setActiveRow(refreshedRow);
-    }
-  }, [activeRow, tableData]);
-
   const previewButtonLabel = preview.isCalculating
     ? 'Generating payroll…'
     : preview.requestedRunId
@@ -339,9 +327,10 @@ export function usePayrollWorkbench() {
   const calculationProgress = getCalculationProgress(preview, selectedMonthKey, academicYearId);
   const hasSelection = Boolean(selectedRows.length || otherPendingCount || otherReviewed.length);
   const criteria = preview.registerCriteria;
-  const registerView = getPayrollRegisterView(criteria, preview.searchInput);
+  const registerView: PayrollRegisterView = getPayrollRegisterView(criteria, preview.searchInput);
+  const issuedOnly = !preview.requestedRunId && !preview.data?.previewRunId && Boolean(previewReadiness?.lockedCount);
   const canShowStaff =
-    preview.isCurrent && !registerBusy && !payrollActionBusy && !hasSelection && !previewError;
+    (preview.isCurrent || issuedOnly) && !registerBusy && !payrollActionBusy && !hasSelection && !previewError;
   const showStaff = (filters: PayrollRegisterFilters) => {
     if (!canShowStaff) return;
     setReadinessDrawerContext(null);
@@ -412,8 +401,7 @@ export function usePayrollWorkbench() {
     otherPendingCount,
     otherReviewedCount: otherReviewed.length,
     clearSelection,
-    activeRow,
-    setActiveRow,
+    staffDetails,
     setReadinessDrawerContext,
     preview,
     approval,
@@ -433,7 +421,6 @@ export function usePayrollWorkbench() {
     reviewRemovalRows,
     unmarkBlocked,
     sendableRows,
-    activeRowIsCurrent,
     commands,
     reviewRefreshFailed,
     payrollActionBusy,
@@ -469,6 +456,7 @@ export function usePayrollWorkbench() {
       registerProgressLabel,
       calculationProgress,
       showReviewsToRepeat: checks.reviewResetCount > 0 || criteria?.reviewState === 'RECHECK',
+      showMonthlyGroups: checks.monthlyGroups.length > 0,
       isFiltered: registerView !== 'all',
       reviewAction,
     },

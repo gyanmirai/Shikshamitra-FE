@@ -592,7 +592,10 @@ The read-only drawer starts closed, opens from the right on desktop, and fills t
 Its checks cover attendance, salary setup, payroll policies, and additional server-reported blockers.
 The attendance check links to manual attendance.
 For a current preview, **Show staff** opens the register at the specific reported issue.
-**Show blockers** filters across the month using the server's blocking issue class.
+Under **All staff this month**, open a nonzero count to see **Blocked**, **Ready to review**, **Pending finalization** or **Finalized** staff.
+The server counts each group across the month before search and pagination.
+**Show blockers** opens the unissued staff with blocking issues when these counts are available.
+Older responses use the **Blocking issues** column filter instead.
 If recalculation invalidated previous reviews, **Reviews to repeat** shows the count reported by the server and filters to those staff.
 These shortcuts replace the current search and filters, keep the sort and page size, and start on page one.
 **Show all staff** clears the search and filters.
@@ -601,6 +604,10 @@ Preview summary values come from the run-level readiness aggregate, including wh
 Unavailable checks are not shown as ready, and genuine zero totals remain visible.
 Closing the drawer restores focus without changing table selection, search, or pagination.
 Changing month or academic year closes the drawer and discards the previous context.
+Use **View** on a register row to load that employee's breakdown.
+While the details load, the drawer shows the staff identity without amounts or adjustment controls.
+Use **Retry** for a failed read, or **Reload register** if the details no longer match the selected row.
+Neither action starts a new calculation.
 The initial read uses the shared table loader.
 When saved staff names arrive before payroll details, the register shows the names and leaves financial and review cells blank with a padded progress indicator above the table.
 Recalculation retains completed rows with localized progress.

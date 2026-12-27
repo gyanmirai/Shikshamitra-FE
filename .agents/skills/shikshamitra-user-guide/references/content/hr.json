@@ -629,8 +629,9 @@
             "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers. In View registrations, filter Pension member by Needs answer to find staff whose pension membership still has to be recorded.",
             "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
             "Wait for the updated register. Choose Show blockers for all blocking issues, or open Payroll checks and choose Show staff beside a specific issue. These shortcuts replace your search and filters. Clear selection first if you have selected staff.",
+            "In Payroll checks, use All staff this month to see the counts before search and filters. Choose a nonzero count to open the matching staff. Blocked means an issue prevents finalization. Ready to review means the staff still need review and have no blocking issues.",
             "If Reviews to repeat appears, open it to check the staff whose earlier reviews need repeating. Choose Show all staff to return to the whole register.",
-            "Review payable days, earnings, deductions, net pay and Issues for each staff member you intend to process.",
+            "Choose View on a staff row to check payable days, earnings, deductions, net pay and Issues. If the breakdown cannot load, use Retry. If the details no longer match the register, choose Reload register and open the updated row.",
             "Resolve blocking issues and recalculate. Select all checks eligible rows on this page. You can select up to 500 pending staff across pages. Check the count and choose Mark Reviewed, or use Clear selection to start again. Lock and Unmark use the current page only. For Section Review + Principal Approval, you can select up to 1,000 reviewed staff across pages of the same preview."
           ],
           "result": "The register shows the saved review markers for those rows. Reviewed rows can move to the configured approval or locking procedure.",

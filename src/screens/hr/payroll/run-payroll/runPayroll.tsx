@@ -455,9 +455,8 @@ function PayrollWorkbench() {
             onShowStaff={workbench.onShowStaff}
           />
           <PayrollStaffDrawer
-            activeRow={workbench.activeRow}
-            activeRowIsCurrent={workbench.activeRowIsCurrent}
-            onClose={() => workbench.setActiveRow(null)}
+            details={workbench.staffDetails}
+            onClose={() => workbench.staffDetails.setActiveRow(null)}
             month={month}
             canAdjustPayroll={workbench.canAdjustPayroll}
             adjustments={workbench.adjustments}

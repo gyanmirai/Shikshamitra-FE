@@ -33,6 +33,7 @@ export function PayrollRegisterTable({
   registerProgressLabel,
   calculationProgress,
   showReviewsToRepeat,
+  showMonthlyGroups,
   isFiltered,
   reviewAction,
 }: PayrollTableState) {
@@ -50,9 +51,10 @@ export function PayrollRegisterTable({
         selectedIds,
         setSelectedEmployeeIds,
         setActiveRow,
-        showReviewsToRepeat
+        showReviewsToRepeat,
+        showMonthlyGroups
       ),
-    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow, showReviewsToRepeat]
+    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow, showReviewsToRepeat, showMonthlyGroups]
   );
 
   const pagedColumns = useMemo(

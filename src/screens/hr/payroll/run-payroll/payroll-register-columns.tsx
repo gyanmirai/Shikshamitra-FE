@@ -30,7 +30,8 @@ export function buildPayrollRegisterColumns(
   selectedEmployeeIds: ReadonlySet<string>,
   setSelectedEmployeeIds: Dispatch<SetStateAction<string[]>>,
   setActiveRow: (row: PayrollRow) => void,
-  showReviewsToRepeat = false
+  showReviewsToRepeat: boolean,
+  showMonthlyGroups: boolean
 ): IColumn[] {
   return [
     {
@@ -274,7 +275,11 @@ export function buildPayrollRegisterColumns(
       filterType: 'enum',
       sticky: true,
       stickyPosition: 'right' as const,
-      enumOptions: showReviewsToRepeat ? payrollReviewFilterOptions : payrollStatusOptions,
+      enumOptions: payrollReviewFilterOptions.filter(({ value }) => {
+        if (value === 'RECHECK') return showReviewsToRepeat;
+        if (value === 'BLOCKED' || value === 'READY') return showMonthlyGroups;
+        return true;
+      }),
       render(value: PayrollRow['status'], row) {
         if (row.hasPendingSectionReview) return <Label color="info">Awaiting section review</Label>;
         return (

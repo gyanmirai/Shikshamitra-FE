@@ -103,6 +103,7 @@ export function getRegisterGuidance(context: RegisterContext) {
     if (preview.registerCriteria?.reviewState === 'RECHECK')
       return 'Check the recalculated amounts and issues before marking these staff reviewed again.';
     if (
+      preview.registerCriteria?.reviewState === 'BLOCKED' ||
       preview.registerCriteria?.issueClass === 'CRITICAL' ||
       (preview.registerCriteria?.issueCode && tableData.some((row) => row.issueSeverity === 'CRITICAL'))
     )

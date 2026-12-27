@@ -8,6 +8,7 @@ import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { Box, Stack, Button, Drawer, Divider, Skeleton, Typography } from '@mui/material';
 
+import { payrollReviewFilterOptions } from './register-table-criteria';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
 import { PayrollRegistrationReadiness } from './payroll-registration-readiness';
 
@@ -19,20 +20,31 @@ type CheckPreview = Pick<
   'data' | 'isPreparing' | 'isStale' | 'error'
 >;
 
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function getMonthlyGroups(readiness?: PayrollReadiness) {
+  if (!readiness) return [];
+  const { blockedCount, readyForReviewCount, submittedCount, lockedCount } = readiness;
+  if (!isCount(blockedCount) || !isCount(readyForReviewCount) || !isCount(submittedCount) || !isCount(lockedCount))
+    return [];
+  return [
+    { reviewState: 'BLOCKED', count: blockedCount },
+    { reviewState: 'READY', count: readyForReviewCount },
+    { reviewState: 'SUBMITTED', count: submittedCount },
+    { reviewState: 'LOCKED', count: lockedCount },
+  ];
+}
+
 export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string) {
   const previewReadiness =
     preview.data?.readiness?.month === selectedMonthKey ? preview.data.readiness : undefined;
   const previewError = preview.error;
   const previewIsGenerated = preview.data?.isGenerated || false;
   const hasCalculatedPreview = Boolean(preview.data?.previewRunId);
-  const resets =
-    previewReadiness && 'reviewResetCount' in previewReadiness
-      ? previewReadiness.reviewResetCount
-      : undefined;
-  const reviewResetCount =
-    hasCalculatedPreview && typeof resets === 'number' && Number.isSafeInteger(resets) && resets > 0
-      ? resets
-      : 0;
+  const monthlyGroups = getMonthlyGroups(previewReadiness);
+  const resets = previewReadiness?.reviewResetCount;
+  const reviewResetCount = hasCalculatedPreview && isCount(resets) ? resets : 0;
   const blockingIssues = Array.isArray(previewReadiness?.blockingIssues)
     ? [...new Set(previewReadiness.blockingIssues)]
     : [];
@@ -40,7 +52,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Attendance',
       count: previewReadiness?.missingAttendanceCount,
-      countDescription: 'staff with missing attendance',
+      countDescription: 'staff with attendance gaps',
       issueCodes: ['NO_ATTENDANCE', 'PAYROLL_DAY_COVERAGE_REQUIRED'],
       readyText: 'No attendance gaps reported.',
       issueText: 'Attendance missing',
@@ -56,7 +68,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Payroll policies',
       count: previewReadiness?.policyConfigurationIssueCount,
-      countDescription: 'staff with payroll or attendance policy issues',
+      countDescription: 'staff with policy issues',
       issueCodes: ['PAYROLL_POLICY_CONFIGURATION', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION', 'ESI_POLICY_REQUIRED'],
       readyText: 'No configuration issues reported.',
       issueText: 'Policy issues',
@@ -125,12 +137,15 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     readinessChecks,
     additionalBlockingIssues,
     hasCalculatedPreview,
-    hasBlockers: blockingIssues.length > 0,
+    monthlyGroups,
+    hasBlockers: isCount(previewReadiness?.blockedCount)
+      ? previewReadiness.blockedCount > 0
+      : blockingIssues.length > 0,
     reviewResetCount,
   };
 }
 
-function summaryMetrics(previewReadiness: PayrollReadiness | undefined, hasCalculatedPreview: boolean) {
+function summaryMetrics({ previewReadiness, hasCalculatedPreview, monthlyGroups }: ReturnType<typeof getPayrollChecks>) {
   const summaryCount = (count: number | undefined) =>
     typeof count === 'number' && Number.isFinite(count) && count >= 0
       ? String(count)
@@ -144,7 +159,7 @@ function summaryMetrics(previewReadiness: PayrollReadiness | undefined, hasCalcu
     { label: 'Staff', value: summaryCount(previewReadiness?.employeeCount) },
     { label: 'Preview rows', value: summaryCount(previewReadiness?.snapshotCount) },
     { label: 'Reviewed', value: summaryProgress(previewReadiness?.reviewedCount) },
-    { label: 'Locked', value: summaryProgress(previewReadiness?.lockedCount) },
+    ...(monthlyGroups.length ? [] : [{ label: 'Locked', value: summaryProgress(previewReadiness?.lockedCount) }]),
     {
       label: 'Net preview',
       value:
@@ -202,7 +217,7 @@ export function PayrollChecksDrawer({
   hasSelection,
   onShowStaff,
 }: Props) {
-  const { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, hasCalculatedPreview } = checks;
+  const { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, monthlyGroups } = checks;
   return (
     <Drawer
       anchor="right"
@@ -240,7 +255,31 @@ export function PayrollChecksDrawer({
                 </Typography>
               ) : null}
             </Box>
-            {!previousPreview && checks.hasBlockers && hasSelection && (
+            {monthlyGroups.length > 0 && (
+              <Box component="section" aria-label="All staff this month">
+                <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+                  All staff this month
+                </Typography>
+                <Stack spacing={0.5}>
+                  {monthlyGroups.map(({ reviewState, count }) => (
+                    <Button
+                      key={reviewState}
+                      size="small"
+                      disabled={!onShowStaff || !count}
+                      onClick={() => onShowStaff?.({ reviewState })}
+                      sx={{ justifyContent: 'space-between', px: 1, '&.Mui-disabled': { color: 'text.secondary' } }}
+                    >
+                      {payrollReviewFilterOptions.find((option) => option.value === reviewState)?.label}
+                      <Stack component="span" direction="row" alignItems="center" spacing={1}>
+                        <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{count}</Box>
+                        <Iconify icon="mdi:chevron-right" width={16} sx={{ visibility: onShowStaff && count ? 'visible' : 'hidden' }} />
+                      </Stack>
+                    </Button>
+                  ))}
+                </Stack>
+              </Box>
+            )}
+            {!previousPreview && (checks.hasBlockers || monthlyGroups.length > 0) && hasSelection && (
               <Typography variant="body2" color="text.secondary">
                 Clear your register selection to filter staff by check.
               </Typography>
@@ -318,7 +357,7 @@ export function PayrollChecksDrawer({
                 Preview summary
               </Typography>
               <Box component="dl" sx={{ m: 0 }}>
-                {summaryMetrics(previewReadiness, hasCalculatedPreview).map(({ label, value }) => (
+                {summaryMetrics(checks).map(({ label, value }) => (
                   <Stack
                     key={label}
                     direction="row"

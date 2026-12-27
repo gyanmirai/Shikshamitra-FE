@@ -242,13 +242,19 @@ The Run Payroll register reads the selected month through `/payroll/run/register
 On direct entry to Run Payroll or the policy pages, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
 The HR access check renders no private content while the session is verified.
 The authorized workbench starts school approval settings independently of year selection.
-When the year is ready, the preview lookup or explicit run status starts without waiting for either register response.
+When the year is ready, the client requests `compact=true` and reads the saved preview status from the register where available.
+An explicit preview ID uses its own status read.
 Section-only reviewers never mount those register or preview reads.
-When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.
-If the opening rows arrive first, they show staff identities while payroll values, statuses, and row actions wait for the full register.
-If the full register arrives first, it renders immediately without waiting for the opening rows.
-Review, export, and locking continue to use the full register and their existing permission and freshness checks.
-The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
+After 220 ms without a first page, the client requests at most 25 opening identities with `rowsOnly=true` and starts a separate preview lookup if needed.
+The register never waits for those identities to render complete rows.
+The compact `registerItems` carry the displayed columns, review and submission state, issue codes and the adjustment flag that protects Unmark.
+When the server omits `registerItems`, the client reads full `items` without requesting a second copy.
+Opening a compact row requests the same register with just `month`, `academicYearId`, `employeeId`, `page=0` and `pageSize=1`.
+Each drawer session and preview run has a separate cache key, and unused detail responses expire immediately.
+The drawer checks the staff identity, month, preview and row state before displaying the breakdown.
+Review, export and locking retain their existing permission and freshness checks.
+The register cache key uses the actual request criteria.
+When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
 Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
 Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.

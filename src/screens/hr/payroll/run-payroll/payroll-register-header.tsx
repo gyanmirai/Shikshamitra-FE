@@ -4,7 +4,7 @@ import { Box, Chip, Stack, Button, Typography } from '@mui/material';
 
 import type { getPayrollChecks } from './payroll-checks-drawer';
 import type { usePayrollCommands } from './use-payroll-commands';
-import type { PayrollRegisterFilters, getPayrollRegisterView } from './register-table-criteria';
+import type { PayrollRegisterView, PayrollRegisterFilters } from './register-table-criteria';
 
 type Props = {
   checks: ReturnType<typeof getPayrollChecks>;
@@ -27,7 +27,7 @@ type Props = {
   directLockAvailable: boolean;
   registerGuidance: string | null;
   onShowStaff?: (filters: PayrollRegisterFilters) => void;
-  registerView: ReturnType<typeof getPayrollRegisterView>;
+  registerView: PayrollRegisterView;
   filteredCount?: number;
 };
 
@@ -138,7 +138,9 @@ export function PayrollRegisterHeader({
               variant="outlined"
               color="warning"
               startIcon={<Iconify icon="mdi:alert-circle-outline" />}
-              onClick={() => showStaff({ issueClass: 'CRITICAL' })}
+              onClick={() =>
+                showStaff(checks.monthlyGroups.length ? { reviewState: 'BLOCKED' } : { issueClass: 'CRITICAL' })
+              }
             >
               Show blockers
             </Button>

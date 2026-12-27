@@ -28,6 +28,9 @@ export type PayrollReadiness = {
   snapshotCount: number;
   reviewedCount: number;
   reviewResetCount?: number | null;
+  blockedCount?: number | null;
+  readyForReviewCount?: number | null;
+  submittedCount?: number | null;
   lockedCount: number;
   attendanceFoundCount: number;
   missingAttendanceCount: number;
@@ -46,6 +49,7 @@ export type PayrollPreviewPage = {
   currentPage: number;
   pageSize: number;
   items: Record<string, unknown>[];
+  registerItems?: PayrollRegisterItem[];
   readiness: PayrollReadiness;
 };
 
@@ -64,6 +68,34 @@ export type PayrollRegisterRow = {
   payableDays: number | null;
   netPay: number | null;
   isLocked: boolean;
+};
+
+export type PayrollRegisterItem = PayrollRegisterRow & {
+  isTeaching: boolean;
+  totalWorkingDays: number;
+  fullGrossSalary: number;
+  grossSalary: number;
+  additionalEarnings: number;
+  totalEarnings: number;
+  totalDeduction: number;
+  previousMonthNetPay: number | null;
+  netPayDelta: number | null;
+  netPayDeltaPercent: number | null;
+  issueCodes: string[];
+  reviewStatus: string;
+  isSubmitted: boolean;
+  hasPendingSectionReview: boolean;
+  isIssuedWithoutRegisterDetails: boolean;
+  hasPayrollAdjustments: boolean;
+};
+
+type PayrollRegisterDetailArgs = {
+  month: string;
+  academicYearId: string;
+  employeeId: string;
+  // Keep a new drawer session and a recalculated run separate in the client cache.
+  drawerId: string;
+  previewRunId: string | null;
 };
 
 type PayrollRegisterArgs = PayrollRegisterCriteria & {
@@ -96,9 +128,20 @@ export const payrollPreviewRunApi = employeeApi.injectEndpoints({
       providesTags: (_result, _error, { id }) => [{ type: employeeType.runPayroll, id }],
     }),
     payrollRegister: builder.query<PayrollPreviewPage, PayrollRegisterArgs>({
-      query: (params) => ({ url: '/payroll/run/register', params }),
+      query: (params) => ({ url: '/payroll/run/register', params: { ...params, compact: true } }),
       providesTags: (_result, _error, { month, academicYearId }) => [
-        { type: employeeType.runPayroll, id: academicYearId + '/' + month },
+        { type: employeeType.runPayroll, id: `${academicYearId}/${month}` },
+      ],
+    }),
+    payrollRegisterDetail: builder.query<PayrollPreviewPage, PayrollRegisterDetailArgs>({
+      query: ({ month, academicYearId, employeeId }) => ({
+        url: '/payroll/run/register',
+        params: { month, academicYearId, employeeId, page: 0, pageSize: 1 },
+        cache: 'no-store',
+      }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, { month, academicYearId }) => [
+        { type: employeeType.runPayroll, id: `${academicYearId}/${month}` },
       ],
     }),
     payrollRegisterRows: builder.query<{ registerRows?: PayrollRegisterRow[] }, PayrollRegisterArgs>({
@@ -117,6 +160,7 @@ export const {
   usePayrollPreviewStatusQuery,
   usePayrollPreviewEmployeesQuery,
   usePayrollRegisterQuery,
+  usePayrollRegisterDetailQuery,
   usePayrollRegisterRowsQuery,
 } = payrollPreviewRunApi;
 

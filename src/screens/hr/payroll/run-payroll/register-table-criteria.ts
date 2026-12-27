@@ -12,6 +12,8 @@ export const payrollStatusOptions = [
 export const payrollReviewFilterOptions = [
   ...payrollStatusOptions,
   { label: 'Reviews to repeat', value: 'RECHECK' },
+  { label: 'Blocked', value: 'BLOCKED' },
+  { label: 'Ready to review', value: 'READY' },
 ];
 
 export const payrollIssueOptions = [
@@ -37,10 +39,15 @@ export type PayrollRegisterFilters = {
   issueCode?: string;
 };
 
-export function getPayrollRegisterView(criteria?: PayrollRegisterFilters, search = '') {
+export type PayrollRegisterView = 'all' | 'filtered' | 'blockers' | 'repeat';
+
+export function getPayrollRegisterView(
+  criteria?: PayrollRegisterFilters,
+  search = ''
+): PayrollRegisterView {
   if (search || criteria?.issueCode || (criteria?.issueClass && criteria?.reviewState))
     return 'filtered';
-  if (criteria?.issueClass === 'CRITICAL') return 'blockers';
+  if (criteria?.issueClass === 'CRITICAL' || criteria?.reviewState === 'BLOCKED') return 'blockers';
   if (criteria?.reviewState === 'RECHECK') return 'repeat';
   return criteria?.reviewState || criteria?.issueClass ? 'filtered' : 'all';
 }

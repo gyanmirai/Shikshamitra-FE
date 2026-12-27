@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
     globalState: { currentYear: { id: 'year-1', name: '2026-27' } },
   },
   load: vi.fn(),
+  detail: vi.fn(),
+  retryDetail: vi.fn(),
   refresh: vi.fn(),
   replace: vi.fn(),
   success: vi.fn(),
@@ -91,6 +93,10 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('./use-payroll-preview-run', () => ({ usePayrollPreviewRun: () => mocks.preview }));
+vi.mock('src/redux/runPayroll/payroll-preview-run-api', () => ({
+  usePayrollRegisterDetailQuery: (input: unknown, options: { skip: boolean }) =>
+    options.skip ? {} : mocks.detail(input),
+}));
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollApprovalSettingsQuery: () => ({
     currentData: { mode: mocks.approvalMode, version: 0 },
@@ -227,6 +233,7 @@ beforeEach(() => {
   mocks.state.globalState.currentYear = { id: 'year-1', name: '2026-27' };
   mocks.load.mockResolvedValue({ id: 'run-2', status: 'QUEUED' });
   mocks.refresh.mockResolvedValue(true);
+  mocks.detail.mockReturnValue({ isFetching: true, refetch: mocks.retryDetail });
   mocks.preview = {
     data: {
       previewRunId: 'run-1',
@@ -1280,7 +1287,7 @@ describe('Run Payroll preview feedback', () => {
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
     const checks = screen.getByRole('region', { name: 'Readiness checks' });
-    expect(within(checks).getByText('2 staff with missing attendance.')).toBeVisible();
+    expect(within(checks).getByText('2 staff with attendance gaps.')).toBeVisible();
     expect(within(checks).getAllByRole('button', { name: /Show staff with/ })).toHaveLength(2);
     await userEvent.click(within(checks).getByRole('button', { name: /Show staff with Attendance/ }));
     expect(mocks.preview.setSearchInput).toHaveBeenCalledWith('');
@@ -1292,6 +1299,50 @@ describe('Run Payroll preview feedback', () => {
       registerIssueCode: 'NO_ATTENDANCE',
     });
     expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Blocked', 3, 'BLOCKED'],
+    ['Ready to review', 4, 'READY'],
+    ['Pending finalization', 2, 'SUBMITTED'],
+    ['Finalized', 1, 'LOCKED'],
+  ] as const)('opens the full-month %s count with its exact status', async (label, count, reviewState) => {
+    Object.assign(mocks.preview.data.readiness, {
+      employeeCount: 12,
+      blockedCount: 3,
+      readyForReviewCount: 4,
+      submittedCount: 2,
+      lockedCount: 1,
+    });
+    mocks.preview.searchInput = 'Test';
+    mocks.preview.page = 3;
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const groups = within(screen.getByRole('region', { name: 'All staff this month' }));
+    await userEvent.click(groups.getByRole('button', { name: `${label} ${count}` }));
+    expect(mocks.preview.updateQuery).toHaveBeenCalledWith({
+      page: 0,
+      search: null,
+      registerState: reviewState,
+      registerIssue: null,
+      registerIssueCode: null,
+    });
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('shows genuine zero monthly groups without offering unavailable filters', async () => {
+    Object.assign(mocks.preview.data.readiness, {
+      blockedCount: 0,
+      readyForReviewCount: 0,
+      submittedCount: 0,
+    });
+    const ui = render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const groups = within(screen.getByRole('region', { name: 'All staff this month' }));
+    expect(groups.getByRole('button', { name: 'Blocked 0' })).toBeDisabled();
+    mocks.preview.data.readiness.blockedCount = null;
+    ui.rerender(view());
+    expect(screen.queryByRole('region', { name: 'All staff this month' })).not.toBeInTheDocument();
   });
 
   it('limits reviews to repeat to a current server count and clears previous criteria', async () => {
@@ -1605,6 +1656,101 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.error).not.toHaveBeenCalled();
   });
+
+  const compactItem = () => ({
+    ...mocks.preview.data.items[0],
+    employeeIdentifier: 'PAY-101',
+    fullGrossSalary: 40000,
+    grossSalary: 40000,
+    additionalEarnings: 0,
+    totalEarnings: 40000,
+    totalDeduction: 2000,
+    netPay: 38000,
+  });
+
+  it('uses full legacy rows directly and fetches no employee detail', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText('Pay Summary')).toBeVisible();
+    expect(mocks.detail).not.toHaveBeenCalled();
+  });
+
+  it('keeps compact adjustments protected and enables editing only after fresh details arrive', async () => {
+    const item = compactItem();
+    const full = {
+      ...mocks.preview.data,
+      totalCount: 1,
+      isCurrent: true,
+      items: [{ ...item, payrollAdjustments: [{ id: 'fee', name: 'Local fee', amount: 20 }] }],
+    };
+    mocks.preview.data = { ...full, registerItems: [{ ...item, hasPayrollAdjustments: true }], items: [] };
+    const ui = render(view());
+    expect(mocks.detail).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Unmark' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(mocks.detail).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: item.employeeId,
+      month: '2026-08',
+      academicYearId: 'year-1',
+      previewRunId: 'run-1',
+    }));
+    expect(screen.getByText('Loading payroll details…')).toBeVisible();
+    expect(screen.queryByText('Pay Summary')).not.toBeInTheDocument();
+    mocks.detail.mockReturnValue({ isError: true, currentData: full, refetch: mocks.retryDetail });
+    ui.rerender(view());
+    expect(screen.queryByText('Local fee')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.retryDetail).toHaveBeenCalledOnce();
+    mocks.detail.mockReturnValue({ currentData: full });
+    ui.rerender(view());
+    expect(screen.getByText('Local fee')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeEnabled();
+    mocks.detail.mockReturnValue({ currentData: { ...full, isCurrent: false } });
+    ui.rerender(view());
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeDisabled();
+    mocks.detail.mockReturnValue({ currentData: full, isFetching: true });
+    ui.rerender(view());
+    expect(screen.queryByText('Local fee')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add adjustment' })).not.toBeInTheDocument();
+  });
+
+  it.each(['employee', 'run', 'month', 'year', 'review', 'amount', 'missing amount', 'adjustments'])(
+    'rejects detail from a different %s without exposing pay or mutation actions',
+    async (field) => {
+      const item = compactItem();
+      const full = {
+        ...mocks.preview.data,
+        totalCount: 1,
+        isCurrent: true,
+        previewRunId: field === 'run' ? 'other' : 'run-1',
+        readiness: { ...mocks.preview.data.readiness, month: field === 'month' ? '2026-09' : '2026-08' },
+        preview: { currentRun: { month: '2026-08', academicYearId: field === 'year' ? 'other' : 'year-1' } },
+        items: [{
+          ...item,
+          employeeId: field === 'employee' ? 'other' : item.employeeId,
+          reviewStatus: field === 'review' ? 'PENDING' : item.reviewStatus,
+          netPay: field === 'amount' ? 200 : item.netPay,
+          additionalEarnings: field === 'missing amount' ? undefined : item.additionalEarnings,
+          payrollAdjustments: field === 'adjustments' ? [{ id: 'new' }] : [],
+        }],
+      };
+      mocks.preview.data = {
+        ...mocks.preview.data,
+        registerItems: [{ ...item, hasPayrollAdjustments: false }],
+        items: [],
+      };
+      mocks.detail.mockReturnValue({ currentData: full });
+      render(view());
+      await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+      expect(screen.getByText(/no longer match/)).toBeVisible();
+      expect(screen.queryByText('Pay Summary')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add adjustment' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Reload register' }));
+      expect(mocks.refresh).toHaveBeenCalledOnce();
+      expect(mocks.load).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps employee details readable and adjustment save disabled when stale', async () => {
     mocks.preview.isCurrent = false;
