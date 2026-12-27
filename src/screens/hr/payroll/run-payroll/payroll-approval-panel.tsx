@@ -315,12 +315,11 @@ export function PayrollApprovalPanel({
     <Stack spacing={1}>
       {!settings &&
         !batches.isError &&
-        (batches.isFetching ? (
-          <LinearProgress aria-label="Loading section reviews" />
-        ) : visibleBatches.length ? (
+        (batches.isFetching || visibleBatches.length ? (
           <PayrollApprovalProgress
-            batches={visibleBatches}
-            selectedId={selectedId}
+            loading={batches.isFetching}
+            batches={batches.isFetching ? [] : visibleBatches}
+            selectedId={batches.isFetching ? '' : selectedId}
             onOpen={openBatch}
           />
         ) : (

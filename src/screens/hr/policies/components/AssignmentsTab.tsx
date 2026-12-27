@@ -40,6 +40,11 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   } = ctx;
   const exportAssignments = useHrTableExport('hr-policy-assignments', assignmentListArgs);
 
+  const checkingPolicies = ctx.payrollLoading || ctx.attendanceLoading || ctx.leavePoliciesLoading;
+  const policyError = ctx.payrollError || ctx.attendanceError || ctx.leavePoliciesError;
+  const missingPolicy =
+    !activePayroll.length || !activeAttendance.length || !activeLeavePolicies.length;
+
   const pinStatus = useMediaQuery('(min-width: 1440px)');
   const assignmentColumns: IColumn[] = [
     {
@@ -181,9 +186,9 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
             size="small"
             disabled={
               !academicYearId ||
-              activePayroll.length === 0 ||
-              activeAttendance.length === 0 ||
-              activeLeavePolicies.length === 0 ||
+              checkingPolicies ||
+              Boolean(policyError) ||
+              missingPolicy ||
               !canAssignPolicy
             }
           >
@@ -192,9 +197,9 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         </Stack>
       </Card>
 
-      {activePayroll.length === 0 ||
-      activeAttendance.length === 0 ||
-      activeLeavePolicies.length === 0 ? (
+      {policyError ? (
+        <Alert severity="error">Could not check the policies required for new assignments.</Alert>
+      ) : academicYearId && !checkingPolicies && missingPolicy ? (
         <Alert severity="warning">
           Active payroll, attendance, and leave policies are required.
         </Alert>

@@ -23,6 +23,22 @@ const columns: IColumn[] = [
   { id: 'creditedMinutes', label: 'Credited minutes' },
 ];
 const staffColumns: IColumn[] = [{ id: 'name', label: 'Staff member' }, ...columns];
+
+function recordsTable(own: boolean) {
+  return {
+    title: own ? 'My school CPD' : 'School CPD records',
+    id: own ? 'my-school-cpd' : 'school-cpd-records',
+    empty: own ? 'You have no training records.' : 'No training records match this period.',
+  };
+}
+
+export function TrainingRecordsLoading({ own }: { own: boolean }) {
+  return (
+    <PilotTable {...recordsTable(own)} columns={own ? columns : staffColumns}
+      rows={[]} total={0} page={firstPilotPage} loading />
+  );
+}
+
 type Dialog = 'own' | 'review' | 'attribute' | 'correct';
 
 const asOption = (value: ClaimStatus, label: string) => ({ value: String(value), label });
@@ -59,10 +75,9 @@ export function CpdRecords({
         </Button>
       )}
       {unassigned && <Alert severity="info">Assign each legacy record to an eligible period. Unassigned records stay outside inspection totals.</Alert>}
-      <PilotTable title={own ? 'My school CPD' : 'School CPD records'} id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
+      <PilotTable {...recordsTable(own)} columns={own ? columns : staffColumns}
         rows={rows.currentData?.items ?? []} total={rows.currentData?.totalCount ?? 0} page={page} setPage={setPage}
         loading={rows.isFetching && !rows.currentData}
-        empty={own ? 'You have no training records.' : 'No training records match this period.'}
         onRow={(item) => { setSelected(item.id); close(); }} />
       {record && (
         <Card variant="outlined">

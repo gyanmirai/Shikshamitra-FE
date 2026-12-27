@@ -28,8 +28,8 @@ const reportTable = {
 
 const score = (value: unknown) => (typeof value === 'number' ? value.toFixed(2) : 'N/A');
 
-function BreakdownTable({ title, rows }: { title: string; rows: Breakdown[] }) {
-  if (!rows.length) return null;
+function BreakdownTable({ title, rows }: { title: string; rows?: Breakdown[] }) {
+  if (rows && !rows.length) return null;
   return (
     <CustomizableTable
       {...reportTable}
@@ -37,7 +37,8 @@ function BreakdownTable({ title, rows }: { title: string; rows: Breakdown[] }) {
       tableId={`hr-appraisal-${title.toLowerCase().replace(' ', '-')}`}
       tableTitle={title}
       noDataText="No appraisals match this selection."
-      data={rows.map((row) => ({ ...row, pending: row.total - row.completed }))}
+      isLoading={!rows}
+      data={(rows ?? []).map((row) => ({ ...row, pending: row.total - row.completed }))}
       columns={[
         { id: 'name', label: title, rowHeader: true },
         { id: 'total', label: 'Total', filterType: 'number', align: 'right' },
@@ -203,8 +204,10 @@ function ReportDialog({
           </Alert>
         ) : years?.length ? (
           <Report years={years} />
+        ) : years ? (
+          <Alert severity="info">No appraisal data is available for this year.</Alert>
         ) : (
-          <LinearProgress aria-label="Loading appraisal report" />
+          <BreakdownTable title="Academic year" />
         )}
       </DialogScrollContent>
       <DialogActions>

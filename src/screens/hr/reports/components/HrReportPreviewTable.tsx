@@ -14,6 +14,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 
 type HrReportPreviewTableProps = {
   preview?: HrReportPreview;
+  pendingLayout?: Pick<HrReportPreview, 'dataSource' | 'columns' | 'page' | 'pageSize'>;
   reportName: string;
   sourceLabel?: string;
   isLoading: boolean;
@@ -29,6 +30,7 @@ type HrReportPreviewTableProps = {
 
 export function HrReportPreviewTable({
   preview,
+  pendingLayout,
   reportName,
   sourceLabel,
   isLoading,
@@ -42,11 +44,12 @@ export function HrReportPreviewTable({
   operationalProps,
 }: HrReportPreviewTableProps) {
   const columnTypes = operationalProps?.serverColumnTypes;
+  const layout = preview ?? pendingLayout;
   const previewColumns = useMemo(
     () =>
-      (preview?.columns ?? []).map((column) => {
-        const register = preview?.dataSource === 'payroll_register';
-        const salaryDocument = register || preview?.dataSource === 'payroll_statement';
+      (layout?.columns ?? []).map((column) => {
+        const register = layout?.dataSource === 'payroll_register';
+        const salaryDocument = register || layout?.dataSource === 'payroll_statement';
         const money = salaryDocument && columnTypes?.[column.id] === 'money';
         return {
           id: column.id,
@@ -57,7 +60,7 @@ export function HrReportPreviewTable({
           filterType: 'string' as const,
           render: (value: unknown) =>
             value == null
-              ? preview?.dataSource.startsWith('payroll_')
+              ? layout?.dataSource.startsWith('payroll_')
                 ? 'Unavailable'
                 : '-'
               : salaryDocument &&
@@ -74,7 +77,7 @@ export function HrReportPreviewTable({
                     : String(value),
         };
       }),
-    [preview?.columns, preview?.dataSource, sortableFields, columnTypes]
+    [layout?.columns, layout?.dataSource, sortableFields, columnTypes]
   );
 
   const previewRows = useMemo(
@@ -157,8 +160,8 @@ export function HrReportPreviewTable({
         maxServerRowsPerPage={200}
         noDataText={emptyMessage ?? 'Build a report and generate a preview.'}
         onServerPagination={onPageChange}
-        page={preview ? Math.max(0, preview.page - 1) : undefined}
-        rowsPerPage={preview?.pageSize}
+        page={layout ? Math.max(0, layout.page - 1) : undefined}
+        rowsPerPage={layout?.pageSize}
         headerContent={
           headerContent && (
             <Box sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>

@@ -432,6 +432,81 @@ async function expectCompactActions(page: Page, root = 'main', hasActions = true
   ).toBe(true);
 }
 
+test('changing ESIC coverage reloads only matching staff rows', async ({ page }) => {
+  await mockPayroll(page, { esiEnabled: true });
+  const filtered = Promise.withResolvers<void>();
+  await page.route('**/api/payroll/statutory-schemes/esi/impact-preview', async (route) => {
+    const { coverage } = route.request().postDataJSON();
+    if (!coverage) return route.fallback();
+    if (coverage === 'covered') {
+      await filtered.promise;
+      return route.fallback();
+    }
+    return route.fulfill({
+      json: {
+        items: [
+          {
+            employeeId: 'example',
+            employeeName: 'Excluded staff',
+            issues: [],
+            isCovered: false,
+            enrollmentStatus: 'NotCovered',
+            statutoryWages: 0,
+            employeeContribution: 0,
+            employerContribution: 0,
+          },
+        ],
+        totalCount: 1,
+        summary: { employeesNeedingAttention: 0 },
+      },
+    });
+  });
+  await page.goto(statutorySettings);
+  await page.getByRole('button', { name: 'Review Staff' }).click();
+  const table = page.getByRole('table', { name: 'ESI staff impact table' });
+  await expect(table.getByText('Excluded staff')).toBeVisible();
+  try {
+    await page.getByText('All coverage decisions').click();
+    await page.getByRole('option', { name: 'Covered', exact: true }).click();
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByText('Excluded staff')).toHaveCount(0);
+    await expect(table.getByRole('columnheader').filter({ hasText: 'Enrollment' })).toBeVisible();
+  } finally {
+    filtered.resolve();
+  }
+  await expect(table).not.toHaveAttribute('aria-busy', 'true');
+  await expect(table.getByText('Excluded staff')).toHaveCount(0);
+});
+
+test('searching registrations keeps the headings without a premature empty result', async ({
+  page,
+}) => {
+  await mockPayroll(page, { missingPfBasis: true });
+  const search = Promise.withResolvers<void>();
+  await page.route('**/api/payroll/statutory-profile/readiness?*', async (route) => {
+    if (!new URL(route.request().url()).searchParams.get('search')) return route.fallback();
+    await search.promise;
+    return route.fulfill({ json: { items: [], totalCount: 0 } });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+  await expect(page.getByRole('row', { name: /PF Test Staff/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Payroll checks' }).click();
+  await page.getByRole('button', { name: 'View registrations' }).click();
+  const drawer = page.getByRole('dialog', { name: 'PF and ESIC Registration' });
+  const table = drawer.getByRole('table');
+  await expect(table.getByText('Number missing')).toBeVisible();
+  try {
+    await drawer.getByRole('textbox').fill('no match');
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByRole('columnheader').filter({ hasText: 'Staff name' })).toBeVisible();
+    await expect(table.getByText(/No editable staff/)).toHaveCount(0);
+  } finally {
+    search.resolve();
+  }
+  await expect(table).not.toHaveAttribute('aria-busy', 'true');
+  await expect(table.getByText('Number missing')).toHaveCount(0);
+});
+
 test.describe('Payroll settings recovery', () => {
   const unavailable = {
     status: 503,

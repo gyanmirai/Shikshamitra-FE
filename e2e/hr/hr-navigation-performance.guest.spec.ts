@@ -241,6 +241,8 @@ test('direct approval entry releases the header even while settings are stalled'
     await expect(page.getByRole('button', { name: 'Open notifications' })).toBeVisible();
     await expect.poll(() => calls.includes('/api/app/academic-year')).toBe(true);
     await expect(page.getByRole('heading', { name: 'Approval Process' })).toHaveCount(0);
+    await expect(page.getByLabel('Loading approval workflow')).toContainText('Principal Approval');
+    await expect(page.getByRole('radio')).toHaveCount(0);
   } finally {
     release();
   }
@@ -382,6 +384,85 @@ test('rehire opens a blank linked form from the latest exit', async ({ page }) =
   await expect(page.getByRole('textbox', { name: /First Name/i })).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Rehire Staff' })).toBeVisible();
   expect(requests.some((url) => url.includes('/personal-info'))).toBe(false);
+});
+
+['templates', 'generate'].forEach((view) => {
+  test(`report ${view} shows columns while the library loads`, async ({ page }) => {
+    await mockWorkspace(page);
+    const library = Promise.withResolvers<void>();
+    await page.route('**/api/hr/reports/library**', async (route) => {
+      await library.promise;
+      await route.fallback();
+    });
+    try {
+      await page.goto(`/hr/reports/${view}`);
+      const table = page.getByRole('table');
+      await expect(table).toHaveAttribute('aria-busy', 'true');
+      await expect(table.getByRole('columnheader').filter({ hasText: 'Template' })).toBeVisible();
+      await expect(page.getByText(/No (runnable|matching) templates/)).toHaveCount(0);
+      await page.getByRole('textbox', { name: 'Search report templates' }).fill('Staff');
+    } finally {
+      library.resolve();
+    }
+    await expect(page.getByText('Staff list', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Search report templates' })).toHaveValue(
+      'Staff'
+    );
+  });
+});
+
+test('appraisal columns precede year selection and reviews wait for a valid year', async ({
+  page,
+}) => {
+  const api = '**/api/hr/professional-management/appraisals';
+  const calls = await mockWorkspace(page, 0, [
+    ...permissions,
+    'HR.PerformanceManagement.Appraisal.Manage',
+  ]);
+  const years = Promise.withResolvers<void>();
+  await page.route(`${api}/deadlines`, (route) => route.fulfill({ json: [] }));
+  await page.route(`${api}/years`, async (route) => {
+    await years.promise;
+    await route.fulfill({
+      json: [{ id: 'period', name: '2026-27', startsOn: '2026-06-01', endsOn: '2027-05-31' }],
+    });
+  });
+  try {
+    await page.goto('/hr/professional-management/appraisals');
+    const table = page.getByRole('table', { name: 'Staff Appraisals table' });
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByRole('columnheader').filter({ hasText: 'Reviewer' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New cycle' })).toHaveCount(0);
+    expect(calls.some((path) => path.endsWith('/reviews'))).toBe(false);
+  } finally {
+    years.resolve();
+  }
+  await expect(page.getByText('No appraisals are available for this academic year.')).toBeVisible();
+});
+
+test('school training columns precede periods and no records load without a period', async ({
+  page,
+}) => {
+  const calls = await mockWorkspace(page, 0, [
+    ...permissions,
+    'HR.PerformanceManagement.Pilot.CpdSetup',
+  ]);
+  const periods = Promise.withResolvers<void>();
+  await page.route('**/api/hr/school-cpd/periods**', async (route) => {
+    await periods.promise;
+    await route.fallback();
+  });
+  try {
+    await page.goto('/hr/professional-management/school-cpd');
+    const table = page.getByRole('table', { name: 'School CPD records table' });
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByRole('columnheader').filter({ hasText: 'Activity' })).toBeVisible();
+    await expect(page.getByText(/Set up a reporting period/)).toHaveCount(0);
+    expect(calls.some((path) => path.endsWith('/records'))).toBe(false);
+  } finally {
+    periods.resolve();
+  }
+  await expect(page.getByText(/Set up a reporting period/)).toBeVisible();
 });
 
 test('template library opens without waiting for the design catalogue', async ({ page }) => {

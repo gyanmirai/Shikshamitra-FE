@@ -3,9 +3,9 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { RouterLink } from 'src/routes/components';
 import { useMemo, useState, useEffect } from 'react';
+import { Box, Chip, Stack, Button } from '@mui/material';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Chip, Stack, Button, LinearProgress } from '@mui/material';
 import { useGetReportingRunsQuery } from 'src/redux/hr/hrReportingWorkspaceApi';
 import { isReportPending, useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 
@@ -117,7 +117,6 @@ export function ReportHistory() {
   );
   return (
     <Stack spacing={1} sx={{ height: 1, minHeight: 0 }}>
-      {isFetching && data.length > 0 && <LinearProgress aria-label="Refreshing reports" />}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <CustomizableTable
           showColumns
@@ -136,7 +135,9 @@ export function ReportHistory() {
               ? `${run.parameters.fromDate} to ${run.parameters.toDate}`
               : 'Current records',
           }))}
-          isLoading={isFetching && !data.length}
+          isLoading={isFetching && !history}
+          isRefreshing={isFetching && Boolean(history)}
+          refreshIndicator="none"
           serverSidePagination
           paginationMode="unknown"
           hasNextPage={history?.hasMore ?? false}

@@ -3,12 +3,27 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-25
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
 
 # Validate HR frontend changes
+
+## Slow HR requests
+
+Hold responses open in the local Playwright fixtures and check the screen before releasing them.
+Use `hr-navigation-performance.guest.spec.ts` for approval settings, report templates, academic years and school training periods.
+Fixed table headers and search controls should appear before rows arrive.
+Keep actions that require saved settings, a period or an academic year unavailable until those prerequisites resolve.
+Use `hr-ui-polish.guest.spec.ts` for the selected payroll register columns, policy prerequisites and section reviewers without salary access.
+Use `hr-payroll-ui.guest.spec.ts` for ESIC coverage changes and registration searches.
+A changed selection must hide previous rows and defer empty messages until the request finishes.
+For captured reports, wait for the authorized result to define its columns.
+These fixtures check rendering and request order with synthetic records.
+Measure real latency separately.
+
+## Staff and HR workflows
 
 Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that staff cannot change their own role, overwrite a restricted role or reverse a completed exit.
 Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, exit corrections, read-only access and separate clearance reviews on narrow screens.

@@ -1,8 +1,8 @@
 import { useRouter } from 'src/routes/hooks';
 import { RouterLink } from 'src/routes/components';
-import { Button } from '@mui/material';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 
 const titles = {
   history: 'Reports',
@@ -14,6 +14,46 @@ const titles = {
 };
 
 export type ReportView = keyof typeof titles;
+
+export function ReportLoading({ view }: { view: 'design' | 'generate' | 'result' }) {
+  const design = view === 'design';
+  const fields = design
+    ? ['Template name', 'Dataset', 'Visibility']
+    : view === 'generate'
+      ? ['Period and staff']
+      : ['Period', 'Staff', 'Departments'];
+  return (
+    <Stack
+      spacing={2}
+      aria-busy="true"
+      aria-label={design ? 'Loading report template' : `Loading ${titles[view].toLowerCase()}`}
+    >
+      {!design && <Skeleton width="35%" height={32} />}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { md: design ? '2fr 1fr 1fr' : 'repeat(3, 1fr)' },
+          gap: 2,
+        }}
+      >
+        {fields.map((field) => (
+          <Box key={field}>
+            <Typography variant="body2" color="text.secondary">
+              {field}
+            </Typography>
+            <Skeleton variant="rounded" height={40} />
+          </Box>
+        ))}
+      </Box>
+      {design && <Typography variant="subtitle2">Report layout</Typography>}
+      <Box sx={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 1 }}>
+        {Array.from({ length: 9 }, (_, index) => (
+          <Skeleton key={index} height={28} variant="rounded" />
+        ))}
+      </Box>
+    </Stack>
+  );
+}
 
 type ReportHeaderProps = {
   view: ReportView;

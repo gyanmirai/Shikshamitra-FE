@@ -11,21 +11,21 @@ import {
   useGetReportingLibraryQuery,
   useGetReportingCatalogueQuery,
 } from 'src/redux/hr/hrReportingWorkspaceApi';
-import { ReportHeader } from './workspace/ReportHeader';
-import type { ReportView } from './workspace/ReportHeader';
 
 import { ReportLibrary } from './workspace/ReportLibrary';
 import { reportError } from './reporting-workspace-utils';
+import { ReportHeader, ReportLoading } from './workspace/ReportHeader';
 import { useHrReportPermissions } from './hooks/useHrReportPermissions';
+
+import type { ReportView } from './workspace/ReportHeader';
 
 const loadingReportView = () => <LinearProgress aria-label="Loading report view" />;
 const ReportGenerate = dynamic(
   () => import('./workspace/ReportGenerate').then((m) => m.ReportGenerate),
-  { loading: loadingReportView }
+  { loading: () => <ReportLoading view="generate" /> }
 );
-const ReportDesigner = dynamic(
-  () => import('./workspace/ReportDesigner').then((m) => m.ReportDesigner),
-  { loading: loadingReportView }
+const ReportDesigner = dynamic(() =>
+  import('./workspace/ReportDesigner').then((m) => m.ReportDesigner)
 );
 const ReportHistory = dynamic(
   () => import('./workspace/ReportHistory').then((m) => m.ReportHistory),
@@ -33,7 +33,7 @@ const ReportHistory = dynamic(
 );
 const ReportRunResult = dynamic(
   () => import('./workspace/ReportRunResult').then((m) => m.ReportRunResult),
-  { loading: loadingReportView }
+  { loading: () => <ReportLoading view="result" /> }
 );
 
 type ReportsScreenProps = {
@@ -94,6 +94,17 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
       ? chooserHref
       : hrReportPaths.history;
 
+  const header = (
+    <ReportHeader
+      view={view}
+      editing={!!templateId}
+      canView={permissions.canView}
+      canDesign={canDesign}
+      chooserHref={chooserHref}
+      backHref={backHref}
+    />
+  );
+
   if (
     isDesign &&
     permissions.canView &&
@@ -105,12 +116,23 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
     (!template || copyFrom || template.canEdit)
   ) {
     return (
-      <ReportDesigner
-        key={`${selectedId || 'new'}-${!!copyFrom}`}
-        datasets={datasets}
-        template={template}
-        copy={!!copyFrom}
-      />
+      <Suspense
+        fallback={
+          <>
+            {header}
+            <Box sx={{ p: 1 }}>
+              <ReportLoading view="design" />
+            </Box>
+          </>
+        }
+      >
+        <ReportDesigner
+          key={`${selectedId || 'new'}-${!!copyFrom}`}
+          datasets={datasets}
+          template={template}
+          copy={!!copyFrom}
+        />
+      </Suspense>
     );
   }
 
@@ -141,8 +163,16 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
         {reportError(error)}
       </Alert>
     );
+  } else if (view === 'templates' || view === 'choose') {
+    content = (
+      <ReportLibrary
+        templates={templates ?? []}
+        loading={fetchingLibrary && !templates}
+        purpose={view === 'choose' ? 'choose' : 'manage'}
+      />
+    );
   } else if (loading) {
-    content = <LinearProgress aria-label="Loading report templates" />;
+    content = <ReportLoading view={isDesign ? 'design' : 'generate'} />;
   } else if (view === 'history') {
     content = <ReportHistory />;
   } else if (view === 'result' && runId) {
@@ -154,13 +184,6 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
         template={template}
         dataset={datasets?.find((dataset) => dataset.id === template.definition.dataSource)}
         backHref={chooserHref}
-      />
-    );
-  } else if (view === 'templates' || view === 'choose') {
-    content = (
-      <ReportLibrary
-        templates={templates || []}
-        purpose={view === 'choose' ? 'choose' : 'manage'}
       />
     );
   } else {
@@ -184,14 +207,7 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
-      <ReportHeader
-        view={view}
-        editing={!!templateId}
-        canView={permissions.canView}
-        canDesign={canDesign}
-        chooserHref={chooserHref}
-        backHref={backHref}
-      />
+      {header}
       <Stack spacing={1} sx={{ p: 1, flex: 1, minHeight: 0 }}>
         {content}
       </Stack>

@@ -36,7 +36,12 @@ import {
 
 import { PayrollFinalApprovers } from './payroll-final-approvers';
 import { PayrollSectionReviewSettings } from './payroll-section-review-settings';
-import { needsSections, needsPrincipal, PayrollWorkflowChoice } from './payroll-workflow-choice';
+import {
+  needsSections,
+  needsPrincipal,
+  PayrollWorkflowChoice,
+  PayrollWorkflowLoading,
+} from './payroll-workflow-choice';
 
 import type { ApproverSelection } from './payroll-final-approvers';
 
@@ -389,7 +394,7 @@ export default function PayrollApprovalWorkflow() {
           />
         </>
       ) : (
-        <Skeleton variant="rounded" height={220} aria-label="Loading approval workflow" />
+        <PayrollWorkflowLoading />
       )}
     </Stack>
   );
