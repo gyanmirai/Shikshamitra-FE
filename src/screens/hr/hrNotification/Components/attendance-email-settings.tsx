@@ -59,10 +59,10 @@ export function AttendanceEmailSettings({ owner, enable, disable }: Props) {
       )}
       {query.isError ? (
         <ReadFailure error={query.error} retry={query.refetch} />
-      ) : !rules || query.isFetching ? (
+      ) : !rules ? (
         <Skeleton aria-label="Loading attendance emails" variant="rounded" height={144} />
       ) : (
-        <List disablePadding aria-label="Attendance emails">
+        <List disablePadding aria-label="Attendance emails" aria-busy={query.isFetching}>
           {statuses.map((status) => {
             const enabled = !!ruleFor(status);
             const label = attendanceLabels[status];
@@ -77,6 +77,7 @@ export function AttendanceEmailSettings({ owner, enable, disable }: Props) {
                     color="inherit"
                     variant="outlined"
                     aria-label={`${verb} ${label} emails`}
+                    disabled={query.isFetching || request.isLoading}
                     onClick={() => setSelected(status)}
                   >
                     {verb}

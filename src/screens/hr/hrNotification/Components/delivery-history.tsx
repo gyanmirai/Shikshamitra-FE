@@ -40,7 +40,8 @@ function History({ owner, canRetry }: { owner: string; canRetry: boolean }) {
     { owner, page, ...filters },
     { refetchOnMountOrArgChange: true }
   );
-  const health = query.currentData?.health;
+  // History remounts for each owner. Only school totals are shared across filters and pages.
+  const health = query.data?.health;
   return (
     <NotificationHistory
       title="Delivery History"
@@ -56,7 +57,7 @@ function History({ owner, canRetry }: { owner: string; canRetry: boolean }) {
       }
       filters={
         <>
-          {query.isFetching ? (
+          {query.isFetching && !health ? (
             <Skeleton variant="rounded" height={86} aria-label="Loading school totals" />
           ) : (
             health &&
