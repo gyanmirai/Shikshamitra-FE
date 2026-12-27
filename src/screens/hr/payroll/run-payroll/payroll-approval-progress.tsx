@@ -1,8 +1,9 @@
-import type { PayrollBatch } from 'src/redux/runPayroll/payroll-approval-api';
+import type { PayrollBatch, PayrollMonth } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { Label } from 'src/components/label';
-import { Stack, Button, Typography } from '@mui/material';
+import { Alert, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { usePayrollApprovalStepsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
 export function batchStatus(batch: PayrollBatch) {
   if (batch.state === 'Waiting')
@@ -17,19 +18,34 @@ export function batchStatus(batch: PayrollBatch) {
 
 export function PayrollApprovalProgress({
   batches,
+  period,
+  cycleId,
   loading = false,
   selectedId,
   onOpen,
 }: {
   batches: PayrollBatch[];
+  period?: PayrollMonth;
+  cycleId?: string;
   loading?: boolean;
   selectedId: string;
   onOpen: (id: string) => void;
 }) {
+  const latest = usePayrollApprovalStepsQuery(
+    { month: period?.month ?? '', academicYearId: period?.academicYearId ?? '', cycleId },
+    { skip: !period, refetchOnFocus: true, refetchOnMountOrArgChange: true }
+  );
+  if (period && latest.isError)
+    return (
+      <Alert severity="error" action={<Button onClick={() => latest.refetch()}>Retry</Button>}>
+        Approval progress could not be loaded.
+      </Alert>
+    );
+  const busy = loading || Boolean(period && latest.isFetching);
   // The inbox is newest first. A corrected submission supersedes the affected
   // section and parent only. Older decisions remain available in the batch picker.
   const current = new Map<string, PayrollBatch>();
-  batches.forEach((batch) => {
+  (period ? (latest.currentData ?? []) : batches).forEach((batch) => {
     const key = batch.cycleId ? `${batch.cycleId}:${batch.stageId ?? 'principal'}` : batch.id;
     if (!current.has(key)) current.set(key, batch);
   });
@@ -37,6 +53,7 @@ export function PayrollApprovalProgress({
   const sections = steps.filter((batch) => batch.stageId);
   const pending = sections.filter((batch) => batch.state === 'Pending');
   const reviewed = sections.filter((batch) => batch.state === 'Reviewed');
+  if (cycleId && period && !busy && !sections.length) return null;
   const rows = steps.map((batch) => ({
     id: batch.id,
     stage: batch.stageName || (batch.stageId ? 'Section review' : 'Principal approval'),
@@ -64,7 +81,7 @@ export function PayrollApprovalProgress({
           {sections.length === 1 ? 'review' : 'reviews'} complete · {pending.length} pending
         </Typography>
       )}
-      {selectedId && !steps.some((batch) => batch.id === selectedId) && (
+      {!busy && selectedId && !steps.some((batch) => batch.id === selectedId) && (
         <Typography variant="body2" color="warning.main">
           You are viewing an earlier batch. Select a step to open the latest decision.
         </Typography>
@@ -73,8 +90,8 @@ export function PayrollApprovalProgress({
         tableId="payroll-approval-progress"
         tableTitle="Payroll approval progress"
         variant={rows.length <= 3 ? 'compact' : 'embedded'}
-        isLoading={loading}
-        rowsPerPage={loading ? 3 : undefined}
+        isLoading={busy}
+        rowsPerPage={busy ? 3 : undefined}
         noDataText="No approval steps match your search or filters."
         isSearch={rows.length > 10}
         isPagination={rows.length > 10}

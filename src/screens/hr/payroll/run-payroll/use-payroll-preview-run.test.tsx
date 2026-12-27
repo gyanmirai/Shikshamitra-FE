@@ -106,6 +106,20 @@ describe('background payroll preview', () => {
     expect(result.current.isPreparing).toBe(true);
   });
 
+  it('rechecks the saved run and refreshed page together before confirming a review', async () => {
+    completedPreview();
+    mocks.params.delete('previewRunId');
+    mocks.page.currentData.previewLookup = { currentRun: mocks.status.currentData };
+    delete mocks.status.currentData;
+    mocks.page.refetch.mockResolvedValue({ data: mocks.page.currentData });
+    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(true); });
+    expect(mocks.status.refetch).not.toHaveBeenCalled();
+    expect(mocks.page.refetch).toHaveBeenCalledOnce();
+    mocks.page.refetch.mockResolvedValue({ data: { ...mocks.page.currentData, isCurrent: false } });
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(false); });
+  });
+
   it('retries a failed combined read without starting a calculation', async () => {
     mocks.page.isError = true;
     mocks.page.error = { status: 503 };

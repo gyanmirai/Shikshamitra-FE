@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Chip, Stack, Button, Typography } from '@mui/material';
 
 import type { getPayrollChecks } from './payroll-checks-drawer';
 import type { usePayrollCommands } from './use-payroll-commands';
+import type { PayrollRegisterView, PayrollRegisterFilters } from './register-table-criteria';
 
 type Props = {
   checks: ReturnType<typeof getPayrollChecks>;
@@ -24,6 +26,9 @@ type Props = {
   unmarkBlocked: boolean;
   directLockAvailable: boolean;
   registerGuidance: string | null;
+  onShowStaff?: (filters: PayrollRegisterFilters) => void;
+  registerView: PayrollRegisterView;
+  filteredCount?: number;
 };
 
 export function PayrollRegisterHeader({
@@ -43,10 +48,26 @@ export function PayrollRegisterHeader({
   unmarkBlocked,
   directLockAvailable,
   registerGuidance,
+  onShowStaff,
+  registerView,
+  filteredCount,
 }: Props) {
-  const { previewReadiness, monthStatus } = checks;
+  const { previewReadiness, monthStatus, hasBlockers, reviewResetCount } = checks;
   const { markLoading, unmarkLoading, runReviewMutation, payrollActionBusy, lock } = commands;
   const reviewDisabled = payrollActionBusy || !canReviewPayroll || !isCurrent;
+  const isFiltered = registerView !== 'all';
+  const registerTitle = useRef<HTMLHeadingElement>(null);
+  const showStaff = (filters: PayrollRegisterFilters) => {
+    // The chosen shortcut disappears when its filter is applied.
+    registerTitle.current?.focus({ preventScroll: true });
+    onShowStaff?.(filters);
+  };
+  const clearButton = (
+    <Button size="small" onClick={clearSelection} disabled={payrollActionBusy}>
+      Clear selection
+    </Button>
+  );
+  const showReviewActions = !usesApproval || canReviewPayroll || otherReviewedCount > 0;
   return (
     <Stack
       direction="row"
@@ -58,7 +79,14 @@ export function PayrollRegisterHeader({
     >
       <Box>
         <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-          <Typography id="payroll-register-title" variant="subtitle1" fontWeight={700}>
+          <Typography
+            ref={registerTitle}
+            id="payroll-register-title"
+            component="h2"
+            tabIndex={-1}
+            variant="subtitle1"
+            fontWeight={700}
+          >
             Payroll Register
           </Typography>
           {usesApproval && previewReadiness && !isStale && (
@@ -71,14 +99,22 @@ export function PayrollRegisterHeader({
           )}
         </Stack>
         {(previewReadiness || hasSelection) && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography
+            id="payroll-register-scope"
+            variant="caption"
+            color="text.secondary"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             {[
               previewReadiness &&
-                (usesApproval
+                (usesApproval || previewReadiness.lockedCount > 0
                   ? `${previewReadiness.lockedCount} of ${previewReadiness.employeeCount} staff finalized`
                   : `${previewReadiness.employeeCount} staff`),
+              isCurrent && isFiltered && filteredCount !== undefined && `${filteredCount} matching`,
               otherPendingCount > 0 &&
                 `${selectedPendingIds.length} pending selected across pages (${otherPendingCount} on other pages)`,
+              otherReviewedCount > 0 && `${otherReviewedCount} reviewed staff selected on other pages`,
               selectedCount > 0 && `${selectedCount} selected on this page`,
             ]
               .filter(Boolean)
@@ -86,7 +122,47 @@ export function PayrollRegisterHeader({
           </Typography>
         )}
       </Box>
-      {hasSelection && (!usesApproval || canReviewPayroll || otherReviewedCount > 0) && (
+      {onShowStaff && (isFiltered || hasBlockers || reviewResetCount > 0) && (
+        <Stack
+          direction="row"
+          spacing={1}
+          flexWrap="wrap"
+          useFlexGap
+          sx={{ ml: 'auto' }}
+          role="group"
+          aria-label="Payroll staff filters"
+        >
+          {hasBlockers && registerView !== 'blockers' && (
+            <Button
+              size="small"
+              variant="outlined"
+              color="warning"
+              startIcon={<Iconify icon="mdi:alert-circle-outline" />}
+              onClick={() =>
+                showStaff(checks.monthlyGroups.length ? { reviewState: 'BLOCKED' } : { issueClass: 'CRITICAL' })
+              }
+            >
+              Show blockers
+            </Button>
+          )}
+          {reviewResetCount > 0 && registerView !== 'repeat' && (
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => showStaff({ reviewState: 'RECHECK' })}
+            >
+              Reviews to repeat ({reviewResetCount})
+            </Button>
+          )}
+          {isFiltered && (
+            <Button size="small" onClick={() => showStaff({})}>
+              Show all staff
+            </Button>
+          )}
+        </Stack>
+      )}
+      {hasSelection && !showReviewActions && <Box sx={{ ml: 'auto' }}>{clearButton}</Box>}
+      {hasSelection && showReviewActions && (
         <Stack
           direction="row"
           spacing={1}
@@ -99,11 +175,7 @@ export function PayrollRegisterHeader({
             usesApproval ? 'Review selected payroll rows' : 'Review and lock selected payroll rows'
           }
         >
-          {(selectedPendingIds.length > 0 || otherReviewedCount > 0) && (
-            <Button size="small" onClick={clearSelection} disabled={payrollActionBusy}>
-              Clear selection
-            </Button>
-          )}
+          {clearButton}
           {unmarkBlocked && canReviewPayroll && (
             <Typography id="payroll-unmark-explanation" variant="caption" color="text.secondary">
               Deselect rows with payroll adjustments to unmark other reviews.
@@ -114,6 +186,7 @@ export function PayrollRegisterHeader({
             variant="outlined"
             loading={markLoading}
             disabled={reviewDisabled || !selectedPendingIds.length}
+            aria-describedby="payroll-register-scope"
             startIcon={<Iconify icon="solar:check-circle-bold" />}
             title="Acknowledges the displayed payroll warnings for these rows."
             onClick={() => runReviewMutation('mark', selectedPendingIds)}
@@ -125,7 +198,9 @@ export function PayrollRegisterHeader({
             variant="outlined"
             startIcon={<Iconify icon="mdi:undo" />}
             aria-describedby={
-              unmarkBlocked && canReviewPayroll ? 'payroll-unmark-explanation' : undefined
+              unmarkBlocked && canReviewPayroll
+                ? 'payroll-unmark-explanation'
+                : 'payroll-register-scope'
             }
             loading={unmarkLoading}
             disabled={reviewDisabled || !unmarkableIds.length}

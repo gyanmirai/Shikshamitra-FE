@@ -10,7 +10,11 @@ import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issu
 import { Box, Chip, Stack, Avatar, Tooltip, Checkbox, Typography } from '@mui/material';
 
 import { statusColor, isPayrollReviewBlocked } from './payroll-register-row';
-import { payrollIssueOptions, payrollStatusOptions } from './register-table-criteria';
+import {
+  payrollIssueOptions,
+  payrollStatusOptions,
+  payrollReviewFilterOptions,
+} from './register-table-criteria';
 
 import type { PayrollRow } from './payroll-register-row';
 
@@ -25,7 +29,9 @@ export function buildPayrollRegisterColumns(
   selectableRows: PayrollRow[],
   selectedEmployeeIds: ReadonlySet<string>,
   setSelectedEmployeeIds: Dispatch<SetStateAction<string[]>>,
-  setActiveRow: (row: PayrollRow) => void
+  setActiveRow: (row: PayrollRow) => void,
+  showReviewsToRepeat: boolean,
+  showMonthlyGroups: boolean
 ): IColumn[] {
   return [
     {
@@ -269,7 +275,11 @@ export function buildPayrollRegisterColumns(
       filterType: 'enum',
       sticky: true,
       stickyPosition: 'right' as const,
-      enumOptions: payrollStatusOptions,
+      enumOptions: payrollReviewFilterOptions.filter(({ value }) => {
+        if (value === 'RECHECK') return showReviewsToRepeat;
+        if (value === 'BLOCKED' || value === 'READY') return showMonthlyGroups;
+        return true;
+      }),
       render(value: PayrollRow['status'], row) {
         if (row.hasPendingSectionReview) return <Label color="info">Awaiting section review</Label>;
         return (

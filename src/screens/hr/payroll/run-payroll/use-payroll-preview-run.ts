@@ -312,7 +312,16 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     setRefreshingContext(requestedContext);
     setFailure(null);
     try {
-      if (!requestedRunId || useEmbeddedStatus) {
+      if (useEmbeddedStatus) {
+        const rows = await registerQuery.refetch();
+        if (!mounted.current || context.current !== requestedContext || rows.error) return false;
+        const latest = rows.data?.previewLookup?.currentRun;
+        return Boolean(
+          latest?.id === requestedRunId && latest?.isCurrent && latest.status === 'SUCCEEDED' &&
+          rows.data?.previewRunId === requestedRunId && rows.data.isCurrent
+        );
+      }
+      if (!requestedRunId) {
         const result = await lookupRead.refetch();
         return mounted.current && context.current === requestedContext && !result.error;
       }

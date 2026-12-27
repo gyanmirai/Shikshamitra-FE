@@ -195,10 +195,17 @@ function PayrollWorkbench() {
           }}
           sx={{ width: { xs: '100%', sm: 220, md: 260 }, minWidth: { sm: 220 } }}
         />
-        <Typography variant="body2" color="text.secondary">
-          {supportsSalaryTds(selectedMonthKey)
-            ? 'Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.'
-            : 'Review TDS manually for this tax year. If due, add a Deduction named TDS to the reviewed row.'}
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          aria-live="polite"
+          aria-atomic="true"
+          sx={{ fontVariantNumeric: 'tabular-nums' }}
+        >
+          {workbench.table.calculationProgress?.label ??
+            (supportsSalaryTds(selectedMonthKey)
+              ? 'Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.'
+              : 'Review TDS manually for this tax year. If due, add a Deduction named TDS to the reviewed row.')}
         </Typography>
         <Stack
           direction="row"
@@ -348,11 +355,10 @@ function PayrollWorkbench() {
               otherPendingCount={workbench.otherPendingCount}
               otherReviewedCount={workbench.otherReviewedCount}
               clearSelection={workbench.clearSelection}
-              hasSelection={
-                workbench.selectedRows.length > 0 ||
-                workbench.otherPendingCount > 0 ||
-                workbench.otherReviewedCount > 0
-              }
+              hasSelection={workbench.hasSelection}
+              onShowStaff={workbench.onShowStaff}
+              registerView={workbench.registerView}
+              filteredCount={preview.data?.totalCount}
               canReviewPayroll={canReviewPayroll}
               selectedPendingIds={workbench.selectedPendingIds}
               unmarkableIds={unmarkBlocked ? [] : workbench.reviewRemovalRows.map((row) => row.id)}
@@ -448,11 +454,12 @@ function PayrollWorkbench() {
             checks={checks}
             isPreparing={preview.isPreparing}
             previousPreview={preview.isPreparing || preview.isStale || Boolean(previewError)}
+            hasSelection={workbench.hasSelection}
+            onShowStaff={workbench.onShowStaff}
           />
           <PayrollStaffDrawer
-            activeRow={workbench.activeRow}
-            activeRowIsCurrent={workbench.activeRowIsCurrent}
-            onClose={() => workbench.setActiveRow(null)}
+            details={workbench.staffDetails}
+            onClose={() => workbench.staffDetails.setActiveRow(null)}
             month={month}
             canAdjustPayroll={workbench.canAdjustPayroll}
             adjustments={workbench.adjustments}

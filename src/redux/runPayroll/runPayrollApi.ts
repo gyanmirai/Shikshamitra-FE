@@ -10,6 +10,13 @@ type PayrollReviewRequest = {
   operationId: string;
 };
 
+// A review changes the month register and saved employee pages, including pages
+// outside the current filter. It does not change setup, funding or approval rules.
+const reviewTags = (_result: unknown, _error: unknown, request: PayrollReviewRequest) => [
+  { type: employeeType.runPayroll, id: `${request.academicYearId}/${request.month}` },
+  { type: employeeType.runPayroll, id: request.previewRunId },
+];
+
 export type PayrollLockRequest = PayrollReviewRequest & {
   sectionReviewOverrideReason?: string;
   bankAccountId?: string;
@@ -60,7 +67,7 @@ export const runPayrollApi = employeeApi.injectEndpoints({
         method: 'POST',
         body: { month, academicYearId, employeeIds, previewRunId, operationId },
       }),
-      invalidatesTags: [employeeType.runPayroll],
+      invalidatesTags: reviewTags,
     }),
 
     unmarkPayrollReviewed: builder.mutation<PayrollReviewResponse, PayrollReviewRequest>({
@@ -69,7 +76,7 @@ export const runPayrollApi = employeeApi.injectEndpoints({
         method: 'DELETE',
         body: { month, academicYearId, employeeIds, previewRunId, operationId },
       }),
-      invalidatesTags: [employeeType.runPayroll],
+      invalidatesTags: reviewTags,
     }),
 
     getPayrollAdjustments: builder.query({

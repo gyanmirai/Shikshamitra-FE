@@ -594,13 +594,29 @@ For the approval workflow, the register header also shows month status and the f
 The read-only drawer starts closed, opens from the right on desktop, and fills the screen on mobile.
 Its checks cover attendance, salary setup, payroll policies, and additional server-reported blockers.
 The attendance check links to manual attendance.
+For a current preview, **Show staff** opens the register at the specific reported issue.
+Under **All staff this month**, open a nonzero count to see **Blocked**, **Ready to review**, **Pending finalization** or **Finalized** staff.
+The server counts each group across the month before search and pagination.
+**Show blockers** opens the unissued staff with blocking issues when these counts are available.
+Older responses use the **Blocking issues** column filter instead.
+If recalculation invalidated previous reviews, **Reviews to repeat** shows the count reported by the server and filters to those staff.
+These shortcuts replace the current search and filters, keep the sort and page size, and start on page one.
+**Show all staff** clears the search and filters.
+Clear the selection before using a shortcut so earlier selections cannot silently disappear.
 Preview summary values come from the run-level readiness aggregate, including when search returns no employees.
 Unavailable checks are not shown as ready, and genuine zero totals remain visible.
 Closing the drawer restores focus without changing table selection, search, or pagination.
 Changing month or academic year closes the drawer and discards the previous context.
-Initial preparation uses the shared table loader with no visible loading copy.
+Use **View** on a register row to load that employee's breakdown.
+While the details load, the drawer shows the staff identity without amounts or adjustment controls.
+Use **Retry** for a failed read, or **Reload register** if the details no longer match the selected row.
+Neither action starts a new calculation.
+The initial read uses the shared table loader.
 When saved staff names arrive before payroll details, the register shows the names and leaves financial and review cells blank with a padded progress indicator above the table.
 Recalculation retains completed rows with localized progress.
+The active run reports queued, calculating and saving stages for the selected month and academic year.
+The progress bar shows a percentage only for valid completed and total staff counts while calculating.
+Completing the staff count still leaves the server to save the results and the register to refresh.
 Search and pagination show table progress without labelling payroll outdated.
 Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
 The toast clears when the state resolves or the operator leaves the month or academic year.
@@ -624,8 +640,12 @@ The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
-The staff table shows everyone in the selected batch in one sortable list.
-Search, column filters and pagination are unavailable here because an approval applies to the whole batch.
+Use the batch picker to move through 25 decisions at a time.
+The staff table shows up to 100 people in one sortable list.
+For larger batches, review 25 staff at a time by default or search by name or staff code.
+Staff, payable days and visible net pay sort across the whole batch.
+Search and page changes affect only the display.
+The confirmation shows the full staff count, and a targeted return checks all staff before the picker becomes available.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.

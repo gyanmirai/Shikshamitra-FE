@@ -251,13 +251,19 @@ The header uses the same tenant and user cache key and leaves board and medium l
 A year-only response cannot grant access to a board.
 The HR access check renders no private content while the session is verified.
 The authorized workbench starts school approval settings independently of year selection.
-Once the period is ready, the default register request includes `includePreview=true`.
+Once the period is ready, the default register request includes `compact=true` and `includePreview=true`.
 Its `previewLookup.currentRun` describes the latest scoped attempt, which may differ from the completed register on display.
 Linked preview IDs and running attempts still use the status endpoint.
 Keep column headers visible during the combined read and withhold actions until the verified result arrives.
 Section-only reviewers never mount register or preview reads.
-Review, export, and locking continue to use the full register and their existing permission and freshness checks.
-The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
+The compact `registerItems` carry the displayed columns, review and submission state, issue codes and the adjustment flag that protects Unmark.
+When the server omits `registerItems`, the client reads full `items` without requesting a second copy.
+Opening a compact row requests the same register with `includePreview=true`, `month`, `academicYearId`, `employeeId`, `page=0` and `pageSize=1`.
+Each drawer session and preview run has a separate cache key, and unused detail responses expire immediately.
+The drawer checks the staff identity, month, preview and row state before displaying the breakdown.
+Review, export and locking retain their existing permission and freshness checks.
+The register cache key uses the actual request criteria.
+When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
 Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
 Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.
@@ -272,7 +278,16 @@ Section review handoff reuses the selected generation and staff IDs.
 The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.
 The combined progress table links each section submission to its principal submission by `cycleId`.
 Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
-Review-only access mounts the submissions inbox without loading the register, settings or preview clients.
+Run Payroll reads `GET /payroll/run/submissions/summary` for the selected month and academic year while the approval panel is closed.
+The batch picker requests `GET /payroll/run/submissions/page` in groups of 25.
+A notification passes `focusId` directly so links work beyond the first page.
+Review-only and combined progress tables fetch the latest decisions across pages to keep their filters and totals complete.
+The staff table uses `GET /payroll/run/submissions/{id}/staff` with a maximum of 100 rows per read.
+A targeted return verifies every page before enabling staff selection.
+Handoff still checks the complete history for previous submissions and outstanding corrections.
+The client drops unused counts, lists and batch details so reopening can select a new principal decision after another operator resubmits.
+Only an HTTP 404 on a new read route enables the corresponding older read during rollout.
+Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.

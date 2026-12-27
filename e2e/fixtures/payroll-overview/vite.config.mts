@@ -83,7 +83,7 @@ const status = (id = 'run-1') => ({
 export default defineConfig({
   root: here,
   publicDir: `${repo}/public`,
-  cacheDir: `${repo}/node_modules/.vite/payroll-overview`,
+  cacheDir: `${repo}/.artifacts/payroll-overview/vite`,
   resolve: {
     alias: [
       { find: 'next/navigation', replacement: navigation },
@@ -167,9 +167,20 @@ export default defineConfig({
             sectionBatch = { state: 'Pending', version: 1 };
             return json(approvalBatches(actor));
           }
+          if (path === '/api/payroll/run/submissions/summary' || path === '/api/payroll/run/submissions/page') {
+            const batches = approvalBatches(actor);
+            const summary = {
+              totalCount: batches.length,
+              pendingSections: batches.filter((b) => b?.state === 'Pending' && 'stageId' in b).length,
+              pendingApprovals: batches.filter((b) => b?.state === 'Pending' && !('stageId' in b)).length,
+              hasCorrections: batches.some((b) =>
+                b?.state === 'Waiting' && 'returnedEmployeeIds' in b && b.returnedEmployeeIds.length),
+            };
+            return json(path.endsWith('/summary') ? summary : { items: batches, summary, offset: 0 });
+          }
           if (path === '/api/payroll/run/submissions') return json(approvalBatches(actor));
-          if (path === '/api/payroll/run/submissions/cycle' && actor !== 'review-only')
-            return json({ submission: parentBatch(actor), items: [staffEvidence] });
+          if (path === '/api/payroll/run/submissions/cycle/staff' && actor !== 'review-only')
+            return json({ submission: parentBatch(actor), items: [staffEvidence], totalCount: 1 });
           if (path === '/api/payroll/run/submissions/cycle/finalize' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
             locked = true;
             return json(parentBatch(actor));
@@ -178,8 +189,8 @@ export default defineConfig({
             sectionBatch = { state: 'Returned', version: sectionBatch.version + 1, resolutionReason: input.reason };
             return json(parentBatch(actor));
           }
-          if (path === '/api/payroll/run/submissions/section-batch-1')
-            return json({ submission: sectionBatchDto(actor), items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
+          if (path === '/api/payroll/run/submissions/section-batch-1/staff')
+            return json({ submission: sectionBatchDto(actor), totalCount: 1, items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
           if (sectionBatch && [reviewer.id, 'review-only'].includes(actor) && req.method === 'POST') {
             if (path === '/api/payroll/run/submissions/section-batch-1/review') {
               sectionBatch = { state: 'Reviewed', version: sectionBatch.version + 1 };
@@ -279,7 +290,8 @@ export default defineConfig({
                   {
                     employeeId: 'fixture-staff-1', employeeName: 'Asha Rao',
                     employeeIdentifier: 'PAY-001', payableDays: 22, totalWorkingDays: 22,
-                    grossSalary: 39500, totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
+                    fullGrossSalary: 39500, grossSalary: 39500, additionalEarnings: 2500,
+                    totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
                     previousMonthNetPay: 37800, netPayDelta: 600, netPayDeltaPercent: 1.59,
                     reviewStatus: locked ? 'LOCKED' : 'REVIEWED', isLocked: locked, issueCodes: [],
                     hasPendingSectionReview: !locked && sectionBatch?.state === 'Pending',
@@ -288,7 +300,8 @@ export default defineConfig({
                   {
                     employeeId: 'fixture-staff-2', employeeName: 'Vikram Shah',
                     employeeIdentifier: 'PAY-002', payableDays: 20, totalWorkingDays: 22,
-                    grossSalary: 34800, totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
+                    fullGrossSalary: 38280, grossSalary: 34800, additionalEarnings: 0,
+                    totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
                     previousMonthNetPay: 33800, netPayDelta: -1800, netPayDeltaPercent: -5.33,
                     reviewStatus: 'PENDING', issueCodes: ['ESI_WAGE_CLASSIFICATION_REQUIRED'],
                   },
@@ -298,7 +311,10 @@ export default defineConfig({
             const reviewState = criteria.get('reviewState');
             const issueCode = criteria.get('issueCode');
             const issueClass = criteria.get('issueClass');
+            const employeeId = criteria.get('employeeId');
+            const compact = criteria.get('compact') === 'true';
             const matchingRows = registerRows.filter((row) =>
+              (!employeeId || employeeId === row.employeeId) &&
               (!search || `${row.employeeName} ${row.employeeIdentifier}`.toLowerCase().includes(search)) &&
               (!reviewState || row.reviewStatus === reviewState) &&
               (!issueCode || row.issueCodes.some((code) => code === issueCode)) &&
@@ -322,7 +338,16 @@ export default defineConfig({
                 totalCount: matchingRows.length,
                 currentPage: 0,
                 pageSize: 25,
-                items: matchingRows,
+                registerItems: compact
+                  ? matchingRows.map((row) => ({ ...row, hasPayrollAdjustments: false }))
+                  : undefined,
+                items: compact ? [] : matchingRows.map((row) => ({
+                  ...row,
+                  presentDays: row.payableDays,
+                  prorationFactor: row.payableDays / row.totalWorkingDays,
+                  dayCalculationMode: 'Working days',
+                  payrollAdjustments: [],
+                })),
                 readiness: {
                   month: requestedMonth ?? months.get(id!) ?? '2026-09',
                   employeeCount: registerRows.length || 1,

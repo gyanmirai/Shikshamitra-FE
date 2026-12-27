@@ -98,7 +98,7 @@ export function usePayrollCommands(options: Props) {
   });
   actionAccess.current = {
     canReviewPayroll,
-    canAdjustPayroll,
+    canAdjustPayroll: canAdjustPayroll && activeRowIsCurrent,
   };
 
   const [markReviewed, { isLoading: markLoading }] = useQueryAndMutation({

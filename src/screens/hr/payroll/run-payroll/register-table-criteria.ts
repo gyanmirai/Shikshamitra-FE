@@ -9,6 +9,13 @@ export const payrollStatusOptions = [
   { label: 'Finalized', value: 'LOCKED' },
 ];
 
+export const payrollReviewFilterOptions = [
+  ...payrollStatusOptions,
+  { label: 'Reviews to repeat', value: 'RECHECK' },
+  { label: 'Blocked', value: 'BLOCKED' },
+  { label: 'Ready to review', value: 'READY' },
+];
+
 export const payrollIssueOptions = [
   { label: 'Clear', value: 'CLEAN' },
   { label: 'Has issues', value: 'HAS_ISSUES' },
@@ -26,11 +33,26 @@ export const payrollRegisterSortFields: Record<string, string> = {
   netPayDelta: 'netPayDelta',
 };
 
-export function getPayrollRegisterFilters(criteria?: {
+export type PayrollRegisterFilters = {
   reviewState?: string;
   issueClass?: string;
   issueCode?: string;
-}): IParams['filters'] {
+};
+
+export type PayrollRegisterView = 'all' | 'filtered' | 'blockers' | 'repeat';
+
+export function getPayrollRegisterView(
+  criteria?: PayrollRegisterFilters,
+  search = ''
+): PayrollRegisterView {
+  if (search || criteria?.issueCode || (criteria?.issueClass && criteria?.reviewState))
+    return 'filtered';
+  if (criteria?.issueClass === 'CRITICAL' || criteria?.reviewState === 'BLOCKED') return 'blockers';
+  if (criteria?.reviewState === 'RECHECK') return 'repeat';
+  return criteria?.reviewState || criteria?.issueClass ? 'filtered' : 'all';
+}
+
+export function getPayrollRegisterFilters(criteria?: PayrollRegisterFilters): IParams['filters'] {
   const filter = (
     column: string,
     label: string,
@@ -52,7 +74,7 @@ export function getPayrollRegisterFilters(criteria?: {
       : [];
   };
   return [
-    ...filter('status', 'Status', payrollStatusOptions, criteria?.reviewState),
+    ...filter('status', 'Status', payrollReviewFilterOptions, criteria?.reviewState),
     ...filter('issueFilter', 'Issues', payrollIssueOptions, criteria?.issueClass),
     ...filter(
       'issueFilter',
