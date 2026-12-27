@@ -5,6 +5,8 @@ import { Alert, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { usePayrollApprovalStepsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { withDecision, type DecisionReceipt } from './payroll-approval-guards';
+
 export function batchStatus(batch: PayrollBatch) {
   if (batch.state === 'Waiting')
     return batch.returnedEmployeeIds?.length ? 'Corrections needed' : 'Waiting for sections';
@@ -18,6 +20,7 @@ export function batchStatus(batch: PayrollBatch) {
 
 export function PayrollApprovalProgress({
   batches,
+  receipt,
   period,
   cycleId,
   loading = false,
@@ -25,6 +28,7 @@ export function PayrollApprovalProgress({
   onOpen,
 }: {
   batches: PayrollBatch[];
+  receipt?: DecisionReceipt;
   period?: PayrollMonth;
   cycleId?: string;
   loading?: boolean;
@@ -47,7 +51,7 @@ export function PayrollApprovalProgress({
   const current = new Map<string, PayrollBatch>();
   (period ? (latest.currentData ?? []) : batches).forEach((batch) => {
     const key = batch.cycleId ? `${batch.cycleId}:${batch.stageId ?? 'principal'}` : batch.id;
-    if (!current.has(key)) current.set(key, batch);
+    if (!current.has(key)) current.set(key, withDecision(batch, receipt));
   });
   const steps = Array.from(current.values());
   const sections = steps.filter((batch) => batch.stageId);

@@ -275,6 +275,9 @@ export function PayrollApprovalPanel({
   const [feedback, setFeedback] = useState<Feedback>();
   const {
     open,
+    receipt,
+    setReceipt,
+    waitingForPage,
     setOpen,
     selectedId,
     batches,
@@ -368,6 +371,7 @@ export function PayrollApprovalPanel({
         !batches.isError &&
         (batches.isFetching || visibleBatches.length ? (
           <PayrollApprovalProgress
+            receipt={receipt}
             period={inbox && total > pageSize ? period : undefined}
             loading={batches.isFetching}
             batches={batches.isFetching ? [] : visibleBatches}
@@ -385,10 +389,10 @@ export function PayrollApprovalPanel({
             onClick={() => openBatch('')}
           >
             {batchLabel}
-            {pendingCount ? ` (${pendingCount} pending)` : ''}
+            {!waitingForPage && pendingCount ? ` (${pendingCount} pending)` : ''}
           </Button>
         )}
-        {combined && total > 0 && (
+        {combined && total > 0 && !waitingForPage && (
           <Typography variant="caption" color="text.secondary" aria-live="polite">
             {pendingSections} awaiting section review · {pendingApprovals} awaiting principal
             approval
@@ -511,6 +515,7 @@ export function PayrollApprovalPanel({
                   (batch) => batch.cycleId === summary.cycleId && batch.stageId
                 )) && (
                 <PayrollApprovalProgress
+                  receipt={receipt}
                   period={inbox && total > pageSize ? period : undefined}
                   cycleId={summary.cycleId}
                   key={summary.cycleId}
@@ -612,6 +617,9 @@ export function PayrollApprovalPanel({
       )}
       {confirmation && (
         <DecisionDialog
+          onResolved={({ id, version, state, returnedEmployeeIds }) =>
+            setReceipt({ id, version, state, returnedEmployeeIds })
+          }
           confirmation={needRoster ? { ...confirmation, staff: verifiedStaff ?? [] } : confirmation}
           warning={
             needRoster && !verifiedStaff

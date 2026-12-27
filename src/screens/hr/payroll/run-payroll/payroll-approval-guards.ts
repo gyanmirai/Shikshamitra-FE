@@ -26,6 +26,22 @@ export type ApprovalContext = {
   settings?: PayrollApprovalSettings;
 };
 
+export type DecisionReceipt = Pick<PayrollBatch, 'id' | 'version' | 'state' | 'returnedEmployeeIds'>;
+
+// The inbox, staff and progress queries refresh independently after a successful decision.
+// Only carry its status across older reads. Never confer actions or salary visibility.
+export function withDecision(batch: PayrollBatch, receipt?: DecisionReceipt): PayrollBatch {
+  if (
+    !receipt ||
+    batch.id !== receipt.id ||
+    batch.version > receipt.version ||
+    (batch.version === receipt.version && batch.state === receipt.state)
+  ) {
+    return batch;
+  }
+  return { ...batch, ...receipt, allowedActions: [] };
+}
+
 export type Handoff = ApprovalContext & {
   settings: PayrollApprovalSettings;
   selection: Selection;
