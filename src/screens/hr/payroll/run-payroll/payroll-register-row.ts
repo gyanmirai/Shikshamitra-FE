@@ -12,7 +12,7 @@ export type PayrollStatutoryTrace = {
   EmployeePercentage?: number;
   EmployerPercentage?: number;
 };
-export type PayrollLine = { name: string; amount: number };
+export type PayrollLine = { name: string; amount: number; semanticType?: string };
 
 export type PayrollRow = {
   isOwnPayroll?: boolean;

@@ -120,7 +120,7 @@ export const PAYROLL_ISSUE_LABELS: Record<
   TDS_RULES_UNAVAILABLE: {
     label: 'Manual TDS review required.',
     guidance:
-      'Check recurring deductions first. On a reviewed row, add a Deduction named TDS with a reason, or record why no further TDS is due.',
+      'Check recurring deductions first. On a reviewed row, choose Manual salary TDS and give a reason, or record why no further TDS is due.',
     severity: 'CRITICAL',
     color: 'error',
   },

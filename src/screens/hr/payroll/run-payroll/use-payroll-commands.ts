@@ -12,9 +12,11 @@ import {
 import { usePayrollLock } from './use-payroll-lock';
 import { useTdsDecision } from './use-tds-decision';
 import { normalizeHrFailure } from '../../recovery/hr-failure';
-import { salaryTds, emptyTdsDraft, supportsSalaryTds } from './salary-tds';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
+import { salaryTds, emptyTdsDraft, isSalaryTdsName, reservedTdsName, supportsSalaryTds } from './salary-tds';
 import {
+  newAdjustment,
+  adjustmentType,
   getAdjustmentAmountError,
   isSystemGeneratedPayrollAdjustment,
 } from './run-payroll-adjustment-utils';
@@ -22,14 +24,7 @@ import {
 import type { PayrollLockOptions } from './use-payroll-lock';
 import type { PayrollAdjustmentLike } from './run-payroll-adjustment-utils';
 
-const emptyAdjustment = {
-  earningComponentId: '',
-  name: '',
-  amount: '',
-  isEarning: 'true',
-  reason: '',
-  tds: emptyTdsDraft,
-};
+const emptyAdjustment = newAdjustment();
 
 export type PayrollAdjustment = PayrollAdjustmentLike & {
   earningComponentId?: string | null;
@@ -70,8 +65,12 @@ export function usePayrollCommands(options: Props) {
   const [reviewRefreshFailed, setReviewRefreshFailed] = useState(false);
   const [adjustmentDraft, setAdjustmentDraft] = useState(emptyAdjustment);
   const [amountTouched, setAmountTouched] = useState(false);
+  const nameError =
+    adjustmentDraft.type === 'deduction' && isSalaryTdsName(adjustmentDraft.name)
+      ? reservedTdsName
+      : '';
   const tds =
-    adjustmentDraft.isEarning === 'tds' ? salaryTds(selectedMonthKey, adjustmentDraft.tds) : null;
+    adjustmentDraft.type === 'tds' ? salaryTds(selectedMonthKey, adjustmentDraft.tds) : null;
   const amountError = tds
     ? tds.error ||
       (!tds.input?.confirmedResidentSalaryOnly
@@ -285,7 +284,7 @@ export function usePayrollCommands(options: Props) {
       return;
     }
     setAmountTouched(true);
-    if (amountError) return;
+    if (amountError || nameError) return;
     if (!adjustmentDraft.name.trim() || !adjustmentDraft.reason.trim()) {
       shikshaMitraToast.error({ message: 'Enter adjustment name, amount, and reason.' });
       return;
@@ -306,8 +305,9 @@ export function usePayrollCommands(options: Props) {
         name: adjustmentDraft.name.trim(),
         amount: tds?.amount ?? Number(adjustmentDraft.amount),
         ...(tds?.input ? { salaryTds: tds.input } : {}),
-        isEarning: adjustmentDraft.isEarning === 'true',
-        ...(adjustmentDraft.isEarning === 'true' && adjustmentDraft.earningComponentId
+        ...(adjustmentDraft.type === 'manualTds' && { isManualSalaryTds: true }),
+        isEarning: adjustmentDraft.type === 'earning',
+        ...(adjustmentDraft.type === 'earning' && adjustmentDraft.earningComponentId
           ? { earningComponentId: adjustmentDraft.earningComponentId }
           : {}),
         reason: adjustmentDraft.reason.trim(),
@@ -338,6 +338,7 @@ export function usePayrollCommands(options: Props) {
     activeRowIsCurrent,
     adjustmentDraft,
     amountError,
+    nameError,
     tds,
     academicYearId,
     canAdjustPayroll,
@@ -425,8 +426,7 @@ export function usePayrollCommands(options: Props) {
         earningComponentId: adjustment.earningComponentId || '',
         name: adjustment.name || '',
         amount: String(adjustment.amount ?? ''),
-        isEarning:
-          adjustment.sourceType === 'SALARY_TDS' ? 'tds' : adjustment.isEarning ? 'true' : 'false',
+        type: adjustmentType(adjustment),
         tds: emptyTdsDraft,
         reason: adjustment.reason || '',
       });
@@ -456,6 +456,7 @@ export function usePayrollCommands(options: Props) {
       activeRowCanAdjust,
       adjustmentDraft,
       amountError: amountTouched ? amountError : '',
+      nameError,
       setAmountTouched,
       setAdjustmentDraft,
       editingAdjustmentId,

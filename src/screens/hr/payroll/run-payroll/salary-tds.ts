@@ -1,3 +1,15 @@
+export const SALARY_TDS = 'SALARY_TDS';
+export const MANUAL_SALARY_TDS = 'MANUAL_SALARY_TDS';
+
+// Match SalaryTdsCalculator.IsWithheldIncomeTax for validation only. A name never authorizes withholding.
+export const isSalaryTdsName = (name: string) =>
+  ['TDS', 'TAXDEDUCTEDATSOURCE', 'INCOMETAX', 'INCOMETAX(TDS)', 'INCOMETAXTDS'].includes(
+    name.trim().replace(/ \(\d{4}-\d{2} correction\)$/, '').replace(/[ .]/g, '').toUpperCase()
+  );
+
+export const reservedTdsName = 'Choose Manual salary TDS to enter a verified withholding amount.';
+export const manualTdsReason = 'Explain how you verified the amount for this tax year. Exclude personal and bank details.';
+
 export type SalaryTdsDraft = {
   annualSalary: string;
   priorWithholding: string;

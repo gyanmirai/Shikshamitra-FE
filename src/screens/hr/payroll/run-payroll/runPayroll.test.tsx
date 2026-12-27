@@ -957,6 +957,28 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
   });
 
+  it('requires an explicit manual TDS decision even for a reserved deduction name', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Deduction' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Income Tax' } });
+    expect(screen.getByText(/Choose Manual salary TDS to enter/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Manual salary TDS' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('TDS');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Verified withholding' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '450' } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Annual calculation checked' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add adjustment' }));
+    expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 'employee-1', month: '2026-08', name: 'Verified withholding', amount: 450,
+      isEarning: false, isManualSalaryTds:true,reason:'Annual calculation checked',
+    }));
+    expect(mocks.adjustment.mock.calls[0][0]).not.toHaveProperty('salaryTds');
+  });
+
   it('posts a confirmed TDS calculation for this reviewed employee and month', async () => {
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'View employee' }));

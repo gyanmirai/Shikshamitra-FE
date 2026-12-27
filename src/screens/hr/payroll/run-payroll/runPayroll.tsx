@@ -205,7 +205,7 @@ function PayrollWorkbench() {
           {workbench.table.calculationProgress?.label ??
             (supportsSalaryTds(selectedMonthKey)
               ? 'Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.'
-              : 'Review TDS manually for this tax year. If due, add a Deduction named TDS to the reviewed row.')}
+              : 'Review TDS manually for this tax year. If due, choose Manual salary TDS on the reviewed row.')}
         </Typography>
         <Stack
           direction="row"

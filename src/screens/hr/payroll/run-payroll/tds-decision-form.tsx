@@ -23,8 +23,8 @@ export function TdsDecisionForm({ loading, manualReview, onRecord }: Props) {
     >
       {!manualReview && (
         <Typography variant="body2">
-          To deduct TDS, review this row and add a TDS adjustment. If none is due, record the reason
-          for this tax year.
+          Review this row and choose Salary TDS for supported calculations or Manual salary TDS for
+          a verified amount. If no more TDS is due, record the reason for this tax year.
         </Typography>
       )}
       <TextField
