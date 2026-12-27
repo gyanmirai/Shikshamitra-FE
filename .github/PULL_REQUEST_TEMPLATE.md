@@ -3,6 +3,8 @@ Set the PR title to [Module] [Type] Short action summary, e.g. [HR] [Fix] Keep l
 Use the owning module, such as [HR] or [Finance], or name both when appropriate, e.g. [HR + Finance].
 Use [All] for app-wide changes or [General] for repository maintenance.
 Choose [Feature] for a new capability, [Fix] for a defect or [Enhancement] for an improvement.
+Before merging, check that the commit subject uses the final PR title and includes the PR number once.
+GitHub Actions uses that subject for the main push.
 -->
 
 ## Change and evidence

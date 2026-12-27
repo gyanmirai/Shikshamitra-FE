@@ -35,6 +35,14 @@ Check the title against the final diff before opening the PR and again if the sc
 
 Examples include `[HR] [Fix] Keep leave tabs visible`, `[Finance] [Feature] Add fee refunds` and `[All] [Enhancement] Speed up school sign-in`.
 
+### GitHub Actions run titles
+
+For an approved merge to `main`, use the final PR title as the merge or squash commit subject and retain the PR number once, as in `[HR] [Fix] Keep leave tabs visible (#1892)`.
+If the merge tool takes a commit title, set it explicitly.
+Where rebase merging is enabled, check the final commit subject before merging.
+The [Actions run name](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#run-name) for a push comes from the commit on `main`.
+Renaming the PR later leaves existing runs unchanged.
+
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
