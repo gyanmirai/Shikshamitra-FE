@@ -242,7 +242,7 @@ const matrix = columnInventory.map((item) => {
         approval || isPilot || issued || settlement || (register && column.isFilter === false)
           ? false
           : typeFor(column),
-      ...(approval && { pagedSort: ['staff', 'payableDays', 'netPay'].includes(column.id) }),
+      ...(approval && { pagedSort: column.isSort?.unknown !== '!paged' }),
       constraint: approval
         ? 'Whole approval batch'
         : isPilot
