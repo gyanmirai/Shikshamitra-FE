@@ -30,7 +30,7 @@ export function useAcademicSelection(data: ReturnType<typeof useAcademicOptions>
   const { currentYear, currentBoard, currentMedium } = useSelector(
     (state: RootState) => state.globalState as AcademicState
   );
-  const { years, boardData, isLoading, scopedYears, options, yearOptions, isYearOnly } = data;
+  const { isHr, years, boardData, isLoading, scopedYears, options, yearOptions, isYearOnly } = data;
   const selectedYearOption =
     yearOptions.find((option) => option.academicYear.id === currentYear?.id) ?? null;
   const selectedBoardMediumOption = getScopedSelectedAcademicOption(
@@ -41,7 +41,10 @@ export function useAcademicSelection(data: ReturnType<typeof useAcademicOptions>
   );
 
   useEffect(() => {
-    if (isLoading || !years?.items || !boardData?.items || !currentYear?.id) return;
+    if (isLoading || !years?.items || !currentYear?.id) return;
+    // HR has no board data. Preserve a valid academic selection for the return trip,
+    // but still drop a year that is no longer in the verified school scope.
+    if (isHr ? scopedYears.some((year) => year.id === currentYear.id) : !boardData?.items) return;
 
     const selection = getValidGlobalAcademicSelection(
       currentYear,
@@ -74,6 +77,7 @@ export function useAcademicSelection(data: ReturnType<typeof useAcademicOptions>
     currentYear,
     dispatch,
     isLoading,
+    isHr,
     options,
     scopedYears,
     years?.items,

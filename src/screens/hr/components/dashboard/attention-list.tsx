@@ -1,9 +1,7 @@
 'use client';
 
-import type { LabelColor } from 'src/components/label/types';
-
 import { useState } from 'react';
-import { Label } from 'src/components/label';
+import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import { Box, Stack, Button, Typography } from '@mui/material';
@@ -17,109 +15,146 @@ export type AttentionItem = {
   urgency: 'now' | 'soon' | 'later';
 };
 
-const urgencyLabel: Record<AttentionItem['urgency'], { label: string; color: LabelColor }> = {
-  now: { label: 'Today', color: 'error' },
-  soon: { label: 'Soon', color: 'warning' },
-  later: { label: 'Open', color: 'default' },
-};
+const groups = [
+  { urgency: 'now', label: 'Today', color: 'error' },
+  { urgency: 'soon', label: 'Soon', color: 'warning' },
+  { urgency: 'later', label: 'Open', color: 'grey' },
+] as const;
 
-/** Phones collapse the end of the queue. Wider screens have room for every item. */
 const PHONE_ITEMS = 6;
 
-/** A ranked work queue. The caller supplies items in the order they should be handled. */
+function Task({ item }: { item: AttentionItem }) {
+  const content = (
+    <>
+      <Iconify icon={item.icon} width={19} aria-hidden sx={{ mt: 0.25, color: 'text.secondary' }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="subtitle2">{item.title}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {item.detail}
+        </Typography>
+      </Box>
+      {item.href && (
+        <Iconify
+          icon="mdi:chevron-right"
+          width={18}
+          aria-hidden
+          sx={{ alignSelf: 'center', color: 'text.secondary' }}
+        />
+      )}
+    </>
+  );
+  const layout = { display: 'flex', alignItems: 'flex-start', gap: 1, px: 1, py: 1.25 };
+  return item.href ? (
+    <Box
+      component={RouterLink}
+      href={item.href}
+      sx={{
+        ...layout,
+        color: 'inherit',
+        borderRadius: 1,
+        textDecoration: 'none',
+        '&:hover': { bgcolor: 'action.hover' },
+        '&:focus-visible': {
+          outline: '2px solid',
+          outlineOffset: -2,
+          outlineColor: 'primary.main',
+        },
+      }}
+    >
+      {content}
+    </Box>
+  ) : (
+    <Box sx={layout}>{content}</Box>
+  );
+}
+
+/** Keep the ranked order and the six-item phone limit across urgency groups. */
 export function AttentionList({ items }: { items: AttentionItem[] }) {
   const [showAll, setShowAll] = useState(false);
   const hidden = items.length - PHONE_ITEMS;
+  const visibleAt = (index: number) => ({
+    xs: showAll || index < PHONE_ITEMS ? 'block' : 'none',
+    sm: 'block',
+  });
   return (
-    <div>
-      <Stack component="ul" spacing={0.5} sx={{ p: 0, m: 0, mx: -1, listStyle: 'none' }}>
-        {items.map((item, index) => {
-          const urgency = urgencyLabel[item.urgency];
-          const content = (
-            <>
-              <Iconify
-                aria-hidden
-                icon={item.icon}
-                width={20}
-                sx={{ mt: 0.25, flexShrink: 0, color: 'text.secondary' }}
-              />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                  {item.title}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ overflowWrap: 'anywhere' }}
-                >
-                  {item.detail}
-                </Typography>
-              </Box>
-              <Label variant="inverted" color={urgency.color} sx={{ flexShrink: 0 }}>
-                {urgency.label}
-              </Label>
-              {item.href && (
-                <Iconify
-                  aria-hidden
-                  width={18}
-                  icon="mdi:chevron-right"
-                  sx={{ flexShrink: 0, alignSelf: 'center', color: 'text.secondary' }}
-                />
-              )}
-            </>
-          );
-          const layout = {
-            gap: 1.5,
-            p: 1,
-            minHeight: 44,
-            display: 'flex',
-            borderRadius: 1,
-            color: 'inherit',
-            textDecoration: 'none',
-            alignItems: 'flex-start',
-          } as const;
+    <Box sx={{ containerType: 'inline-size' }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          '@container (min-width: 680px)': {
+            gridAutoFlow: 'column',
+            gridAutoColumns: 'minmax(0, 1fr)',
+          },
+        }}
+      >
+        {groups.map(({ urgency, label, color }) => {
+          const tasks = items.filter((item) => item.urgency === urgency);
+          if (!tasks.length) return null;
+          const start = items.indexOf(tasks[0]);
           return (
-            <Box
-              component="li"
-              key={item.id}
-              sx={{
-                display: { xs: showAll || index < PHONE_ITEMS ? 'block' : 'none', sm: 'block' },
-              }}
-            >
-              {item.href ? (
+            <Box key={urgency} sx={{ minWidth: 0, display: visibleAt(start) }}>
+              <Typography
+                component="h3"
+                variant="subtitle2"
+                sx={(theme) => ({
+                  px: 1,
+                  py: 0.625,
+                  borderRadius: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  bgcolor: color === 'grey' ? 'action.hover' : `${color}.lighter`,
+                  color: color === 'grey' ? 'text.primary' : `${color}.darker`,
+                  ...theme.applyStyles('dark', {
+                    bgcolor:
+                      color === 'grey' || !theme.vars
+                        ? 'action.hover'
+                        : varAlpha(theme.vars.palette[color].mainChannel, 0.16),
+                    color: color === 'grey' ? 'text.primary' : `${color}.light`,
+                  }),
+                })}
+              >
                 <Box
-                  component={RouterLink}
-                  href={item.href}
+                  component="span"
                   sx={{
-                    ...layout,
-                    '&:hover': { bgcolor: 'action.hover' },
-                    '&:focus-visible': {
-                      outline: '2px solid',
-                      outlineOffset: -2,
-                      outlineColor: 'primary.main',
-                    },
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    bgcolor: color === 'grey' ? 'grey.500' : `${color}.main`,
                   }}
-                >
-                  {content}
-                </Box>
-              ) : (
-                <Box sx={layout}>{content}</Box>
-              )}
+                />
+                {label}
+              </Typography>
+              <Stack component="ul" aria-label={label} sx={{ p: 0, m: 0, listStyle: 'none' }}>
+                {tasks.map((item, index) => (
+                  <Box
+                    component="li"
+                    key={item.id}
+                    sx={{
+                      display: visibleAt(start + index),
+                      '& + &': { borderTop: 1, borderColor: 'divider' },
+                    }}
+                  >
+                    <Task item={item} />
+                  </Box>
+                ))}
+              </Stack>
             </Box>
           );
         })}
-      </Stack>
+      </Box>
       {hidden > 0 && (
         <Button
           size="small"
           color="inherit"
           aria-expanded={showAll}
           onClick={() => setShowAll((value) => !value)}
-          sx={{ mt: 0.5, ml: -1, display: { sm: 'none' } }}
+          sx={{ mt: 0.5, display: { sm: 'none' } }}
         >
           {showAll ? 'Show fewer' : `Show ${hidden} more`}
         </Button>
       )}
-    </div>
+    </Box>
   );
 }

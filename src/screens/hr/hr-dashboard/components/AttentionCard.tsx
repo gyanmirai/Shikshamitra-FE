@@ -2,9 +2,11 @@
 
 import type { OperationalOverview } from 'src/redux/hr/hrOperationalDashboardApi';
 
+import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Stack, Typography } from '@mui/material';
 import {
+  plural,
   AttentionList,
   SectionSkeleton,
   DashboardSection,
@@ -31,7 +33,11 @@ export function AttentionCard({
   const failed = data ? failedChecks(data) : [];
   const unavailable = data ? unavailableChecks(data) : [];
   return (
-    <DashboardSection title="Needs Your Attention" description="Most urgent first">
+    <DashboardSection
+      icon="mdi:clipboard-list-outline"
+      title="Needs Your Attention"
+      action={items.length > 0 && <Label variant="inverted">{plural(items.length, 'task')}</Label>}
+    >
       {!data ? (
         <SectionSkeleton rows={4} />
       ) : (

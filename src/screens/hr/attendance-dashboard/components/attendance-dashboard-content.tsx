@@ -34,6 +34,7 @@ function DailyStatus({ data, unavailable }: { data: AttendanceDashboard; unavail
   const segments = attendanceSegments(summary);
   return (
     <DashboardSection
+      icon="mdi:calendar-check-outline"
       title="Daily Status"
       description={
         !unavailable && summary.staffCount > 0
@@ -81,6 +82,7 @@ function AttendanceTrend({ data }: { data: AttendanceDashboard }) {
   const strip = attendanceStrip(trend, unavailableDates);
   return (
     <DashboardSection
+      icon="mdi:chart-bar"
       title="Seven-Day Attendance"
       description={`${formatDayMonth(trend[0].date)} to ${formatDayMonth(summary.date)}. A taller column means more scheduled staff.`}
     >
@@ -136,10 +138,10 @@ export function AttendanceDashboardContent({
 export function AttendanceDashboardSkeleton() {
   return (
     <Box aria-busy="true" sx={twoColumns}>
-      <DashboardSection title="Daily Status">
+      <DashboardSection icon="mdi:calendar-check-outline" title="Daily Status">
         <SectionSkeleton rows={4} />
       </DashboardSection>
-      <DashboardSection title="Seven-Day Attendance">
+      <DashboardSection icon="mdi:chart-bar" title="Seven-Day Attendance">
         <SectionSkeleton rows={4} />
       </DashboardSection>
     </Box>

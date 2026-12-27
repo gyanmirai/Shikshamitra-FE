@@ -35,7 +35,7 @@ export function SegmentBar({
         gap: '2px',
         display: 'flex',
         overflow: 'hidden',
-        borderRadius: 0.5,
+        borderRadius: 1,
         bgcolor: visible.length ? 'transparent' : 'background.neutral',
       }}
     >
@@ -63,8 +63,8 @@ export function SegmentLegend({
       component="dl"
       sx={{
         m: 0,
-        rowGap: 1,
-        columnGap: 2,
+        rowGap: 0.75,
+        columnGap: 2.5,
         display: 'grid',
         gridTemplateColumns: {
           xs: 'repeat(2, minmax(0, 1fr))',
@@ -75,19 +75,27 @@ export function SegmentLegend({
       {segments.map((segment) => (
         <Box
           key={segment.key}
-          sx={{ gap: 0.75, minWidth: 0, display: 'flex', alignItems: 'baseline' }}
+          sx={{
+            gap: 0.75,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            py: 0.5,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
         >
           <Box
             aria-hidden="true"
             sx={[
-              { width: 8, height: 8, flexShrink: 0, borderRadius: 0.25 },
+              { width: 9, height: 9, flexShrink: 0, borderRadius: '50%' },
               segmentTone[segment.tone],
             ]}
           />
           <Typography component="dt" variant="body2" color="text.secondary" sx={{ minWidth: 0 }}>
             {segment.label}
           </Typography>
-          <Typography component="dd" variant="subtitle2" sx={{ m: 0 }}>
+          <Typography component="dd" variant="subtitle1" sx={{ m: 0, ml: 'auto' }}>
             {formatCount(segment.value)}
           </Typography>
         </Box>

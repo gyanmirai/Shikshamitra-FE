@@ -124,6 +124,7 @@ export function PayrollIssuesCard({
 
   return (
     <DashboardSection
+      icon="mdi:clipboard-alert-outline"
       title="What’s Blocking Payslips"
       description={
         cycle.blockedCount > 0
@@ -142,12 +143,13 @@ export function PayrollIssuesCard({
                 : 'Issues appear here once payroll is calculated with the latest records.'}
         </Typography>
       ) : (
-        <Stack spacing={2}>
+        <Stack spacing={1.5}>
           {causes.map((cause) => (
             <Stack
               key={cause.key}
               direction="row"
               gap={1.5}
+              sx={{ '& + &': { pt: 1.5, borderTop: 1, borderColor: 'divider' } }}
               alignItems="flex-start"
               flexWrap={{ xs: 'wrap', sm: 'nowrap' }}
             >

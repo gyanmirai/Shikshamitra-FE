@@ -77,16 +77,6 @@ export function usePayrollWorkbench() {
   const sectionReview = approvalSettings?.mode === 'SectionReview';
   const directLockAvailable =
     !approvalSettings?.paused && (approvalSettings?.mode === 'Legacy' || sectionReview);
-  const openingTableRows = useMemo(
-    () =>
-      preview.openingRows?.map((row) => ({
-        id: row.employeeId,
-        employeeName: row.employeeName,
-        employeeIdentifier: row.employeeIdentifier,
-      })) ?? [],
-    [preview.openingRows]
-  );
-  const showingOpeningRows = openingTableRows.length > 0;
   const previewItems = preview.data?.items || EMPTY_PREVIEW_ITEMS;
   const checks = getPayrollChecks(preview, selectedMonthKey);
   const { previewReadiness } = checks;
@@ -293,18 +283,13 @@ export function usePayrollWorkbench() {
       : 'Reconnect';
   const registerBusy =
     waitingForYear ||
-    showingOpeningRows ||
     preview.isLookingUp ||
     previewBusy ||
     preview.fetching ||
     preview.refreshingStatus ||
     Boolean(reviewAction);
-  const registerBodyLoading = registerBusy && !previewError && !preview.data && !showingOpeningRows;
-  const registerProgressLabel = showingOpeningRows
-    ? 'Loading payroll details'
-    : previewBusy
-      ? 'Preparing payroll preview'
-      : 'Loading payroll rows';
+  const registerBodyLoading = registerBusy && !previewError && !preview.data;
+  const registerProgressLabel = previewBusy ? 'Preparing payroll preview' : 'Loading payroll rows';
   const registerGuidance =
     otherReviewed.length && preview.isCurrent
       ? `${sendableRows.length} reviewed staff selected across pages. Section review includes all selected reviewed staff. Unmark applies only to this page.`
@@ -402,8 +387,6 @@ export function usePayrollWorkbench() {
       selectedIds,
       setSelectedEmployeeIds,
       setActiveRow,
-      openingTableRows,
-      showingOpeningRows,
       previewError,
       registerBodyLoading,
       isDataForSelectedMonth,

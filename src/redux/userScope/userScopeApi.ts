@@ -25,6 +25,7 @@ export interface UserScopeHierarchyArgs {
   userId: string;
   academicYearId?: string;
   cacheTenantId?: string;
+  yearsOnly?: boolean;
 }
 
 export const userScopeApi = api.injectEndpoints({
@@ -38,11 +39,12 @@ export const userScopeApi = api.injectEndpoints({
       invalidatesTags: (_result, error) => (error ? [] : [allTagTypes.userScope]),
     }),
     getUserScopeHierarchy: builder.query<UserScopeHierarchy, UserScopeHierarchyArgs>({
-      query: ({ userId, academicYearId }) => ({
+      query: ({ userId, academicYearId, yearsOnly }) => ({
         url: '/app/user-scope/user-scope-hierarchy',
         params: {
           userId,
           ...(academicYearId ? { academicYearId } : {}),
+          ...(yearsOnly && { yearsOnly: true }),
         },
       }),
       providesTags: [allTagTypes.userScope, organizationType.academicHierarchyOptions],

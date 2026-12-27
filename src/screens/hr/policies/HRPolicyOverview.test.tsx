@@ -16,6 +16,7 @@ vi.mock('src/sections/error', () => ({ View403: () => <p>Access denied</p> }));
 vi.mock('src/components/loading-screen', () => ({ SplashScreen: () => null }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
+const schoolReviewName = 'Review School Policies Check defaults and optionally record your review.';
 const navigation = hrPermissions.policies;
 const allGrants = [
   navigation.root,
@@ -27,7 +28,11 @@ const allGrants = [
   hrLeavePolicyPermissions.view,
 ];
 
-function mount(grants = allGrants, academicYearId: string | null = 'school-year', academicYearReady = true) {
+function mount(
+  grants = allGrants,
+  academicYearId: string | null = 'school-year',
+  academicYearReady = true
+) {
   const store = configureStore({
     reducer: {
       auth: () => ({
@@ -35,7 +40,10 @@ function mount(grants = allGrants, academicYearId: string | null = 'school-year'
         permissionsInitialized: true,
         permissions: grants.map((name) => ({ name, isGranted: true })),
       }),
-      globalState: () => ({ academicYearReady, currentYear: academicYearId ? { id: academicYearId } : undefined }),
+      globalState: () => ({
+        academicYearReady,
+        currentYear: academicYearId ? { id: academicYearId } : undefined,
+      }),
     },
   });
   return render(
@@ -65,7 +73,7 @@ it('opens through the route group with calendar-first settings and links that su
     hrPaths.policies.assignments,
   ]);
   expect(query).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
+  fireEvent.click(screen.getByRole('button', { name: schoolReviewName }));
   expect(screen.getAllByText('Unavailable')).toHaveLength(4);
   fireEvent.click(screen.getByRole('button', { name: 'Work Calendars' }));
   expect(screen.getByText('Unable to load this review.')).toBeVisible();
@@ -79,8 +87,8 @@ it('allows a leave-only reader to open Leave and its own review', () => {
     hrPaths.policies.leavePolicies,
   ]);
   expect(screen.getByText(/Payroll rules count leave days/)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
+  expect(screen.queryByRole('button', { name: /^Staff Policy Check\b/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: schoolReviewName }));
   expect(query).toHaveBeenCalledExactlyOnceWith(
     { academicYearId: 'school-year', section: 'leave', newSample: undefined },
     { refetchOnMountOrArgChange: true }
@@ -89,18 +97,25 @@ it('allows a leave-only reader to open Leave and its own review', () => {
 
 it('keeps assignments independently reachable without requiring any review evidence', () => {
   mount([navigation.root, navigation.assignments, hrPermissions.policyActions.view]);
-  expect(screen.getByRole('link', { name: 'Staff & Group Exceptions' })).toHaveAttribute(
-    'href',
-    hrPaths.policies.assignments
-  );
-  expect(screen.queryByRole('button', { name: 'Review School Policies' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('link', {
+      name: 'Staff & Group Exceptions Assign different policies to staff or groups for a set period.',
+    })
+  ).toHaveAttribute('href', hrPaths.policies.assignments);
+  expect(
+    screen.queryByRole('button', { name: /^Review School Policies\b/ })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Staff Policy Check\b/ })).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();
 });
 
 it('keeps destinations visible without prompting while the academic year resolves', () => {
   mount(allGrants, null, false);
-  expect(screen.getByRole('link', { name: 'Work Calendars' })).toBeVisible();
+  expect(
+    screen.getByRole('link', {
+      name: 'Work Calendars Set working days, weekly days off, and holidays.',
+    })
+  ).toBeVisible();
   expect(screen.getByLabelText('Loading academic year')).toBeVisible();
   expect(screen.queryByText(/Select an academic year/)).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();
@@ -108,9 +123,15 @@ it('keeps destinations visible without prompting while the academic year resolve
 
 it('leaves authorized destinations available without a selected academic year', () => {
   mount(allGrants, null);
-  expect(screen.getByRole('link', { name: 'Work Calendars' })).toBeVisible();
+  expect(
+    screen.getByRole('link', {
+      name: 'Work Calendars Set working days, weekly days off, and holidays.',
+    })
+  ).toBeVisible();
   expect(screen.getByText(/Select an academic year/)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Review School Policies' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^Review School Policies\b/ })
+  ).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();
 });
 
