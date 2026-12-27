@@ -18,7 +18,7 @@ import {
 } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { useUndecidedLeave } from './use-undecided-leave';
-import { PayrollFundingFields, usePayrollFunding } from './payroll-funding';
+import { usePayrollFunding, PayrollFundingFields } from './payroll-funding';
 import { actionLabels, type Handoff, type Decision } from './payroll-approval-guards';
 
 export type Feedback = {
@@ -293,11 +293,12 @@ export function HandoffDialog({
 
 export function DecisionDialog({
   confirmation,
+  onResolved,
   warning,
   feedbackAlert,
   setFeedback,
   onClose,
-}: ConfirmationProps & { confirmation: Decision }) {
+}: ConfirmationProps & { confirmation: Decision; onResolved?: (batch: PayrollBatch) => void }) {
   const [reason, setReason] = useState('');
   const [returned, setReturned] = useState<string[]>([]);
   const combined = Boolean(confirmation.batch.cycleId);
@@ -348,6 +349,7 @@ export function DecisionDialog({
         ...(employeeIds && { employeeIds }),
         ...(bankAccountId && { bankAccountId }),
       }).unwrap();
+      onResolved?.(result);
       onClose();
       setFeedback(
         result.isStale || result.reasonCode === 'EvidenceChanged'

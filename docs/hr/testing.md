@@ -182,6 +182,8 @@ It pages through a 500-person batch, checks one versioned roster read per target
 Reopening must recover the complete list without requesting more staff table pages.
 Run `src/redux/runPayroll/payroll-return-roster.test.ts` for version, count, identity, action, cancellation and HTTP error checks.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
+Hold the batch page after finalization and check the confirmed status before and after releasing the read.
+If a previous batch version returns, the panel must offer a read refresh without allowing a second decision.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
 Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.
 Hold the session response to confirm no payroll settings are requested before the school and its permissions are verified.

@@ -1607,8 +1607,27 @@ test('routes a combined batch through attendance-only review and then principal 
     return footer && button.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top;
   })).toBe(true);
   await page.getByRole('button', { name: 'Approve and finalize' }).click();
+  let releasePage!: () => void;
+  const heldPage = new Promise<void>((resolve) => { releasePage = resolve; });
+  await page.route('**/api/payroll/run/submissions/page?*', async (route) => {
+    await heldPage;
+    await route.continue();
+  });
+  const refresh = page.waitForRequest((req) =>
+    new URL(req.url()).pathname === '/api/payroll/run/submissions/page'
+  );
   await page.getByRole('button', { name: 'Confirm finalization' }).click();
-  await expect(page.getByText('1 staff finalized.')).toBeVisible();
+  try {
+    await refresh;
+    await expect(approval.getByText('1 staff finalized.')).toBeVisible();
+    await expect(approval.getByText('Finalized', { exact: true })).toBeVisible();
+    await expect(approval.getByText('Awaiting principal approval', { exact: true })).toHaveCount(0);
+    await expect(approval.getByRole('button', { name: 'Approve and finalize' })).toHaveCount(0);
+  } finally {
+    releasePage();
+  }
+  await expect(approval.getByRole('progressbar', { name: 'Loading payroll batches' })).toHaveCount(0);
+  await expect(approval.getByText('Finalized', { exact: true })).toBeVisible();
   expect(commands).toEqual(['section-reviews', 'review', 'finalize']);
 });
 

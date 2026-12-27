@@ -703,6 +703,8 @@ If the payroll evidence has changed, the stale batch returns in full for a fresh
 When a former section reviewer takes over as final approver, the affected staff require another independent section review.
 Once all required reviews are complete the batch moves automatically to the principal.
 Only the assigned final approver can use Approve and finalize to issue the batch’s payslips.
+After a decision succeeds, the batch selector and approval progress show the confirmed status while the details refresh.
+If a previous version returns, use Refresh to check the latest figures without submitting the decision again.
 The HR lock and section override controls are unavailable in this workflow.
 Recording payment is separate.
 
