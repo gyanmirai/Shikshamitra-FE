@@ -397,7 +397,7 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
         onRetry={pageResult.refetch}
         isRefreshing={pageResult.isFetching && Boolean(pageResult.currentData)}
         paginationDisabled={pageResult.isFetching}
-        isLoading={isLoading}
+        isLoading={ctx.waitingForYear || isLoading}
         isSearch
         serverSidePagination
         serverSideSearch

@@ -7,9 +7,10 @@ import { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
+import { HRSessionLoading } from 'src/screens/hr/hr-workspace-loading';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
-import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import {
   isStudentDashboardPath,
   StudentDashboardSkeleton,
@@ -113,6 +114,7 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
         user?.tenantid !== sessionData?.profile?.tenantid ||
         wrongWorkspace))
   ) {
+    if (pathname?.startsWith('/hr/')) return <HRSessionLoading />;
     return isStudentDashboardPath(pathname) ? <StudentDashboardSkeleton /> : <SplashScreen />;
   }
 

@@ -104,7 +104,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   const lookupQuery = usePayrollPreviewLookupQuery(
     { month, academicYearId },
     {
-      skip: !month || !academicYearId || Boolean(urlRunId) || waitingForOpeningRows,
+      skip: !month || !academicYearId || Boolean(urlRunId),
       refetchOnFocus: true,
       refetchOnMountOrArgChange: true,
     }
@@ -117,7 +117,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     month && academicYearId && !requestedRunId && lookupQuery.isFetching && !lookupFailed
   );
   const statusQuery = usePayrollPreviewStatusQuery(requestedRunId, {
-    skip: !requestedRunId || !academicYearId || waitingForOpeningRows,
+    skip: !requestedRunId || !academicYearId,
     pollingInterval,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
@@ -352,7 +352,6 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     data,
     openingRows:
       !data && !queryError && openWithRows ? openingRows.currentData?.registerRows : undefined,
-    waitingForOpeningRows,
     tableProps: useRegister ? { isFilter: false, serverSideSort: true } : pageQuery.tableProps,
     registerCriteria,
     runId: completedId,

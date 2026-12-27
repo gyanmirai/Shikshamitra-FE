@@ -193,7 +193,8 @@ test('direct approval entry waits for verified permissions and skips the permiss
   try {
     await page.goto(approvalPath, { waitUntil: 'domcontentloaded' });
     await verification;
-    await expect(page.getByRole('status', { name: 'Loading ShikshaMitra' })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Approval Process' })).toHaveCount(0);
     expect(calls).not.toContain(approvalSettings);
   } finally {
     release();
@@ -462,7 +463,10 @@ test('school training columns precede periods and no records load without a peri
   } finally {
     periods.resolve();
   }
-  await expect(page.getByText(/Set up a reporting period/)).toBeVisible();
+  const table = page.getByRole('table', { name: 'School CPD records table' });
+  await expect(table.getByText(/Set up a reporting period/)).toBeVisible();
+  await expect(table.getByRole('columnheader').filter({ hasText: 'Activity' })).toBeVisible();
+  expect(calls.some((path) => path.endsWith('/records'))).toBe(false);
 });
 
 test('template library opens without waiting for the design catalogue', async ({ page }) => {

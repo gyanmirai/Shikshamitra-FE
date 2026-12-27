@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   status: {} as any,
   page: {} as any,
   opening: {} as any,
+  lookupHook: vi.fn(),
   statusHook: vi.fn(),
   pageHook: vi.fn(),
   registerHook: vi.fn(),
@@ -22,7 +23,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.params,
 }));
 vi.mock('src/redux/runPayroll/payroll-preview-run-api', () => ({
-  usePayrollPreviewLookupQuery: () => mocks.lookup,
+  usePayrollPreviewLookupQuery: (input: unknown, options: unknown) => {
+    mocks.lookupHook(input, options);
+    return mocks.lookup;
+  },
   usePayrollRegisterQuery: (input: unknown, options: unknown) => {
     mocks.registerHook(input, options);
     return mocks.page;
@@ -97,6 +101,18 @@ describe('background payroll preview', () => {
     expect(result.current.openingRows).toBeUndefined();
     expect(result.current.isCurrent).toBe(true);
     expect(mocks.openingHook.mock.lastCall?.[1]).toEqual({ skip: true });
+  });
+
+  it('starts discovery or linked status without waiting for opening rows, but blocks generation', () => {
+    mocks.opening = {};
+    const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: false });
+    expect(result.current.canRequestPreview).toBe(false);
+    mocks.params.set('previewRunId', 'run-1');
+    rerender();
+    expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(mocks.statusHook).toHaveBeenLastCalledWith('run-1', expect.objectContaining({ skip: false }));
+    expect(result.current.isCurrent).toBe(false);
   });
 
   it('falls back to the full register when the opening read fails', () => {

@@ -27,7 +27,7 @@ const allGrants = [
   hrLeavePolicyPermissions.view,
 ];
 
-function mount(grants = allGrants, academicYearId: string | null = 'school-year') {
+function mount(grants = allGrants, academicYearId: string | null = 'school-year', academicYearReady = true) {
   const store = configureStore({
     reducer: {
       auth: () => ({
@@ -35,7 +35,7 @@ function mount(grants = allGrants, academicYearId: string | null = 'school-year'
         permissionsInitialized: true,
         permissions: grants.map((name) => ({ name, isGranted: true })),
       }),
-      globalState: () => ({ currentYear: academicYearId ? { id: academicYearId } : undefined }),
+      globalState: () => ({ academicYearReady, currentYear: academicYearId ? { id: academicYearId } : undefined }),
     },
   });
   return render(
@@ -95,6 +95,14 @@ it('keeps assignments independently reachable without requiring any review evide
   );
   expect(screen.queryByRole('button', { name: 'Review School Policies' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Staff Policy Check' })).not.toBeInTheDocument();
+  expect(query).not.toHaveBeenCalled();
+});
+
+it('keeps destinations visible without prompting while the academic year resolves', () => {
+  mount(allGrants, null, false);
+  expect(screen.getByRole('link', { name: 'Work Calendars' })).toBeVisible();
+  expect(screen.getByLabelText('Loading academic year')).toBeVisible();
+  expect(screen.queryByText(/Select an academic year/)).not.toBeInTheDocument();
   expect(query).not.toHaveBeenCalled();
 });
 

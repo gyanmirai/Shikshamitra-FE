@@ -26,16 +26,21 @@ const columns: IColumn[] = [
 ];
 const staffColumns: IColumn[] = [{ id: 'name', label: 'Staff member' }, ...columns];
 
-function TrainingRecordsTable({ own, ...data }: PilotTableData<CpdRecord> & { own: boolean }) {
+function TrainingRecordsTable({ own, empty, ...data }: PilotTableData<CpdRecord> & { own: boolean; empty?: string }) {
   return (
     <PilotTable
       id={own ? 'my-school-cpd' : 'school-cpd-records'}
       title={own ? 'My school CPD' : 'School CPD records'}
       columns={own ? columns : staffColumns}
-      empty={own ? 'You have no training records.' : 'No training records match this period.'}
+      empty={empty ?? (own ? 'You have no training records.' : 'No training records match this period.')}
       {...data}
     />
   );
+}
+
+export function TrainingPeriodRequired() {
+  return <TrainingRecordsTable own={false} rows={[]} total={0} page={firstPilotPage} loading={false}
+    empty="Set up a reporting period and its eligible staff to start recording training." />;
 }
 
 export function TrainingRecordsLoading({ own }: { own: boolean }) {

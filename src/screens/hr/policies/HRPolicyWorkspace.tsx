@@ -148,7 +148,7 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
           { name: currentTabLabel },
         ]}
       />
-      {!academicYearId ? <Alert severity="warning">Select an academic year</Alert> : null}
+      {!academicYearId && !ctx.waitingForYear ? <Alert severity="warning">Select an academic year</Alert> : null}
       {tab === 'assignments' && isLoading ? (
         <LinearProgress aria-label="Loading policy assignments" />
       ) : null}

@@ -24,6 +24,7 @@ export function usePayrollWorkbench() {
     month,
     setMonth,
     academicYearId,
+    waitingForYear,
     currentYear,
     academicYearStart,
     academicYearEnd,
@@ -63,8 +64,8 @@ export function usePayrollWorkbench() {
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
 
   const preview = usePayrollPreviewRun(selectedMonthKey, academicYearId, true);
+  // Approval settings are school-wide and independent of the month and staff rows.
   const approval = usePayrollApprovalSettingsQuery(undefined, {
-    skip: !academicYearId || preview.waitingForOpeningRows,
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
@@ -291,6 +292,7 @@ export function usePayrollWorkbench() {
       ? 'Retry lookup'
       : 'Reconnect';
   const registerBusy =
+    waitingForYear ||
     showingOpeningRows ||
     preview.isLookingUp ||
     previewBusy ||
@@ -339,6 +341,7 @@ export function usePayrollWorkbench() {
     month,
     setMonth,
     academicYearId,
+    waitingForYear,
     currentYear,
     academicYearStart,
     academicYearEnd,

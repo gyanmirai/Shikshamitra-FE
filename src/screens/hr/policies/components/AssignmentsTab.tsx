@@ -230,7 +230,7 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         data={assignmentRows}
         error={assignmentsError}
         onRetry={refetchAssignments}
-        isLoading={assignmentsLoading}
+        isLoading={ctx.waitingForYear || assignmentsLoading}
         isFilter
         isPagination
         tableTitle="HR Policy Assignments"

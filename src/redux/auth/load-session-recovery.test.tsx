@@ -79,10 +79,13 @@ const renderSession = (store = createStore()) => {
   return { ...view, store, redraw: () => view.rerender(tree()) };
 };
 
-it('starts the direct Run Payroll academic context while account verification is pending', async () => {
+it.each([
+  { page: 'Run Payroll', path: ['(Payroll-Management)', 'payroll', 'run-payroll'] },
+  { page: 'Assignments', path: ['(Policies)', 'assignments'] },
+])('starts the $page academic context while account verification is pending', async ({ path }) => {
   auth.session = staffSession();
   auth.status = 'authenticated';
-  auth.segments = ['(auth-route)', 'hr', '(Payroll-Management)', 'payroll', 'run-payroll'];
+  auth.segments = ['(auth-route)', 'hr', ...path];
   let finishContext!: (response: Response) => void;
   const context = new Promise<Response>((resolve) => { finishContext = resolve; });
   const contextReads: string[] = [];

@@ -11,7 +11,7 @@ import {
 
 import { PilotFacts, PilotTable, firstPilotPage, PilotFormDialog, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 
-import type { PilotField } from './teacher-pilot-ui';
+import type { PilotField, PilotTableData } from './teacher-pilot-ui';
 
 export const channelNames = ['Board or government', 'School or school complex', 'School learning only'];
 export const domainNames = ['Ethics', 'Knowledge and practice', 'Professional growth'];
@@ -65,6 +65,18 @@ function decisionFields(claim: CpdClaim): PilotField[] {
   ];
 }
 
+export function ClaimsTable({ verify, ...data }: PilotTableData<CpdClaim> & { verify: boolean }) {
+  return (
+    <PilotTable
+      title={verify ? 'CPD verification' : 'My CPD claims'}
+      id={verify ? 'teacher-cpd-verification' : 'teacher-cpd-claims'}
+      columns={verify ? verifierColumns : claimColumns}
+      empty={verify ? 'No submitted claims are available in your scope.' : 'You have no CPD claims yet.'}
+      {...data}
+    />
+  );
+}
+
 export function TeacherPilotClaims({ owner, paused, verify, canCreate = true }: {
   owner: string;
   paused: boolean;
@@ -88,12 +100,9 @@ export function TeacherPilotClaims({ owner, paused, verify, canCreate = true }: 
           <Button variant="contained" disabled={query.isFetching} onClick={() => setMode('create')}>Add claim</Button>
         </Stack>
       )}
-      <PilotTable
-        title={verify ? 'CPD verification' : 'My CPD claims'}
-        id={verify ? 'teacher-cpd-verification' : 'teacher-cpd-claims'}
-        columns={verify ? verifierColumns : claimColumns} rows={rows} total={query.currentData?.totalCount ?? 0}
+      <ClaimsTable verify={verify}
+        rows={rows} total={query.currentData?.totalCount ?? 0}
         page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
-        empty={verify ? 'No submitted claims are available in your scope.' : 'You have no CPD claims yet.'}
         onRow={(row) => { setSelected(row.id); setMode(undefined); }}
       />
       {current && (

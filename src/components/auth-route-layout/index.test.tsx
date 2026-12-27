@@ -77,6 +77,13 @@ describe('AuthRouteLayout workspace boundary', () => {
     expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
+  it('shows only the HR access check while verifying the school session', () => {
+    pathname = '/hr/payroll/run-payroll';
+    renderProtected(null, false);
+    expect(screen.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
+    expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
+  });
   it('uses one dashboard-shaped skeleton while verifying a Student Dashboard session', () => {
     pathname = '/student/dashboard/';
     renderProtected(null, false);

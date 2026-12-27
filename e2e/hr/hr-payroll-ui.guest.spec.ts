@@ -846,6 +846,38 @@ test.describe('Payroll interface consistency', () => {
     await expect(page.getByText(/pending selected across pages/)).toHaveCount(0);
   });
 
+  test('payroll starts preview and approval reads while both register requests are pending', async ({
+    page,
+  }) => {
+    await mockPayroll(page, { missingPfBasis: true, pendingReview: true });
+    const release = Promise.withResolvers<void>();
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.includes('/payroll/run/')) requests.push(pathname);
+    });
+    await page.route('**/api/payroll/run/register?*', async (route) => {
+      await release.promise;
+      await route.fallback();
+    });
+    try {
+      await page.goto('/hr/payroll/run-payroll?month=2026-10');
+      await expect.poll(() => requests.filter((path) => path.endsWith('/register')).length).toBe(2);
+      await expect.poll(() => requests).toEqual(expect.arrayContaining([
+        '/api/payroll/run/previews/current',
+        '/api/payroll/run/approval-settings',
+      ]));
+      await expect(page.locator('main thead th').first()).toBeVisible();
+      await expect(page.getByRole('checkbox', { name: /Select payroll for/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Lock Reviewed' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Recalculate payroll' })).toBeDisabled();
+      await expect(page.getByRole('checkbox', { name: /Select all eligible payroll/ })).toBeDisabled();
+    } finally {
+      release.resolve();
+    }
+    await expect(page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' })).toBeVisible();
+  });
+
   test('review enables locking for a clean row and keeps a blocked row ineligible', async ({
     page,
   }) => {
@@ -896,7 +928,9 @@ test.describe('Payroll interface consistency', () => {
     try {
       await page.goto('/hr/payroll/run-payroll?month=2026-04');
       await expect(checks).toBeDisabled();
-      await expect(checks).toHaveAccessibleDescription('Select an academic year.');
+      await expect(checks).toHaveAccessibleDescription('Loading academic year…');
+      await expect(page.getByRole('columnheader').filter({ hasText: 'Payable days' })).toBeVisible();
+      await expect(page.getByText('Select an academic year.', { exact: true })).toHaveCount(0);
     } finally {
       releaseAcademicYear();
     }

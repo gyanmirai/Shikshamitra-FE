@@ -9,9 +9,9 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { calendarPermissions } from 'src/constants/calendar-menu';
 import EmployeeCalendar from 'src/screens/hr/employee/EmployeeCalendar';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import globalState, { setCurrentYear } from 'src/redux/globalState/globalSlice';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import globalState, { setCurrentYear, academicYearResolved } from 'src/redux/globalState/globalSlice';
 
 import CalendarView from './index';
 import CalendarDashboard from '../Dashboard';
@@ -50,6 +50,19 @@ function renderCalendar(content: React.ReactNode, yearId?: string, role = 'Admin
   return store;
 }
 
+it('shows the calendar grid without fetching events before the year is resolved', async () => {
+  loadView.mockReset().mockReturnValue({ isUninitialized: true });
+  const store = renderCalendar(<CalendarView />);
+  await waitFor(() => expect(document.querySelector('.fc-col-header-cell')).toBeVisible());
+  expect(screen.getByRole('progressbar')).toBeVisible();
+  expect(screen.queryByText(/Select an academic year/)).toBeNull();
+  expect(loadView.mock.calls.every(([arg]) => arg === skipToken)).toBe(true);
+  act(() => {
+    store.dispatch(academicYearResolved());
+  });
+  expect(screen.getByText(/Select an academic year/)).toBeVisible();
+});
+
 it('prompts staff for a year, loads that year and stops showing data when the year is cleared', async () => {
   loadView
     .mockReset()
@@ -57,15 +70,19 @@ it('prompts staff for a year, loads that year and stops showing data when the ye
       filters === skipToken ? { isUninitialized: true } : { isFetching: true }
     );
   const store = renderCalendar(<EmployeeCalendar />);
+  act(() => {
+    store.dispatch(academicYearResolved());
+  });
   const prompt = 'Select an academic year to view the school calendar.';
   expect(screen.queryByRole('status', { name: 'Loading calendar events' })).toBeNull();
   expect(screen.getByText(prompt)).toBeVisible();
-  expect(loadView).not.toHaveBeenCalled();
+  expect(loadView.mock.calls.every(([arg]) => arg === skipToken)).toBe(true);
 
   act(() => {
     store.dispatch(setCurrentYear({ id: 'year-a' }));
   });
-  expect(await screen.findByRole('status', { name: 'Loading calendar events' })).toBeVisible();
+  expect(await screen.findByRole('progressbar')).toBeVisible();
+  await waitFor(() => expect(document.querySelector('.fc-col-header-cell')).toBeVisible());
   expect(loadView).toHaveBeenCalledWith(
     expect.objectContaining({
       owner: 'school:staff',
