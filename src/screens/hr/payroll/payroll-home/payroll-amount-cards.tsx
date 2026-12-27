@@ -102,7 +102,7 @@ export function PayrollTrendCard({ trend }: { trend: NonNullable<PayrollOverview
           No payslips were issued in this period.
         </Typography>
       ) : (
-        <Stack component="ul" spacing={2} sx={{ p: 0, m: 0, listStyle: 'none' }}>
+        <Stack component="ul" spacing={{ xs: 2, lg: 1 }} sx={{ p: 0, m: 0, listStyle: 'none' }}>
           {trend.map((row, index) => (
             <Box component="li" key={row.month}>
               <Stack

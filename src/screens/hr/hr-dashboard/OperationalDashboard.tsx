@@ -106,6 +106,14 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
           description="See what needs attention today and where each HR area stands."
           hideRedundantLink
           links={[{ name: 'HR Dashboard' }]}
+          sx={{
+            flexDirection: { xs: 'row' },
+            alignItems: { xs: 'center' },
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            minHeight: { xs: 40, md: 56 },
+          }}
+          slotProps={{ action: { alignSelf: { xs: 'center' }, '&&': { mt: 0 } } }}
           action={
             canView && (
               <Button
@@ -128,8 +136,9 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
               direction="row"
               useFlexGap
               flexWrap="wrap"
-              gap={1.25}
-              sx={{ px: 1, pt: { xs: 1, md: 0 }, pb: 0.5 }}
+              columnGap={1.25}
+              rowGap={0.25}
+              sx={{ px: 1, pb: 0.5 }}
             >
               <Typography variant="caption" sx={{ fontWeight: 'fontWeightBold' }}>
                 {formatSchoolDate(data?.asOfDate || indiaToday())} · IST

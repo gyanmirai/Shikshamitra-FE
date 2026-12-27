@@ -36,6 +36,8 @@ import { PayrollIssuesCard, type PayrollFixLinks } from './payroll-issues-card';
 const twoColumns = {
   gap: 2,
   display: 'grid',
+  alignItems: 'start',
+  '& > section': { height: 'auto' },
   gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 7fr) minmax(0, 5fr)' },
 };
 
