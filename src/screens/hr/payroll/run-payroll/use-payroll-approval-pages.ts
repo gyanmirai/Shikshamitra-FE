@@ -15,7 +15,7 @@ import {
   usePayrollSubmissionSummaryQuery,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
-import { canDecide, matchesBatch } from './payroll-approval-guards';
+import { canDecide, matchesBatch, withDecision, type DecisionReceipt } from './payroll-approval-guards';
 
 const pageSize = 25;
 const refresh = { refetchOnFocus: true, refetchOnMountOrArgChange: true };
@@ -45,6 +45,7 @@ export function usePayrollApprovalPages(
   settings?: PayrollApprovalSettings
 ) {
   const [open, setOpen] = useState(false);
+  const [receipt, setReceipt] = useState<DecisionReceipt>();
   const [selectedId, setSelectedId] = useState('');
   const [staff, setStaff] = useState(firstPage('', 0));
   const [linkedId, clearLinked] = useLinkedRecord('submission');
@@ -73,7 +74,9 @@ export function usePayrollApprovalPages(
   const inbox = needsPage && !legacy && !paged.isError ? paged.currentData : undefined;
   const available =
     readList && !history.isError ? (history.currentData ?? []) : (inbox?.items ?? []);
-  const visibleBatches = settings ? available : available.filter((batch) => batch.stageId);
+  const scoped = settings ? available : available.filter((batch) => batch.stageId);
+  const visibleBatches = receipt ? scoped.map((batch) => withDecision(batch, receipt)) : scoped;
+  const waitingForPage = visibleBatches.some((batch, index) => batch !== scoped[index]);
   const counts =
     inbox?.summary ??
     (!needsPage && !readList && !progress.isError ? progress.currentData : undefined);
@@ -135,7 +138,10 @@ export function usePayrollApprovalPages(
       : (request.search.trim() || totalStaff === summary?.staffCount) &&
         current.items.length === Math.min(request.size, Math.max(totalStaff - request.offset, 0)));
   const consistent =
-    current && matchesBatch(current.submission, summary) && (refreshing || complete);
+    current &&
+    !(waitingForPage && selectedId === receipt?.id) &&
+    matchesBatch(current.submission, summary) &&
+    (refreshing || complete);
   const actions =
     consistent && current && current.items.length > 0 && !refreshing && summary
       ? current.submission.allowedActions.filter(
@@ -160,6 +166,9 @@ export function usePayrollApprovalPages(
 
   return {
     open,
+    receipt,
+    setReceipt,
+    waitingForPage,
     setOpen,
     selectedId,
     batches,

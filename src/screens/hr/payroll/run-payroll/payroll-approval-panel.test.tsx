@@ -456,6 +456,7 @@ it('reports a full return when the API finds changed evidence during a targeted 
   await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
   expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ employeeIds: ['staff-1'] }));
   expect(await screen.findByText(/entire batch was returned/)).toBeVisible();
+  expect(screen.getByText('Corrections needed')).toBeVisible();
 });
 
 it('adds an entire section to the principal return without losing individual selections', async () => {
@@ -669,6 +670,51 @@ it('resends the exact handoff key after a failed attempt', async () => {
   expect(mocks.sectionSubmit.mock.calls[0][0].commandKey).toBeTruthy();
   expect(mocks.sectionSubmit.mock.calls[1]).toEqual(mocks.sectionSubmit.mock.calls[0]);
   expect(mocks.onSubmitted).toHaveBeenCalledOnce();
+});
+
+it('shows a confirmed decision without stale approval actions while the batch refresh catches up', async () => {
+  const principal: PayrollBatch = {
+    ...pending,
+    cycleId: 'cycle',
+    id: 'parent',
+    stageId: undefined,
+    stageName: undefined,
+    netPay: 10000,
+    allowedActions: ['finalize'],
+  };
+  const reviewed: PayrollBatch = {
+    ...pending, cycleId: 'cycle', state: 'Reviewed', allowedActions: [],
+  };
+  const finalized: PayrollBatch = {
+    ...principal, version: principal.version + 1, state: 'Finalized', allowedActions: [],
+  };
+  mocks.batches = [principal, reviewed];
+  mocks.resolve.mockReturnValue({
+    unwrap: async () => {
+      mocks.refreshing = true;
+      return finalized;
+    },
+  });
+  const { rerender } = render(panel(false, 7, 10000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Approve and finalize' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm finalization' }));
+  expect(await screen.findByText('1 staff finalized.')).toBeVisible();
+  expect(screen.queryByText('Awaiting principal approval')).not.toBeInTheDocument();
+  expect(screen.getByText('Finalized')).toBeVisible();
+  expect(screen.getByText('Reviewed')).toBeVisible();
+  mocks.refreshing = false;
+  rerender(panel(false, 7, 10000, true));
+  expect(screen.queryByRole('button', { name: 'Approve and finalize' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Batch changed/)).toBeVisible();
+  mocks.detail = finalized;
+  rerender(panel(false, 7, 10000, true));
+  expect(screen.getByText(/Batch changed/)).toBeVisible();
+  mocks.batches = [finalized, reviewed];
+  rerender(panel(false, 7, 10000, true));
+  expect(screen.queryByText(/Batch changed/)).not.toBeInTheDocument();
+  expect(screen.getByText('Finalized')).toBeVisible();
+  expect(mocks.resolve).toHaveBeenCalledTimes(1);
 });
 
 it('blocks approval finalization with an insufficient default bank and submits the alternate bank', async () => {

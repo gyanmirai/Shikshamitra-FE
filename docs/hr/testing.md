@@ -170,6 +170,8 @@ Run `payroll-approval-panel.test.tsx` for linked decisions, review-only access, 
 The linked approval scenario opens a decision beyond the first 25 batches.
 It pages through a 500-person batch and blocks a targeted return when the batch version changes between staff pages.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
+Hold the batch page after finalization and check the confirmed status before and after releasing the read.
+If a previous batch version returns, the panel must offer a read refresh without allowing a second decision.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
 Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.
 Hold the session response to confirm no payroll settings are requested before the school and its permissions are verified.
