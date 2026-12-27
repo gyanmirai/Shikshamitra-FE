@@ -32,7 +32,7 @@ export function DayStrip({ label, days, selected, onSelect, max, height = 72 }: 
       sx={{
         p: 0,
         m: 0,
-        gap: 0.5,
+        gap: days.length > 7 ? 0 : 0.5,
         display: 'grid',
         listStyle: 'none',
         gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
@@ -50,7 +50,7 @@ export function DayStrip({ label, days, selected, onSelect, max, height = 72 }: 
                 height,
                 gap: '2px',
                 width: 1,
-                maxWidth: 24,
+                maxWidth: days.length > 7 ? 22 : 32,
                 mx: 'auto',
                 display: 'flex',
                 overflow: 'hidden',
@@ -83,7 +83,7 @@ export function DayStrip({ label, days, selected, onSelect, max, height = 72 }: 
               variant="caption"
               color={active ? 'text.primary' : 'text.secondary'}
               sx={{
-                mt: 0.5,
+                mt: 0.75,
                 width: 1,
                 display: 'block',
                 textAlign: 'center',
@@ -92,10 +92,24 @@ export function DayStrip({ label, days, selected, onSelect, max, height = 72 }: 
             >
               {formatWeekday(day.date).slice(0, days.length > 7 ? 1 : 3)}
               <br />
-              {day.date.slice(8).replace(/^0/, '')}
+              <Box component="span" sx={{ fontWeight: 'fontWeightBold' }}>
+                {day.date.slice(8).replace(/^0/, '')}
+              </Box>
             </Typography>
           </>
         );
+        const cell = {
+          px: days.length > 7 ? 0.125 : 0.5,
+          py: 0.75,
+          width: 1,
+          borderRadius: 1,
+          ...(active && {
+            bgcolor: 'action.selected',
+            outline: '1px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: -1,
+          }),
+        };
         return (
           <li key={day.date}>
             <Tooltip title={name}>
@@ -105,23 +119,20 @@ export function DayStrip({ label, days, selected, onSelect, max, height = 72 }: 
                   aria-pressed={active}
                   onClick={() => onSelect(day.date)}
                   sx={{
-                    p: 0.5,
-                    width: 1,
-                    borderRadius: 1,
+                    ...cell,
                     flexDirection: 'column',
-                    bgcolor: active ? 'action.selected' : undefined,
                     '&:hover': { bgcolor: active ? 'action.selected' : 'action.hover' },
                     '&.Mui-focusVisible': {
                       outline: '2px solid',
                       outlineOffset: -2,
-                      outlineColor: 'primary.main',
+                      outlineColor: 'text.primary',
                     },
                   }}
                 >
                   {column}
                 </ButtonBase>
               ) : (
-                <Box role="img" aria-label={name} sx={{ p: 0.5 }}>
+                <Box role="img" aria-label={name} sx={cell}>
                   {column}
                 </Box>
               )}

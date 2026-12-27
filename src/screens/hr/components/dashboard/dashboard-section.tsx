@@ -11,6 +11,7 @@ import { Box, Card, Stack, Button, Skeleton, Typography } from '@mui/material';
 
 type DashboardSectionProps = {
   title: string;
+  icon: string;
   description?: ReactNode;
   action?: ReactNode;
   link?: { href: string; label: string };
@@ -21,6 +22,7 @@ type DashboardSectionProps = {
 /** One dashboard region. Its heading stays mounted while the content loads, fails or refreshes. */
 export function DashboardSection({
   title,
+  icon,
   description,
   action,
   link,
@@ -35,13 +37,15 @@ export function DashboardSection({
       variant="outlined"
       sx={[
         {
-          p: { xs: 2, sm: 2.5 },
+          p: { xs: 1.75, sm: 2.5 },
           gap: 2,
           minWidth: 0,
           height: '100%',
           display: 'flex',
           borderRadius: 2,
-          boxShadow: 'none',
+          boxShadow: (theme) => theme.customShadows?.z1 ?? 'none',
+          fontVariantNumeric: 'tabular-nums',
+          overflowWrap: 'anywhere',
           flexDirection: 'column',
         },
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -51,37 +55,62 @@ export function DashboardSection({
         direction="row"
         useFlexGap
         flexWrap="wrap"
-        alignItems="flex-start"
+        alignItems="center"
         justifyContent="space-between"
         gap={1}
       >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography id={headingId} component="h2" variant="subtitle1">
-            {title}
-          </Typography>
-          {description && (
-            <Typography variant="body2" color="text.secondary">
-              {description}
+        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+          <Box
+            sx={(theme) => ({
+              width: 36,
+              height: 36,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 1.25,
+              flexShrink: 0,
+              color: 'primary.dark',
+              bgcolor: 'primary.lighter',
+              ...theme.applyStyles('dark', { color: 'primary.light', bgcolor: 'primary.darker' }),
+            })}
+          >
+            <Iconify icon={icon} width={21} aria-hidden />
+          </Box>
+          <Box>
+            <Typography id={headingId} component="h2" variant="h6">
+              {title}
             </Typography>
-          )}
-        </Box>
-        {action}
+            {description && (
+              <Typography variant="body2" color="text.secondary">
+                {description}
+              </Typography>
+            )}
+          </Box>
+        </Stack>
+        {(action || link) && (
+          <Stack
+            direction="row"
+            useFlexGap
+            flexWrap="wrap"
+            gap={1}
+            alignItems="center"
+            sx={{ ml: 'auto' }}
+          >
+            {action}
+            {link && (
+              <Button
+                component={RouterLink}
+                href={link.href}
+                size="small"
+                color="inherit"
+                endIcon={<Iconify icon="mdi:arrow-right" width={16} aria-hidden />}
+              >
+                {link.label}
+              </Button>
+            )}
+          </Stack>
+        )}
       </Stack>
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
-      {link && (
-        <Box>
-          <Button
-            component={RouterLink}
-            href={link.href}
-            size="small"
-            color="inherit"
-            endIcon={<Iconify icon="mdi:arrow-right" width={16} aria-hidden />}
-            sx={{ ml: -1 }}
-          >
-            {link.label}
-          </Button>
-        </Box>
-      )}
     </Card>
   );
 }

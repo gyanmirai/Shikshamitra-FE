@@ -43,6 +43,7 @@ export function AttendanceDepartments({ groups }: { groups: AttendanceGroup[] })
 
   return (
     <DashboardSection
+      icon="mdi:office-building-outline"
       title="By Department"
       description="Most absent or unmarked first"
       action={
@@ -79,11 +80,17 @@ export function AttendanceDepartments({ groups }: { groups: AttendanceGroup[] })
             const name = group.name ?? 'No department';
             return (
               <Box component="li" key={group.name ?? ''}>
-                <Stack direction="row" gap={1} justifyContent="space-between" sx={{ mb: 0.5 }}>
-                  <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Stack
+                  direction="row"
+                  columnGap={1}
+                  flexWrap="wrap"
+                  justifyContent="space-between"
+                  sx={{ mb: 0.75 }}
+                >
+                  <Typography variant="subtitle2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                     {name}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+                  <Typography variant="body2" color="text.secondary">
                     {describeDepartment(group)}
                   </Typography>
                 </Stack>

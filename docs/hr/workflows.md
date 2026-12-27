@@ -749,6 +749,8 @@ One read of `GET /api/hr/dashboard/overview` supplies every section.
 | People | Active staff, onboarding and appraisals | Any of those three grants |
 
 Attention items follow one order: people affected today, then this month's payroll and overdue appraisals, then open queues.
+The dashboard groups them under Today, Soon and Open and omits groups without tasks.
+The total counts tasks, so multiple tasks can involve the same staff member.
 Phones show six items and a control for the rest, and wider screens show them all.
 An item links only when the destination's own module and page guards would admit the viewer.
 When a section fails or the account cannot read it, the list names that check and never reports all clear.

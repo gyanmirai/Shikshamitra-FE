@@ -19,7 +19,11 @@ function NamedGroup({ title, total, rows }: { title: string; total: number; rows
   if (total === 0) return null;
   return (
     <div>
-      <Typography component="h3" variant="subtitle2">
+      <Typography
+        component="h3"
+        variant="subtitle2"
+        sx={{ px: 1.25, py: 0.75, borderRadius: 1, bgcolor: 'action.hover' }}
+      >
         {title} ({formatCount(total)})
       </Typography>
       <PersonList label={title} rows={rows} />
@@ -55,6 +59,7 @@ export function AttendanceFollowUp({
 
   return (
     <DashboardSection
+      icon="mdi:clipboard-list-outline"
       title="Follow Up"
       link={
         canViewNames && registerHref && !unavailable
