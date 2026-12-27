@@ -155,7 +155,9 @@ Pending requests use `NotificationTime asc` and display waiting times estimated 
 Other requests sort by descending queue time and ID.
 The [HR event client](../../src/redux/hr/hr-notification-events-api.ts) reads and saves `/api/hr/notifications/events` with the concurrency stamp from the last read.
 The [delivery client](../../src/redux/hr/hr-delivery-api.ts) requests ten rows from `GET /api/hr/notifications/deliveries` and keeps the user's filters and page in the URL.
-School totals stay independent of the selected filters.
+School totals remain visible while filters and pages change for the same verified school and operator.
+Only the selected page supplies delivery rows and retry actions.
+Attendance email rules stay visible with edits disabled while their updated values load.
 Retry posts the source and current token to `/api/hr/notifications/deliveries/{id}/retry` and invalidates the owner's history even after an unconfirmed response.
 Test email posts only a request ID to `/api/hr/notifications/test-email`.
 The collection PUT sends only changed events and replaces the matching session's cached settings with the response.

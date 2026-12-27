@@ -383,7 +383,10 @@ for (const width of [390, 1440]) {
       attempts: 1,
       recipient: 'Alex Patel',
     };
-    await page.route(`${api}/deliveries?*`, (route) => {
+    const pending = Promise.withResolvers<void>();
+    await page.route(`${api}/deliveries?*`, async (route) => {
+      const status = new URL(route.request().url()).searchParams.get('status');
+      if (status === 'pending') await pending.promise;
       const items = [
         { ...sent, id: 'check-me', status: 'uncertain', detail: 'Check provider records.' },
         {
@@ -393,7 +396,7 @@ for (const width of [390, 1440]) {
           retryToken: retries ? null : 'version',
           detail: retries ? 'Waiting for processing.' : 'Check sender settings.',
         },
-      ];
+      ].filter((item) => status === 'all' || item.status === status);
       return route.fulfill({
         json: {
           totalCount: items.length,
@@ -433,6 +436,15 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Retry delivery', exact: true }).click();
     await expect(page.getByText('Waiting for processing.')).toBeVisible();
     expect(retries).toBe(1);
+
+    const total = page.getByRole('button', { name: /^Pending 1$/ });
+    await total.click();
+    await expect(page.getByRole('status', { name: 'Loading Delivery History' })).toBeVisible();
+    await expect(total).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^Processing/ })).toBeEnabled();
+    await expect(page.getByText('Check provider records.')).toHaveCount(0);
+    pending.resolve();
+    await expect(page.getByText('Waiting for processing.')).toBeVisible();
   });
 }
 
@@ -711,8 +723,10 @@ test.describe('HR UI polish', () => {
     const rule = { employeeAttendanceStatusType: 0, notificationMethods: [0] };
     let enabled = false;
     let attempts = 0;
-    await page.route('**/api/attendance/automated-notifications**', (route) => {
+    const refreshed = Promise.withResolvers<void>();
+    await page.route('**/api/attendance/automated-notifications**', async (route) => {
       const request = route.request();
+      if (enabled && request.method() === 'GET') await refreshed.promise;
       if (request.method() === 'POST') {
         expect(request.postDataJSON()).toEqual(rule);
         attempts += 1;
@@ -760,6 +774,11 @@ test.describe('HR UI polish', () => {
     await expect(page.getByText(/Change was not confirmed/)).toBeVisible();
     await enable.click();
     await dialog.getByRole('button', { name: 'Enable' }).click();
+    const settings = panel.getByRole('list', { name: 'Attendance emails' });
+    await expect(settings).toHaveAttribute('aria-busy', 'true');
+    await expect(enable).toBeDisabled();
+    await expect(settings).toContainText('Half day');
+    refreshed.resolve();
     await panel.getByRole('button', { name: 'Disable Present emails' }).click();
     expect(enabled).toBe(true);
     await dialog.getByRole('button', { name: 'Disable' }).click();
