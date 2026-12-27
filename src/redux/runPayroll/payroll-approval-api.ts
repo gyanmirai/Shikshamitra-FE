@@ -1,3 +1,5 @@
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
+
 import { employeeType, financeModuleType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
@@ -142,6 +144,35 @@ const changedPage = () => ({
   error: { status: 'CUSTOM_ERROR' as const, error: 'Payroll batch changed. Refresh to continue.' },
 });
 
+type PageResult<T> = { data: T } | { error: FetchBaseQueryError };
+
+// Read in order so a changed count, missing row or duplicate stops the next request.
+function collectApprovalPages<T>(
+  key: (row: T) => string,
+  read: (offset: number) => Promise<PageResult<{ items: T[]; totalCount: number }>>
+) {
+  const rows: T[] = [];
+  const ids = new Set<string>();
+  let expected: number | undefined;
+  async function next(): Promise<PageResult<T[]>> {
+    const result = await read(rows.length);
+    if ('error' in result) return result;
+    const { items, totalCount } = result.data;
+    expected ??= totalCount;
+    if (
+      !Number.isSafeInteger(totalCount) ||
+      totalCount !== expected ||
+      items.length !== Math.min(100, totalCount - rows.length)
+    )
+      return changedPage();
+    items.forEach((row) => ids.add(key(row)));
+    rows.push(...items);
+    if (ids.size !== rows.length || ids.has('')) return changedPage();
+    return rows.length === expected ? { data: rows } : next();
+  }
+  return next();
+}
+
 // Keep link prefetch and the subsequent editor mount on the same short freshness window.
 export const approvalSettingsFreshSeconds = 10;
 
@@ -198,41 +229,32 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
     // Keep progress filters and totals across all current steps, excluding superseded decisions.
     payrollApprovalSteps: builder.query<PayrollBatch[], PayrollMonth & { cycleId?: string }>({
       async queryFn(params, api, _options, read) {
-        const steps: PayrollBatch[] = [];
-        const ids = new Set<string>();
-        let count: number | undefined;
-        do {
-          const response = await read({
-            url: pageUrl,
-            params: {
-              ...params,
-              offset: steps.length,
-              size: 100,
-              latestOnly: true,
-              sectionsOnly: !params.cycleId,
-            },
-          });
-          if (response.error) return { error: response.error };
-          const page = response.data as ApprovalPage;
-          count ??= page.summary.totalCount;
-          if (
-            api.signal.aborted ||
-            count !== page.summary.totalCount ||
-            page.offset !== steps.length ||
-            (!page.items.length && count > steps.length)
-          )
-            return changedPage();
-          for (const step of page.items) {
+        return collectApprovalPages<PayrollBatch>(
+          (step) => step.id,
+          async (offset) => {
+            const response = await read({
+              url: pageUrl,
+              params: {
+                ...params,
+                offset,
+                size: 100,
+                latestOnly: true,
+                sectionsOnly: !params.cycleId,
+              },
+            });
+            if (response.error) return { error: response.error };
+            const page = response.data as ApprovalPage;
             if (
-              ids.has(step.id) ||
-              (params.cycleId ? step.cycleId !== params.cycleId : !step.stageId)
+              api.signal.aborted ||
+              page.offset !== offset ||
+              page.items.some((step) =>
+                params.cycleId ? step.cycleId !== params.cycleId : !step.stageId
+              )
             )
               return changedPage();
-            ids.add(step.id);
-            steps.push(step);
+            return { data: { items: page.items, totalCount: page.summary.totalCount } };
           }
-        } while (steps.length < count);
-        return steps.length === count ? { data: steps } : changedPage();
+        );
       },
       keepUnusedDataFor: 0,
       providesTags: approvalTags,
@@ -243,46 +265,41 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       Pick<PayrollBatch, 'id' | 'version' | 'staffCount'>
     >({
       async queryFn({ id, version, staffCount }, api, _options, read) {
-        const staff: ReturnStaff[] = [];
-        const ids = new Set<string>();
-        while (staff.length < staffCount) {
-          const response = await read({
-            url: staffUrl(id),
-            params: { offset: staff.length, size: 100 },
-          });
-          if (response.error) return { error: response.error };
-          const { items, totalCount, submission } = response.data as ApprovalStaffPage;
-          if (
-            api.signal.aborted ||
-            submission.id !== id ||
-            submission.version !== version ||
-            submission.staffCount !== staffCount ||
-            totalCount !== staffCount ||
-            !items.length ||
-            submission.state !== 'Pending' ||
-            submission.isStale ||
-            !submission.allowedActions.includes('return')
-          )
-            return changedPage();
-          for (const {
-            employeeId,
-            employeeName,
-            employeeIdentifier,
-            reviewSectionId,
-            reviewSectionName,
-          } of items) {
-            if (!employeeId || ids.has(employeeId)) return changedPage();
-            ids.add(employeeId);
-            staff.push({
-              employeeId,
-              employeeName,
-              employeeIdentifier,
-              reviewSectionId,
-              reviewSectionName,
-            });
+        return collectApprovalPages<ReturnStaff>(
+          (person) => person.employeeId,
+          async (offset) => {
+            const response = await read({ url: staffUrl(id), params: { offset, size: 100 } });
+            if (response.error) return { error: response.error };
+            const { items, totalCount, submission } = response.data as ApprovalStaffPage;
+            if (
+              api.signal.aborted ||
+              submission.id !== id ||
+              submission.version !== version ||
+              submission.staffCount !== staffCount ||
+              totalCount !== staffCount ||
+              submission.state !== 'Pending' ||
+              submission.isStale ||
+              !submission.allowedActions.includes('return')
+            )
+              return changedPage();
+            const options = items.map(
+              ({
+                employeeId,
+                employeeName,
+                employeeIdentifier,
+                reviewSectionId,
+                reviewSectionName,
+              }) => ({
+                employeeId,
+                employeeName,
+                employeeIdentifier,
+                reviewSectionId,
+                reviewSectionName,
+              })
+            );
+            return { data: { items: options, totalCount } };
           }
-        }
-        return staff.length === staffCount ? { data: staff } : changedPage();
+        );
       },
       keepUnusedDataFor: 0,
       providesTags: approvalTags,

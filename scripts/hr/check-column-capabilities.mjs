@@ -160,9 +160,12 @@ const matrix = columnInventory.map((item) => {
     issues.push(`${id}: expected settlement download and dedicated blocker filter`);
   if (
     approval &&
-    !['isFilter', 'isPagination', 'isSearch', 'showExport'].every((key) => disabled(props[key]))
+    (!['isFilter', 'showExport'].every((key) => disabled(props[key])) ||
+      !['isPagination', 'isSearch', 'serverSidePagination', 'serverSideSearch', 'serverSideSort']
+        .every((key) => props[key] === '{Boolean(paged)}') ||
+      !props.onServerPagination || !props.onServerSearch || !props.onServerSort)
   )
-    issues.push(`${id}: review must show the whole batch without generic export`);
+    issues.push(`${id}: large approval batches require server paging, search and sort without column filters or generic export`);
   const rows = columns.map((rawColumn) => {
     const column =
       item.tag === 'SectionTable' &&
@@ -239,6 +242,7 @@ const matrix = columnInventory.map((item) => {
         approval || isPilot || issued || settlement || (register && column.isFilter === false)
           ? false
           : typeFor(column),
+      ...(approval && { pagedSort: ['staff', 'payableDays', 'netPay'].includes(column.id) }),
       constraint: approval
         ? 'Whole approval batch'
         : isPilot

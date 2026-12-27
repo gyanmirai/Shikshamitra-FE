@@ -1,9 +1,9 @@
 import type { PayrollBatch, PayrollMonth } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { Label } from 'src/components/label';
-import { usePayrollApprovalStepsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 import { Alert, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { usePayrollApprovalStepsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
 export function batchStatus(batch: PayrollBatch) {
   if (batch.state === 'Waiting')

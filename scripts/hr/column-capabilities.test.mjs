@@ -156,6 +156,10 @@ test('shift status is a named server field and approval details cannot use gener
       'netPay',
     ]
   );
+  assert.deepEqual(
+    approval.filter((column) => column.pagedSort).map((column) => column.id),
+    ['staff', 'payableDays', 'netPay']
+  );
   assert.ok(
     approval.every((c) => !c.filter && c.export === false && c.sort === 'complete local population')
   );

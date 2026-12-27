@@ -13,6 +13,7 @@ import CustomSelect from 'src/components/custom-select';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { usePayrollReturnRosterQuery } from 'src/redux/runPayroll/payroll-approval-api';
 import {
   Alert,
   Stack,
@@ -22,7 +23,6 @@ import {
   LinearProgress,
   TablePagination,
 } from '@mui/material';
-import { usePayrollReturnRosterQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { usePayrollApprovalPages } from './use-payroll-approval-pages';
 import { PayrollReviewSheetButtons } from './payroll-review-sheet-buttons';
@@ -69,7 +69,46 @@ function BatchDetails({
   salaryVisible: boolean;
 }) {
   const returned = new Set(submission.returnedEmployeeIds);
-  const paged = page && submission.staffCount > 100;
+  const paged = Boolean(page && submission.staffCount > 100);
+  const { onServerPagination, onServerSearch, onServerSort, ...paging } =
+    paged && page
+      ? {
+          isLoading: refreshing,
+          totalCount: total ?? submission.staffCount,
+          page: page.offset / page.size,
+          rowsPerPage: page.size,
+          defaultRowsPerPage: 25,
+          rowsPerPageOptions: [10, 25, 50, 100],
+          maxServerRowsPerPage: 100,
+          onServerPagination: (number: number, size: number) =>
+            setStaff({ ...page, size, offset: (number - 1) * size }),
+          searchTerm: page.search,
+          onServerSearch: (search: string) => {
+            if (search !== page.search) setStaff({ ...page, search, offset: 0 });
+          },
+          serverSideSortMode: 'single' as const,
+          sorts: page.sort
+            ? [
+                {
+                  column: page.sort,
+                  direction: page.descending ? ('desc' as const) : ('asc' as const),
+                },
+              ]
+            : [],
+          onServerSort: (_: string, [sort]: { column: string; direction: 'asc' | 'desc' }[]) => {
+            const column = sort?.column;
+            setStaff({
+              ...page,
+              offset: 0,
+              descending: sort?.direction === 'desc',
+              sort:
+                column === 'staff' || column === 'payableDays' || column === 'netPay'
+                  ? column
+                  : undefined,
+            });
+          },
+        }
+      : {};
   return (
     <>
       {submission.isStale && (
@@ -125,46 +164,13 @@ function BatchDetails({
         isPagination={Boolean(paged)}
         isSearch={Boolean(paged)}
         showToolbar={Boolean(paged)}
-        {...(paged &&
-          page && {
-            isLoading: refreshing,
-            serverSidePagination: true,
-            totalCount: total ?? submission.staffCount,
-            page: page.offset / page.size,
-            rowsPerPage: page.size,
-            defaultRowsPerPage: 25,
-            rowsPerPageOptions: [10, 25, 50, 100],
-            maxServerRowsPerPage: 100,
-            onServerPagination: (number: number, size: number) =>
-              setStaff({ ...page, size, offset: (number - 1) * size }),
-            serverSideSearch: true,
-            searchTerm: page.search,
-            onServerSearch: (search: string) => {
-              if (search !== page.search) setStaff({ ...page, search, offset: 0 });
-            },
-            serverSideSort: true,
-            serverSideSortMode: 'single' as const,
-            sorts: page.sort
-              ? [
-                  {
-                    column: page.sort,
-                    direction: page.descending ? ('desc' as const) : ('asc' as const),
-                  },
-                ]
-              : [],
-            onServerSort: (_: string, [sort]: { column: string; direction: 'asc' | 'desc' }[]) => {
-              const column = sort?.column;
-              setStaff({
-                ...page,
-                offset: 0,
-                descending: sort?.direction === 'desc',
-                sort:
-                  column === 'staff' || column === 'payableDays' || column === 'netPay'
-                    ? column
-                    : undefined,
-              });
-            },
-          })}
+        serverSidePagination={Boolean(paged)}
+        serverSideSort={Boolean(paged)}
+        serverSideSearch={Boolean(paged)}
+        onServerPagination={onServerPagination}
+        onServerSort={onServerSort}
+        onServerSearch={onServerSearch}
+        {...paging}
         tableContainerProps={{ sx: { maxHeight: 'min(50dvh, 560px)' } }}
         isShowedDense={false}
         showColumns={false}

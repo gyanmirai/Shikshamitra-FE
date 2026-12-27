@@ -637,8 +637,12 @@ The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
-The staff table shows everyone in the selected batch in one sortable list.
-Search, column filters and pagination are unavailable here because an approval applies to the whole batch.
+Use the batch picker to move through 25 decisions at a time.
+The staff table shows up to 100 people in one sortable list.
+For larger batches, review 25 staff at a time by default or search by name or staff code.
+Staff, payable days and visible net pay sort across the whole batch.
+Search and page changes affect only the display.
+The confirmation shows the full staff count, and a targeted return checks all staff before the picker becomes available.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
