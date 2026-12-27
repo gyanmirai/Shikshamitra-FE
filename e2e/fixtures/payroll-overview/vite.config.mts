@@ -167,19 +167,20 @@ export default defineConfig({
             sectionBatch = { state: 'Pending', version: 1 };
             return json(approvalBatches(actor));
           }
-          if (path === '/api/payroll/run/submissions/summary') {
+          if (path === '/api/payroll/run/submissions/summary' || path === '/api/payroll/run/submissions/page') {
             const batches = approvalBatches(actor);
-            return json({
+            const summary = {
               totalCount: batches.length,
               pendingSections: batches.filter((b) => b?.state === 'Pending' && 'stageId' in b).length,
               pendingApprovals: batches.filter((b) => b?.state === 'Pending' && !('stageId' in b)).length,
               hasCorrections: batches.some((b) =>
                 b?.state === 'Waiting' && 'returnedEmployeeIds' in b && b.returnedEmployeeIds.length),
-            });
+            };
+            return json(path.endsWith('/summary') ? summary : { items: batches, summary, offset: 0 });
           }
           if (path === '/api/payroll/run/submissions') return json(approvalBatches(actor));
-          if (path === '/api/payroll/run/submissions/cycle' && actor !== 'review-only')
-            return json({ submission: parentBatch(actor), items: [staffEvidence] });
+          if (path === '/api/payroll/run/submissions/cycle/staff' && actor !== 'review-only')
+            return json({ submission: parentBatch(actor), items: [staffEvidence], totalCount: 1 });
           if (path === '/api/payroll/run/submissions/cycle/finalize' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
             locked = true;
             return json(parentBatch(actor));
@@ -188,8 +189,8 @@ export default defineConfig({
             sectionBatch = { state: 'Returned', version: sectionBatch.version + 1, resolutionReason: input.reason };
             return json(parentBatch(actor));
           }
-          if (path === '/api/payroll/run/submissions/section-batch-1')
-            return json({ submission: sectionBatchDto(actor), items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
+          if (path === '/api/payroll/run/submissions/section-batch-1/staff')
+            return json({ submission: sectionBatchDto(actor), totalCount: 1, items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
           if (sectionBatch && [reviewer.id, 'review-only'].includes(actor) && req.method === 'POST') {
             if (path === '/api/payroll/run/submissions/section-batch-1/review') {
               sectionBatch = { state: 'Reviewed', version: sectionBatch.version + 1 };

@@ -270,9 +270,14 @@ The combined workflow checks `POST /payroll/run/section-options` for staff with 
 The combined progress table links each section submission to its principal submission by `cycleId`.
 Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
 Run Payroll reads `GET /payroll/run/submissions/summary` for the selected month and academic year while the approval panel is closed.
-Opening the panel, following a batch link or preparing a handoff loads the full list directly.
+The batch picker requests `GET /payroll/run/submissions/page` in groups of 25.
+A notification passes `focusId` directly so links work beyond the first page.
+Review-only and combined progress tables fetch the latest decisions across pages to keep their filters and totals complete.
+The staff table uses `GET /payroll/run/submissions/{id}/staff` with a maximum of 100 rows per read.
+A targeted return verifies every page before enabling staff selection.
+Handoff still checks the complete history for previous submissions and outstanding corrections.
 The client drops unused counts, lists and batch details so reopening can select a new principal decision after another operator resubmits.
-Only a missing summary route (HTTP 404) falls back to the list during rollout.
+Only an HTTP 404 on a new read route enables the corresponding older read during rollout.
 Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.

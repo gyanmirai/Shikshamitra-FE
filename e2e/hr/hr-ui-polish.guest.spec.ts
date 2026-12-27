@@ -694,13 +694,14 @@ async function mockSectionInbox(page: Page) {
     staffCount: 2,
     allowedActions: [],
   };
-  await page.route('**/api/payroll/run/submissions?*', (route) =>
-    route.fulfill({ json: [primary, secondary] })
+  await page.route('**/api/payroll/run/submissions/page?*', (route) =>
+    route.fulfill({ json: { items: [primary, secondary], offset: 0, summary: { totalCount: 2 } } })
   );
-  await page.route('**/api/payroll/run/submissions/primary', (route) =>
+  await page.route('**/api/payroll/run/submissions/primary/staff?*', (route) =>
     route.fulfill({
       json: {
         submission: primary,
+        totalCount: primary.staffCount,
         items: Array.from({ length: primary.staffCount }, (_, index) => ({
           employeeId: String(index),
           employeeName: `Staff ${String(primary.staffCount - index).padStart(2, '0')}`,
@@ -777,9 +778,9 @@ test('section reviewers see inbox columns while submissions load without a salar
   page.on('request', (request) => {
     if (/payroll\/run\/(register|previews)/.test(request.url())) salaryRequests.push(request.url());
   });
-  await page.route('**/api/payroll/run/submissions?*', async (route) => {
+  await page.route('**/api/payroll/run/submissions/page?*', async (route) => {
     await submissions.promise;
-    await route.fulfill({ json: [] });
+    await route.fulfill({ json: { items: [], offset: 0, summary: { totalCount: 0 } } });
   });
   try {
     await page.goto('/hr/payroll/run-payroll?month=2026-12');

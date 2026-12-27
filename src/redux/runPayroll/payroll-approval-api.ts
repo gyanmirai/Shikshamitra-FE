@@ -28,7 +28,7 @@ export type PayrollSectionOptions = {
 
 export type PayrollMonth = { month: string; academicYearId: string };
 export type PayrollBatchAction = 'finalize' | 'withdraw' | 'return' | 'return-stale' | 'review';
-type PayrollSubmissionSummary = {
+export type PayrollSubmissionSummary = {
   totalCount: number;
   pendingSections: number;
   pendingApprovals: number;
@@ -75,6 +75,42 @@ export type PayrollBatchRow = {
   netPay: number;
 };
 
+export type ApprovalPageRequest = PayrollMonth & {
+  size: number;
+  offset: number;
+  focusId?: string;
+  cycleId?: string;
+  sectionsOnly?: boolean;
+  latestOnly?: boolean;
+};
+
+export type ApprovalPage = {
+  items: PayrollBatch[];
+  offset: number;
+  summary: PayrollSubmissionSummary;
+  recommendedId?: string | null;
+};
+
+export type ApprovalStaffRequest = {
+  id: string;
+  offset: number;
+  size: number;
+  search: string;
+  sort?: 'staff' | 'payableDays' | 'netPay';
+  descending?: boolean;
+};
+
+type ApprovalStaffPage = {
+  submission: PayrollBatch;
+  items: PayrollBatchRow[];
+  totalCount: number;
+};
+
+type ReturnStaff = Pick<
+  PayrollBatchRow,
+  'employeeId' | 'employeeName' | 'employeeIdentifier' | 'reviewSectionId' | 'reviewSectionName'
+>;
+
 export type PayrollUndecidedLeave = {
   employeeId: string;
   employeeName: string;
@@ -100,6 +136,11 @@ type SubmitPayrollRequest = PayrollMonth & {
 };
 
 const approvalTags = [employeeType.runPayroll];
+const pageUrl = '/payroll/run/submissions/page';
+const staffUrl = (id: string) => `/payroll/run/submissions/${id}/staff`;
+const changedPage = () => ({
+  error: { status: 'CUSTOM_ERROR' as const, error: 'Payroll batch changed. Refresh to continue.' },
+});
 
 // Keep link prefetch and the subsequent editor mount on the same short freshness window.
 export const approvalSettingsFreshSeconds = 10;
@@ -141,6 +182,108 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
     }),
     payrollSubmissionSummary: builder.query<PayrollSubmissionSummary, PayrollMonth>({
       query: (params) => ({ url: '/payroll/run/submissions/summary', params }),
+      keepUnusedDataFor: 0,
+      providesTags: approvalTags,
+    }),
+    payrollSubmissionPage: builder.query<ApprovalPage, ApprovalPageRequest>({
+      query: (params) => ({ url: pageUrl, params }),
+      keepUnusedDataFor: 0,
+      providesTags: approvalTags,
+    }),
+    payrollSubmissionStaff: builder.query<ApprovalStaffPage, ApprovalStaffRequest>({
+      query: ({ id, ...params }) => ({ url: staffUrl(id), params }),
+      keepUnusedDataFor: 0,
+      providesTags: approvalTags,
+    }),
+    // Keep progress filters and totals across all current steps, excluding superseded decisions.
+    payrollApprovalSteps: builder.query<PayrollBatch[], PayrollMonth & { cycleId?: string }>({
+      async queryFn(params, api, _options, read) {
+        const steps: PayrollBatch[] = [];
+        const ids = new Set<string>();
+        let count: number | undefined;
+        do {
+          const response = await read({
+            url: pageUrl,
+            params: {
+              ...params,
+              offset: steps.length,
+              size: 100,
+              latestOnly: true,
+              sectionsOnly: !params.cycleId,
+            },
+          });
+          if (response.error) return { error: response.error };
+          const page = response.data as ApprovalPage;
+          count ??= page.summary.totalCount;
+          if (
+            api.signal.aborted ||
+            count !== page.summary.totalCount ||
+            page.offset !== steps.length ||
+            (!page.items.length && count > steps.length)
+          )
+            return changedPage();
+          for (const step of page.items) {
+            if (
+              ids.has(step.id) ||
+              (params.cycleId ? step.cycleId !== params.cycleId : !step.stageId)
+            )
+              return changedPage();
+            ids.add(step.id);
+            steps.push(step);
+          }
+        } while (steps.length < count);
+        return steps.length === count ? { data: steps } : changedPage();
+      },
+      keepUnusedDataFor: 0,
+      providesTags: approvalTags,
+    }),
+    // Targeted returns need the complete, current picker even when the operator searched one page.
+    payrollReturnRoster: builder.query<
+      ReturnStaff[],
+      Pick<PayrollBatch, 'id' | 'version' | 'staffCount'>
+    >({
+      async queryFn({ id, version, staffCount }, api, _options, read) {
+        const staff: ReturnStaff[] = [];
+        const ids = new Set<string>();
+        while (staff.length < staffCount) {
+          const response = await read({
+            url: staffUrl(id),
+            params: { offset: staff.length, size: 100 },
+          });
+          if (response.error) return { error: response.error };
+          const { items, totalCount, submission } = response.data as ApprovalStaffPage;
+          if (
+            api.signal.aborted ||
+            submission.id !== id ||
+            submission.version !== version ||
+            submission.staffCount !== staffCount ||
+            totalCount !== staffCount ||
+            !items.length ||
+            submission.state !== 'Pending' ||
+            submission.isStale ||
+            !submission.allowedActions.includes('return')
+          )
+            return changedPage();
+          for (const {
+            employeeId,
+            employeeName,
+            employeeIdentifier,
+            reviewSectionId,
+            reviewSectionName,
+          } of items) {
+            if (!employeeId || ids.has(employeeId)) return changedPage();
+            ids.add(employeeId);
+            staff.push({
+              employeeId,
+              employeeName,
+              employeeIdentifier,
+              reviewSectionId,
+              reviewSectionName,
+            });
+          }
+        }
+        return staff.length === staffCount ? { data: staff } : changedPage();
+      },
       keepUnusedDataFor: 0,
       providesTags: approvalTags,
     }),
@@ -215,6 +358,10 @@ export const {
   useConfigurePayrollWorkflowMutation,
   useChangePayrollApprovalModeMutation,
   usePayrollSubmissionSummaryQuery,
+  usePayrollSubmissionPageQuery,
+  usePayrollSubmissionStaffQuery,
+  usePayrollApprovalStepsQuery,
+  usePayrollReturnRosterQuery,
   usePayrollSubmissionsQuery,
   usePayrollSubmissionQuery,
   usePayrollUndecidedLeaveQuery,

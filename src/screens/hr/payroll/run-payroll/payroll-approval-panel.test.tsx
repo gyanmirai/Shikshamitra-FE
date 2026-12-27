@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { PayrollBatch } from 'src/redux/runPayroll/payroll-approval-api';
+import type { PayrollBatch, ApprovalPageRequest, ApprovalStaffRequest } from 'src/redux/runPayroll/payroll-approval-api';
 
 import userEvent from '@testing-library/user-event';
 import { it, vi, expect, beforeEach } from 'vitest';
@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   summaryStatus: 200,
   loadSummary: vi.fn(),
   loadList: vi.fn(),
+  loadPage: vi.fn(),
+  staffPage: vi.fn(),
+  roster: vi.fn(),
   retrySummary: vi.fn(),
   refreshing: false,
   resolving: false,
@@ -67,13 +70,37 @@ vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
       isSuccess: !mocks.loadingBatches,
     };
   },
-  usePayrollSubmissionQuery: (id: string) => {
+  usePayrollApprovalStepsQuery: () => ({}),
+  usePayrollReturnRosterQuery: (_input: unknown, { skip }: { skip: boolean }) => skip ? {} : mocks.roster(),
+  usePayrollSubmissionPageQuery: (input: ApprovalPageRequest, { skip }: { skip: boolean }) => {
+    if (skip) return {};
+    mocks.loadPage(input);
+    const offset = input.focusId
+      ? Math.floor(Math.max(0, mocks.batches.findIndex((batch) => batch.id === input.focusId)) / input.size) * input.size
+      : input.offset;
+    return {
+      currentData: mocks.loadingBatches ? undefined : {
+        items: mocks.batches.slice(offset, offset + input.size), offset,
+        summary: { totalCount: mocks.batches.length },
+        recommendedId: mocks.batches.find((batch) => batch.state === 'Pending' && batch.allowedActions.length)?.id,
+      },
+      isFetching: mocks.loadingBatches, isSuccess: !mocks.loadingBatches,
+    };
+  },
+  usePayrollSubmissionQuery: () => ({}),
+  usePayrollSubmissionStaffQuery: (input: ApprovalStaffRequest, { skip }: { skip: boolean }) => {
+    if (skip) return {};
+    const { id } = input;
+    const page = mocks.staffPage(input);
+    if (page) return page;
     mocks.selected(id);
     const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
     return {
       isFetching: mocks.refreshing,
+      isError: false,
       currentData: submission && {
         submission,
+        totalCount: submission.staffCount,
         items: [
           {
             employeeId: 'staff-1',
@@ -193,9 +220,10 @@ it('loads only the counts until a decision needs live batches and evidence', asy
   const period = { month: '2026-08', academicYearId: 'year-1' };
   expect(mocks.loadSummary).toHaveBeenCalledWith(period);
   expect(mocks.loadList).not.toHaveBeenCalled();
+  expect(mocks.loadPage).not.toHaveBeenCalled();
   expect(screen.getByText(/2 awaiting section review.*1 awaiting principal approval.*Corrections needed/)).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Approval progress (3 pending)' }));
-  expect(mocks.loadList).toHaveBeenCalledWith(period);
+  expect(mocks.loadPage).toHaveBeenCalledWith(expect.objectContaining({ ...period, offset: 0, size: 25 }));
   expect(mocks.selected).toHaveBeenLastCalledWith(pending.id);
   expect(screen.getByRole('button', { name: 'Mark section reviewed' })).toBeEnabled();
 });
@@ -234,12 +262,23 @@ it('selects the actionable batch when approval progress opens before submissions
 
 it('opens the batch a notification links to and then drops it from the address', async () => {
   const id = '3f0b7c1e-5a52-4a2e-9d0c-1f2e3d4c5b6a';
-  mocks.batches = [pending, { ...pending, id }];
+  mocks.batches = [...Array.from({ length: 40 }, (_, i) => ({ ...pending, id: String(i) })), { ...pending, id }];
   window.history.replaceState(null, '', `/hr/payroll/run-payroll?month=2026-08&submission=${id}`);
   view();
   expect(await screen.findByRole('dialog', { name: 'Section Review Batches' })).toBeVisible();
   expect(mocks.selected).toHaveBeenLastCalledWith(id);
+  expect(mocks.loadPage).toHaveBeenCalledWith(expect.objectContaining({ focusId: id }));
   expect(mocks.loadSummary).not.toHaveBeenCalled();
+  expect(window.location.search).toBe('?month=2026-08');
+});
+
+it('never opens another decision when a notification points to a missing batch', () => {
+  const id = '1c082a60-7fcd-41f4-a6eb-10e5b5e92882';
+  window.history.replaceState(null, '', `/hr/payroll/run-payroll?month=2026-08&submission=${id}`);
+  view();
+  expect(mocks.loadPage).toHaveBeenCalledWith(expect.objectContaining({ focusId: id }));
+  expect(mocks.selected).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(window.location.search).toBe('?month=2026-08');
 });
 
