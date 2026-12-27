@@ -27,6 +27,7 @@ export type PayrollReadiness = {
   employeeCount: number;
   snapshotCount: number;
   reviewedCount: number;
+  reviewResetCount?: number | null;
   lockedCount: number;
   attendanceFoundCount: number;
   missingAttendanceCount: number;
@@ -37,6 +38,7 @@ export type PayrollReadiness = {
 };
 
 export type PayrollPreviewPage = {
+  preview?: { currentRun: PayrollPreviewStatus | null };
   previewRunId: string | null;
   isCurrent: boolean;
   isGenerated: boolean;
@@ -91,11 +93,13 @@ export const payrollPreviewRunApi = employeeApi.injectEndpoints({
     }),
     payrollPreviewEmployees: builder.query<PayrollPreviewPage, { id: string; page: number; pageSize: number; search: string }>({
       query: ({ id, ...params }) => ({ url: `/payroll/run/previews/${id}/employees`, params }),
-      providesTags: [employeeType.runPayroll],
+      providesTags: (_result, _error, { id }) => [{ type: employeeType.runPayroll, id }],
     }),
     payrollRegister: builder.query<PayrollPreviewPage, PayrollRegisterArgs>({
       query: (params) => ({ url: '/payroll/run/register', params }),
-      providesTags: [employeeType.runPayroll],
+      providesTags: (_result, _error, { month, academicYearId }) => [
+        { type: employeeType.runPayroll, id: academicYearId + '/' + month },
+      ],
     }),
     payrollRegisterRows: builder.query<{ registerRows?: PayrollRegisterRow[] }, PayrollRegisterArgs>({
       query: (params) => ({

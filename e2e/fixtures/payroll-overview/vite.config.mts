@@ -325,6 +325,7 @@ export default defineConfig({
             }
             return res.end(
               JSON.stringify({
+                preview: { currentRun: id ? status(id) : null },
                 previewRunId: id ?? null,
                 isCurrent: Boolean(id),
                 isGenerated: false,

@@ -74,6 +74,22 @@ test('a direct Overview visit requires the separate Overview grant', async ({ pa
   expect(previewRequests).toEqual([]);
 });
 
+test('the saved month includes status and avoids extra first-page requests', async ({ page }) => {
+  const reads: string[] = [];
+  await page.clock.install({ time: new Date('2026-09-15T08:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-09-15T08:01:00Z'));
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'GET' && /^\/api\/payroll\/run\/(register|previews)/.test(pathname))
+      reads.push(pathname);
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  await expect(register.getByRole('button', { name: 'View', exact: true }).first()).toBeEnabled();
+  await page.clock.fastForward(500);
+  expect(reads).toEqual(['/api/payroll/run/register']);
+});
+
 test('direct entry still shows saved staff when both register reads are slow', async ({ page }) => {
   const registerReads: boolean[] = [];
   const calculations: string[] = [];
@@ -137,11 +153,12 @@ test('full payroll is available while the first names request is still pending',
     const { pathname, searchParams } = new URL(url);
     return pathname === '/api/payroll/run/register' && searchParams.get('rowsOnly') === 'true';
   };
+  const openingRequested = page.waitForRequest((request) => isOpeningRegister(request.url()));
   await page.route('**/api/payroll/run/register?*', async (route) => {
     if (isOpeningRegister(route.request().url())) await openingGate;
+    else await openingRequested;
     await route.continue();
   });
-  const openingRequested = page.waitForRequest((request) => isOpeningRegister(request.url()));
   try {
     await page.goto('/hr/payroll/run-payroll?month=2026-09');
     await openingRequested;

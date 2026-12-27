@@ -79,9 +79,44 @@ function completedPreview(id = 'run-1') {
 }
 
 describe('background payroll preview', () => {
-  it('fetches both register views together and shows saved rows until details arrive', () => {
+  it('uses one register read for a saved month and refreshes its matching status with the page', async () => {
+    completedPreview();
+    mocks.params.delete('previewRunId');
+    mocks.page.currentData.preview = { currentRun: mocks.status.currentData };
+    mocks.status.currentData = undefined;
+    mocks.page.refetch.mockResolvedValue({ data: mocks.page.currentData });
+    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    expect(result.current.isCurrent).toBe(true);
+    expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(mocks.statusHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(mocks.openingHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(true); });
+    expect(mocks.status.refetch).not.toHaveBeenCalled();
+    expect(mocks.page.refetch).toHaveBeenCalledOnce();
+    mocks.page.refetch.mockResolvedValue({ data: { ...mocks.page.currentData, isCurrent: false } });
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(false); });
+  });
+
+  it('resumes an active embedded job and never enables stale rows', () => {
+    completedPreview();
+    mocks.params.delete('previewRunId');
+    mocks.page.currentData.preview = {
+      currentRun: { ...mocks.status.currentData, id: 'run-2', status: 'RUNNING', isCurrent: false },
+    };
+    mocks.status.currentData = undefined;
+    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    expect(mocks.statusHook).toHaveBeenLastCalledWith('run-2', expect.objectContaining({ skip: false }));
+    expect(result.current.isCalculating).toBe(true);
+    expect(result.current.isCurrent).toBe(false);
+  });
+
+  it('loads staff identities only if the full register takes longer', () => {
+    vi.useFakeTimers();
     mocks.opening = {};
     const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    expect(mocks.openingHook.mock.lastCall?.[1]).toEqual({ skip: true });
+    expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    act(() => vi.advanceTimersByTime(220));
     expect(mocks.openingHook).toHaveBeenLastCalledWith(
       expect.objectContaining({ month: '2026-08', academicYearId: 'year-1', page: 0, pageSize: 25 }),
       { skip: false }
@@ -103,9 +138,11 @@ describe('background payroll preview', () => {
     expect(mocks.openingHook.mock.lastCall?.[1]).toEqual({ skip: true });
   });
 
-  it('starts discovery or linked status without waiting for opening rows, but blocks generation', () => {
+  it('starts discovery for a slow register without waiting for opening rows, but blocks generation', () => {
+    vi.useFakeTimers();
     mocks.opening = {};
     const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    act(() => vi.advanceTimersByTime(220));
     expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: false });
     expect(result.current.canRequestPreview).toBe(false);
     mocks.params.set('previewRunId', 'run-1');

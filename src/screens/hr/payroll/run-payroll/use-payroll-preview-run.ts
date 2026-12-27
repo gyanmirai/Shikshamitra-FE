@@ -81,7 +81,21 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   const registerArgs = { month, academicYearId, page, pageSize, search, ...registerCriteria };
   const canReadRegister = Boolean(useRegister && month && academicYearId);
   const cachedRegister = usePayrollRegisterQueryState(registerArgs, { skip: !canReadRegister });
-  const openWithRows = canReadRegister && page === 0 && !cachedRegister.currentData;
+  // A fast register already contains the authorized status. For slower reads, show
+  // identities and discover progress independently without holding up the full page.
+  const registerKey = JSON.stringify(registerArgs);
+  const waitingForRegister = canReadRegister && !cachedRegister.currentData && !cachedRegister.isError;
+  const [slowRegister, setSlowRegister] = useState('');
+  useEffect(() => {
+    if (!waitingForRegister) {
+      setSlowRegister('');
+      return undefined;
+    }
+    const timer = setTimeout(() => setSlowRegister(registerKey), 220);
+    return () => clearTimeout(timer);
+  }, [registerKey, waitingForRegister]);
+  const delayed = waitingForRegister && slowRegister === registerKey;
+  const openWithRows = delayed && page === 0;
   const openingRows = usePayrollRegisterRowsQuery(
     { ...registerArgs, pageSize: Math.min(pageSize, 25) },
     { skip: !openWithRows }
@@ -101,30 +115,40 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   const refreshingStatus = refreshingContext === context.current;
   const [start, startState] = useStartPayrollPreviewMutation();
   const activeRequest = request?.context === context.current ? request : null;
+  const embedded = canReadRegister && !cachedRegister.isError
+    ? cachedRegister.currentData?.preview
+    : undefined;
+  const readLookup = !urlRunId && !embedded && (!waitingForRegister || delayed);
   const lookupQuery = usePayrollPreviewLookupQuery(
     { month, academicYearId },
     {
-      skip: !month || !academicYearId || Boolean(urlRunId),
+      skip: !month || !academicYearId || !readLookup,
       refetchOnFocus: true,
       refetchOnMountOrArgChange: true,
     }
   );
-  const lookupFailed = !urlRunId && Boolean(lookupQuery.isError);
-  const discoveredRun = lookupFailed ? null : lookupQuery.currentData?.currentRun;
+  const lookupFailed = readLookup && Boolean(lookupQuery.isError);
+  const lookup = embedded ?? (readLookup ? lookupQuery.currentData : undefined);
+  const discoveredRun = lookupFailed ? null : lookup?.currentRun;
   const requestedRunId =
     (activeRequest?.awaitingUrl && activeRequest.id) || urlRunId || discoveredRun?.id || '';
   const isLookingUp = Boolean(
-    month && academicYearId && !requestedRunId && lookupQuery.isFetching && !lookupFailed
+    month && academicYearId && !requestedRunId && !lookupFailed &&
+    ((waitingForRegister && !delayed) || (readLookup && lookupQuery.isFetching))
+  );
+  const useSavedStatus = Boolean(
+    !urlRunId && !activeRequest && embedded?.currentRun?.status === 'SUCCEEDED' &&
+    embedded.currentRun.id === requestedRunId && cachedRegister.currentData?.previewRunId === requestedRunId
   );
   const statusQuery = usePayrollPreviewStatusQuery(requestedRunId, {
-    skip: !requestedRunId || !academicYearId,
+    skip: !requestedRunId || !academicYearId || useSavedStatus,
     pollingInterval,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
   const status =
-    statusQuery.currentData ||
+    (useSavedStatus ? discoveredRun : statusQuery.currentData) ||
     (discoveredRun?.id === requestedRunId ? (discoveredRun ?? undefined) : undefined);
   const matches = status?.month === month && status.academicYearId === academicYearId;
   const obsoleteUrlRun = Boolean(
@@ -149,7 +173,6 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   const completedId = succeeded
     ? requestedRunId
     : matchingStatus?.lastCompletedRunId || previousPage?.previewRunId || '';
-  const registerKey = JSON.stringify(registerArgs);
   const registerQuery = usePayrollRegisterQuery(registerArgs, {
     skip: !canReadRegister,
     refetchOnFocus: true,
@@ -216,7 +239,8 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     !waitingForOpeningRows &&
     !lookupFailed &&
     !statusQuery.isError &&
-    (matches || (!requestedRunId && !isLookingUp && lookupQuery.currentData?.currentRun === null));
+    !waitingForRegister &&
+    (matches || (!requestedRunId && !isLookingUp && lookup?.currentRun === null));
 
   const loadPreview = useCallback(
     async (refresh = false): Promise<PayrollPreviewStatus | null> => {
@@ -311,9 +335,19 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     setRefreshingContext(requestedContext);
     setFailure(null);
     try {
+      if (useSavedStatus || (embedded && !requestedRunId)) {
+        const rows = await pageQuery.refetch();
+        if (!mounted.current || context.current !== requestedContext || rows.error) return false;
+        if (!requestedRunId) return true;
+        const latest = rows.data?.preview?.currentRun;
+        return Boolean(
+          latest?.id === requestedRunId && latest?.isCurrent && latest.status === 'SUCCEEDED' &&
+          rows.data?.previewRunId === requestedRunId && rows.data.isCurrent
+        );
+      }
       if (!requestedRunId) {
-        const lookup = await lookupQuery.refetch();
-        if (!mounted.current || context.current !== requestedContext || lookup.error) return false;
+        const refreshedLookup = await lookupQuery.refetch();
+        if (!mounted.current || context.current !== requestedContext || refreshedLookup.error) return false;
         if (useRegister) {
           const rows = await pageQuery.refetch();
           return mounted.current && context.current === requestedContext && !rows.error;
@@ -362,7 +396,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     lookupFailed,
     readFailed: Boolean(queryError) && !isStarting,
     canRequestPreview,
-    fetching: waitingForOpeningRows || pageQuery.isFetching,
+    fetching: waitingForRegister || pageQuery.isFetching,
     error,
     status,
     isPreparing,
