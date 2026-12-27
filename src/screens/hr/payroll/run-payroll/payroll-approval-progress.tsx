@@ -17,10 +17,12 @@ export function batchStatus(batch: PayrollBatch) {
 
 export function PayrollApprovalProgress({
   batches,
+  loading = false,
   selectedId,
   onOpen,
 }: {
   batches: PayrollBatch[];
+  loading?: boolean;
   selectedId: string;
   onOpen: (id: string) => void;
 }) {
@@ -71,6 +73,8 @@ export function PayrollApprovalProgress({
         tableId="payroll-approval-progress"
         tableTitle="Payroll approval progress"
         variant={rows.length <= 3 ? 'compact' : 'embedded'}
+        isLoading={loading}
+        rowsPerPage={loading ? 3 : undefined}
         isFilter={false}
         isSearch={rows.length > 10}
         isPagination={rows.length > 10}

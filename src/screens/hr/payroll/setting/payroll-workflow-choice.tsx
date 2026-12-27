@@ -5,7 +5,15 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Radio, Stack, RadioGroup, Typography, FormControlLabel } from '@mui/material';
+import {
+  Box,
+  Radio,
+  Stack,
+  Skeleton,
+  RadioGroup,
+  Typography,
+  FormControlLabel,
+} from '@mui/material';
 
 const choices = {
   Legacy: {
@@ -33,6 +41,37 @@ export function needsSections(mode: PayrollWorkflowMode) {
 
 export function needsPrincipal(mode: PayrollWorkflowMode) {
   return mode === 'Active' || mode === 'Combined';
+}
+
+const choiceGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  '@container (min-width: 620px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  '@container (min-width: 1160px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
+  gap: 1.5,
+};
+
+export function PayrollWorkflowLoading() {
+  return (
+    <Stack
+      role="status"
+      aria-busy="true"
+      aria-label="Loading approval workflow"
+      spacing={2}
+      sx={{ containerType: 'inline-size', p: { xs: 1.5, sm: 2 }, overflowY: 'auto' }}
+    >
+      <Typography variant="body2">Checking saved settings…</Typography>
+      <Box sx={choiceGrid}>
+        {Object.values(choices).map(({ title }) => (
+          <Box key={title} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
+            <Typography variant="subtitle2">{title}</Typography>
+            <Skeleton width="95%" />
+            <Skeleton width="65%" />
+          </Box>
+        ))}
+      </Box>
+    </Stack>
+  );
 }
 
 export function PayrollWorkflowChoice({
@@ -70,13 +109,7 @@ export function PayrollWorkflowChoice({
         aria-label="Approval process"
         value={value}
         onChange={(_, mode) => onChange(mode as PayrollWorkflowMode)}
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr)',
-          '@container (min-width: 620px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-          '@container (min-width: 1160px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-          gap: 1.5,
-        }}
+        sx={choiceGrid}
       >
         {Object.entries(choices).map(([mode, choice]) => (
           <FormControlLabel

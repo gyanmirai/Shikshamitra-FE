@@ -101,7 +101,7 @@ export function PayrollRegistrationReadiness({ month }: { month: string | null }
             staff whose pension membership is not recorded.
           </Typography>
           <Box sx={{ height: 2 }}>
-            {query.isFetching && !query.isLoading && (
+            {query.isFetching && query.currentData && (
               <LinearProgress aria-label="Refreshing registrations" />
             )}
           </Box>
@@ -169,7 +169,9 @@ export function PayrollRegistrationReadiness({ month }: { month: string | null }
             ]}
             serverSidePagination
             totalCount={query.currentData?.totalCount ?? 0}
-            isLoading={query.isLoading}
+            isLoading={query.isFetching && !query.currentData}
+            isRefreshing={query.isFetching && Boolean(query.currentData)}
+            refreshIndicator="none"
             serverSideSearch
             searchTerm={page.search}
             page={page.number - 1}

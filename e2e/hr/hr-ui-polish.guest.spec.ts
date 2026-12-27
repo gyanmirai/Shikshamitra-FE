@@ -662,8 +662,96 @@ test('read-only attendance email and device events do not expose actions', async
   await expect(drawer).not.toContainText('EMP-11');
 });
 
+test('section reviewers see inbox columns while submissions load without a salary request', async ({
+  page,
+}) => {
+  await mockHr(page, [
+    'ShikshaMitra.Module.HR',
+    'ShikshaMitra.Module.HR.Payroll',
+    hrPermissions.payroll.runPayrollReviewSection,
+  ]);
+  const submissions = Promise.withResolvers<void>();
+  const salaryRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/payroll\/run\/(register|previews)/.test(request.url())) salaryRequests.push(request.url());
+  });
+  await page.route('**/api/payroll/run/submissions?*', async (route) => {
+    await submissions.promise;
+    await route.fulfill({ json: [] });
+  });
+  try {
+    await page.goto('/hr/payroll/run-payroll?month=2026-12');
+    const table = page.getByRole('table', { name: /Payroll approval progress/i });
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByRole('columnheader').filter({ hasText: 'Reviewer' })).toBeVisible();
+    await expect(page.getByText(/No section reviews/)).toHaveCount(0);
+  } finally {
+    submissions.resolve();
+  }
+  await expect(page.getByText(/No section reviews assigned/)).toBeVisible();
+  expect(salaryRequests).toEqual([]);
+});
+
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('the payroll register shows selected columns before preview rows arrive', async ({ page }) => {
+    const preview = Promise.withResolvers<void>();
+    await page.route('**/api/payroll/register-layouts', (route) =>
+      route.fulfill({ json: { personal: { columns: ['pf', 'pt'] } } })
+    );
+    await page.route('**/api/hr/reports/preview', async (route) => {
+      await preview.promise;
+      await route.fulfill({
+        json: {
+          dataSource: 'payroll_register',
+          reportType: 'School payroll register',
+          columns: [
+            { id: 'employeeName', label: 'Staff name' },
+            { id: 'pf', label: 'PF' },
+          ],
+          page: 1,
+          pageSize: 25,
+          totalCount: 1,
+          rows: [{ employeeName: 'Example staff', pf: '500' }],
+        },
+      });
+    });
+    const table = page.getByRole('table', { name: /School payroll register Preview/i });
+    try {
+      await page.goto('/hr/payroll/school-payroll-register');
+      await expect(table).toHaveAttribute('aria-busy', 'true');
+      await expect(table.getByRole('columnheader').filter({ hasText: 'Staff name' })).toBeVisible();
+      await expect(table.getByRole('columnheader').filter({ hasText: 'PF' })).toBeVisible();
+      await expect(page.getByText(/No issued payroll/)).toHaveCount(0);
+    } finally {
+      preview.resolve();
+    }
+    await expect(table.getByText('Example staff')).toBeVisible();
+    await expect(table.getByRole('columnheader')).toHaveCount(2);
+  });
+
+  test('assignments wait for policy checks before warning about missing policies', async ({
+    page,
+  }) => {
+    const policies = Promise.withResolvers<void>();
+    await page.route('**/api/hr/payroll/policies?*', async (route) => {
+      await policies.promise;
+      await route.fallback();
+    });
+    const warning = page.getByText('Active payroll, attendance, and leave policies are required.');
+    try {
+      await page.goto('/hr/assignments');
+      await expect(
+        page.getByRole('columnheader').filter({ hasText: 'Payroll Policy' })
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'New Assignment' })).toBeDisabled();
+      await expect(warning).toHaveCount(0);
+    } finally {
+      policies.resolve();
+    }
+    await expect(warning).toBeVisible();
+  });
 
   test('delivery history filters the school queue and restores bounded pages', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

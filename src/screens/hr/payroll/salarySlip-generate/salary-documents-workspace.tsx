@@ -42,13 +42,14 @@ import {
   mandatorySalaryDocumentColumns,
 } from './salary-document-fields';
 
+const fieldLabels = new Map<string, string>(salaryDocumentFields);
 const statementDefaultColumns = [...mandatorySalaryDocumentColumns, 'status'];
 function salaryDocumentSource(
   statement: boolean,
   employee: { id: string } | null,
   from: string,
   to: string
-): Pick<SalaryDocumentRequest, 'dataSource' | 'filters' | 'reportType'> {
+): Required<Pick<SalaryDocumentRequest, 'dataSource' | 'filters' | 'reportType'>> {
   if (statement) {
     return {
       reportType: 'Employee salary statement',
@@ -110,14 +111,14 @@ export default function SalaryDocumentsWorkspace({
   } = usePopover();
   const fetchEmployees = usePayslipEmployeeSearch();
   const ready = permissions.canView && !!to && (!statement || (!!employee && !!from && from <= to));
-  const request: SalaryDocumentRequest = {
+  const request = {
     ...salaryDocumentSource(statement, employee, from, to),
     columns: statement
       ? [...new Set([...mandatorySalaryDocumentColumns, ...columns])]
       : visibleRegisterColumns,
     page: page.number,
     pageSize: page.size,
-  };
+  } satisfies SalaryDocumentRequest;
   const exportTable = useHrTableExport('hr-salary-documents', request);
   const { previewView, hasTableCriteria, error, clearHiddenColumnCriteria } =
     useSalaryDocumentPreview({
@@ -140,7 +141,7 @@ export default function SalaryDocumentsWorkspace({
   const finalizedCoverage =
     !statement &&
     preview?.queryWarnings?.find((warning) => /^\d+ of \d+ staff finalized /.test(warning));
-  const loading = previewView.isLoading;
+  const loading = previewView.isLoading || (active && ready && !preview && !error);
   const preset = settings.data?.presentation?.statementColumns;
   const columnControl = (
     <TextField
@@ -399,7 +400,7 @@ export default function SalaryDocumentsWorkspace({
                   </Typography>
                   {(['totalEarnings', 'totalDeduction', 'netPay'] as const).map((field) => (
                     <Typography key={field} variant="body2" color="text.secondary">
-                      {salaryDocumentFields.find(([id]) => id === field)?.[1]}{' '}
+                      {fieldLabels.get(field)}{' '}
                       <Box component="strong" sx={{ color: 'text.primary' }}>
                         {preview.totals?.[field] == null
                           ? 'Unavailable'
@@ -428,6 +429,12 @@ export default function SalaryDocumentsWorkspace({
         }}
         onExport={exportTable}
         preview={preview}
+        pendingLayout={{
+          dataSource: request.dataSource,
+          columns: request.columns.map((id) => ({ id, label: fieldLabels.get(id) ?? id })),
+          page: request.page,
+          pageSize: request.pageSize,
+        }}
         headerAction={
           preview?.queryWarnings?.length ? (
             <>

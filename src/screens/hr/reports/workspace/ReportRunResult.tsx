@@ -16,6 +16,7 @@ import {
   useCancelReportingRunMutation,
 } from 'src/redux/hr/hrReportingWorkspaceApi';
 
+import { ReportLoading } from './ReportHeader';
 import { ReportResultTable } from './ReportResultTable';
 import { useReportTableState } from '../hooks/useReportTableState';
 import {
@@ -62,7 +63,7 @@ export function ReportRunResult({ id }: { id: string }) {
       ? rowsError
       : loadError;
   if (accessError) return <Alert severity="error">{reportError(accessError)}</Alert>;
-  if (isLoading || !run) return <LinearProgress aria-label="Loading generated report" />;
+  if (isLoading || !run) return <ReportLoading view="result" />;
   return (
     <Stack spacing={2} sx={{ height: 1, minHeight: 0 }}>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">

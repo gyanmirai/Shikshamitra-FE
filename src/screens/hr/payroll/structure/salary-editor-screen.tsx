@@ -16,6 +16,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { Box, Card, Link, Alert, Button, Skeleton } from '@mui/material';
 
+import { SalaryEditorSkeleton } from './salary-editor-feedback';
 import { SalaryStructureBuilder } from './SalaryStructureBuilder';
 import { useSalaryEditorPrefetch } from './use-salary-editor-prefetch';
 import { salaryStructureHref, resolveSalaryReturnHref } from './salary-editor-navigation';
@@ -165,10 +166,7 @@ function SalaryEditorWorkspace({
         }}
       >
         {isLoading ? (
-          <Box display="grid" gap={2} aria-busy="true" aria-label="Loading staff details">
-            <Skeleton width="50%" height={40} />
-            <Skeleton variant="rounded" height={240} />
-          </Box>
+          <SalaryEditorSkeleton />
         ) : accessDenied || !employee ? (
           <Alert
             severity="error"

@@ -15,7 +15,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetTeacherPilotContextQuery } from 'src/redux/hr/teacher-performance-pilot-api';
 import {
-  Box, Alert, Stack, Button, MenuItem, TextField, DialogActions, DialogContent, LinearProgress,
+  Box, Alert, Stack, Button, MenuItem, Skeleton, TextField, Typography, DialogActions, DialogContent,
 } from '@mui/material';
 
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
@@ -23,9 +23,10 @@ import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session
 export const freshPilotQuery = { refetchOnMountOrArgChange: true, refetchOnFocus: true };
 export const firstPilotPage = { skipCount: 0, maxResultCount: 10 };
 
-export function PilotPageFrame({ title, description, children }: {
+export function PilotPageFrame({ title, description, pending, children }: {
   title: string;
   description: string;
+  pending?: ReactNode;
   children: (context: PilotContext, owner: string) => ReactNode;
 }) {
   const owner = useStaffSessionOwner();
@@ -44,7 +45,13 @@ export function PilotPageFrame({ title, description, children }: {
           {query.currentData.paused && <Alert severity="warning">Development updates are paused. You can view records you have access to.</Alert>}
           {children(query.currentData, owner)}
         </Fragment>
-      ) : <LinearProgress aria-label="Loading Performance Management" />}
+      ) : pending ?? (
+        <Stack spacing={1} role="status" aria-busy="true" aria-label="Loading Performance Management">
+          <Typography variant="body2" color="text.secondary">{description}</Typography>
+          <Skeleton width="40%" height={36} />
+          {[1, 2, 3].map((row) => <Skeleton key={row} variant="rounded" height={40} />)}
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -75,7 +82,7 @@ export function PilotTable<T extends IData>({ id, title, columns, rows, total, p
   rows: T[];
   total: number;
   page: PilotPage;
-  setPage: (next: PilotPage) => void;
+  setPage?: (next: PilotPage) => void;
   loading: boolean;
   empty: string;
   onRow?: (row: T) => void;
@@ -95,7 +102,8 @@ export function PilotTable<T extends IData>({ id, title, columns, rows, total, p
       rowsPerPage={page.maxResultCount}
       rowsPerPageOptions={[10, 25, 50]}
       totalCount={total}
-      onServerPagination={(number, size) => setPage({ skipCount: (number - 1) * size, maxResultCount: size })}
+      paginationDisabled={!setPage || loading}
+      onServerPagination={(number, size) => setPage?.({ skipCount: (number - 1) * size, maxResultCount: size })}
       isSearch={false}
       isFilter={false}
       showExport={false}
