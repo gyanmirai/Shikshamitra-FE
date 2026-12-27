@@ -13,7 +13,7 @@ import {
 
 import { PilotFacts, PilotTable, PilotPageFrame, firstPilotPage, PilotFormDialog, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 
-import type { PilotField } from './teacher-pilot-ui';
+import type { PilotField, PilotTableData } from './teacher-pilot-ui';
 
 const memberColumns: IColumn[] = [
   { id: 'teacherName', label: 'Teacher', rowHeader: true },
@@ -21,18 +21,23 @@ const memberColumns: IColumn[] = [
   { id: 'closed', label: 'Status', render: (closed: boolean) => closed ? 'Closed' : 'Active' },
 ];
 
-const developmentTable = {
-  title: 'Development records',
-  id: 'teacher-pilot-members',
-  empty: 'No development records yet.',
-};
+function DevelopmentTable(data: PilotTableData<PilotMember>) {
+  return (
+    <PilotTable
+      id="teacher-pilot-members"
+      title="Development records"
+      columns={memberColumns}
+      empty="No development records yet."
+      {...data}
+    />
+  );
+}
 
 function DevelopmentLoading() {
   return (
     <Stack spacing={2} aria-busy="true" aria-label="Loading development period">
       <Typography variant="h6">School development</Typography>
-      <PilotTable {...developmentTable} columns={memberColumns}
-        rows={[]} total={0} page={firstPilotPage} loading />
+      <DevelopmentTable rows={[]} total={0} page={firstPilotPage} loading />
     </Stack>
   );
 }
@@ -175,7 +180,7 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
       </Card>
       {members.isError && <PilotQueryError error={members.error} retry={members.refetch} />}
       {cohort && !members.isError && (
-        <PilotTable {...developmentTable} columns={memberColumns} rows={rows}
+        <DevelopmentTable rows={rows}
           total={members.currentData?.totalCount ?? 0} page={page} setPage={setPage}
           loading={members.isFetching && !members.currentData}
           onRow={(row) => { setSelected(row.id); close(); }}

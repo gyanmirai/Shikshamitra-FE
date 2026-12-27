@@ -15,6 +15,8 @@ import {
   modeOptions, activityBody, domainOptions, periodOptions, activityFields, booleanOptions, channelOptions, creditStatuses,
 } from './cpd-fields';
 
+import type { PilotTableData } from '../pilot/teacher-pilot-ui';
+
 const columns: IColumn[] = [
   { id: 'activity', label: 'Activity', rowHeader: true },
   { id: 'provider', label: 'Provider' },
@@ -24,19 +26,20 @@ const columns: IColumn[] = [
 ];
 const staffColumns: IColumn[] = [{ id: 'name', label: 'Staff member' }, ...columns];
 
-function recordsTable(own: boolean) {
-  return {
-    title: own ? 'My school CPD' : 'School CPD records',
-    id: own ? 'my-school-cpd' : 'school-cpd-records',
-    empty: own ? 'You have no training records.' : 'No training records match this period.',
-  };
+function TrainingRecordsTable({ own, ...data }: PilotTableData<CpdRecord> & { own: boolean }) {
+  return (
+    <PilotTable
+      id={own ? 'my-school-cpd' : 'school-cpd-records'}
+      title={own ? 'My school CPD' : 'School CPD records'}
+      columns={own ? columns : staffColumns}
+      empty={own ? 'You have no training records.' : 'No training records match this period.'}
+      {...data}
+    />
+  );
 }
 
 export function TrainingRecordsLoading({ own }: { own: boolean }) {
-  return (
-    <PilotTable {...recordsTable(own)} columns={own ? columns : staffColumns}
-      rows={[]} total={0} page={firstPilotPage} loading />
-  );
+  return <TrainingRecordsTable own={own} rows={[]} total={0} page={firstPilotPage} loading />;
 }
 
 type Dialog = 'own' | 'review' | 'attribute' | 'correct';
@@ -75,7 +78,7 @@ export function CpdRecords({
         </Button>
       )}
       {unassigned && <Alert severity="info">Assign each legacy record to an eligible period. Unassigned records stay outside inspection totals.</Alert>}
-      <PilotTable {...recordsTable(own)} columns={own ? columns : staffColumns}
+      <TrainingRecordsTable own={own}
         rows={rows.currentData?.items ?? []} total={rows.currentData?.totalCount ?? 0} page={page} setPage={setPage}
         loading={rows.isFetching && !rows.currentData}
         onRow={(item) => { setSelected(item.id); close(); }} />
