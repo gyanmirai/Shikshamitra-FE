@@ -64,7 +64,7 @@ export const getEmployeeOptionLabel = (option: RegisterEmployeeOption | string) 
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
 export function useAttendanceRegister(queryLocked: boolean) {
   const dashboardParams = useSearchParams();
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canAdjust = hasGrantedPermission(
     permissions,
@@ -349,7 +349,8 @@ export function useAttendanceRegister(queryLocked: boolean) {
     tableError,
     isFetching,
     data,
-    missingYear,
+    missingYear: missingYear && Boolean(academicYearReady),
+    waitingForYear: missingYear && !academicYearReady,
     periodError,
     stagesLoading,
     stages,

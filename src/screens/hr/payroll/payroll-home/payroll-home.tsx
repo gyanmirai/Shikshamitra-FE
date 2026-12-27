@@ -69,7 +69,7 @@ const PayrollHome = () => {
   const canRead = canViewOverview && canInspectPayroll && !denied;
   const data = canRead ? query.currentData : undefined;
   const { cycle, amounts, trend } = data ?? {};
-  const loading = canRead && !query.isError && !data;
+  const loading = period.waitingForYear || (canRead && !query.isError && !data);
 
   const forMonth = (path: string, extra: Record<string, string> = {}) =>
     `${path}?${new URLSearchParams({ month: monthKey, ...extra })}`;
@@ -203,7 +203,7 @@ const PayrollHome = () => {
               />
             )}
           </Box>
-          {!canInspectPayroll && (
+          {!period.waitingForYear && !canInspectPayroll && (
             <HrNotice severity="info">
               {academicYearId
                 ? 'Select a payroll month in the current academic year.'

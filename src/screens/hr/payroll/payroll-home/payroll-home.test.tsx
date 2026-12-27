@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   refetch: vi.fn(),
   permissions: [] as string[],
+  academicYearReady: true,
   currentYear: { id: 'year-1' } as { id?: string },
 }));
 vi.mock('next/navigation', () => ({
@@ -26,7 +27,7 @@ vi.mock('react-redux', () => ({
   useSelector: (selector: (state: RootState) => unknown) =>
     selector({
       auth: { permissions: mocks.permissions.map((name) => ({ name, isGranted: true })) },
-      globalState: { currentYear: mocks.currentYear },
+      globalState: { currentYear: mocks.currentYear, academicYearReady: mocks.academicYearReady },
     } as RootState),
 }));
 vi.mock('src/hooks/use-hr-access-key', () => ({ useHRAccessKey: () => 'access-key' }));
@@ -82,6 +83,7 @@ describe('Payroll overview', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     show(overview());
+    mocks.academicYearReady = true;
     mocks.currentYear = { id: 'year-1' };
     mocks.permissions = [
       `${payroll.runPayroll}.View`,
@@ -187,6 +189,19 @@ describe('Payroll overview', () => {
     show(overview({ cycle: cycle({ toReview: 0, paid: 3, runState: 'OutOfDate' }) }));
     renderHome();
     expect(screen.getByText('Nothing is blocking this month.')).toBeVisible();
+  });
+
+  it('keeps payroll sections while the header chooses a year without reading amounts', () => {
+    mocks.currentYear = {};
+    mocks.academicYearReady = false;
+    renderHome();
+    expect(screen.getByText('Loading payroll…')).toBeVisible();
+    expect(screen.getByText('Payroll Progress')).toBeVisible();
+    expect(screen.queryByText(/Select an academic year/)).toBeNull();
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
   });
 
   it('asks for an academic year instead of reporting an uncalculated month', () => {

@@ -20,7 +20,7 @@ import ApplyLeave from './apply-leave';
 import LeaveApprovals from './leave-approvals';
 import { useLeaveOverview } from './use-leave-overview';
 import { LeaveTeamOverviewPanel } from './leave-team-overview';
-import { LeaveCenterOverviewPanel } from './leave-center-overview';
+import { LeaveBalanceLoading, LeaveCenterOverviewPanel } from './leave-center-overview';
 import {
   isAdminFromProfile,
   type LeaveCenterTab,
@@ -45,7 +45,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
   const searchParams = useSearchParams();
   const { data: session, status: sessionStatus } = useSession();
   const { permissions, employee, user } = useSelector((state: RootState) => state.auth);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
 
   const isAdminUser = isAdminFromProfile(
     session && 'profile' in session ? session.profile : undefined
@@ -271,7 +271,9 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
         {activeTab === 'balance' &&
           !isChoosingTab &&
           !leaveOverviewState.selfAccessError &&
-          (!currentYear?.id ? (
+          (!currentYear?.id && !academicYearReady ? (
+            <LeaveBalanceLoading />
+          ) : !currentYear?.id ? (
             <HrNotice severity="info">
               Select an academic year to view your leave balances.
             </HrNotice>
