@@ -46,6 +46,10 @@ Use the browser to check the delivery tab at mobile and desktop widths and confi
 The leave approvals, payroll approval panel and monthly payslips tests also open a record from a notification link.
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
+Run `salary-payments.test.tsx` for independent review permissions, stale bank revisions, unanswered writes and partial payment results.
+Run `payslip-document-freshness.test.tsx` for a payment hold received during an edit.
+The synthetic `e2e/hr/hr-payroll-ui.guest.spec.ts` checks unsupported TDS years, changed bank details and independent resolution at 390 and 1366 pixels.
+These browser fixtures verify client behavior only.
 
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
 The same file checks the HR Events layout at three widths, previews, unsaved navigation, filtering and one reviewed write including hidden changes.

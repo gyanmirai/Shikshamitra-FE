@@ -6,11 +6,7 @@ import { Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
 
 import type { usePayslipCorrection } from './use-payslip-correction';
 
-type Controls = Pick<
-  ReturnType<typeof usePayslipCorrection>,
-  | 'form' | 'blocked' | 'usesFrozenAttendance' | 'newDate' | 'setNewDate'
-  | 'newStatus' | 'setNewStatus' | 'addAttendance'
->;
+type Controls = ReturnType<typeof usePayslipCorrection>['attendance'];
 
 export function PayslipCorrectionAttendanceFields({
   correction,

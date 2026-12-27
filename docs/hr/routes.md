@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-26
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -39,7 +39,7 @@ The route map is frontend integration truth, not backend product truth:
 | Run payroll | `/hr/payroll/run-payroll` | `HR.PayrollManagement.RunPayroll.View` for the register or `.ReviewSection` for the assigned section inbox only. Submission, lock, audit and adjustment actions have separate grants. |
 | Payslip & statement settings | `/hr/payroll/setting/payslip-statement-settings` | Payroll Settings visibility plus `HR.PayrollManagement.GenerateSalarySlip.View`; editing uses `.Add` and server HR-wide scope. |
 | Monthly Payslips          | `/hr/payroll/payslip-generation`      | `HR.PayrollManagement.GenerateSalarySlip.View` |
-| Salary payments | `/hr/payroll/payslip-generation?view=payments` | `HR.PayrollManagement.GenerateSalarySlip.View`; recording uses `.Add`, and the bank sheet also needs `HR.PayrollManagement.PayrollStructure.Add` and `HR.Employee.EmployeeList.Edit`. |
+| Salary payments | `/hr/payroll/payslip-generation?view=payments` | `HR.PayrollManagement.GenerateSalarySlip.View` is required throughout. Recording and reporting issues require its `.Add` action. Bank sheets also need `HR.PayrollManagement.PayrollStructure.Add` and `HR.Employee.EmployeeList.Edit`. Resolution requires `Finance.Accounts.Reconciliation.View`, `Finance.Accounts.Reconciliation.Add` and server-confirmed eligibility. |
 | Employee Statements       | `/hr/payroll/employee-statements`     | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | School Payroll Register   | `/hr/payroll/school-payroll-register` | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | Staff salaries      | `/hr/payroll/structure/{employeeId}/edit`                                            | `HR.PayrollManagement.PayrollStructure` plus Compensation View or Manage   |

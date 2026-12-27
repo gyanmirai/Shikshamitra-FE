@@ -13,6 +13,7 @@ export type PayslipDocument = {
   replacementReason: string | null;
   recipientEmail: string | null;
   paymentStatus: string;
+  paymentExceptionPending?: boolean;
   paidAt: string | null;
   paymentReference: string | null;
 };
@@ -25,6 +26,7 @@ export type IssuedPayslip = {
   revision: number;
   issuedAt: string;
   isPaid: boolean;
+  paymentExceptionPending?: boolean;
 };
 export type PayslipDelivery = {
   id: string;

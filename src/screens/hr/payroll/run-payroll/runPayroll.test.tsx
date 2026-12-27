@@ -887,14 +887,18 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
-  it('records why no TDS is due for a blocked row and recalculates payroll', async () => {
+  it.each([
+    ['TDS_REVIEW_REQUIRED', 'TDS review required.'],
+    ['TDS_RULES_UNAVAILABLE', 'Manual TDS review required.'],
+  ])('records why no TDS is due for %s and recalculates payroll', async (code, label) => {
     mocks.tdsDecision.mockReturnValue({ unwrap: () => Promise.resolve() });
     mocks.preview.data.items[0].reviewStatus = 'PENDING';
-    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    mocks.preview.data.items[0].issueCodes = [code];
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
     const drawer = screen.getByLabelText('Staff Payroll Details');
-    expect(within(drawer).getByText('TDS review required.')).toBeVisible();
+    expect(within(drawer).getByText(label)).toBeVisible();
+    expect(within(drawer).getByText('Blocks locking')).toBeVisible();
     const save = within(drawer).getByRole('button', { name: 'Record no TDS due' });
     expect(save).toBeDisabled();
     await userEvent.type(within(drawer).getByLabelText('Reason no TDS is due'), ' Certificate checked ');
@@ -926,14 +930,17 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
   });
 
-  it('hides the TDS reason form without adjustment permission', async () => {
+  it.each([
+    ['TDS_REVIEW_REQUIRED', 'TDS review required.'],
+    ['TDS_RULES_UNAVAILABLE', 'Manual TDS review required.'],
+  ])('hides the %s reason form without adjustment permission', async (code, label) => {
     mocks.state.auth.permissions = mocks.state.auth.permissions.filter(
       (grant: { name: string }) => grant.name !== hrPermissions.payroll.runPayrollAdjustments
     );
-    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    mocks.preview.data.items[0].issueCodes = [code];
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
-    expect(screen.getByText('TDS review required.')).toBeVisible();
+    expect(screen.getByText(label)).toBeVisible();
     expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
   });
 

@@ -3,10 +3,11 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
-import { Stack, Checkbox, Typography } from '@mui/material';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
+import { Stack, Button, Checkbox, Typography } from '@mui/material';
 
-import { sheetIssueLabels } from './salary-payment-labels';
+import { type PaymentAccess, paymentReviewAction } from './payment-access';
+import { needsReview, exceptionLabels, sheetIssueLabels } from './salary-payment-labels';
 
 type Selection = {
   rows: SalaryPayment[];
@@ -15,12 +16,29 @@ type Selection = {
 };
 
 const describeSheet = (row: SalaryPayment) =>
-  row.sheetIssue ? sheetIssueLabels[row.sheetIssue] : 'Ready';
+  row.sheetIssue
+    ? sheetIssueLabels[row.sheetIssue]
+    : row.bankRevision
+      ? 'Ready'
+      : 'Review required';
 
 const describeAccount = (row: SalaryPayment) =>
   [row.bankName, row.maskedAccountNumber, row.ifscCode].filter(Boolean).join(', ');
 
-export function buildSalaryPaymentColumns(paid: boolean): IColumn[] {
+export type PaymentTab = 'unpaid' | 'paid' | 'review';
+
+const reviewStatus = (row: SalaryPayment) => {
+  const issue = row.paymentException;
+  if (!issue) return 'No exception';
+  if (!issue.resolution) return exceptionLabels[issue.kind];
+  return issue.resolution === 'CONFIRMED' ? 'Payment confirmed' : 'Confirmed unpaid';
+};
+
+export function buildSalaryPaymentColumns(
+  tab: PaymentTab,
+  access: PaymentAccess,
+  onReview: (row: SalaryPayment) => void
+): IColumn[] {
   const columns: IColumn[] = [
     {
       id: 'employeeName',
@@ -47,7 +65,7 @@ export function buildSalaryPaymentColumns(paid: boolean): IColumn[] {
       render: (value) => formatPayrollCurrency(value),
     },
   ];
-  if (paid) {
+  if (tab !== 'unpaid') {
     columns.push(
       {
         id: 'paidAt',
@@ -59,65 +77,115 @@ export function buildSalaryPaymentColumns(paid: boolean): IColumn[] {
       },
       {
         id: 'paymentReference',
-        label: 'Payment reference',
+        label: 'Payment reference (masked)',
         minWidth: 200,
         render: (value) => value || '-',
       }
     );
-    return columns;
-  }
-  columns.push(
-    {
-      id: 'maskedAccountNumber',
-      label: 'Bank account',
-      minWidth: 220,
-      filterValue: (_, row) => describeAccount(row as SalaryPayment),
-      exportValue: (_, row) => describeAccount(row as SalaryPayment),
-      render: (_, row) =>
-        row.maskedAccountNumber || row.bankName ? (
-          <Stack>
-            <Typography variant="body2">
-              {row.maskedAccountNumber || 'No account number'}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {[row.bankName, row.ifscCode].filter(Boolean).join(', ')}
-            </Typography>
-          </Stack>
-        ) : (
-          '-'
+  } else
+    columns.push(
+      {
+        id: 'maskedAccountNumber',
+        label: 'Bank account',
+        minWidth: 220,
+        filterValue: (_, row) => describeAccount(row as SalaryPayment),
+        exportValue: (_, row) => describeAccount(row as SalaryPayment),
+        render: (_, row) =>
+          row.maskedAccountNumber || row.bankName ? (
+            <Stack>
+              <Typography variant="body2">
+                {row.maskedAccountNumber || 'No account number'}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {[row.bankName, row.ifscCode].filter(Boolean).join(', ')}
+              </Typography>
+            </Stack>
+          ) : (
+            '-'
+          ),
+      },
+      {
+        id: 'sheetIssue',
+        label: 'Bank sheet',
+        minWidth: 230,
+        filterType: 'enum',
+        enumOptions: ['Ready', 'Review required', ...Object.values(sheetIssueLabels)].map(
+          (label) => ({
+            label,
+            value: label,
+          })
         ),
-    },
-    {
-      id: 'sheetIssue',
-      label: 'Bank sheet',
-      minWidth: 230,
-      filterType: 'enum',
-      enumOptions: ['Ready', ...Object.values(sheetIssueLabels)].map((label) => ({
-        label,
-        value: label,
-      })),
-      filterValue: (_, row) => describeSheet(row as SalaryPayment),
-      sortValue: (_, row) => describeSheet(row as SalaryPayment),
-      exportValue: (_, row) => describeSheet(row as SalaryPayment),
-      render: (_, row) => (
-        <Stack alignItems="flex-start" spacing={0.5}>
-          <Label color={row.sheetIssue ? 'warning' : 'success'}>
-            {describeSheet(row as SalaryPayment)}
-          </Label>
-          {row.bankDetailsChanged && (
-            <Typography variant="caption" color="warning.dark">
-              Bank details changed after the payslip was issued
-            </Typography>
-          )}
-          {row.isOwnPayslip && (
-            <Typography variant="caption" color="text.secondary">
-              Another person must record your payment
-            </Typography>
-          )}
-        </Stack>
-      ),
-    }
-  );
+        filterValue: (_, row) => describeSheet(row as SalaryPayment),
+        sortValue: (_, row) => describeSheet(row as SalaryPayment),
+        exportValue: (_, row) => describeSheet(row as SalaryPayment),
+        render: (_, row) => (
+          <Stack alignItems="flex-start" spacing={0.5}>
+            <Label color={row.sheetIssue || !row.bankRevision ? 'warning' : 'success'}>
+              {describeSheet(row as SalaryPayment)}
+            </Label>
+            {row.bankDetailsChanged && (
+              <Typography variant="caption" color="warning.dark">
+                Verify bank details against the issued payslip
+              </Typography>
+            )}
+            {row.isOwnPayslip && (
+              <Typography variant="caption" color="text.secondary">
+                Another person must record your payment
+              </Typography>
+            )}
+          </Stack>
+        ),
+      }
+    );
+  columns.push({
+    id: 'paymentException',
+    label: 'Payment review',
+    minWidth: 210,
+    filterValue: (_, row) => reviewStatus(row as SalaryPayment),
+    sortValue: (_, row) => reviewStatus(row as SalaryPayment),
+    exportValue: (_, row) => reviewStatus(row as SalaryPayment),
+    render: (_, row) => (
+      <Stack alignItems="flex-start" spacing={0.5}>
+        <Typography variant="body2">{reviewStatus(row as SalaryPayment)}</Typography>
+        {needsReview(row as SalaryPayment) && (
+          <Typography variant="caption" color="text.secondary">
+            {row.isPaid ? 'Originally recorded as paid' : 'No payment recorded'}
+          </Typography>
+        )}
+      </Stack>
+    ),
+  });
+  if (tab === 'review' ? access.canReconcile : access.canRecord)
+    columns.push({
+      id: 'action',
+      label: 'Action',
+      minWidth: 145,
+      align: 'right',
+      sticky: true,
+      stickyPosition: 'right',
+      isFilter: false,
+      isSort: false,
+      excludeFromExport: true,
+      render: (_, row) => {
+        const mode = paymentReviewAction(row as SalaryPayment, access);
+        if (!mode)
+          return needsReview(row as SalaryPayment) ? (
+            <Typography variant="caption">Independent review required</Typography>
+          ) : (
+            '-'
+          );
+        const label = mode === 'resolve' ? 'Resolve' : 'Report issue';
+        return (
+          <Button
+            size="small"
+            onClick={() => onReview(row as SalaryPayment)}
+            aria-label={`${label} for ${row.employeeName}`}
+          >
+            {label}
+          </Button>
+        );
+      },
+    });
   return columns;
 }
 

@@ -12,6 +12,7 @@ import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 
+import { supportsSalaryTds } from './salary-tds';
 import { PayrollActivity } from './payroll-activity';
 import { usePayrollPeriod } from './use-payroll-period';
 import { PayrollStaffDrawer } from './payroll-staff-drawer';
@@ -195,7 +196,9 @@ function PayrollWorkbench() {
           sx={{ width: { xs: '100%', sm: 220, md: 260 }, minWidth: { sm: 220 } }}
         />
         <Typography variant="body2" color="text.secondary">
-          Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.
+          {supportsSalaryTds(selectedMonthKey)
+            ? 'Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.'
+            : 'Review TDS manually for this tax year. If due, add a Deduction named TDS to the reviewed row.'}
         </Typography>
         <Stack
           direction="row"

@@ -10,8 +10,8 @@ import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-vi
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { Box, Grid, Chip, Card, Stack, Alert, Drawer, Divider, Typography } from '@mui/material';
 
-import { TdsDecisionForm } from './tds-decision-form';
 import { statusColor } from './payroll-register-row';
+import { TdsDecisionForm } from './tds-decision-form';
 import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
@@ -246,6 +246,8 @@ export function PayrollStaffDrawer({
   tdsDecision,
   onClose,
 }: Props) {
+  const taxYear = month.subtract(3, 'month').year();
+  const manualReview = activeRow?.issueCodes.includes('TDS_RULES_UNAVAILABLE') ?? false;
   return (
     <Drawer
       anchor="right"
@@ -331,9 +333,16 @@ export function PayrollStaffDrawer({
                 </DetailGrid>
               </DetailSection>
               <PayrollIssues activeRow={activeRow}>
-                {activeRow.issueCodes.includes('TDS_REVIEW_REQUIRED') && tdsDecision.allowed && (
+                {manualReview && (
+                  <Typography variant="body2">
+                    Check April {taxYear} to March {taxYear + 1} manually. A recurring TDS line alone
+                    does not complete this review. Avoid deducting the same amount twice.
+                  </Typography>
+                )}
+                {(manualReview || activeRow.issueCodes.includes('TDS_REVIEW_REQUIRED')) && tdsDecision.allowed && (
                   <TdsDecisionForm
-                    key={activeRow.id}
+                    key={`${activeRow.id}:${month.format('YYYY-MM')}`}
+                    manualReview={manualReview}
                     loading={tdsDecision.loading}
                     onRecord={tdsDecision.record}
                   />

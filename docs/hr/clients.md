@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-25
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -210,9 +210,15 @@ Dependent write actions stay disabled during a refresh so the next dialog opens 
 It uses the shared authenticated API service and invalidates salary-slip tags after mutations.
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
-`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download and bulk payment recording.
+`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download, bulk payment recording and payment exception commands.
+The payment view skips the separate issued-document list and uses the current month only.
+Each bank sheet sends the reviewed document IDs, their opaque bank revisions and explicit confirmation for changed accounts.
+The dialog rejects newer account revisions and requires another review before a fresh request.
 The bank sheet is passed straight to the browser download, so full account numbers never enter the Redux store.
-Recording invalidates salary-slip and payroll views.
+Recording and payment review invalidate salary-slip and payroll views.
+Unchanged payment requests reuse a dialog-local idempotency key on retry.
+Payment references from the API are display-only masks.
+The individual payslip uses `paymentExceptionPending` to prevent editing during a hold, including after refresh in an open dialog.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 Calculate sends `adjustments` only when one-off amounts changed, as the complete list of editable lines.

@@ -3,12 +3,13 @@ import { Stack, Button, TextField, Typography } from '@mui/material';
 
 type Props = {
   loading: boolean;
+  manualReview: boolean;
   onRecord: (reason: string) => Promise<boolean>;
 };
 
 const MAX_REASON_LENGTH = 512;
 
-export function TdsDecisionForm({ loading, onRecord }: Props) {
+export function TdsDecisionForm({ loading, manualReview, onRecord }: Props) {
   const [reason, setReason] = useState('');
   return (
     <Stack
@@ -20,10 +21,12 @@ export function TdsDecisionForm({ loading, onRecord }: Props) {
         if (reason.trim() && !loading) await onRecord(reason);
       }}
     >
-      <Typography variant="body2">
-        To deduct TDS, review this row and add a TDS adjustment. If none is due, record the reason
-        for this tax year.
-      </Typography>
+      {!manualReview && (
+        <Typography variant="body2">
+          To deduct TDS, review this row and add a TDS adjustment. If none is due, record the reason
+          for this tax year.
+        </Typography>
+      )}
       <TextField
         size="small"
         label="Reason no TDS is due"

@@ -113,14 +113,16 @@ export const PAYROLL_ISSUE_LABELS: Record<
   TDS_REVIEW_REQUIRED: {
     label: 'TDS review required.',
     guidance:
-      'Estimated salary for this tax year may need TDS. Add a TDS deduction or record why none is due.',
+      'Check estimated salary and TDS already withheld. Add a TDS deduction or record why no further TDS is due.',
     severity: 'CRITICAL',
     color: 'error',
   },
   TDS_RULES_UNAVAILABLE: {
-    label: 'TDS is not checked for this tax year. Review it manually.',
-    severity: 'WARNING',
-    color: 'warning',
+    label: 'Manual TDS review required.',
+    guidance:
+      'Check recurring deductions first. On a reviewed row, add a Deduction named TDS with a reason, or record why no further TDS is due.',
+    severity: 'CRITICAL',
+    color: 'error',
   },
   PF_RULE_REVIEW_REQUIRED: {
     label: 'Review the PF rule for this month.',

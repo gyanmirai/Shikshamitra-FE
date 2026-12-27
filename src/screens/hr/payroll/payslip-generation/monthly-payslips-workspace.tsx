@@ -30,6 +30,7 @@ export default function MonthlyPayslipsWorkspace() {
   const monthYear = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : null;
   const [detail, setDetail] = useState<IssuedPayslip | 'lookup' | null>(null);
   const [linkedEmployeeId, clearLinkedEmployee] = useLinkedRecord('employee');
+  const paymentsView = params.get('view') === 'payments' && !(linkedEmployeeId && monthYear);
   const [searchTerm, setSearchTerm] = useState('');
   const [search, setSearch] = useState('');
   const [paging, setPaging] = useState({ scope: '', page: 0, size: 25 });
@@ -43,7 +44,7 @@ export default function MonthlyPayslipsWorkspace() {
       skipCount: page * paging.size,
       maxResultCount: paging.size,
     },
-    { refetchOnMountOrArgChange: 15, refetchOnFocus: true }
+    { refetchOnMountOrArgChange: 15, refetchOnFocus: true, skip: paymentsView }
   );
   const changePeriod = (value: Dayjs | null) => {
     if (value && !value.isValid()) return;
@@ -93,9 +94,11 @@ export default function MonthlyPayslipsWorkspace() {
       {
         id: 'isPaid',
         label: 'Status',
-        minWidth: 95,
+        minWidth: 125,
         isSort: false,
-        render: (value) => (
+        render: (value, row) => row.paymentExceptionPending ? (
+          <Label color="warning">Under review</Label>
+        ) : (
           <Label color={value ? 'success' : 'info'}>{value ? 'Paid' : 'Issued'}</Label>
         ),
       },
@@ -130,8 +133,8 @@ export default function MonthlyPayslipsWorkspace() {
           monthYear,
         }
       : null;
-  if (params.get('view') === 'payments' && !linked) {
-    return <SalaryPaymentsWorkspace onBack={() => setPaymentsView(false)} />;
+  if (paymentsView) {
+    return <SalaryPaymentsWorkspace key={monthYear} onBack={() => setPaymentsView(false)} />;
   }
   if (detail || linked) {
     const selection = detail === 'lookup' ? undefined : (detail ?? linked ?? undefined);

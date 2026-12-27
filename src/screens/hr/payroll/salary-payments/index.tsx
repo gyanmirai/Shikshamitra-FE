@@ -1,16 +1,15 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { SalaryPayment } from 'src/redux/hr/salary-payments-api';
 import type { IParams } from 'src/components/customizabaleTable/types';
 
 import { useSelector } from 'react-redux';
-import { useMemo, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
-import { hrPermissions } from 'src/constants/hr-menus';
+import { useMemo, useState, useEffect } from 'react';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Tab, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -18,59 +17,87 @@ import { useGetSalaryPaymentsQuery } from 'src/redux/hr/salary-payments-api';
 import { matchesTableRowFilters } from 'src/components/customizabaleTable/hooks/table-row-filter';
 
 import { BankSheetDialog } from './bank-sheet-dialog';
-import { salaryPaymentLimit } from './salary-payment-labels';
 import { RecordPaymentsDialog } from './record-payments-dialog';
+import { PaymentExceptionDialog } from './payment-exception-dialog';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
-import { buildSelectionColumn, buildSalaryPaymentColumns } from './salary-payment-columns';
+import { needsReview, salaryPaymentLimit } from './salary-payment-labels';
+import { salaryPaymentAccess, paymentReviewAction } from './payment-access';
+import {
+  type PaymentTab,
+  buildSelectionColumn,
+  buildSalaryPaymentColumns,
+} from './salary-payment-columns';
 
 const none: ReadonlySet<string> = new Set();
+
+function groupPayments(items: SalaryPayment[] = []) {
+  const groups: Record<PaymentTab, SalaryPayment[]> = { unpaid: [], paid: [], review: [] };
+  items.forEach((row) => {
+    const status = needsReview(row) ? 'review' : row.isPaid ? 'paid' : 'unpaid';
+    groups[status].push(row);
+  });
+  return groups;
+}
 
 export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void }) {
   const [month, setMonth] = usePayrollMonth();
   const monthYear = month.format('YYYY-MM');
   const monthLabel = month.format('MMMM YYYY');
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const canRecord = hasGrantedPermission(
-    permissions,
-    `${hrPermissions.payroll.generateSalarySlip}.Add`
-  );
-  // The sheet shows full account numbers, so it needs the same access as a staff bank record.
-  const canPrepareSheet =
-    canRecord &&
-    hasGrantedPermission(permissions, hrPermissions.payroll.payrollStructureActions.add) &&
-    hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`);
+  const access = useMemo(() => salaryPaymentAccess(permissions), [permissions]);
+  const { canView, canRecord, canPrepareSheet } = access;
 
-  const [tab, setTab] = useState<'unpaid' | 'paid'>('unpaid');
+  const [tab, setTab] = useState<PaymentTab>('unpaid');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<IParams['filters']>([]);
   const [dialog, setDialog] = useState<'sheet' | 'record' | null>(null);
+  const [review, setReview] = useState<SalaryPayment | null>(null);
   const [selection, setSelection] = useState({ month: monthYear, ids: none });
   const payments = useGetSalaryPaymentsQuery(monthYear, {
+    skip: !canView,
     refetchOnMountOrArgChange: 15,
     refetchOnFocus: true,
   });
-  const items = payments.isError ? undefined : payments.currentData?.items;
-  const unpaid = useMemo(() => items?.filter((row) => !row.isPaid) ?? [], [items]);
-  const paid = useMemo(() => items?.filter((row) => row.isPaid) ?? [], [items]);
+  const [accessLost, setAccessLost] = useState(false);
+  const denied =
+    !canView ||
+    (payments.error &&
+      'status' in payments.error &&
+      (payments.error.status === 401 || payments.error.status === 403));
+  useEffect(() => {
+    if (denied) {
+      setAccessLost(true);
+      setDialog(null);
+      setReview(null);
+      setSelection({ month: monthYear, ids: none });
+    } else if (payments.isSuccess && !payments.isFetching) setAccessLost(false);
+  }, [denied, monthYear, payments.isSuccess, payments.isFetching]);
+
+  const items = payments.isError || accessLost ? undefined : payments.currentData?.items;
+  const groups = useMemo(() => groupPayments(items), [items]);
+  const { unpaid, paid, review: pending } = groups;
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = tab === 'paid' ? paid : unpaid;
+    const list = groups[tab];
     return term
       ? list.filter((row) =>
           `${row.employeeName} ${row.employeeCode ?? ''}`.toLowerCase().includes(term)
         )
       : list;
-  }, [paid, search, tab, unpaid]);
+  }, [groups, search, tab]);
 
   const selected = selection.month === monthYear ? selection.ids : none;
   const chosen = useMemo(
     () => unpaid.filter((row) => selected.has(row.documentId)),
     [selected, unpaid]
   );
-  const sheetRows = chosen.filter((row) => !row.sheetIssue);
+  const sheetRows = chosen.filter((row) => !row.sheetIssue && row.bankRevision);
   const recordRows = chosen.filter((row) => !row.correctionPending && !row.isOwnPayslip);
   const canSelect = canRecord && tab === 'unpaid';
-  const dataColumns = useMemo(() => buildSalaryPaymentColumns(tab === 'paid'), [tab]);
+  const dataColumns = useMemo(
+    () => buildSalaryPaymentColumns(tab, access, setReview),
+    [tab, access]
+  );
   const columns = useMemo(() => {
     if (!canSelect) return dataColumns;
     const selectionColumn = buildSelectionColumn({
@@ -87,6 +114,27 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
   }, [canSelect, dataColumns, filters, monthYear, rows, selected]);
   const overLimit = chosen.length > salaryPaymentLimit;
   const actionsBlocked = overLimit || payments.isFetching;
+  const current = review && items?.find((row) => row.documentId === review.documentId);
+  const mode = review && paymentReviewAction(review, access);
+  const reviewCurrent =
+    current &&
+    paymentReviewAction(current, access) === mode &&
+    current.isPaid === review?.isPaid &&
+    current.paymentException?.id === review?.paymentException?.id;
+  if (!canView) return <HrNotice>You need permission to view payslips.</HrNotice>;
+  if (denied || accessLost)
+    return (
+      <HrNotice
+        severity="warning"
+        action={
+          <Button size="small" disabled={payments.isFetching} onClick={() => payments.refetch()}>
+            Retry
+          </Button>
+        }
+      >
+        Access to salary payments must be verified again.
+      </HrNotice>
+    );
 
   return (
     <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
@@ -117,7 +165,13 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
       <CustomizableTable
         key={tab}
         tableId={`hr-salary-payments-${tab}`}
-        tableTitle={tab === 'paid' ? 'Paid salaries' : 'Unpaid salaries'}
+        tableTitle={
+          tab === 'review'
+            ? 'Payment exceptions'
+            : tab === 'paid'
+              ? 'Paid salaries'
+              : 'Unpaid salaries'
+        }
         exportContext={[monthLabel]}
         headerContent={
           <Stack
@@ -139,7 +193,7 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
               <CustomTabs
                 density="compact"
                 value={tab}
-                onChange={(_, value: 'unpaid' | 'paid') => {
+                onChange={(_, value: PaymentTab) => {
                   setTab(value);
                   setFilters([]);
                 }}
@@ -147,6 +201,7 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
               >
                 <Tab value="unpaid" label={`Unpaid (${unpaid.length})`} />
                 <Tab value="paid" label={`Paid (${paid.length})`} />
+                <Tab value="review" label={`Under review (${pending.length})`} />
               </CustomTabs>
             </Stack>
             {canSelect && (
@@ -184,11 +239,15 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
         error={payments.error}
         onRetry={payments.refetch}
         noDataText={
-          tab === 'paid'
-            ? `No payments recorded for ${monthLabel}.`
-            : paid.length
-              ? `Every issued payslip for ${monthLabel} is recorded as paid.`
-              : `No issued payslips for ${monthLabel}. Lock payroll first.`
+          tab === 'review'
+            ? `No salary payments need review for ${monthLabel}.`
+            : tab === 'paid'
+              ? `No payments recorded for ${monthLabel}.`
+              : pending.length
+                ? 'Check Under review for payments awaiting verification.'
+                : paid.length
+                  ? `Every issued payslip for ${monthLabel} is recorded as paid.`
+                  : `No issued payslips for ${monthLabel}. Lock payroll first.`
         }
         externalFiltersActive={Boolean(search.trim())}
         onFiltersChange={setFilters}
@@ -207,16 +266,30 @@ export default function SalaryPaymentsWorkspace({ onBack }: { onBack: () => void
         wrapperProps={{ sx: { minWidth: 0, minHeight: 0, flex: 1, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}
       />
-      {dialog === 'sheet' && (
+      {review && mode && (
+        <PaymentExceptionDialog
+          row={review}
+          monthLabel={monthLabel}
+          mode={mode}
+          current={Boolean(reviewCurrent)}
+          onClose={() => setReview(null)}
+        />
+      )}
+      {canPrepareSheet && dialog === 'sheet' && (
         <BankSheetDialog
           monthYear={monthYear}
           monthLabel={monthLabel}
           rows={sheetRows}
           leftOutCount={chosen.length - sheetRows.length}
+          onRefresh={() => {
+            setDialog(null);
+            setSelection({ month: monthYear, ids: none });
+            payments.refetch();
+          }}
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === 'record' && (
+      {canRecord && dialog === 'record' && (
         <RecordPaymentsDialog
           monthYear={monthYear}
           monthLabel={monthLabel}

@@ -11,8 +11,8 @@ import {
 
 import { usePayrollLock } from './use-payroll-lock';
 import { useTdsDecision } from './use-tds-decision';
-import { salaryTds, emptyTdsDraft } from './salary-tds';
 import { normalizeHrFailure } from '../../recovery/hr-failure';
+import { salaryTds, emptyTdsDraft, supportsSalaryTds } from './salary-tds';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import {
   getAdjustmentAmountError,
@@ -452,6 +452,7 @@ export function usePayrollCommands(options: Props) {
     tdsDecision,
     adjustments: {
       tds,
+      supportsTdsCalculation: supportsSalaryTds(selectedMonthKey),
       activeRowCanAdjust,
       adjustmentDraft,
       amountError: amountTouched ? amountError : '',

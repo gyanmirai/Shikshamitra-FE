@@ -1,9 +1,10 @@
-import type { SalaryPayment } from 'src/redux/hr/salary-payments-api';
+import type { SalaryPayment, SalaryPaymentException } from 'src/redux/hr/salary-payments-api';
 
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
+import { employeeType } from 'src/redux/tagTypes';
 import { configureStore } from '@reduxjs/toolkit';
 import userEvent from '@testing-library/user-event';
 import { createTheme } from 'src/theme/create-theme';
@@ -51,8 +52,13 @@ vi.mock('src/hooks/use-unsaved-navigation', () => ({
 
 const theme = createTheme(defaultSettings);
 const root = 'http://salary-payments.test/api/payroll/salary-payments';
+const view = 'HR.PayrollManagement.GenerateSalarySlip.View';
 const issue = 'HR.PayrollManagement.GenerateSalarySlip.Add';
+const reconcileView = 'Finance.Accounts.Reconciliation.View';
+const reconcileAdd = 'Finance.Accounts.Reconciliation.Add';
+const reviewer = [view, reconcileView, reconcileAdd];
 const allPermissions = [
+  view,
   issue,
   'HR.PayrollManagement.PayrollStructure.Add',
   'HR.Employee.EmployeeList.Edit',
@@ -74,6 +80,9 @@ const payment = (name: string, overrides: Partial<SalaryPayment> = {}): SalaryPa
   correctionPending: false,
   isOwnPayslip: false,
   bankDetailsChanged: false,
+  bankRevision: `revision-${name}`,
+  canOpenException: true,
+  paymentException: null,
   ...overrides,
 });
 const month = [
@@ -86,7 +95,7 @@ const month = [
   }),
   payment('Chirag', { sheetIssue: 'CORRECTION_PENDING', correctionPending: true }),
   payment('Dev', { isOwnPayslip: true }),
-  payment('Esha', { isPaid: true, paidAt: '2026-11-30T06:00:00Z', paymentReference: 'NEFT 7' }),
+  payment('Esha', { isPaid: true, paidAt: '2026-11-30T06:00:00Z', paymentReference: '••••1007' }),
 ];
 
 function makeStore(permissions: string[]) {
@@ -116,7 +125,7 @@ async function open(permissions = allPermissions) {
       </ThemeProvider>
     </Provider>
   );
-  await screen.findByText('Asha');
+  if (permissions.includes(view)) await screen.findByText('Asha');
 }
 const select = (name: string) =>
   userEvent.click(screen.getByRole('checkbox', { name: `Select salary payment for ${name}` }));
@@ -141,7 +150,7 @@ it('shows why someone is left off the sheet and counts only the staff each actio
   expect(screen.queryByText('Esha')).toBeNull();
   expect(screen.getByText('Bank details missing')).toBeVisible();
   expect(screen.getByText('Correction pending')).toBeVisible();
-  expect(screen.getByText('Bank details changed after the payslip was issued')).toBeVisible();
+  expect(screen.getByText('Verify bank details against the issued payslip')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Record payments (0)' })).toBeDisabled();
   await userEvent.click(
     screen.getByRole('checkbox', { name: 'Select all 4 unpaid payslips shown in this list' })
@@ -149,7 +158,7 @@ it('shows why someone is left off the sheet and counts only the staff each actio
   expect(screen.getByRole('button', { name: 'Download bank sheet (2)' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Record payments (2)' })).toBeEnabled();
   await userEvent.click(screen.getByRole('tab', { name: 'Paid (1)' }));
-  expect(screen.getByText('NEFT 7')).toBeVisible();
+  expect(screen.getByText('••••1007')).toBeVisible();
   expect(screen.queryByRole('checkbox')).toBeNull();
 });
 
@@ -180,7 +189,9 @@ it('selects only the staff left by a column filter', async () => {
 
 it.each([
   { permissions: [], sheet: false, record: false },
-  { permissions: [issue], sheet: false, record: true },
+  { permissions: [issue], sheet: false, record: false },
+  { permissions: [view], sheet: false, record: false },
+  { permissions: [view, issue], sheet: false, record: true },
   { permissions: allPermissions, sheet: true, record: true },
 ])('offers only permitted actions (%#)', async ({ permissions, sheet, record }) => {
   await open(permissions);
@@ -208,12 +219,19 @@ it('downloads the sheet without keeping the account numbers in the store', async
   const dialog = screen.getByRole('dialog');
   expect(dialog).toHaveTextContent('1 staff member with a total of ₹25,000.5');
   expect(dialog).toHaveTextContent('1 staff member you selected cannot be included.');
-  expect(dialog).toHaveTextContent('Bank details changed for 1 staff member');
+  expect(dialog).toHaveTextContent('Verify the accounts for 1 staff member');
+  expect(within(dialog).getByRole('button', { name: 'Download' })).toBeDisabled();
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /I verified/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Download' }));
   await waitFor(() =>
     expect(saved).toHaveBeenCalledWith(expect.any(Blob), 'Salary_bank_sheet_2026-11.xlsx')
   );
-  expect(body).toEqual({ monthYear: '2026-11', documentIds: ['document-Asha'] });
+  expect(body).toEqual({
+    monthYear: '2026-11',
+    documentIds: ['document-Asha'],
+    bankRevisions: { 'document-Asha': 'revision-Asha' },
+    confirmChangedDetails: true,
+  });
   expect(JSON.stringify(store.getState())).not.toContain('0012345678');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
@@ -223,7 +241,7 @@ it('keeps the sheet dialog open and saves nothing when the server refuses', asyn
     http.post(`${root}/bank-sheet`, () =>
       HttpResponse.json(
         { error: { code: 'HR:Payroll:030059', message: 'Refresh the list.' } },
-        { status: 403 }
+        { status: 409 }
       )
     )
   );
@@ -231,11 +249,17 @@ it('keeps the sheet dialog open and saves nothing when the server refuses', asyn
   await select('Asha');
   await userEvent.click(screen.getByRole('button', { name: 'Download bank sheet (1)' }));
   await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('checkbox', { name: /I verified/ })
+  );
+  await userEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Download' })
   );
   await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
   expect(saved).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh list' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('button', { name: 'Download bank sheet (0)' })).toBeDisabled();
 });
 
 it('retries an unanswered payment request with the same key and lists anyone not recorded', async () => {
@@ -285,4 +309,201 @@ it('retries an unanswered payment request with the same key and lists anyone not
   await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('button', { name: 'Record payments (0)' })).toBeDisabled();
+});
+
+const pending: SalaryPaymentException = {
+  id: 'review-a',
+  kind: 'UNKNOWN',
+  reason: 'Transfer receipt missing',
+  openedAt: '2026-11-30T06:00:00Z',
+  canResolve: true,
+  resolution: null,
+  resolutionNote: null,
+  reference: null,
+  resolvedAt: null,
+};
+
+function withReview(overrides: Partial<SalaryPayment> = {}) {
+  const row = payment('Fatima', {
+    paymentException: pending,
+    canOpenException: false,
+    ...overrides,
+  });
+  mswServer.use(
+    http.get(root, () => HttpResponse.json({ monthYear: '2026-11', items: [...month, row] }))
+  );
+}
+
+it('clears sensitive selection and review drafts when refreshed access is denied', async () => {
+  await open();
+  await select('Asha');
+  await userEvent.click(screen.getByRole('button', { name: 'Report issue for Asha' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /Reason for review/ }),
+    'Synthetic draft'
+  );
+  mswServer.use(http.get(root, () => HttpResponse.json({ detail: 'Denied' }, { status: 403 })));
+  await act(async () => {
+    store.dispatch(api.util.invalidateTags([employeeType.salarySlip]));
+  });
+  expect(await screen.findByText(/Access to salary payments/)).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByText('Asha')).toBeNull();
+  mswServer.use(http.get(root, () => HttpResponse.json({ monthYear: '2026-11', items: month })));
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Asha')).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Record payments (0)' })).toBeDisabled();
+});
+
+it('invalidates consent if a background refresh replaces the reviewed bank account', async () => {
+  await open();
+  await select('Asha');
+  await userEvent.click(screen.getByRole('button', { name: 'Download bank sheet (1)' }));
+  const dialog = screen.getByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: /I verified/ }));
+  expect(within(dialog).getByRole('button', { name: 'Download' })).toBeEnabled();
+  const updated = payment('Asha', { bankRevision: 'changed', bankDetailsChanged: true });
+  mswServer.use(
+    http.get(root, () => HttpResponse.json({ monthYear: '2026-11', items: [updated] }))
+  );
+  await act(async () => {
+    store.dispatch(api.util.invalidateTags([employeeType.salarySlip]));
+  });
+  expect(await within(dialog).findByRole('button', { name: 'Refresh list' })).toBeEnabled();
+  expect(within(dialog).queryByRole('button', { name: 'Download' })).toBeNull();
+  expect(saved).not.toHaveBeenCalled();
+});
+
+it('excludes a missing bank revision and allows reporting an uncertain transfer only for eligible staff', async () => {
+  mswServer.use(
+    http.get(root, () =>
+      HttpResponse.json({
+        monthYear: '2026-11',
+        items: [payment('Asha', { bankRevision: null }), ...month.slice(1)],
+      })
+    )
+  );
+  await open();
+  await select('Asha');
+  expect(screen.getByRole('button', { name: 'Download bank sheet (0)' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Report issue for Chirag' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Report issue for Dev' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Report issue for Asha' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('combobox')).toBeNull();
+  expect(dialog.getByText(/Bank sheets and payment entry stay on hold/)).toBeVisible();
+});
+
+it('preserves a paid transfer report and retries lost responses with the original command key', async () => {
+  const requests: Array<Record<string, unknown>> = [];
+  mswServer.use(
+    http.post(`${root}/exceptions`, async ({ request }) => {
+      requests.push((await request.json()) as Record<string, unknown>);
+      if (requests.length === 1) return HttpResponse.error();
+      return HttpResponse.json({ ...pending, kind: 'RETURNED' });
+    })
+  );
+  await open([view, issue]);
+  await userEvent.click(screen.getByRole('tab', { name: 'Paid (1)' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Report issue for Esha' }));
+  const dialog = within(screen.getByRole('dialog'));
+  const submit = dialog.getByRole('button', { name: 'Report issue' });
+  await userEvent.click(submit);
+  expect(await dialog.findByText('Choose the payment issue.')).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await userEvent.click(dialog.getByRole('combobox', { name: /Payment issue/ }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Transfer returned' }));
+  const reason = dialog.getByRole('textbox', { name: /Reason for review/ });
+  await userEvent.type(reason, ' Bank reversal ');
+  await userEvent.click(submit);
+  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+  expect(reason).toHaveValue(' Bank reversal ');
+  await userEvent.click(submit);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[0]).toEqual({
+    documentId: 'document-Esha',
+    idempotencyKey: expect.any(String),
+    kind: 'RETURNED',
+    reason: 'Bank reversal',
+  });
+});
+
+it.each([
+  { permissions: allPermissions, allowed: true },
+  { permissions: [view, reconcileAdd], allowed: true },
+  { permissions: [view, reconcileView], allowed: true },
+  { permissions: reviewer, allowed: false },
+])(
+  'keeps exceptions out of regular batches and requires both Finance grants plus independent review (%#)',
+  async ({ permissions, allowed }) => {
+    withReview({ paymentException: { ...pending, canResolve: allowed } });
+    await open(permissions);
+    expect(screen.queryByText('Fatima')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Unpaid (4)' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Under review (1)' }));
+    expect(screen.getByText('Fatima')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Resolve for Fatima' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Record payments/ })).toBeNull();
+  }
+);
+
+it('requires a verified date for a paid exception and never offers to undo the original payment', async () => {
+  withReview({ isPaid: true, paymentReference: '••••1234', paidAt: '2026-11-30T06:00:00Z' });
+  await open(reviewer);
+  await userEvent.click(screen.getByRole('tab', { name: 'Under review (1)' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Resolve for Fatima' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByRole('combobox')).toBeNull();
+  expect(dialog.getByRole('textbox', { name: /Payment reference/ })).toHaveValue('');
+  await userEvent.click(dialog.getByRole('button', { name: 'Confirm payment' }));
+  expect(await dialog.findByText('Enter the payment date and time.')).toBeVisible();
+  expect(dialog.getByText('Enter a payment reference.')).toBeVisible();
+  expect(dialog.getByText('Explain your decision.')).toBeVisible();
+  expect(toast.success).not.toHaveBeenCalled();
+});
+
+it('retains the Finance decision across transport failures and blocks a stale resolution', async () => {
+  withReview();
+  const requests: Array<Record<string, unknown>> = [];
+  mswServer.use(
+    http.post(`${root}/exceptions/review-a/resolve`, async ({ request }) => {
+      requests.push((await request.json()) as Record<string, unknown>);
+      if (requests.length === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        { error: { code: 'HR:Payroll:030063', message: 'Already resolved.' } },
+        { status: 409 }
+      );
+    })
+  );
+  await open(reviewer);
+  await userEvent.click(screen.getByRole('tab', { name: 'Under review (1)' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Resolve for Fatima' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await userEvent.click(dialog.getByRole('combobox', { name: /Verified outcome/ }));
+  await userEvent.click(await screen.findByRole('option', { name: 'No payment made' }));
+  await userEvent.type(dialog.getByRole('textbox', { name: /Payment reference/ }), ' Case 27 ');
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /Resolution note/ }),
+    ' Transfer failed '
+  );
+  const submit = dialog.getByRole('button', { name: 'Confirm unpaid' });
+  await userEvent.click(submit);
+  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+  await userEvent.click(submit);
+  expect(await dialog.findByText(/check the latest payment status/)).toBeVisible();
+  expect(submit).toBeDisabled();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[0]).toEqual({
+    documentId: 'document-Fatima',
+    resolution: 'UNPAID',
+    resolutionNote: 'Transfer failed',
+    reference: 'Case 27',
+    idempotencyKey: expect.any(String),
+  });
 });

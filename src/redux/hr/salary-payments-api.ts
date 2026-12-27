@@ -4,12 +4,33 @@ import { employeeType } from 'src/redux/tagTypes';
 import { saveExport } from './hr-export-download';
 
 export type SalaryBankSheetIssue =
+  | 'EXCEPTION_PENDING'
   | 'CORRECTION_PENDING'
   | 'NOTHING_TO_PAY'
   | 'BANK_DETAILS_MISSING'
   | 'ACCOUNT_HOLDER_MISSING'
   | 'ACCOUNT_NUMBER_INVALID'
   | 'IFSC_INVALID';
+
+export type SalaryPaymentException = {
+  id: string;
+  kind: 'RETURNED' | 'INCORRECT' | 'UNKNOWN';
+  reason: string;
+  openedAt: string;
+  canResolve: boolean;
+  resolution: 'CONFIRMED' | 'UNPAID' | null;
+  resolutionNote: string | null;
+  reference: string | null;
+  resolvedAt: string | null;
+};
+
+type PaymentCommand = { documentId: string; idempotencyKey: string };
+type OpenException = PaymentCommand & Pick<SalaryPaymentException, 'kind' | 'reason'>;
+type ResolveException = PaymentCommand & {
+  id: string;
+  resolutionNote: string;
+  reference: string;
+} & ({ resolution: 'CONFIRMED'; paidAt: string } | { resolution: 'UNPAID' });
 
 export type SalaryPayment = {
   documentId: string;
@@ -27,10 +48,19 @@ export type SalaryPayment = {
   correctionPending: boolean;
   isOwnPayslip: boolean;
   bankDetailsChanged: boolean;
+  bankRevision: string | null;
+  canOpenException: boolean;
+  paymentException: SalaryPaymentException | null;
 };
 
 export type SalaryPaymentOutcome =
-  'RECORDED' | 'ALREADY_PAID' | 'OWN_PAYSLIP' | 'CORRECTION_PENDING' | 'CHANGED' | 'NOT_AVAILABLE';
+  | 'RECORDED'
+  | 'ALREADY_PAID'
+  | 'OWN_PAYSLIP'
+  | 'CORRECTION_PENDING'
+  | 'CHANGED'
+  | 'NOT_AVAILABLE'
+  | 'EXCEPTION_PENDING';
 
 export type SalaryPaymentResult = {
   documentId: string;
@@ -39,6 +69,11 @@ export type SalaryPaymentResult = {
 };
 
 type Selection = { monthYear: string; documentIds: string[] };
+type BankSheet = Selection & {
+  bankRevisions: Record<string, string>;
+  confirmChangedDetails: boolean;
+  receive: (file: Blob) => void;
+};
 
 export const salaryPaymentsApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -47,7 +82,7 @@ export const salaryPaymentsApi = api.injectEndpoints({
       providesTags: [employeeType.salarySlip],
     }),
     // The file holds full account numbers, so it goes straight to the browser and never into the store.
-    downloadSalaryBankSheet: builder.mutation<void, Selection & { receive: (file: Blob) => void }>({
+    downloadSalaryBankSheet: builder.mutation<void, BankSheet>({
       extraOptions: { binaryDownload: true },
       async queryFn({ receive, ...body }, { signal }, _options, baseQuery) {
         const result = await baseQuery({
@@ -67,6 +102,18 @@ export const salaryPaymentsApi = api.injectEndpoints({
       query: (body) => ({ url: '/payroll/salary-payments/record', method: 'POST', body }),
       invalidatesTags: [employeeType.salarySlip, employeeType.runPayroll],
     }),
+    openSalaryPaymentException: builder.mutation<SalaryPaymentException, OpenException>({
+      query: (body) => ({ url: '/payroll/salary-payments/exceptions', method: 'POST', body }),
+      invalidatesTags: [employeeType.salarySlip, employeeType.runPayroll],
+    }),
+    resolveSalaryPaymentException: builder.mutation<SalaryPaymentException, ResolveException>({
+      query: ({ id, ...body }) => ({
+        url: `/payroll/salary-payments/exceptions/${encodeURIComponent(id)}/resolve`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [employeeType.salarySlip, employeeType.runPayroll],
+    }),
   }),
 });
 
@@ -74,4 +121,6 @@ export const {
   useGetSalaryPaymentsQuery,
   useDownloadSalaryBankSheetMutation,
   useRecordSalaryPaymentsMutation,
+  useOpenSalaryPaymentExceptionMutation,
+  useResolveSalaryPaymentExceptionMutation,
 } = salaryPaymentsApi;

@@ -230,7 +230,7 @@ export function PayrollAdjustmentsCard({
               >
                 <MenuItem value="true">Earning</MenuItem>
                 <MenuItem value="false">Deduction</MenuItem>
-                <MenuItem value="tds">Salary TDS</MenuItem>
+                {adjustments.supportsTdsCalculation && <MenuItem value="tds">Salary TDS</MenuItem>}
               </TextField>
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
