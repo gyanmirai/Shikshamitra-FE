@@ -213,6 +213,18 @@ async function mockPayroll(
             amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0, underReviewNetPay: 0 },
             trend: [{ month, staffCount: 0, netPay: 0 }],
           };
+    } else if (path.endsWith('/payroll/run/funding-options')) {
+      body = [
+        {
+          id: 'fixture-payroll-bank',
+          name: 'School payroll bank',
+          isDefault: true,
+          openingBalance: 1_000_000,
+          credits: 0,
+          debits: 0,
+          availableBalance: 1_000_000,
+        },
+      ];
     } else if (path.endsWith('/payroll/run/adjustments/earning-options')) {
       body = [{ id: 'bonus', name: 'Performance bonus' }];
     } else if (path.endsWith('/payroll/run/reviews')) {
@@ -252,7 +264,7 @@ async function mockPayroll(
       };
     } else if (path.endsWith('/payroll/run/approval-settings')) {
       body = { mode: 'Legacy', version: 0, approverId: null, allowSelfFinalization: false };
-    } else if (path.endsWith('/payroll/run/submissions')) {
+    } else if (path.endsWith('/payroll/run/submissions') || path.endsWith('/undecided-leave')) {
       body = [];
     } else if (path.endsWith('/payroll/pf-rules/coverage')) {
       body = { hasSchoolWideScope: true, history: [] };
@@ -1004,11 +1016,14 @@ test.describe('Payroll interface consistency', () => {
       await route.fulfill({ json: { id: 'adjustment' } });
     });
     await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    await page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' }).check();
+    await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeEnabled();
     await page
       .getByRole('row', { name: /Ready Test Staff/ })
       .getByRole('button', { name: 'View', exact: true })
       .click();
     const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
     await drawer.getByLabel('Name', { exact: true }).fill('Bonus');
     await drawer.getByLabel('Reason').fill('Extra shift');
     const amount = drawer.getByLabel(/^Amount/);
@@ -1037,7 +1052,7 @@ test.describe('Payroll interface consistency', () => {
     page,
   }) => {
     await mockPayroll(page, { missingPfBasis: true });
-    const writes: { operationId: string; employeeIds: string[] }[] = [];
+    const writes: { operationId: string; employeeIds: string[]; bankAccountId: string }[] = [];
     const lookups: string[] = [];
     await page.route('**/payroll/run', async (route) => {
       writes.push(route.request().postDataJSON());
@@ -1058,6 +1073,7 @@ test.describe('Payroll interface consistency', () => {
     await expect(retry).toBeEnabled();
     expect(writes).toHaveLength(1);
     expect(writes[0].employeeIds).toEqual(['ready-staff']);
+    expect(writes[0].bankAccountId).toBe('fixture-payroll-bank');
     expect(lookups).toEqual([
       expect.stringContaining(`/payroll/run/locks/${writes[0].operationId}`),
     ]);
