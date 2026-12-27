@@ -142,11 +142,37 @@ test('shift status is a named server field and approval details cannot use gener
   const approval = dataColumns('payroll-approval-staff');
   assert.deepEqual(
     approval.map((c) => c.id),
-    ['staff', 'payableDays', 'totalEarnings', 'totalDeduction', 'netPay']
+    [
+      'staff',
+      'section',
+      'decision',
+      'totalWorkingDays',
+      'presentDays',
+      'halfWorkingDays',
+      'leave',
+      'payableDays',
+      'totalEarnings',
+      'totalDeduction',
+      'netPay',
+    ]
   );
   assert.ok(
     approval.every((c) => !c.filter && c.export === false && c.sort === 'complete local population')
   );
+});
+
+test('approval progress filters displayed steps without enabling generic export', () => {
+  const progress = dataColumns('payroll-approval-progress');
+  assert.deepEqual(
+    progress.map(({ id, filter }) => [id, filter]),
+    [
+      ['stage', 'string'],
+      ['staffCount', 'number'],
+      ['reviewer', 'string'],
+      ['status', 'enum'],
+    ]
+  );
+  assert.ok(progress.every((c) => c.sort === 'complete local population' && c.export === false));
 });
 
 test('payroll and settlement use only the criteria implemented by the paged endpoints', () => {

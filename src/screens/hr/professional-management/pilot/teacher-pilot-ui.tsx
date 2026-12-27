@@ -75,17 +75,20 @@ export function PilotQueryError({ error, retry }: { error: unknown; retry: () =>
   );
 }
 
-export function PilotTable<T extends IData>({ id, title, columns, rows, total, page, setPage, loading, empty, onRow }: {
-  id: string;
-  title: string;
-  columns: IColumn[];
+export type PilotTableData<T extends IData> = {
   rows: T[];
   total: number;
   page: PilotPage;
   setPage?: (next: PilotPage) => void;
   loading: boolean;
-  empty: string;
   onRow?: (row: T) => void;
+};
+
+export function PilotTable<T extends IData>({ id, title, columns, rows, total, page, setPage, loading, empty, onRow }: PilotTableData<T> & {
+  id: string;
+  title: string;
+  columns: IColumn[];
+  empty: string;
 }) {
   return (
     <CustomizableTable

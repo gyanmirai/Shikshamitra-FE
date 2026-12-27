@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-25
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -621,6 +621,8 @@ The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
+The staff table shows everyone in the selected batch in one sortable list.
+Search, column filters and pagination are unavailable here because an approval applies to the whole batch.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
@@ -661,6 +663,8 @@ The school’s paper signature remains an administrative step outside the applic
 HR selects reviewed staff and chooses Send for section review.
 When staff match more than one section, select one of their eligible sections before confirming.
 Open Approval progress to check the consolidated submission and individual section decisions.
+Filter by step, staff count, reviewer or status to find a decision.
+The review counts cover all current steps even while filters are active.
 The section inbox shows staff attendance, leave and payable days without register access for users with only Review section.
 Open a section and choose Mark section reviewed or Return to HR.
 For a return with several staff, select the affected staff and enter a reason.

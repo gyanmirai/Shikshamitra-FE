@@ -662,14 +662,116 @@ test('read-only attendance email and device events do not expose actions', async
   await expect(drawer).not.toContainText('EMP-11');
 });
 
-test('section reviewers see inbox columns while submissions load without a salary request', async ({
-  page,
-}) => {
-  await mockHr(page, [
+function mockSectionReviewer(page: Page) {
+  return mockHr(page, [
     'ShikshaMitra.Module.HR',
     'ShikshaMitra.Module.HR.Payroll',
     hrPermissions.payroll.runPayrollReviewSection,
   ]);
+}
+
+async function mockSectionInbox(page: Page) {
+  await mockSectionReviewer(page);
+  const primary = {
+    id: 'primary',
+    stageId: 'primary',
+    stageName: 'Primary',
+    cycleId: 'cycle',
+    state: 'Pending',
+    reviewerRoleName: 'Junior coordinator',
+    staffCount: 51,
+    version: 1,
+    allowedActions: ['review', 'return'],
+    salaryVisible: false,
+  };
+  const secondary = {
+    ...primary,
+    id: 'secondary',
+    stageId: 'secondary',
+    stageName: 'Secondary',
+    resolvedByName: 'Senior coordinator',
+    state: 'Reviewed',
+    staffCount: 2,
+    allowedActions: [],
+  };
+  await page.route('**/api/payroll/run/submissions?*', (route) =>
+    route.fulfill({ json: [primary, secondary] })
+  );
+  await page.route('**/api/payroll/run/submissions/primary', (route) =>
+    route.fulfill({
+      json: {
+        submission: primary,
+        items: Array.from({ length: primary.staffCount }, (_, index) => ({
+          employeeId: String(index),
+          employeeName: `Staff ${String(primary.staffCount - index).padStart(2, '0')}`,
+          employeeIdentifier: `QA${index}`,
+          payableDays: 22,
+          totalWorkingDays: 25,
+          presentDays: 22,
+          halfWorkingDays: 0,
+          leaveUnitsByTypeJson: '{}',
+        })),
+      },
+    })
+  );
+  await page.goto('/hr/payroll/run-payroll?month=2026-12');
+  return page.getByRole('table', { name: /Payroll approval progress/i });
+}
+
+test('approval progress filters steps without changing overall review counts', async ({ page }) => {
+  const table = await mockSectionInbox(page);
+  await expect(table.getByRole('button', { name: 'Secondary' })).toBeVisible();
+  for (const [column, option, value] of [
+    ['Step', 'Contains', 'prim'],
+    ['Staff', 'Greater Than', '10'],
+    ['Reviewer', 'Contains', 'junior'],
+    ['Status', 'Awaiting section review', ''],
+  ]) {
+    const name = `Filter ${column}`;
+    await table.getByRole('button', { name, exact: true }).click();
+    const filter = page.getByRole('dialog', { name });
+    await filter.getByRole('combobox').click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+    if (value) await filter.getByRole(column === 'Staff' ? 'spinbutton' : 'textbox').fill(value);
+    await filter.getByRole('button', { name: 'Apply' }).click();
+    await expect(table.getByRole('button', { name: 'Primary' })).toBeVisible();
+    await expect(table.getByRole('button', { name: 'Secondary' })).toHaveCount(0);
+    await expect(page.getByText('1 of 2 section reviews complete · 1 pending')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear (1)' }).click();
+    await expect(table.getByRole('button', { name: 'Secondary' })).toBeVisible();
+  }
+});
+
+test('a complete section batch stays sortable without hiding staff or exposing salaries', async ({
+  page,
+}) => {
+  const table = await mockSectionInbox(page);
+  await table.getByRole('button', { name: 'Primary' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Section Review Batches' });
+  const staff = dialog.getByRole('table', { name: /Staff in payroll approval batch/i });
+  const rows = staff.getByRole('rowheader');
+  await expect(rows).toHaveCount(51);
+  await expect(rows.first()).toContainText('Staff 51');
+  await expect(dialog.getByText(/Rows per page|Net pay|Earnings|Deductions/)).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^(Filter |Export)/ })).toHaveCount(0);
+  await expect(dialog.getByRole('textbox', { name: /search/i })).toHaveCount(0);
+  await staff.getByRole('button', { name: 'Sort by Staff' }).click();
+  await expect(rows.first()).toContainText('Staff 01');
+  await expect(rows.last()).toContainText('Staff 51');
+  await expect(rows).toHaveCount(51);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.last()).toBeInViewport();
+    await expect(staff.getByRole('button', { name: 'Sort by Staff' })).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Mark section reviewed' })).toBeInViewport();
+  }
+});
+
+test('section reviewers see inbox columns while submissions load without a salary request', async ({
+  page,
+}) => {
+  await mockSectionReviewer(page);
   const submissions = Promise.withResolvers<void>();
   const salaryRequests: string[] = [];
   page.on('request', (request) => {
