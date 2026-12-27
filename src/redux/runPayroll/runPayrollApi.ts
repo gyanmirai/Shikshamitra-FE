@@ -13,7 +13,7 @@ type PayrollReviewRequest = {
 // A review changes the month register and saved employee pages, including pages
 // outside the current filter. It does not change setup, funding or approval rules.
 const reviewTags = (_result: unknown, _error: unknown, request: PayrollReviewRequest) => [
-  { type: employeeType.runPayroll, id: request.academicYearId + '/' + request.month },
+  { type: employeeType.runPayroll, id: `${request.academicYearId}/${request.month}` },
   { type: employeeType.runPayroll, id: request.previewRunId },
 ];
 

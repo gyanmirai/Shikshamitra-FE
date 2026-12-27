@@ -230,7 +230,7 @@ export const operationalDashboardApi = api.injectEndpoints({
       }),
       providesTags: (_result, _error, { month, academicYearId }) => [
         employeeType.employee,
-        { type: employeeType.runPayroll, id: academicYearId + '/' + month },
+        { type: employeeType.runPayroll, id: `${academicYearId}/${month}` },
         employeeType.salarySlip,
         employeeType.hrDashboard,
         employeeType.attendanceRule,

@@ -83,7 +83,7 @@ const status = (id = 'run-1') => ({
 export default defineConfig({
   root: here,
   publicDir: `${repo}/public`,
-  cacheDir: `${repo}/node_modules/.vite/payroll-overview`,
+  cacheDir: `${repo}/.artifacts/payroll-overview/vite`,
   resolve: {
     alias: [
       { find: 'next/navigation', replacement: navigation },
