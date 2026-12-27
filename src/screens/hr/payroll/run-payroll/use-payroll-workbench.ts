@@ -14,9 +14,45 @@ import { usePayrollCommands } from './use-payroll-commands';
 import { isPayrollReviewBlocked } from './payroll-register-row';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { getRegisterGuidance } from './payroll-register-guidance';
+import { getPayrollRegisterView } from './register-table-criteria';
 import { usePayrollSelection, isReadyForSubmission } from './use-payroll-selection';
 
 import type { PayrollRow } from './payroll-register-row';
+import type { PayrollRegisterFilters } from './register-table-criteria';
+
+function getCalculationProgress(
+  preview: ReturnType<typeof usePayrollPreviewRun>,
+  month: string,
+  academicYearId: string | null | undefined
+) {
+  const { status } = preview;
+  if (
+    !preview.isCalculating ||
+    !status ||
+    status.id !== preview.requestedRunId ||
+    status.month !== month ||
+    status.academicYearId !== academicYearId
+  )
+    return null;
+
+  if (status.status === 'QUEUED') return { label: 'Payroll queued', percent: undefined };
+  if (status.status !== 'RUNNING') return null;
+  const { employeeCount: total, completedEmployees: completed } = status;
+  if (
+    !Number.isSafeInteger(total) ||
+    !Number.isSafeInteger(completed) ||
+    total <= 0 ||
+    completed < 0 ||
+    completed > total
+  )
+    return { label: 'Calculating payroll', percent: undefined };
+
+  const saving = completed === total;
+  return {
+    label: `${saving ? 'Saving payroll results' : 'Calculating payroll'} · ${completed} of ${total} staff`,
+    percent: saving ? undefined : (completed / total) * 100,
+  };
+}
 
 const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
 export function usePayrollWorkbench() {
@@ -300,6 +336,24 @@ export function usePayrollWorkbench() {
     preview.refreshingStatus ||
     Boolean(reviewAction);
   const registerBodyLoading = registerBusy && !previewError && !preview.data && !showingOpeningRows;
+  const calculationProgress = getCalculationProgress(preview, selectedMonthKey, academicYearId);
+  const hasSelection = Boolean(selectedRows.length || otherPendingCount || otherReviewed.length);
+  const criteria = preview.registerCriteria;
+  const registerView = getPayrollRegisterView(criteria, preview.searchInput);
+  const canShowStaff =
+    preview.isCurrent && !registerBusy && !payrollActionBusy && !hasSelection && !previewError;
+  const showStaff = (filters: PayrollRegisterFilters) => {
+    if (!canShowStaff) return;
+    setReadinessDrawerContext(null);
+    preview.setSearchInput('');
+    preview.updateQuery({
+      search: null,
+      registerState: filters.reviewState ?? null,
+      registerIssue: filters.issueClass ?? null,
+      registerIssueCode: filters.issueCode ?? null,
+      page: 0,
+    });
+  };
   const registerProgressLabel = showingOpeningRows
     ? 'Loading payroll details'
     : previewBusy
@@ -394,6 +448,9 @@ export function usePayrollWorkbench() {
     reloadReviewRows,
     isDataForSelectedMonth,
     registerBusy,
+    hasSelection,
+    registerView,
+    onShowStaff: canShowStaff ? showStaff : undefined,
     table: {
       preview,
       selectedMonthKey,
@@ -410,6 +467,9 @@ export function usePayrollWorkbench() {
       tableData,
       registerBusy,
       registerProgressLabel,
+      calculationProgress,
+      showReviewsToRepeat: checks.reviewResetCount > 0 || criteria?.reviewState === 'RECHECK',
+      isFiltered: registerView !== 'all',
       reviewAction,
     },
   };

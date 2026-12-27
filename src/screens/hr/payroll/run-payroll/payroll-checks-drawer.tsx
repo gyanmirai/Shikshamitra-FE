@@ -5,13 +5,14 @@ import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
-import { Box, Stack, Drawer, Divider, Skeleton, Typography } from '@mui/material';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
+import { Box, Stack, Button, Drawer, Divider, Skeleton, Typography } from '@mui/material';
 
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
 import { PayrollRegistrationReadiness } from './payroll-registration-readiness';
 
 import type { usePayrollPreviewRun } from './use-payroll-preview-run';
+import type { PayrollRegisterFilters } from './register-table-criteria';
 
 type CheckPreview = Pick<
   ReturnType<typeof usePayrollPreviewRun>,
@@ -24,6 +25,14 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
   const previewError = preview.error;
   const previewIsGenerated = preview.data?.isGenerated || false;
   const hasCalculatedPreview = Boolean(preview.data?.previewRunId);
+  const resets =
+    previewReadiness && 'reviewResetCount' in previewReadiness
+      ? previewReadiness.reviewResetCount
+      : undefined;
+  const reviewResetCount =
+    hasCalculatedPreview && typeof resets === 'number' && Number.isSafeInteger(resets) && resets > 0
+      ? resets
+      : 0;
   const blockingIssues = Array.isArray(previewReadiness?.blockingIssues)
     ? [...new Set(previewReadiness.blockingIssues)]
     : [];
@@ -31,6 +40,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Attendance',
       count: previewReadiness?.missingAttendanceCount,
+      countDescription: 'staff with missing attendance',
       issueCodes: ['NO_ATTENDANCE', 'PAYROLL_DAY_COVERAGE_REQUIRED'],
       readyText: 'No attendance gaps reported.',
       issueText: 'Attendance missing',
@@ -38,6 +48,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Salary setup',
       count: previewReadiness?.missingSalaryStructureCount,
+      countDescription: 'staff without a salary structure',
       issueCodes: ['MISSING_SALARY_STRUCTURE'],
       readyText: 'No missing salary structures.',
       issueText: 'Salary setup missing',
@@ -45,12 +56,14 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Payroll policies',
       count: previewReadiness?.policyConfigurationIssueCount,
+      countDescription: 'staff with payroll or attendance policy issues',
       issueCodes: ['PAYROLL_POLICY_CONFIGURATION', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION', 'ESI_POLICY_REQUIRED'],
       readyText: 'No configuration issues reported.',
       issueText: 'Policy issues',
     },
   ].map((check) => ({
     ...check,
+    reportedCodes: check.issueCodes.filter((code) => blockingIssues.includes(code)),
     isAvailable:
       hasCalculatedPreview && typeof check.count === 'number' && Number.isFinite(check.count) && check.count >= 0,
     needsAttention:
@@ -106,7 +119,15 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     if (!previewReadiness.employeeCount) return { label: 'No staff', color: 'default' as const };
     return { label: 'Ready to review', color: 'success' as const };
   })();
-  return { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, hasCalculatedPreview };
+  return {
+    previewReadiness,
+    monthStatus,
+    readinessChecks,
+    additionalBlockingIssues,
+    hasCalculatedPreview,
+    hasBlockers: blockingIssues.length > 0,
+    reviewResetCount,
+  };
 }
 
 function summaryMetrics(previewReadiness: PayrollReadiness | undefined, hasCalculatedPreview: boolean) {
@@ -145,7 +166,29 @@ type Props = {
   checks: ReturnType<typeof getPayrollChecks>;
   isPreparing: boolean;
   previousPreview: boolean;
+  hasSelection: boolean;
+  onShowStaff?: (filters: PayrollRegisterFilters) => void;
 };
+
+function PayrollCheckIssue({ code, onShowStaff }: Pick<Props, 'onShowStaff'> & { code: string }) {
+  const issue = Object.hasOwn(ISSUE_LABELS, code) ? ISSUE_LABELS[code] : null;
+  return (
+    <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" columnGap={1}>
+      <Typography variant="body2">
+        {issue?.label || 'Another payroll check needs attention'}
+      </Typography>
+      {issue && onShowStaff && (
+        <Button
+          size="small"
+          aria-label={`Show staff with ${issue.label}`}
+          onClick={() => onShowStaff({ issueCode: code })}
+        >
+          Show staff
+        </Button>
+      )}
+    </Stack>
+  );
+}
 
 export function PayrollChecksDrawer({
   open,
@@ -156,6 +199,8 @@ export function PayrollChecksDrawer({
   checks,
   isPreparing,
   previousPreview,
+  hasSelection,
+  onShowStaff,
 }: Props) {
   const { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, hasCalculatedPreview } = checks;
   return (
@@ -195,6 +240,11 @@ export function PayrollChecksDrawer({
                 </Typography>
               ) : null}
             </Box>
+            {!previousPreview && checks.hasBlockers && hasSelection && (
+              <Typography variant="body2" color="text.secondary">
+                Clear your register selection to filter staff by check.
+              </Typography>
+            )}
             <Box component="section" aria-label="Readiness checks">
               <Typography variant="subtitle2">Checks</Typography>
               <Stack divider={<Divider />}>
@@ -229,20 +279,16 @@ export function PayrollChecksDrawer({
                             ? 'Unavailable'
                             : check.needsAttention
                               ? check.count
-                                ? `${check.count} staff need attention.`
+                                ? `${check.count} ${check.countDescription}.`
                                 : 'This check needs attention.'
                               : check.readyText}
                         </Typography>
                       )}
+                      {check.reportedCodes.map((code) => (
+                        <PayrollCheckIssue key={code} code={code} onShowStaff={onShowStaff} />
+                      ))}
                       {check.label === 'Attendance' && (
-                        <>
-                          {previewReadiness?.blockingIssues?.includes('PAYROLL_DAY_COVERAGE_REQUIRED') && (
-                            <Typography variant="body2">
-                              {ISSUE_LABELS.PAYROLL_DAY_COVERAGE_REQUIRED.label}
-                            </Typography>
-                          )}
-                          <HrSetupLink setup="attendance" />
-                        </>
+                        <HrSetupLink setup="attendance" showAccessHint={check.needsAttention} />
                       )}
                     </Box>
                   </Stack>
@@ -254,12 +300,9 @@ export function PayrollChecksDrawer({
                 <Typography variant="subtitle2">Additional checks</Typography>
                 <Stack component="ul" spacing={1} sx={{ pl: 2.5, mb: 0 }}>
                   {additionalBlockingIssues.map((code) => (
-                    <Typography component="li" variant="body2" key={code}>
-                      {ISSUE_LABELS[code]?.label ||
-                        (code === 'NO_WORKING_DAYS'
-                          ? 'No working days configured'
-                          : 'Another payroll check needs attention')}
-                    </Typography>
+                    <li key={code}>
+                      <PayrollCheckIssue code={code} onShowStaff={onShowStaff} />
+                    </li>
                   ))}
                   {previewReadiness?.canPreview === false ? (
                     <Typography component="li" variant="body2">

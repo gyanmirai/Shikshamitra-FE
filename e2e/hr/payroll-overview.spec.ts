@@ -307,6 +307,85 @@ test('the register keeps payroll checks and server criteria in their standard co
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('opens the staff behind a payroll check and resets the register without losing sort', async ({
+  page,
+}) => {
+  await page.goto(
+    '/hr/payroll/run-payroll?month=2026-09&actor=hr&search=Asha&registerState=REVIEWED&registerSort=netPay'
+  );
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  await expect(register.getByText('Asha Rao')).toBeVisible();
+  await page.getByRole('button', { name: 'Payroll checks', exact: true }).click();
+  const checks = page.getByRole('dialog', { name: 'Payroll Checks' });
+  await expect(checks.getByText('Another payroll check needs attention')).toBeVisible();
+  await expect(checks.getByText(/Ask your HR administrator/)).toHaveCount(0);
+  await expect(checks.getByRole('button', { name: /Show staff with/ })).toHaveCount(1);
+  await expect(checks.getByRole('heading', { name: 'Payroll Checks' })).toBeVisible();
+  await checks.getByRole('button', { name: 'Show staff with ESI wage classification required' }).click();
+  await expect(checks).toHaveCount(0);
+  await expect(page).toHaveURL(/registerIssueCode=ESI_WAGE_CLASSIFICATION_REQUIRED/);
+  await expect(page).not.toHaveURL(/search=|registerState=/);
+  await expect(register.getByText('Vikram Shah')).toBeVisible();
+  await expect(register.getByText('Asha Rao')).toHaveCount(0);
+  await register.getByRole('button', { name: 'Show all staff' }).click();
+  await expect(page).not.toHaveURL(/registerIssueCode=/);
+  await expect(page).toHaveURL(/registerSort=netPay/);
+  await expect(register.getByText('Asha Rao')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register.getByRole('button', { name: 'Show blockers' }).click();
+  await expect(page).toHaveURL(/registerIssue=CRITICAL/);
+  await expect(register.getByRole('heading', { name: 'Payroll Register' })).toBeFocused();
+  await expect(register.getByText('Vikram Shah')).toBeVisible();
+  await expect(register.getByText('Asha Rao')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('tracks the active run and opens reviews to repeat after the calculation', async ({ page }) => {
+  const progress = { status: 'QUEUED', employeeCount: 2, completedEmployees: 0 };
+  await page.route('**/api/payroll/run/previews/run-1', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), ...progress, isCurrent: progress.status === 'SUCCEEDED' },
+    });
+  });
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    const url = new URL(route.request().url());
+    // In this synthetic register the only pending employee had a review reset.
+    if (url.searchParams.get('reviewState') === 'RECHECK') url.searchParams.set('reviewState', 'PENDING');
+    const response = await route.fetch({ url: url.href });
+    const body = await response.json();
+    if (body.readiness) body.readiness.reviewResetCount = 1;
+    await route.fulfill({ response, json: body });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=hr&theme=dark');
+  const register = page.getByRole('region', { name: 'Payroll Register' });
+  await expect(page.getByText('Payroll queued')).toBeVisible();
+  progress.status = 'RUNNING';
+  progress.completedEmployees = 1;
+  await expect(page.getByText('Calculating payroll · 1 of 2 staff')).toBeVisible();
+  await expect(register.getByRole('progressbar', { name: /Calculating payroll/ })).toHaveAttribute(
+    'aria-valuenow', '50'
+  );
+  progress.completedEmployees = 2;
+  await expect(page.getByText('Saving payroll results · 2 of 2 staff')).toBeVisible();
+  const repeat = register.getByRole('button', { name: 'Reviews to repeat (1)' });
+  await expect(repeat).toHaveCount(0);
+  progress.status = 'SUCCEEDED';
+  await expect(repeat).toBeVisible();
+  const request = page.waitForRequest((req) => new URL(req.url()).searchParams.get('reviewState') === 'RECHECK');
+  await repeat.click();
+  await request;
+  await expect(page).toHaveURL(/registerState=RECHECK/);
+  await expect(register.getByText('Vikram Shah')).toBeVisible();
+  await expect(register.getByText(/Check the recalculated amounts/)).toBeVisible();
+  await expect(repeat).toHaveCount(0);
+  await expect(register.getByText('Asha Rao')).toHaveCount(0);
+  await expect(register.getByRole('button', { name: 'Clear (1)' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('waits for the generated register before announcing payroll completion', async ({ page }) => {
   let generating = false;
   let releaseRegister!: () => void;

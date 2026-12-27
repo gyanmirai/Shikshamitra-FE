@@ -591,13 +591,22 @@ For the approval workflow, the register header also shows month status and the f
 The read-only drawer starts closed, opens from the right on desktop, and fills the screen on mobile.
 Its checks cover attendance, salary setup, payroll policies, and additional server-reported blockers.
 The attendance check links to manual attendance.
+For a current preview, **Show staff** opens the register at the specific reported issue.
+**Show blockers** filters across the month using the server's blocking issue class.
+If recalculation invalidated previous reviews, **Reviews to repeat** shows the count reported by the server and filters to those staff.
+These shortcuts replace the current search and filters, keep the sort and page size, and start on page one.
+**Show all staff** clears the search and filters.
+Clear the selection before using a shortcut so earlier selections cannot silently disappear.
 Preview summary values come from the run-level readiness aggregate, including when search returns no employees.
 Unavailable checks are not shown as ready, and genuine zero totals remain visible.
 Closing the drawer restores focus without changing table selection, search, or pagination.
 Changing month or academic year closes the drawer and discards the previous context.
-Initial preparation uses the shared table loader with no visible loading copy.
+The initial read uses the shared table loader.
 When saved staff names arrive before payroll details, the register shows the names and leaves financial and review cells blank with a padded progress indicator above the table.
 Recalculation retains completed rows with localized progress.
+The active run reports queued, calculating and saving stages for the selected month and academic year.
+The progress bar shows a percentage only for valid completed and total staff counts while calculating.
+Completing the staff count still leaves the server to save the results and the register to refresh.
 Search and pagination show table progress without labelling payroll outdated.
 Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
 The toast clears when the state resolves or the operator leaves the month or academic year.

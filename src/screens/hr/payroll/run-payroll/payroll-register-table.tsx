@@ -31,6 +31,9 @@ export function PayrollRegisterTable({
   tableData,
   registerBusy,
   registerProgressLabel,
+  calculationProgress,
+  showReviewsToRepeat,
+  isFiltered,
   reviewAction,
 }: PayrollTableState) {
   const isDesktop = useResponsive('up', 'md');
@@ -46,9 +49,10 @@ export function PayrollRegisterTable({
         selectableRows,
         selectedIds,
         setSelectedEmployeeIds,
-        setActiveRow
+        setActiveRow,
+        showReviewsToRepeat
       ),
-    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow]
+    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow, showReviewsToRepeat]
   );
 
   const pagedColumns = useMemo(
@@ -77,6 +81,7 @@ export function PayrollRegisterTable({
     if (previewError) return 'Payroll results are unavailable.';
     if (registerBusy) return registerProgressLabel;
     if (preview.searchInput) return 'No employees match your search.';
+    if (isFiltered) return 'No staff match these filters.';
     if (!isDataForSelectedMonth && selectedMonthKey && academicYearId) {
       return preview.requestedRunId
         ? 'Recalculate payroll to see updated rows for this month.'
@@ -86,9 +91,15 @@ export function PayrollRegisterTable({
   }
   return (
     <>
-      {' '}
       <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
-        {registerBusy && !registerBodyLoading ? (
+        {calculationProgress ? (
+          <LinearProgress
+            aria-label={calculationProgress.label}
+            aria-valuetext={calculationProgress.percent !== undefined ? calculationProgress.label : undefined}
+            variant={calculationProgress.percent === undefined ? 'indeterminate' : 'determinate'}
+            value={calculationProgress.percent}
+          />
+        ) : registerBusy && !registerBodyLoading ? (
           <LinearProgress aria-label={reviewAction || registerProgressLabel} />
         ) : null}
       </Box>
