@@ -201,6 +201,7 @@ async function mockPayroll(
               submitted: 0,
               issued: 0,
               paid: 0,
+              underReview: 0,
               blockedCount: 3,
               missingAttendanceCount: 0,
               missingSalaryStructureCount: readiness.missingSalaryStructureCount,
@@ -209,7 +210,7 @@ async function mockPayroll(
               runState: 'Current',
               lastCalculatedAt: '2026-10-09T03:30:00Z',
             },
-            amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0 },
+            amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0, underReviewNetPay: 0 },
             trend: [{ month, staffCount: 0, netPay: 0 }],
           };
     } else if (path.endsWith('/payroll/run/adjustments/earning-options')) {

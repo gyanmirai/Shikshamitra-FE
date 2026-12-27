@@ -135,9 +135,11 @@ export function PayrollIssuesCard({
         <Typography variant="body2" color="text.secondary">
           {cycle.staffCount === 0
             ? 'There is nobody to pay this month.'
-            : settled
-              ? 'Nothing is blocking this month.'
-              : 'Issues appear here once payroll is calculated with the latest records.'}
+            : cycle.underReview > 0
+              ? 'Open Salary payments and select Under review. Do not repeat a disputed transfer.'
+              : settled
+                ? 'Nothing is blocking this month.'
+                : 'Issues appear here once payroll is calculated with the latest records.'}
         </Typography>
       ) : (
         <Stack spacing={2}>

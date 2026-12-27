@@ -60,6 +60,56 @@ test('overview access alone reads no payroll, and payslip access reads issued am
   expect(new Set(reads)).toEqual(new Set(['/api/payroll/run/overview']));
 });
 
+test('keeps disputed pay separate until Finance confirms the transfer', async ({ page }, testInfo) => {
+  let underReview = true;
+  await page.route('**/api/payroll/run/overview?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...json,
+        cycle: {
+          ...json.cycle,
+          toReview: 0,
+          reviewed: 0,
+          blockedCount: 0,
+          blockingIssues: [],
+          underReview: underReview ? 1 : 0,
+          paid: underReview ? 1 : 2,
+        },
+        amounts: {
+          ...json.amounts,
+          issuedNetPay: 70400,
+          paidNetPay: underReview ? 38400 : 70400,
+          underReviewNetPay: underReview ? 32000 : 0,
+        },
+        trend: [{ month: json.month, staffCount: 2, netPay: 70400 }],
+      },
+    });
+  });
+  await page.goto('/hr/payroll?month=2026-09');
+  const progress = page.getByRole('region', { name: 'Payroll Progress' });
+  const amounts = page.getByRole('region', { name: 'Net Pay', exact: true });
+  await expect(progress).toContainText('2 of 2');
+  await expect(progress).toContainText('1 payment is under review.');
+  await expect(amounts).toContainText('Under review₹32,000');
+  await expect(amounts).toContainText('Paid₹38,400');
+  await expect(amounts).toContainText('Left to pay₹0');
+  const checkLayout = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`payment-review-${width}.png`), fullPage: true });
+  };
+  await checkLayout(1280);
+  await checkLayout(390);
+  underReview = false;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(progress).toContainText('Everyone is paid for this month.');
+  await expect(amounts).toContainText('Paid₹70,400');
+  await expect(amounts).not.toContainText('Under review');
+});
+
 test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
   const previewRequests: string[] = [];
   page.on('request', (request) => {

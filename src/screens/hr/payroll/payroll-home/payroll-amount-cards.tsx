@@ -30,8 +30,8 @@ export function PayrollAmountsCard({
 }: {
   amounts: NonNullable<PayrollOverview['amounts']>;
 }) {
-  const { workingNetPay, issuedNetPay, paidNetPay } = amounts;
-  const left = Math.max(0, issuedNetPay - paidNetPay);
+  const { workingNetPay, issuedNetPay, paidNetPay, underReviewNetPay } = amounts;
+  const left = Math.max(0, Math.round((issuedNetPay - paidNetPay - underReviewNetPay) * 100) / 100);
   const issued = issuedNetPay > 0;
   const lead = issued ? issuedNetPay : (workingNetPay ?? undefined);
   return (
@@ -47,10 +47,16 @@ export function PayrollAmountsCard({
           </Figure>
           {issued && (
             <SegmentBar
-              label="Share of issued net pay already paid"
+              label="Issued net pay by payment status"
               format={formatPayrollCurrency}
               segments={[
                 { key: 'paid', label: 'Paid', value: paidNetPay, tone: 'done4' },
+                {
+                  key: 'underReview',
+                  label: 'Under review',
+                  value: underReviewNetPay,
+                  tone: 'negative',
+                },
                 { key: 'left', label: 'Left to pay', value: left, tone: 'pending' },
               ]}
             />
@@ -58,6 +64,9 @@ export function PayrollAmountsCard({
           {issued && (
             <Stack component="dl" spacing={1} sx={{ m: 0 }}>
               <AmountRow label="Paid" value={paidNetPay} />
+              {underReviewNetPay > 0 && (
+                <AmountRow label="Under review" value={underReviewNetPay} />
+              )}
               <AmountRow label="Left to pay" value={left} />
               {workingNetPay != null && (
                 <AmountRow label="Latest calculation, all staff" value={workingNetPay} />

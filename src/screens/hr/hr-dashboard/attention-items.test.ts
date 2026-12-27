@@ -45,6 +45,7 @@ const overview = {
     submitted: 0,
     issued: 0,
     paid: 0,
+    underReview: 0,
     blockedCount: 2,
     missingAttendanceCount: 2,
     missingSalaryStructureCount: 0,
@@ -105,6 +106,10 @@ describe('dashboard attention list', () => {
     [{ toReview: 0, reviewed: 0, submitted: 10 }, 'Pay for 10 staff members needs approval'],
     [{ toReview: 0, reviewed: 10 }, 'Lock pay for 10 staff members'],
     [{ toReview: 0, reviewed: 0, issued: 4, paid: 6 }, 'Record payment for 4 payslips'],
+    [
+      { toReview: 0, reviewed: 0, issued: 1, underReview: 2, paid: 7 },
+      'Check 2 salary payments under review',
+    ],
     [{ runState: 'Calculating' }, undefined],
     [{ toReview: 0, reviewed: 0, paid: 10, runState: 'OutOfDate' }, undefined],
   ] as [Partial<PayrollCycle>, string | undefined][])(

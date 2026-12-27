@@ -604,7 +604,8 @@
           "steps": [
             "Confirm the academic year and select the payroll month.",
             "Read Payroll Progress to see how many payslips are issued and which step the rest are in. In What’s Blocking Payslips, use the button beside a cause to fix it, or choose an issue to open the affected staff in Run Payroll.",
-            "Check Net Pay for paid and unpaid amounts and Net Pay by Month for the last six months. Refresh after work in another payroll screen."
+            "Check Net Pay for Paid, Under review and Left to pay. Keep disputed transfers on hold until Finance checks them in Salary payments. Refresh after work in another payroll screen.",
+            "Use Net Pay by Month to compare the last six months."
           ],
           "result": "You can see the saved status and choose the next workspace for the selected month.",
           "sources": [

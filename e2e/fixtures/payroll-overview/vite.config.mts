@@ -229,6 +229,7 @@ export default defineConfig({
                     submitted: 0,
                     issued: calculated && locked ? 1 : 0,
                     paid: 0,
+                    underReview: 0,
                     blockedCount: calculated ? 1 : 0,
                     missingAttendanceCount: 0,
                     missingSalaryStructureCount: 0,
@@ -247,6 +248,7 @@ export default defineConfig({
                 workingNetPay: canViewCycle && calculated ? 70400 : null,
                 issuedNetPay: calculated && locked ? 38400 : 0,
                 paidNetPay: 0,
+                underReviewNetPay: 0,
               },
               trend: [{ month, staffCount: calculated && locked ? 1 : 0, netPay: calculated && locked ? 38400 : 0 }],
             });

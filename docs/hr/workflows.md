@@ -786,7 +786,10 @@ Backend rules remain canonical in [HR API documentation](https://github.com/gyan
 Department and staff names on the attendance dashboard require Attendance Tracking View.
 Payroll Overview requires an academic year and keeps the month inside it.
 Payroll steps are exclusive and add up to the staff count.
-Net pay on issued payslips includes payslips already paid.
+The issued count includes unpaid, paid and under-review payslips.
+Net pay on issued payslips includes all three amounts.
+Payroll Overview excludes **Under review** from both **Paid** and **Left to pay** until Finance verifies the transfer.
+The HR dashboard also counts disputed payments separately.
 Run Payroll View adds the latest calculated total, and Payslip View alone shows issued amounts without progress.
 Amounts use the shared payroll currency format and come from the server without client arithmetic beyond the unpaid remainder.
 Shortened lists say how many records they show out of the total, and day charts have a text list of their counts.

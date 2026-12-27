@@ -54,6 +54,7 @@ const cycle = (overrides: Partial<PayrollCycle> = {}): PayrollCycle => ({
   submitted: 0,
   issued: 0,
   paid: 0,
+  underReview: 0,
   blockedCount: 0,
   missingAttendanceCount: 0,
   missingSalaryStructureCount: 0,
@@ -251,7 +252,12 @@ describe('Payroll overview', () => {
   it('shows exact amounts and what is left to pay', () => {
     show(
       overview({
-        amounts: { workingNetPay: 1290000.5, issuedNetPay: 60000.25, paidNetPay: 20000 },
+        amounts: {
+          workingNetPay: 1290000.5,
+          issuedNetPay: 60000.25,
+          paidNetPay: 20000,
+          underReviewNetPay: 0,
+        },
         trend: [
           { month: '2026-08', staffCount: 0, netPay: 0 },
           { month: '2026-09', staffCount: 2, netPay: 60000.25 },
@@ -267,10 +273,33 @@ describe('Payroll overview', () => {
     expect(trend).toHaveTextContent('for 2 staff members');
   });
 
+  it('counts disputed payslips once and excludes their net pay from money still to send', () => {
+    show(
+      overview({
+        cycle: cycle({ toReview: 0, issued: 1, paid: 1, underReview: 1 }),
+        amounts: { issuedNetPay: 60000.25, paidNetPay: 20000, underReviewNetPay: 10000.05 },
+      })
+    );
+    renderHome();
+    const progress = screen.getByRole('region', { name: 'Payroll Progress' });
+    expect(progress).toHaveTextContent('3 of 3');
+    expect(progress).toHaveTextContent('Under review1');
+    expect(progress).toHaveTextContent('1 payment is under review. 1 payment left to record.');
+    const amounts = screen.getByRole('region', { name: 'Net Pay' });
+    expect(amounts).toHaveTextContent('Paid₹20,000');
+    expect(amounts).toHaveTextContent('Under review₹10,000.05');
+    expect(amounts).toHaveTextContent('Left to pay₹30,000.2');
+    expect(screen.getByText('₹30,000.2')).toBeVisible();
+    expect(screen.queryByText('Nothing is blocking this month.')).not.toBeInTheDocument();
+  });
+
   it('shows a payslip viewer only the sections the server returned', () => {
     mocks.permissions = [payslipViewPermission, payroll.generateSalarySlip];
     show(
-      overview({ cycle: null, amounts: { workingNetPay: null, issuedNetPay: 0, paidNetPay: 0 } })
+      overview({
+        cycle: null,
+        amounts: { workingNetPay: null, issuedNetPay: 0, paidNetPay: 0, underReviewNetPay: 0 },
+      })
     );
     renderHome();
     expect(screen.queryByRole('region', { name: 'Payroll Progress' })).not.toBeInTheDocument();
