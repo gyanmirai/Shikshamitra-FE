@@ -10,7 +10,7 @@ import type { usePayrollPreviewRun } from './use-payroll-preview-run';
 type RegisterContext = {
   preview: Pick<
     ReturnType<typeof usePayrollPreviewRun>,
-    'isCurrent' | 'isStale' | 'isPreparing' | 'fetching' | 'error'
+    'isCurrent' | 'isStale' | 'isPreparing' | 'fetching' | 'error' | 'registerCriteria'
   >;
   canLockPayroll: boolean;
   canReviewPayroll: boolean;
@@ -98,8 +98,18 @@ export function getRegisterGuidance(context: RegisterContext) {
     selectedPendingIds,
   } = context;
   if (registerBusy || preview.error || preview.isStale || !isDataForSelectedMonth) return null;
-  if (!selectableRows.length && tableData.some(isPayrollReviewBlocked)) return null;
   if (approvalMode === 'Paused') return null;
+  if (!selectedRows.length && tableData.length && preview.isCurrent && canReviewPayroll) {
+    if (preview.registerCriteria?.reviewState === 'RECHECK')
+      return 'Check the recalculated amounts and issues before marking these staff reviewed again.';
+    if (
+      preview.registerCriteria?.reviewState === 'BLOCKED' ||
+      preview.registerCriteria?.issueClass === 'CRITICAL' ||
+      (preview.registerCriteria?.issueCode && tableData.some((row) => row.issueSeverity === 'CRITICAL'))
+    )
+      return 'Open staff details to check the blockers. Fix the underlying issues, then recalculate payroll.';
+  }
+  if (!selectableRows.length && tableData.some(isPayrollReviewBlocked)) return null;
   if (approvalMode === 'Combined') {
     if (!canReviewPayroll && !canSubmitPayroll)
       return 'Open Approval progress to check your assigned batches.';

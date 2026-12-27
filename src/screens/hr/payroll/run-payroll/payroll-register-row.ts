@@ -55,6 +55,8 @@ export type PayrollRow = {
   compensationNormalizedProtectedAmount?: number | null;
   compensationTargetDifference?: number | null;
   payrollAdjustments: PayrollAdjustment[];
+  hasPayrollAdjustments: boolean;
+  requiresDetails: boolean;
   prorationFactor: number;
   dayCalculationMode: string;
   employeeStateInsuranceRuleId?: string | null;

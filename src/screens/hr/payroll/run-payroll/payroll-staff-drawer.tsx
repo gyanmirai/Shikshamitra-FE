@@ -2,22 +2,36 @@ import type { Dayjs } from 'dayjs';
 import type { ReactNode, ComponentProps } from 'react';
 
 import dayjs from 'dayjs';
+import { useRef } from 'react';
 import { Label } from 'src/components/label';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
-import { Box, Grid, Chip, Card, Stack, Alert, Drawer, Divider, Typography } from '@mui/material';
+import {
+  Box,
+  Grid,
+  Chip,
+  Card,
+  Stack,
+  Alert,
+  Button,
+  Drawer,
+  Divider,
+  Skeleton,
+  Typography,
+} from '@mui/material';
 
-import { TdsDecisionForm } from './tds-decision-form';
 import { statusColor } from './payroll-register-row';
+import { TdsDecisionForm } from './tds-decision-form';
 import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
 
 import type { PayrollRow } from './payroll-register-row';
 import type { usePayrollCommands } from './use-payroll-commands';
+import type { usePayrollStaffDetails } from './use-payroll-staff-details';
 
 type RowProps = { activeRow: PayrollRow };
 
@@ -228,8 +242,7 @@ function EmployeeInsurance({ activeRow }: RowProps) {
 }
 
 type Props = {
-  activeRow: PayrollRow | null;
-  activeRowIsCurrent: boolean;
+  details: ReturnType<typeof usePayrollStaffDetails>;
   month: Dayjs;
   canAdjustPayroll: boolean;
   adjustments: ComponentProps<typeof PayrollAdjustmentsCard>['adjustments'];
@@ -238,20 +251,24 @@ type Props = {
 };
 
 export function PayrollStaffDrawer({
-  activeRow,
-  activeRowIsCurrent,
+  details,
   month,
   canAdjustPayroll,
   adjustments,
   tdsDecision,
   onClose,
 }: Props) {
+  const { row: activeRow, selected, isCurrent: activeRowIsCurrent } = details;
+  const panel = useRef<HTMLDivElement>(null);
   return (
     <Drawer
       anchor="right"
-      open={Boolean(activeRow)}
+      open={Boolean(selected)}
       onClose={onClose}
       PaperProps={{
+        ref: panel,
+        tabIndex: -1,
+        role: 'dialog',
         'aria-label': 'Staff Payroll Details',
         sx: {
           width: { xs: '100%', sm: 'min(760px, 92vw)' },
@@ -262,6 +279,49 @@ export function PayrollStaffDrawer({
         },
       }}
     >
+      {selected && !activeRow && (
+        <Stack>
+          <DrawerHeader
+            title={selected.employeeName || 'Staff payroll details'}
+            subtitle={`${selected.employeeIdentifier} • ${month.format('MMMM YYYY')}`}
+            onClose={onClose}
+          />
+          <Divider />
+          <Stack spacing={1.5} sx={{ p: 2 }}>
+            {details.loading ? (
+              <>
+                <Typography variant="body2" role="status">
+                  Loading payroll details…
+                </Typography>
+                <Skeleton variant="rounded" height={128} />
+                <Skeleton variant="rounded" height={88} />
+              </>
+            ) : (
+              <Alert
+                severity={details.failed ? 'error' : 'warning'}
+                action={
+                  <Button
+                    size="small"
+                    color="inherit"
+                    onClick={() => {
+                      if (!details.failed) return details.reloadRegister();
+                      // Retry removes its button. Keep keyboard focus inside the open dialog.
+                      panel.current?.focus({ preventScroll: true });
+                      return details.retry();
+                    }}
+                  >
+                    {details.failed ? 'Retry' : 'Reload register'}
+                  </Button>
+                }
+              >
+                {details.failed
+                  ? 'Payroll details could not be loaded.'
+                  : 'These payroll details no longer match the register.'}
+              </Alert>
+            )}
+          </Stack>
+        </Stack>
+      )}
       {activeRow?.statutoryTrace?.CalculationSettings?.OverrideReason && (
         <Alert severity="warning" sx={{ m: 2 }}>
           ESIC administrator override: employee {activeRow.statutoryTrace.EmployeePercentage}

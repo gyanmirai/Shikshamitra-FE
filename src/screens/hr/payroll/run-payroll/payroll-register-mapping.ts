@@ -36,7 +36,7 @@ type PayrollPreviewItem = PayrollRegisterRow &
     esiCalculationDetailsJson?: string | null;
   };
 
-export function toPayrollRow(source: Record<string, unknown>): PayrollRow {
+export function toPayrollRow(source: Record<string, unknown>, requiresDetails = false): PayrollRow {
   const item = source as PayrollPreviewItem;
   const totalWorkingDays = numberOrZero(item.totalWorkingDays);
   const payableDays = numberOrZero(item.payableDays);
@@ -91,6 +91,11 @@ export function toPayrollRow(source: Record<string, unknown>): PayrollRow {
     ),
     compensationTargetDifference: nullableNumber(item.compensationTargetDifference),
     payrollAdjustments: item.payrollAdjustments || [],
+    requiresDetails,
+    // A missing guard on a compact row cannot authorize removing its review.
+    hasPayrollAdjustments: requiresDetails
+      ? item.hasPayrollAdjustments !== false
+      : Boolean(item.payrollAdjustments?.length),
     prorationFactor: numberOrZero(item.prorationFactor),
     dayCalculationMode: item.dayCalculationMode || '-',
     employeeStateInsuranceRuleId: item.employeeStateInsuranceRuleId,

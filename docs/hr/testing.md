@@ -18,7 +18,7 @@ Fixed table headers and search controls should appear before rows arrive.
 Keep actions that require saved settings, a period or an academic year unavailable until those prerequisites resolve.
 Delay year selection and check the policy headers, calendar grid and absence of selection warnings.
 After an empty period response, Development Setup and School CPD should keep their headers.
-In `hr-payroll-ui.guest.spec.ts`, hold both register responses and verify that preview and approval requests start before either is released.
+In `hr-payroll-ui.guest.spec.ts`, hold the combined register response and verify that approval settings load independently while payroll actions remain unavailable.
 For direct visits, time session verification, first visible columns, staff identities and final register separately.
 Open the salary editor with delayed registration data and cancel without editing, then repeat with an edit to verify navigation protection.
 Use `hr-ui-polish.guest.spec.ts` for the selected payroll register columns, policy prerequisites and section reviewers without salary access.
@@ -165,6 +165,10 @@ Confirm authenticated flows separately.
 ## Payroll and documents
 
 Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the synthetic fixture in `e2e/hr/payroll-overview.config.ts`.
+The finalization refresh scenario checks that the register requests only the approval summary before the operator opens the batch list.
+Run `payroll-approval-panel.test.tsx` for linked decisions, review-only access, handoff and retry after a summary error.
+The linked approval scenario opens a decision beyond the first 25 batches.
+It pages through a 500-person batch and blocks a targeted return when the batch version changes between staff pages.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
 Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.

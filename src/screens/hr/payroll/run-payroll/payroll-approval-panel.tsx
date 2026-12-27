@@ -1,73 +1,48 @@
 import type {
   PayrollMonth,
-  PayrollBatch,
+  ApprovalStaffRequest,
   PayrollApprovalSettings,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
-import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Alert, Stack, Button, Typography, DialogActions, LinearProgress } from '@mui/material';
+import { usePayrollReturnRosterQuery } from 'src/redux/runPayroll/payroll-approval-api';
 import {
-  usePayrollSubmissionQuery,
-  usePayrollSubmissionsQuery,
-} from 'src/redux/runPayroll/payroll-approval-api';
+  Alert,
+  Stack,
+  Button,
+  Typography,
+  DialogActions,
+  LinearProgress,
+  TablePagination,
+} from '@mui/material';
 
+import { usePayrollApprovalPages } from './use-payroll-approval-pages';
 import { PayrollReviewSheetButtons } from './payroll-review-sheet-buttons';
 import { batchStatus, PayrollApprovalProgress } from './payroll-approval-progress';
 import { HandoffDialog, type Feedback, DecisionDialog } from './payroll-approval-confirmations';
 import {
-  canDecide,
   canHandoff,
   type Handoff,
   actionLabels,
-  matchesBatch,
   type Decision,
   type Selection,
   handoffWarning,
   decisionWarning,
 } from './payroll-approval-guards';
 
-function useBatchDetails(
-  selectedId: string,
-  open: boolean,
-  visibleBatches: PayrollBatch[],
-  listRefreshing: boolean,
-  settings?: PayrollApprovalSettings
-) {
-  const detail = usePayrollSubmissionQuery(selectedId, {
-    skip: !selectedId || !open,
-    refetchOnFocus: true,
-    refetchOnMountOrArgChange: true,
-  });
-  const refreshing = listRefreshing || detail.isFetching;
-  const summary = visibleBatches.find((batch) => batch.id === selectedId);
-  const current = !detail.isError && summary ? detail.currentData : undefined;
-  const consistent = current && matchesBatch(current.submission, summary);
-  const actionsAllowed = consistent && !refreshing;
-  const actions =
-    actionsAllowed && summary
-      ? current.submission.allowedActions.filter(
-          (action) =>
-            canDecide(summary, action, settings) && canDecide(current.submission, action, settings)
-        )
-      : [];
-
-  return { detail, refreshing, summary, current, consistent, actions };
-}
-
-const moneyColumn = (id: string, label: string) =>
+const moneyColumn = (id: string, label: string, isSort = true) =>
   ({
     id,
     label,
+    isSort,
     isFilter: false,
     align: 'right',
     filterType: 'number',
@@ -76,18 +51,64 @@ const moneyColumn = (id: string, label: string) =>
 
 function BatchDetails({
   current: { submission, items },
+  page,
+  total,
+  setStaff,
   canExport,
   canSubmit,
   refreshing,
   salaryVisible,
 }: {
-  current: NonNullable<ReturnType<typeof useBatchDetails>['current']>;
+  current: NonNullable<ReturnType<typeof usePayrollApprovalPages>['current']>;
+  page?: ApprovalStaffRequest;
+  total?: number;
+  setStaff: (request: ApprovalStaffRequest) => void;
   canExport: boolean;
   canSubmit: boolean;
   refreshing: boolean;
   salaryVisible: boolean;
 }) {
   const returned = new Set(submission.returnedEmployeeIds);
+  const paged = Boolean(page && submission.staffCount > 100);
+  const { onServerPagination, onServerSearch, onServerSort, ...paging } =
+    paged && page
+      ? {
+          isLoading: refreshing,
+          totalCount: total ?? submission.staffCount,
+          page: page.offset / page.size,
+          rowsPerPage: page.size,
+          defaultRowsPerPage: 25,
+          rowsPerPageOptions: [10, 25, 50, 100],
+          maxServerRowsPerPage: 100,
+          onServerPagination: (number: number, size: number) =>
+            setStaff({ ...page, size, offset: (number - 1) * size }),
+          searchTerm: page.search,
+          onServerSearch: (search: string) => {
+            if (search !== page.search) setStaff({ ...page, search, offset: 0 });
+          },
+          serverSideSortMode: 'single' as const,
+          sorts: page.sort
+            ? [
+                {
+                  column: page.sort,
+                  direction: page.descending ? ('desc' as const) : ('asc' as const),
+                },
+              ]
+            : [],
+          onServerSort: (_: string, [sort]: { column: string; direction: 'asc' | 'desc' }[]) => {
+            const column = sort?.column;
+            setStaff({
+              ...page,
+              offset: 0,
+              descending: sort?.direction === 'desc',
+              sort:
+                column === 'staff' || column === 'payableDays' || column === 'netPay'
+                  ? column
+                  : undefined,
+            });
+          },
+        }
+      : { onServerPagination: undefined, onServerSearch: undefined, onServerSort: undefined };
   return (
     <>
       {submission.isStale && (
@@ -125,16 +146,31 @@ function BatchDetails({
           {submission.resolutionReason}
         </Alert>
       )}
+      {paged && (
+        <Alert severity="info">
+          Review all {submission.staffCount} staff before deciding. Search and paging only change
+          which rows are visible.
+        </Alert>
+      )}
       <CustomizableTable
         key={`${submission.id}:${submission.version}:${salaryVisible}`}
         tableId="payroll-approval-staff"
         isFilter={false}
         tableTitle="Staff in payroll approval batch"
-        noDataText="No staff in this approval batch."
-        variant={items.length <= 3 ? 'compact' : 'embedded'}
-        isPagination={false}
-        isSearch={false}
-        showToolbar={false}
+        noDataText={
+          page?.search ? 'No staff match this search.' : 'No staff in this approval batch.'
+        }
+        variant={submission.staffCount <= 3 ? 'compact' : 'embedded'}
+        isPagination={Boolean(paged)}
+        isSearch={Boolean(paged)}
+        showToolbar={Boolean(paged)}
+        serverSidePagination={Boolean(paged)}
+        serverSideSort={Boolean(paged)}
+        serverSideSearch={Boolean(paged)}
+        onServerPagination={onServerPagination}
+        onServerSort={onServerSort}
+        onServerSearch={onServerSearch}
+        {...paging}
         tableContainerProps={{ sx: { maxHeight: 'min(50dvh, 560px)' } }}
         isShowedDense={false}
         showColumns={false}
@@ -159,15 +195,17 @@ function BatchDetails({
         columns={[
           { id: 'staff', isFilter: false, label: 'Staff', rowHeader: true },
           ...(items.some((row) => row.reviewSectionName)
-            ? [{ id: 'section', label: 'Section', isFilter: false }]
+            ? [{ id: 'section', isSort: !paged, label: 'Section', isFilter: false }]
             : []),
-          ...(returned.size ? [{ id: 'decision', label: 'Decision', isFilter: false }] : []),
+          ...(returned.size
+            ? [{ id: 'decision', isSort: !paged, label: 'Decision', isFilter: false }]
+            : []),
           ...(submission.stageId
             ? [
-                { id: 'totalWorkingDays', label: 'Working days', isFilter: false },
-                { id: 'presentDays', label: 'Present', isFilter: false },
-                { id: 'halfWorkingDays', label: 'Half days', isFilter: false },
-                { id: 'leave', label: 'Leave units', isFilter: false },
+                { id: 'totalWorkingDays', isSort: !paged, label: 'Working days', isFilter: false },
+                { id: 'presentDays', isSort: !paged, label: 'Present', isFilter: false },
+                { id: 'halfWorkingDays', isSort: !paged, label: 'Half days', isFilter: false },
+                { id: 'leave', isSort: !paged, label: 'Leave units', isFilter: false },
               ]
             : []),
           {
@@ -179,8 +217,8 @@ function BatchDetails({
           },
           ...(salaryVisible
             ? [
-                moneyColumn('totalEarnings', 'Earnings'),
-                moneyColumn('totalDeduction', 'Deductions'),
+                moneyColumn('totalEarnings', 'Earnings', !paged),
+                moneyColumn('totalDeduction', 'Deductions', !paged),
                 moneyColumn('netPay', 'Net pay'),
               ]
             : []),
@@ -232,15 +270,53 @@ export function PayrollApprovalPanel({
   selection: Selection | null;
   onSubmitted?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
   const [confirmation, setConfirmation] = useState<Decision | null>(null);
   const [send, setSend] = useState<Handoff | null>(null);
   const [feedback, setFeedback] = useState<Feedback>();
-  const batches = usePayrollSubmissionsQuery(period, {
-    refetchOnFocus: true,
-    refetchOnMountOrArgChange: true,
-  });
+  const {
+    open,
+    setOpen,
+    selectedId,
+    batches,
+    inbox,
+    visibleBatches,
+    showBatch,
+    changePage,
+    pageSize,
+    detail,
+    refreshing,
+    summary,
+    current,
+    consistent,
+    actions,
+    request,
+    setStaff,
+    totalStaff,
+    full,
+    counts,
+    pending,
+    corrections,
+    progress,
+    missingSelection,
+    readList,
+  } = usePayrollApprovalPages(period, Boolean(send), settings);
+  const needRoster = Boolean(
+    confirmation &&
+    confirmation.action === 'return' &&
+    confirmation.batch.cycleId &&
+    !confirmation.batch.isStale &&
+    confirmation.batch.staffCount !== confirmation.staff.length
+  );
+  const roster = usePayrollReturnRosterQuery(
+    {
+      id: confirmation?.batch.id ?? '',
+      version: confirmation?.batch.version ?? 0,
+      staffCount: confirmation?.batch.staffCount ?? 0,
+    },
+    { skip: !needRoster, refetchOnFocus: true, refetchOnMountOrArgChange: true }
+  );
+  const verifiedStaff =
+    needRoster && !roster.isFetching && !roster.isError ? roster.currentData : undefined;
   const combined = settings?.mode === 'Combined';
   const sectionMode = !settings || settings.mode === 'SectionReview';
   const manualMode = settings?.mode === 'Legacy';
@@ -251,40 +327,13 @@ export function PayrollApprovalPanel({
       : manualMode
         ? ['Payroll batches', 'Payroll Batches']
         : ['Approval batches', 'Payroll Approval Batches'];
-  const available = batches.isError ? [] : (batches.currentData ?? []);
-  const visibleBatches = settings ? available : available.filter((batch) => batch.stageId);
-  const [linkedId, clearLinked] = useLinkedRecord('submission');
-  const linkedExists = visibleBatches.some((batch) => batch.id === linkedId);
-  const linkReady = Boolean(linkedId) && batches.isSuccess && !batches.isFetching;
-  useEffect(() => {
-    if (!linkReady) return;
-    if (linkedExists) {
-      setSelectedId(linkedId);
-      setOpen(true);
-    } else shikshaMitraToast.info({ message: 'This payroll batch is no longer available.' });
-    clearLinked();
-  }, [linkReady, linkedExists, linkedId, clearLinked]);
-  const pending = visibleBatches.filter((batch) => batch.state === 'Pending');
-  const corrections = visibleBatches.find(
-    (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
-  );
-  const defaultBatchId =
-    pending.find((batch) => batch.allowedActions.length)?.id ??
-    corrections?.id ??
-    pending[0]?.id ??
-    visibleBatches[0]?.id ??
-    '';
-  useEffect(() => {
-    if (open && !selectedId && !linkedId && defaultBatchId) setSelectedId(defaultBatchId);
-  }, [open, selectedId, linkedId, defaultBatchId]);
-
-  const { detail, refreshing, summary, current, consistent, actions } = useBatchDetails(
-    selectedId,
-    open,
-    visibleBatches,
-    batches.isFetching,
-    settings
-  );
+  const total = counts?.totalCount ?? visibleBatches.length;
+  const pendingSections =
+    counts?.pendingSections ?? pending.filter((batch) => batch.stageId).length;
+  const pendingApprovals =
+    counts?.pendingApprovals ?? pending.filter((batch) => !batch.stageId).length;
+  const pendingCount = pendingSections + pendingApprovals;
+  const hasCorrections = counts?.hasCorrections ?? Boolean(corrections);
   const context = { period, settings, canSubmit, canSelfFinalize };
   const beginSend = (selfFinalize: boolean) => {
     if (!settings || !selection || !canHandoff(settings, context, selfFinalize)) return;
@@ -295,8 +344,7 @@ export function PayrollApprovalPanel({
   const needsApprover = (combined || settings?.mode === 'Active') && !settings?.approverId;
   const openBatch = (id: string) => {
     setFeedback(undefined);
-    setSelectedId(id);
-    setOpen(true);
+    showBatch(id);
   };
   const workflowLink = approvalSettingsHref ? (
     <Button component={RouterLink} size="small" color="inherit" href={approvalSettingsHref}>
@@ -311,7 +359,8 @@ export function PayrollApprovalPanel({
     </Alert>
   );
 
-  if (manualMode && !visibleBatches.length) return null;
+  const loadingError = readList ? batches.isError : progress.isError;
+  if (manualMode && !total && !open && !loadingError) return null;
 
   return (
     <Stack spacing={1}>
@@ -319,6 +368,7 @@ export function PayrollApprovalPanel({
         !batches.isError &&
         (batches.isFetching || visibleBatches.length ? (
           <PayrollApprovalProgress
+            period={inbox && total > pageSize ? period : undefined}
             loading={batches.isFetching}
             batches={batches.isFetching ? [] : visibleBatches}
             selectedId={batches.isFetching ? '' : selectedId}
@@ -331,18 +381,18 @@ export function PayrollApprovalPanel({
         {settings && (
           <Button
             size="small"
-            variant={!canSubmit && pending.length ? 'contained' : 'text'}
-            onClick={() => openBatch(defaultBatchId)}
+            variant={!canSubmit && pendingCount ? 'contained' : 'text'}
+            onClick={() => openBatch('')}
           >
             {batchLabel}
-            {pending.length ? ` (${pending.length} pending)` : ''}
+            {pendingCount ? ` (${pendingCount} pending)` : ''}
           </Button>
         )}
-        {combined && visibleBatches.length > 0 && (
+        {combined && total > 0 && (
           <Typography variant="caption" color="text.secondary" aria-live="polite">
-            {pending.filter((batch) => batch.stageId).length} awaiting section review ·{' '}
-            {pending.filter((batch) => !batch.stageId).length} awaiting principal approval
-            {corrections && ' · Corrections needed'}
+            {pendingSections} awaiting section review · {pendingApprovals} awaiting principal
+            approval
+            {hasCorrections && ' · Corrections needed'}
           </Typography>
         )}
         {selection && canHandoff(settings, context, false) && (
@@ -373,10 +423,10 @@ export function PayrollApprovalPanel({
           {contactAdmin}
         </Alert>
       )}
-      {batches.isError && (
+      {loadingError && !open && (
         <Alert severity="error">
           Payroll batches could not be loaded.{' '}
-          <Button onClick={() => batches.refetch()}>Retry</Button>
+          <Button onClick={() => (readList ? batches.refetch() : progress.refetch())}>Retry</Button>
         </Alert>
       )}
 
@@ -396,9 +446,16 @@ export function PayrollApprovalPanel({
             {refreshing && <LinearProgress aria-label="Loading payroll batches" />}
             {!confirmation && feedbackAlert}
             {batches.isError && (
-              <Alert severity="error">Approval batches could not be loaded.</Alert>
+              <Alert severity="error">
+                Approval batches could not be loaded.{' '}
+                <Button onClick={() => batches.refetch()}>Retry</Button>
+              </Alert>
             )}
-            {visibleBatches.length === 1 && summary ? (
+            {missingSelection ? (
+              <Alert severity="warning">
+                This payroll batch is no longer available. Close and reopen to choose another batch.
+              </Alert>
+            ) : total === 1 && summary ? (
               <Label
                 sx={{ alignSelf: 'flex-start' }}
                 color={
@@ -414,7 +471,9 @@ export function PayrollApprovalPanel({
             ) : visibleBatches.length ? (
               <CustomSelect
                 label="Batch"
-                searchPlaceholder="Search batches"
+                searchPlaceholder={
+                  inbox && total > pageSize ? 'Search this page' : 'Search batches'
+                }
                 options={visibleBatches.map((batch, index) => ({
                   value: batch.id,
                   label: [
@@ -422,7 +481,7 @@ export function PayrollApprovalPanel({
                     batchStatus(batch),
                     `${batch.staffCount} staff`,
                     settings && batch.salaryVisible && formatPayrollCurrency(batch.netPay),
-                    `Batch ${visibleBatches.length - index}`,
+                    `Batch ${total - (inbox?.offset ?? 0) - index}`,
                   ]
                     .filter(Boolean)
                     .join(' · '),
@@ -434,12 +493,26 @@ export function PayrollApprovalPanel({
               !batches.isFetching &&
               !batches.isError && <Typography>No payroll batches for this month.</Typography>
             )}
+            {inbox && total > pageSize && !missingSelection && (
+              <TablePagination
+                component="div"
+                count={total}
+                page={Math.floor(inbox.offset / pageSize)}
+                rowsPerPage={pageSize}
+                rowsPerPageOptions={[]}
+                onPageChange={(_, index) => changePage(index)}
+                labelDisplayedRows={({ from, to, count }) => `Batches ${from} to ${to} of ${count}`}
+              />
+            )}
             {settings &&
               summary?.cycleId &&
-              visibleBatches.some(
-                (batch) => batch.cycleId === summary.cycleId && batch.stageId
-              ) && (
+              (Boolean(inbox && total > pageSize) ||
+                visibleBatches.some(
+                  (batch) => batch.cycleId === summary.cycleId && batch.stageId
+                )) && (
                 <PayrollApprovalProgress
+                  period={inbox && total > pageSize ? period : undefined}
+                  cycleId={summary.cycleId}
                   key={summary.cycleId}
                   batches={visibleBatches.filter((batch) => batch.cycleId === summary.cycleId)}
                   selectedId={selectedId}
@@ -472,6 +545,9 @@ export function PayrollApprovalPanel({
             {current && consistent && (
               <BatchDetails
                 current={current}
+                page={full ? undefined : request}
+                total={totalStaff}
+                setStaff={setStaff}
                 canExport={canExport}
                 canSubmit={canSubmit}
                 refreshing={refreshing}
@@ -530,15 +606,26 @@ export function PayrollApprovalPanel({
           onSent={(id) => {
             setSend(null);
             onSubmitted?.();
-            setSelectedId(id);
-            setOpen(true);
+            showBatch(id);
           }}
         />
       )}
       {confirmation && (
         <DecisionDialog
-          confirmation={confirmation}
-          warning={decisionWarning(confirmation, context, refreshing, current?.submission, summary)}
+          confirmation={needRoster ? { ...confirmation, staff: verifiedStaff ?? [] } : confirmation}
+          warning={
+            needRoster && !verifiedStaff
+              ? roster.isFetching
+                ? 'Checking all staff in this batch.'
+                : 'Could not verify the full staff list. Close and reopen the return.'
+              : decisionWarning(
+                  confirmation,
+                  context,
+                  refreshing,
+                  consistent ? current?.submission : undefined,
+                  summary
+                )
+          }
           feedbackAlert={feedbackAlert}
           setFeedback={setFeedback}
           onClose={() => {

@@ -245,6 +245,8 @@ async function mockPayroll(
       };
     } else if (path.endsWith('/payroll/run/approval-settings')) {
       body = { mode: 'Legacy', version: 0, approverId: null, allowSelfFinalization: false };
+    } else if (path.endsWith('/payroll/run/submissions/summary')) {
+      body = { totalCount: 0, pendingSections: 0, pendingApprovals: 0, hasCorrections: false };
     } else if (path.endsWith('/payroll/run/submissions')) {
       body = [];
     } else if (path.endsWith('/payroll/pf-rules/coverage')) {
