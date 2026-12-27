@@ -247,6 +247,58 @@ test('loading keeps the headings in place so content does not jump', async ({ pa
   expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
 });
 
+test('the phone dashboard keeps Refresh alongside the title', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hr/dashboard');
+  await expect(section(page, 'Needs Your Attention')).toBeVisible();
+  const title = page.getByRole('heading', { name: 'HR Dashboard', exact: true });
+  const refresh = page.getByRole('button', { name: 'Refresh HR dashboard' });
+  const [heading, action] = await Promise.all([title.boundingBox(), refresh.boundingBox()]);
+  if (!heading || !action) throw new Error('Missing dashboard title or Refresh button');
+  expect(action.x).toBeGreaterThan(heading.x + heading.width);
+  expect(Math.abs(action.y + action.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(2);
+});
+
+test('a short payroll status fits its content beside six months of history', async ({ page }) => {
+  await page.goto('/hr/payroll?month=2026-12&scenario=quiet');
+  const issues = section(page, 'What’s Blocking Payslips');
+  const history = section(page, 'Net Pay by Month');
+  await expect(issues.getByText('Nothing is blocking this month.')).toBeVisible();
+  await expect(history.getByRole('listitem')).toHaveCount(6);
+  const [status, trend] = await Promise.all([issues.boundingBox(), history.boundingBox()]);
+  if (!status || !trend) throw new Error('Missing payroll status or monthly history');
+  expect(status.x + status.width).toBeLessThan(trend.x);
+  expect(status.height).toBeLessThan(trend.height / 2);
+});
+
+[320, 360, 390, 540].forEach((width) => {
+  test(`Leave Center scrolls by complete tabs at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/hr/leave-center');
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(4);
+    const perPage = width === 320 ? 1 : 2;
+    const expectVisibleTabs = async (first: number) => {
+      await Promise.all(
+        [0, 1, 2, 3].map((i) =>
+          i >= first && i < first + perPage
+            ? expect(tabs.nth(i)).toBeInViewport({ ratio: 0.99 })
+            : expect(tabs.nth(i)).not.toBeInViewport()
+        )
+      );
+    };
+    await expectVisibleTabs(0);
+    await page.getByRole('button', { name: 'Scroll leave tabs right' }).click();
+    await expectVisibleTabs(perPage);
+    await tabs.nth(perPage).press('End');
+    await expect(tabs.last()).toBeFocused();
+    await expectVisibleTabs(4 - perPage);
+    await tabs.last().press('Home');
+    await expect(tabs.first()).toBeFocused();
+    await expectVisibleTabs(0);
+  });
+});
+
 test('reviewers open on Team and can reach one request', async ({ page }) => {
   await page.goto('/hr/leave-center');
   await expect(page.getByRole('tab', { name: 'Team' })).toHaveAttribute('aria-selected', 'true');

@@ -122,6 +122,8 @@ npx playwright test -c e2e/hr/hr-dashboards.config.ts
 
 It covers the four operational dashboards and Policies & Rules at 390, 768 and 1440 pixels in both themes with accessibility checks.
 Check the keyboard order of the policy links and expand the ranked tasks on a phone to verify that urgency groups follow the six-item limit.
+Check that the dashboard title and Refresh share a row on phones and the Leave Center arrows and Home and End keys reveal complete tabs.
+Use the quiet payroll scenario on desktop to confirm that a short blocker message stays compact beside six months of history.
 It also covers one read per screen, no writes, partial grants, failed areas, stale refreshes, revoked access, retired URL keys and stable headings while loading.
 Open the fixture with `?scenario=quiet`, `empty` or `failed`, `?theme=dark` or `?grants=` to inspect a state by hand.
 Module counts come from overview data and must not request or depend on a staff page.
