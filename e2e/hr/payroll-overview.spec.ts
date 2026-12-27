@@ -110,6 +110,41 @@ test('keeps disputed pay separate until Finance confirms the transfer', async ({
   await expect(amounts).not.toContainText('Under review');
 });
 
+test('salary payments page the month and review the full filtered selection', async ({ page }, testInfo) => {
+  const queries: URLSearchParams[] = [];
+  const selections: { search?: string; documentIds?: string[] }[] = [];
+  page.on('request', (request) => {
+    const url=new URL(request.url());
+    if(url.pathname==='/api/payroll/salary-payments')queries.push(url.searchParams);
+    if(url.pathname==='/api/payroll/salary-payments/selection')selections.push(request.postDataJSON());
+  });
+  await page.goto('/hr/payroll/payslip-generation?month=2026-09&view=payments&actor=payments');
+  await expect(page.getByText('Team 01', { exact: true })).toBeVisible();
+  expect(queries[0].get('maxResultCount')).toBe('25');
+  expect(queries[0].get('status')).toBe('unpaid');
+  await expect(page.getByText('Team 32', { exact: true })).toHaveCount(0);
+  await page.getByPlaceholder('Search staff name or code').fill('Team');
+  await expect.poll(() => queries.at(-1)?.get('search')).toBe('Team');
+  const selectAll = page.getByRole('checkbox', { name: /Select all 32 unpaid/ });
+  await selectAll.click();
+  await expect(selectAll).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Download bank sheet (32)' })).toBeEnabled();
+  expect(selections[0]).toMatchObject({ search: 'Team' });
+  await page.getByRole('button', { name: /next page/i }).click();
+  await expect(page.getByRole('checkbox', { name: 'Select salary payment for Team 32' })).toBeChecked();
+  expect(queries.at(-1)?.get('skipCount')).toBe('25');
+  await page.screenshot({ path: testInfo.outputPath('payment-page.png') });
+  await page.getByRole('button', { name: 'Download bank sheet (32)' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Team 32');
+  expect(selections[1].documentIds).toHaveLength(32);
+  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog.getByRole('checkbox')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('payment-phone.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
   const previewRequests: string[] = [];
   page.on('request', (request) => {

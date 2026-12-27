@@ -20,6 +20,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useRecordSalaryPaymentsMutation } from 'src/redux/hr/salary-payments-api';
 
 import { countStaff, outcomeLabels } from './salary-payment-labels';
+import { samePayment, validPaymentReceipt } from './payment-validation';
 import { payslipActionError } from '../salarySlip-generate/payslip-action-error';
 import { paymentFields, usePaymentRequestKey, PaymentEvidenceFields } from './payment-evidence';
 
@@ -51,12 +52,15 @@ export function RecordPaymentsDialog({
   const requestKey = usePaymentRequestKey();
   // The list refreshes behind the dialog, so keep the reviewed payslips fixed.
   const [batch] = useState(rows);
+  const [uncertain, setUncertain] = useState(false);
+  const stale = rows.length !== batch.length || batch.some((row, i) => !samePayment(row, rows[i]));
   const total = batch.reduce((sum, row) => sum + row.netPay, 0);
 
   const form = useFormik({
     initialValues: { paidAt: dayjs() as dayjs.Dayjs | null, reference: '' },
     validationSchema: schema,
     onSubmit: async ({ paidAt, reference }) => {
+      if (stale && !uncertain) return;
       const body = {
         monthYear,
         documentIds: batch.map((row) => row.documentId),
@@ -64,7 +68,12 @@ export function RecordPaymentsDialog({
         reference: reference.trim(),
       };
       try {
-        const { items } = await record({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+        const result = await record({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+        if (!validPaymentReceipt(batch, result?.items)) {
+          setUncertain(true);
+          return;
+        }
+        const { items } = result;
         const left = items.filter((item) => item.outcome !== 'RECORDED');
         const recorded = items.length - left.length;
         onRecorded();
@@ -75,6 +84,13 @@ export function RecordPaymentsDialog({
         shikshaMitraToast.success({ message: `Payment recorded for ${countStaff(recorded)}.` });
         onClose();
       } catch (problem) {
+        setUncertain(
+          !problem ||
+            typeof problem !== 'object' ||
+            !('status' in problem) ||
+            typeof problem.status !== 'number' ||
+            problem.status >= 500
+        );
         shikshaMitraToast.error({
           message: payslipActionError(problem, 'The payments could not be recorded. Try again.'),
         });
@@ -145,9 +161,24 @@ export function RecordPaymentsDialog({
                   descriptionTooltip="The same date and reference are saved on every selected payslip."
                 >
                   <Stack spacing={2}>
-                    <PaymentEvidenceFields form={form} disabled={form.isSubmitting} />
+                    <PaymentEvidenceFields
+                      form={form}
+                      disabled={form.isSubmitting || uncertain || stale}
+                    />
                   </Stack>
                 </FormSectionCard>
+                {uncertain ? (
+                  <HrNotice severity="warning">
+                    The full payment receipt could not be verified. Retry with the same details to
+                    check the result.
+                  </HrNotice>
+                ) : (
+                  stale && (
+                    <HrNotice severity="warning">
+                      These payslips changed. Close this dialog and select staff again.
+                    </HrNotice>
+                  )
+                )}
                 <HrNotice severity="warning">
                   A recorded payment cannot be removed. Check that the bank has completed these
                   payments first.
@@ -161,6 +192,7 @@ export function RecordPaymentsDialog({
               <LoadingButton
                 size="small"
                 type="submit"
+                disabled={stale && !uncertain}
                 variant="contained"
                 loading={form.isSubmitting}
                 loadingPosition="start"

@@ -211,18 +211,29 @@ It uses the shared authenticated API service and invalidates salary-slip tags af
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
 `src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download, bulk payment recording and payment exception commands.
-The payment view skips the separate issued-document list and uses the current month only.
+The payment view skips the separate issued-document list.
+`use-payment-page.ts` requests the active month's selected status with one sort, indexed filters, search, `skipCount` and `maxResultCount` (25 by default, 100 maximum).
+`totalCount` follows the filters while `summary` covers all three statuses for the month.
+The actor and permission key scopes the local cache only.
+`use-payment-selection.ts` keeps selections across pages, requests all matching unpaid rows through `POST /payroll/salary-payments/selection` and checks off-page IDs again before opening either batch dialog.
+An incomplete response, changed eligibility or changed revision prevents applying an unchecked selection.
+The separate HR table export job `hr-salary-payments` receives the active status and complete criteria for a masked Excel or PDF export.
 Each bank sheet sends the reviewed document IDs, their opaque bank revisions and explicit confirmation for changed accounts.
 The dialog rejects newer account revisions and requires another review before a fresh request.
 The bank sheet is passed straight to the browser download, so full account numbers never enter the Redux store.
 Recording and payment review invalidate salary-slip and payroll views.
 Unchanged payment requests reuse a dialog-local idempotency key on retry.
+An incomplete receipt or unknown outcome requires verification with the same evidence.
+Unrecognized sheet or review states block the list until a successful refresh.
 Payment references from the API are display-only masks.
 The individual payslip uses `paymentExceptionPending` to prevent editing during a hold, including after refresh in an open dialog.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 Calculate sends `adjustments` only when one-off amounts changed, as the complete list of editable lines.
 Lines posted by other HR features are read-only and are never sent.
+Run Payroll adjustments and correction edits use `isManualSalaryTds: true` only for a reviewed manual amount and `salaryTds` only for calculated withholding.
+The server returns `MANUAL_SALARY_TDS` or `SALARY_TDS` as the adjustment source.
+The editor preserves that distinction across label changes and a full-list correction, and keeps paid TDS read-only.
 For a paid payslip the dialog offers earnings and deduction refunds only, and the API enforces the same limits.
 The client cannot submit statutory amounts, totals or a conflicting calculation basis.
 Current selection data, rather than retained previous query data, determines delivery history.

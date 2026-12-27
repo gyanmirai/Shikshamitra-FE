@@ -47,6 +47,11 @@ The leave approvals, payroll approval panel and monthly payslips tests also open
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
 Run `salary-payments.test.tsx` for independent review permissions, stale bank revisions, unanswered writes and partial payment results.
+Check server paging, unfiltered month totals, cross-page selections, the 1,000-person limit, rejected unknown outcomes, and clearing drafts after a school change or permission denial.
+Run the salary payments scenario in `e2e/hr/payroll-overview.spec.ts` with `e2e/hr/payroll-overview.config.ts` for a synthetic 32-person selection across two pages and a changed account on the second page.
+Run `node scripts/hr/sync-salary-payment-contract.mjs --check` to compare the versioned salary payment example against the sibling `Shikshamitra-BE` checkout.
+Use `--write` only after reviewing the wire changes, then rerun `salary-payments.contract.test.ts`.
+Use `runPayroll.test.tsx` and `payslip-correction-lines.test.tsx` to verify manual and calculated TDS are mutually exclusive, paid tax remains read-only and renamed manual lines retain their source.
 Run `payslip-document-freshness.test.tsx` for a payment hold received during an edit.
 The synthetic `e2e/hr/hr-payroll-ui.guest.spec.ts` checks unsupported TDS years, changed bank details and independent resolution at 390 and 1366 pixels.
 These browser fixtures verify client behavior only.

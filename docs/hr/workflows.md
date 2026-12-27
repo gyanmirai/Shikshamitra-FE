@@ -176,7 +176,9 @@ Enter the reviewed gross salary projection and whole rupees already withheld by 
 Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
 Changing either input clears the confirmation.
 Repeat with current totals each month, including the final March reconciliation.
-Use a manual deduction for cases outside the supported tax year or with exceptions.
+Choose **Manual salary TDS** for cases outside the supported tax year or with exceptions.
+Enter the verified amount and explain how it was checked.
+An ordinary deduction with a reserved tax name cannot be used to record withholding.
 A zero calculation needs no posting.
 **TDS review required** blocks locking when estimated salary for the tax year suggests tax is due or the estimate exceeds the supported calculation range.
 Open the employee from Run Payroll, then add a TDS adjustment to a reviewed row or enter a reason and select **Record no TDS due**.
@@ -185,7 +187,9 @@ Recording a reason needs payroll adjustment permission and recalculates payroll.
 **Manual TDS review required** blocks locking outside the supported tax year.
 Check the April to March period shown in the staff drawer.
 A recurring TDS line alone does not complete the review.
-Reconcile it first, then add a **Deduction** named **TDS** with the amount and reason on the reviewed row or record why no further TDS is due.
+Reconcile it first, then add **Manual salary TDS** to the reviewed row or record why no further TDS is due.
+Use the same manual option under **One-off amounts** when correcting an unpaid payslip.
+Adjust TDS on an already paid payslip in the next open payroll.
 The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
 Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
 Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
@@ -1252,12 +1256,18 @@ Monthly Payslips opens with a searchable history of issued payslips, newest pay 
 Filter by pay period, search by employee name or code, or open a row to view the issued document.
 Find by employee opens the staff and pay-period selectors to check availability, including for payslips that have yet to be issued.
 Salary payments opens the month's **Unpaid**, **Paid** and **Under review** lists at `?view=payments`.
+The tab counts and net pay total cover the month even when search or filters narrow the table.
+Use **Export** for all matching rows in the current status, with masked account and reference details.
 Select staff to download a bank sheet or record one payment date and reference for all of them.
 The button counts show how many of the selected staff each action covers, and the Bank sheet column explains who is left off.
 Select all covers every staff member matching the current search and column filters, across pages.
+Earlier selections stay selected when you change the search or filters.
+Use **Clear selection** to start over and select at most 1,000 staff at a time.
 When bank details have changed or the issued account cannot be verified, confirm the masked accounts with the listed staff and select the confirmation checkbox before downloading.
 If the selection or accounts change, choose **Refresh list** and review the payment details again.
 Neither action moves money, and the payment reference is masked after saving.
+If a payment receipt is incomplete, retry with the same details to check the original result.
+Start a fresh selection to record a previously skipped payment once its hold is resolved.
 If a transfer is uncertain, use **Report issue** before attempting another payment.
 On paid rows you can also report an incorrect or returned transfer.
 Give a reason without account or personal details and open **Under review** to check the hold.

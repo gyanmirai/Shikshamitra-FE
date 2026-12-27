@@ -25,8 +25,8 @@ export type SalaryPaymentException = {
 };
 
 type PaymentCommand = { documentId: string; idempotencyKey: string };
-type OpenException = PaymentCommand & Pick<SalaryPaymentException, 'kind' | 'reason'>;
-type ResolveException = PaymentCommand & {
+export type OpenException = PaymentCommand & Pick<SalaryPaymentException, 'kind' | 'reason'>;
+export type ResolveException = PaymentCommand & {
   id: string;
   resolutionNote: string;
   reference: string;
@@ -68,8 +68,54 @@ export type SalaryPaymentResult = {
   outcome: SalaryPaymentOutcome;
 };
 
+export type SalaryPaymentFilter = {
+  column: string;
+  type: string;
+  value: string;
+  maximum?: string;
+};
+
+type PaymentCriteria = { monthYear: string; search?: string; filters?: SalaryPaymentFilter[] };
+export type SalaryPaymentQuery = PaymentCriteria & {
+  status: 'all' | 'unpaid' | 'paid' | 'review';
+  skipCount: number;
+  maxResultCount: number;
+  sorting?: string;
+};
+export type SalaryPaymentSelectionRequest = PaymentCriteria & { documentIds?: string[] };
+export type SalaryPaymentSelection = {
+  monthYear: string;
+  totalCount: number;
+  items: SalaryPayment[];
+};
+export type SalaryPaymentPage = SalaryPaymentSelection & {
+  summary: {
+    unpaid: number;
+    paid: number;
+    review: number;
+    unpaidNetPay: number;
+    paidNetPay: number;
+    reviewNetPay: number;
+  };
+};
+
+/** Keep the access boundary in the RTK cache key only. ASP.NET binds indexed filter fields. */
+export function salaryPaymentParams({
+  accessKey,
+  filters,
+  ...query
+}: SalaryPaymentQuery & { accessKey: string }) {
+  const params: Record<string, string | number> = { ...query };
+  filters?.forEach((filter, index) => {
+    Object.entries(filter).forEach(([name, value]) => {
+      params[`filters[${index}].${name}`] = value;
+    });
+  });
+  return params;
+}
+
 type Selection = { monthYear: string; documentIds: string[] };
-type BankSheet = Selection & {
+export type BankSheet = Selection & {
   bankRevisions: Record<string, string>;
   confirmChangedDetails: boolean;
   receive: (file: Blob) => void;
@@ -77,9 +123,24 @@ type BankSheet = Selection & {
 
 export const salaryPaymentsApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getSalaryPayments: builder.query<{ monthYear: string; items: SalaryPayment[] }, string>({
-      query: (monthYear) => ({ url: '/payroll/salary-payments', params: { monthYear } }),
-      providesTags: [employeeType.salarySlip],
+    getSalaryPayments: builder.query<SalaryPaymentPage, SalaryPaymentQuery & { accessKey: string }>(
+      {
+        query: (args) => ({
+          url: '/payroll/salary-payments',
+          params: salaryPaymentParams(args),
+          cache: 'no-store',
+        }),
+        providesTags: [employeeType.salarySlip, employeeType.employee],
+        keepUnusedDataFor: 0,
+      }
+    ),
+    selectSalaryPayments: builder.mutation<SalaryPaymentSelection, SalaryPaymentSelectionRequest>({
+      query: (body) => ({
+        url: '/payroll/salary-payments/selection',
+        method: 'POST',
+        body,
+        cache: 'no-store',
+      }),
     }),
     // The file holds full account numbers, so it goes straight to the browser and never into the store.
     downloadSalaryBankSheet: builder.mutation<void, BankSheet>({
@@ -119,6 +180,7 @@ export const salaryPaymentsApi = api.injectEndpoints({
 
 export const {
   useGetSalaryPaymentsQuery,
+  useSelectSalaryPaymentsMutation,
   useDownloadSalaryBankSheetMutation,
   useRecordSalaryPaymentsMutation,
   useOpenSalaryPaymentExceptionMutation,

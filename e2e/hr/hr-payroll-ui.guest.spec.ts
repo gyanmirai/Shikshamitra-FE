@@ -1116,10 +1116,13 @@ test.describe('Payroll interface consistency', () => {
   test('changed bank details require review before a salary sheet download', async ({ page }) => {
     await mockPayroll(page, { salaryPayments: true });
     await page.route('**/api/payroll/salary-payments?*', (route) =>
-      route.fulfill({ json: { monthYear: '2026-10', items: [{
+      route.fulfill({ json: { monthYear: '2026-10', totalCount: 1,
+        summary: {unpaid:1,paid:0,review:0,unpaidNetPay:12500,paidNetPay:0,reviewNetPay:0},items: [{
         employeeName: 'Salary Test Staff', employeeId: 'employee', documentId: 'slip',
         netPay: 12500, bankName: 'Example Bank', maskedAccountNumber: 'XXXX4321',
         bankDetailsChanged: true, bankRevision: 'revision-1', isPaid: false,
+        sheetIssue:null, paymentException:null, paymentReference:null, paidAt:null,
+        employeeCode:null, ifscCode:'SBIN0001234',
         canOpenException: true, correctionPending: false, isOwnPayslip: false,
       }] } })
     );
@@ -1141,17 +1144,27 @@ test.describe('Payroll interface consistency', () => {
       const staff = {
         employeeName: 'Salary Test Staff', employeeId: 'employee', documentId: 'slip',
         netPay: 12500, isPaid: false, correctionPending: false, isOwnPayslip: false,
+        employeeCode:null, bankDetailsChanged:false, bankRevision:null, bankName:null, ifscCode:null,
+        maskedAccountNumber:null, paymentReference:null, paidAt:null,
       };
       const issue = {
         id: 'exception', kind: 'UNKNOWN', reason: 'No bank receipt', canResolve: true, resolution: null,
+        openedAt:'2026-10-31T06:00:00Z',resolutionNote:null,resolvedAt:null,reference:null,
       };
       let resolved = false;
-      await page.route('**/api/payroll/salary-payments?*', (route) =>
-        route.fulfill({ json: { monthYear: '2026-10', items: [{
-          ...staff, canOpenException: resolved,
-          paymentException: resolved ? { ...issue, resolution: 'UNPAID', canResolve: false } : issue,
-        }] } })
-      );
+      const confirmed={...issue,resolution:'UNPAID',canResolve:false,reference:'•••• 104',
+        resolvedAt:'2026-10-31T07:00:00Z',resolutionNote:'No transfer found'};
+      await page.route('**/api/payroll/salary-payments?*', (route) => {
+        const status=new URL(route.request().url()).searchParams.get('status');
+        const items=status===(resolved?'unpaid':'review')?[{
+          ...staff,canOpenException:resolved,sheetIssue:resolved?'BANK_DETAILS_MISSING':'EXCEPTION_PENDING',
+          paymentException:resolved?confirmed:issue,
+        }]:[];
+        return route.fulfill({json:{monthYear:'2026-10',items,totalCount:items.length,summary:{
+          unpaid:resolved?1:0,paid:0,review:resolved?0:1,
+          unpaidNetPay:resolved?12500:0,paidNetPay:0,reviewNetPay:resolved?0:12500,
+        }}});
+      });
       await page.route('**/api/payroll/salary-payments/exceptions/exception/resolve', (route) => {
         const body = route.request().postDataJSON();
         expect(body).toEqual({
@@ -1159,7 +1172,7 @@ test.describe('Payroll interface consistency', () => {
           reference: 'Case 104', resolutionNote: 'No transfer found',
         });
         resolved = true;
-        return route.fulfill({ json: { ...issue, resolution: 'UNPAID', canResolve: false } });
+        return route.fulfill({ json: confirmed });
       });
       await page.goto('/hr/payroll/payslip-generation?month=2026-10&view=payments');
       await page.getByRole('tab', { name: 'Under review (1)' }).click();

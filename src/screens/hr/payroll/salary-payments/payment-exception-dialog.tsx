@@ -98,11 +98,23 @@ export function PaymentExceptionDialog({ row, monthLabel, mode, current, onClose
               ? { resolution, paidAt: paidAt!.toISOString() }
               : { resolution }),
           };
-          await resolve({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+          const receipt = await resolve({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+          if (
+            receipt?.id !== issue.id ||
+            receipt.kind !== issue.kind ||
+            receipt.resolution !== resolution
+          ) {
+            setStale(true);
+            return;
+          }
         } else {
           if (!row.canOpenException || !kind || (!row.isPaid && kind !== 'UNKNOWN')) return;
           const body = { documentId, kind, reason: reason.trim() };
-          await report({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+          const receipt = await report({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+          if (!receipt?.id || receipt.kind !== kind || receipt.resolution !== null) {
+            setStale(true);
+            return;
+          }
         }
         shikshaMitraToast.success({
           message: resolving ? 'Payment review completed.' : 'Payment held for independent review.',

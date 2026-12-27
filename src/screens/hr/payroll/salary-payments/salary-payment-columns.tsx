@@ -1,18 +1,22 @@
 import type { SalaryPayment } from 'src/redux/hr/salary-payments-api';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { Stack, Button, Checkbox, Typography } from '@mui/material';
 
 import { type PaymentAccess, paymentReviewAction } from './payment-access';
+import { formatPayslipIssueDate } from '../salarySlip-generate/payslip-issue-date';
 import { needsReview, exceptionLabels, sheetIssueLabels } from './salary-payment-labels';
 
 type Selection = {
   rows: SalaryPayment[];
-  selected: ReadonlySet<string>;
-  onChange: (ids: string[], checked: boolean) => void;
+  totalCount: number;
+  selected: ReadonlyMap<string, SalaryPayment>;
+  allSelected: boolean;
+  blocked: boolean;
+  toggleAll: (checked: boolean) => void;
+  onChange: (items: SalaryPayment[], checked: boolean) => void;
 };
 
 const describeSheet = (row: SalaryPayment) =>
@@ -73,7 +77,8 @@ export function buildSalaryPaymentColumns(
         minWidth: 190,
         filterType: 'dateTime',
         valueType: 'datetime',
-        render: (_, row) => (row.paidAt ? dayjs(row.paidAt).format('DD-MM-YYYY, h:mm A') : '-'),
+        dateTimeZone: 'Asia/Kolkata',
+        render: (_, row) => formatPayslipIssueDate(row.paidAt, true),
       },
       {
         id: 'paymentReference',
@@ -189,8 +194,15 @@ export function buildSalaryPaymentColumns(
   return columns;
 }
 
-/** `rows` are the staff left by the search and column filters, so nobody hidden is ever selected. */
-export function buildSelectionColumn({ rows, selected, onChange }: Selection): IColumn {
+export function buildSelectionColumn({
+  rows,
+  totalCount,
+  selected,
+  allSelected,
+  blocked,
+  toggleAll,
+  onChange,
+}: Selection): IColumn {
   const chosen = rows.filter((row) => selected.has(row.documentId)).length;
   return {
     id: 'select',
@@ -204,24 +216,20 @@ export function buildSelectionColumn({ rows, selected, onChange }: Selection): I
     renderColumn: () => (
       <Checkbox
         inputProps={{
-          'aria-label': `Select all ${rows.length} unpaid payslips shown in this list`,
+          'aria-label': `Select all ${totalCount} unpaid payslips shown in this list`,
         }}
-        disabled={!rows.length}
-        checked={rows.length > 0 && chosen === rows.length}
-        indeterminate={chosen > 0 && chosen < rows.length}
-        onChange={(event) =>
-          onChange(
-            rows.map((row) => row.documentId),
-            event.target.checked
-          )
-        }
+        disabled={blocked || !rows.length}
+        checked={allSelected}
+        indeterminate={chosen > 0 && !allSelected}
+        onChange={(event) => toggleAll(event.target.checked)}
       />
     ),
     render: (_, row) => (
       <Checkbox
         inputProps={{ 'aria-label': `Select salary payment for ${row.employeeName}` }}
         checked={selected.has(row.documentId)}
-        onChange={(event) => onChange([row.documentId], event.target.checked)}
+        disabled={blocked}
+        onChange={(event) => onChange([row as SalaryPayment], event.target.checked)}
       />
     ),
   };

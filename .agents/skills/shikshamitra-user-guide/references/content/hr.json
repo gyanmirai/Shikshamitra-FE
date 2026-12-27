@@ -711,7 +711,7 @@
           "steps": [
             "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately.",
             "Open any staff row marked TDS review required or Manual TDS review required. Check the April to March tax year and any deductions already taken. A recurring deduction alone may leave a review open.",
-            "With adjustment access, use Salary TDS for supported cases on reviewed rows from April 2026 to March 2027. For other cases, review the calculation manually and add a Deduction named TDS with a reason if needed. Avoid deducting the same amount twice.",
+            "With adjustment access, use Salary TDS for supported cases on reviewed rows from April 2026 to March 2027. For other cases, choose Manual salary TDS and enter the verified amount and reason. Check recurring deductions first to avoid deducting the same amount twice.",
             "If no further TDS is due, enter a reason and select Record no TDS due. Check the recalculated row before locking.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
@@ -967,8 +967,9 @@
           "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
           "access": "You need permission to issue payslips. The bank sheet shows full account numbers, so it also needs salary structure Add and Staff Edit access.",
           "steps": [
-            "Open Salary payments and choose the pay period. Payslips must already be issued.",
-            "Select the staff to pay. Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
+            "Open Salary payments and choose the pay period. The tab counts and total cover the entire month. Use Export for a masked report of all matching rows.",
+            "Select up to 1,000 staff to pay. Select all includes matches on every page. Earlier selections stay selected across filters, so use Clear selection to start over.",
+            "Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
             "Choose Download bank sheet and check the total. Verify changed or unconfirmed accounts with the named staff members and tick the confirmation before downloading. If asked, use Refresh list and review the accounts again.",
             "Keep the downloaded file private. Read the Check before paying sheet before sending any payment.",
             "Pay through your bank. ShikshaMitra does not send money.",
@@ -1032,6 +1033,7 @@
           "access": "You need access to the current payslip and the applicable payroll correction, review or lock permissions.",
           "steps": [
             "Open the current document and choose Correct payroll. Enter the reason and review the recorded attendance and times.",
+            "For an unpaid payslip, choose Manual salary TDS in One-off amounts to enter a verified amount and reason. For a paid payslip, adjust TDS in the next open payroll.",
             "Make the permitted correction and use Recalculate to compare issued and proposed amounts. Review the result again after any further edit.",
             "For unpaid payroll, use the permitted review and Reissue payslip actions when the calculation is ready.",
             "For paid payroll, select a later unlocked settlement month and calculate its payroll. Apply the reviewed settlement where permitted, then recalculate, review and lock the target payroll."
@@ -1039,6 +1041,7 @@
           "result": "An unpaid reissue creates a new revision and retains prior evidence. A paid correction preserves the original document and applies eligible differences through the later payroll.",
           "sources": [
             "src/screens/hr/payroll/salarySlip-generate/payslip-correction-dialog.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-correction-line-fields.tsx",
             "src/screens/hr/payroll/salarySlip-generate/payslip-settlement-controls.tsx",
             "docs/hr/workflows.md"
           ],
