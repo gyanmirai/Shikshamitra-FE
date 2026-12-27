@@ -265,6 +265,7 @@ The combined progress table links each section submission to its principal submi
 Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
 Run Payroll reads `GET /payroll/run/submissions/summary` for the selected month and academic year while the approval panel is closed.
 Opening the panel, following a batch link or preparing a handoff loads the full list directly.
+The client drops unused counts, lists and batch details so reopening can select a new principal decision after another operator resubmits.
 Only a missing summary route (HTTP 404) falls back to the list during rollout.
 Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.

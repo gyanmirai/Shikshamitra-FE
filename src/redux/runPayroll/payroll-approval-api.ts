@@ -141,10 +141,13 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
     }),
     payrollSubmissionSummary: builder.query<PayrollSubmissionSummary, PayrollMonth>({
       query: (params) => ({ url: '/payroll/run/submissions/summary', params }),
+      keepUnusedDataFor: 0,
       providesTags: approvalTags,
     }),
     payrollSubmissions: builder.query<PayrollBatch[], PayrollMonth>({
       query: (params) => ({ url: '/payroll/run/submissions', params }),
+      // A cached list can select a returned batch before a new principal submission arrives.
+      keepUnusedDataFor: 0,
       providesTags: approvalTags,
     }),
     payrollSubmission: builder.query<
@@ -152,6 +155,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       string
     >({
       query: (id) => `/payroll/run/submissions/${id}`,
+      keepUnusedDataFor: 0,
       providesTags: approvalTags,
     }),
     payrollUndecidedLeave: builder.query<
