@@ -291,7 +291,7 @@ export function CalendarsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         onRetry={refetch}
         isRefreshing={calendarsLoading && Boolean(policyPage)}
         paginationDisabled={calendarsLoading}
-        isLoading={calendarsLoading && !policyPage}
+        isLoading={ctx.waitingForYear || (calendarsLoading && !policyPage)}
         isSearch
         serverSidePagination
         serverSideSearch

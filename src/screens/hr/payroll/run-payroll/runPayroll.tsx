@@ -97,7 +97,11 @@ function SectionReviewInbox() {
           selection={null}
         />
       ) : (
-        <Typography>Select an academic year and payroll month to review your sections.</Typography>
+        <Typography>
+          {period.waitingForYear
+            ? 'Loading academic year…'
+            : 'Select an academic year and payroll month to review your sections.'}
+        </Typography>
       )}
     </Stack>
   );
@@ -206,7 +210,11 @@ function PayrollWorkbench() {
         >
           {!canInspectPayroll ? (
             <Typography variant="caption" color="text.secondary" id="payroll-inspection-guidance">
-              {academicYearId ? 'Select a payroll month.' : 'Select an academic year.'}
+              {workbench.waitingForYear
+                ? 'Loading academic year…'
+                : academicYearId
+                  ? 'Select a payroll month.'
+                  : 'Select an academic year.'}
             </Typography>
           ) : null}
           <Button

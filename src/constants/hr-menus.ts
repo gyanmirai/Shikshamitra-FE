@@ -98,6 +98,17 @@ export const hrPaths = {
   notification: '/hr/hr-notification',
 };
 
+// These routes need the header's scoped academic year before they can read their tables.
+export const hrAcademicEntryPaths = new Set([
+  hrPaths.payroll.runPayroll,
+  hrPaths.policies.root,
+  hrPaths.policies.assignments,
+  hrPaths.policies.attendance,
+  hrPaths.policies.calendars,
+  hrPaths.policies.leavePolicies,
+  hrPaths.policies.payroll,
+]);
+
 export const hrAppraisalPermissions = {
   manage: 'HR.PerformanceManagement.Appraisal.Manage',
   self: 'HR.PerformanceManagement.Appraisal.Self',

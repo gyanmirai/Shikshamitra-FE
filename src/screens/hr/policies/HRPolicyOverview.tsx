@@ -15,7 +15,7 @@ import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { hasNavigationPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
-import { Box, Card, Alert, Stack, Typography, CardActionArea } from '@mui/material';
+import { Box, Card, Alert, Stack, Skeleton, Typography, CardActionArea } from '@mui/material';
 
 import { POLICY_PAGE_SIZE } from './hr-policy-workspace.constants';
 import { HRSetupReviewChecklist } from './components/HRSetupReviewChecklist';
@@ -160,7 +160,7 @@ function PolicyLinkCard({
 export default function HRPolicyOverview() {
   const dispatch = useDispatch<AppDispatch>();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const academicYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const { currentYear: academicYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
   const availableTasks = policyTasks.filter(({ permission, view }) =>
     hasNavigationPermission(permissions, permission, [view])
   );
@@ -284,6 +284,8 @@ export default function HRPolicyOverview() {
               yearStart={academicYear.startDate}
               yearEnd={academicYear.endDate}
             />
+          ) : !academicYearReady ? (
+            <Skeleton variant="rounded" height={42} aria-label="Loading academic year" />
           ) : (
             <Alert severity="info" variant="outlined">
               Select an academic year to review policies.

@@ -15,7 +15,7 @@ export function usePayrollPeriod() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
   const month = dayjs(searchParams.get('month') || undefined);
   const setMonth = useCallback(
     (value: Dayjs | null) => {
@@ -59,6 +59,7 @@ export function usePayrollPeriod() {
     month,
     setMonth,
     academicYearId,
+    waitingForYear: !academicYearId && !academicYearReady,
     currentYear,
     academicYearStart,
     academicYearEnd,

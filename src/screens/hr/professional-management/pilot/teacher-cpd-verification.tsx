@@ -8,8 +8,8 @@ import { hrPaths, hrPilotPermissions } from 'src/constants/hr-menus';
 import { useGetTeacherCpdWorksheetQuery } from 'src/redux/hr/teacher-performance-pilot-api';
 import { Card, Alert, Stack, Button, Skeleton, Typography, CardContent } from '@mui/material';
 
-import { PilotFacts, PilotPageFrame, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
-import { domainNames, channelNames, deliveryNames, TeacherPilotClaims } from './teacher-pilot-cpd';
+import { ClaimsTable, domainNames, channelNames, deliveryNames, TeacherPilotClaims } from './teacher-pilot-cpd';
+import { PilotFacts, PilotPageFrame, firstPilotPage, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 
 function Worksheet({ owner }: { owner: string }) {
   const query = useGetTeacherCpdWorksheetQuery(owner, freshPilotQuery);
@@ -42,7 +42,7 @@ export default function TeacherCpdVerification() {
   const verify = hasGrantedPermission(granted, hrPilotPermissions.cpdVerify);
   const worksheet = hasGrantedPermission(granted, hrPilotPermissions.cpdWorksheetView);
   return (
-    <PilotPageFrame title="CPD Verification" description="Review submissions and reconcile credits with the school worksheet.">
+    <PilotPageFrame pending={verify ? <ClaimsTable verify rows={[]} total={0} page={firstPilotPage} loading /> : undefined} title="CPD Verification" description="Review submissions and reconcile credits with the school worksheet.">
       {(context, owner) => context.schoolCpd ? (
         <Alert severity="info" action={<Button color="inherit" href={hrPaths.professionalManagement.schoolCpd}>School CPD</Button>}>
           Your school tracks training by reporting period. Review submissions and progress in School CPD.

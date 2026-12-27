@@ -5,16 +5,16 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
-import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
-import { hasGrantedPermission } from 'src/utils/permissions';
-import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
-import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
-import { hrPaths } from 'src/constants/hr-menus';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
+import { hrAcademicEntryPaths } from 'src/constants/hr-menus';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
 import { useGetUserScopeHierarchyQuery } from 'src/redux/userScope/userScopeApi';
+import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   getScopedAcademicData,
   getScopedAcademicYears,
@@ -35,8 +35,8 @@ export function useAcademicOptions(refreshOnMount = true) {
   const owner = useStaffSessionOwner();
   const session = data as AcademicSession | null;
   const pathname = usePathname();
-  const isPayrollEntry = pathname.replace(/\/+$/, '') === hrPaths.payroll.runPayroll;
-  const refetchContext = refreshOnMount && (isPayrollEntry ? 30 : true);
+  const isAcademicEntry = hrAcademicEntryPaths.has(pathname.replace(/\/+$/, ''));
+  const refetchContext = refreshOnMount && (isAcademicEntry ? 30 : true);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');

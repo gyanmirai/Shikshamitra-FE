@@ -1,25 +1,25 @@
 'use client';
 
 import { useRef, useEffect } from 'react';
-import { hrPaths } from 'src/constants/hr-menus';
 import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
+import { hrAcademicEntryPaths } from 'src/constants/hr-menus';
 import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
 import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
-import { discardSessionDraftForOtherOwner, SESSION_EXPIRY_EVENT } from '../session-draft-recovery';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
 import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
-import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
-import type { RecoveryAcademicContext } from './session-recovery';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
+import { SESSION_EXPIRY_EVENT, discardSessionDraftForOtherOwner } from '../session-draft-recovery';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
 
 import type { RootState, AppDispatch } from '../store';
+import type { RecoveryAcademicContext } from './session-recovery';
 
 type ApplicationSession = {
   profile?: { sub?: string; tenantid?: string; role?: unknown };
@@ -40,8 +40,9 @@ export default function LoadSession() {
   const sessionRef = useRef(session);
   const segments = useSelectedLayoutSegments();
   const isPublicRoute = segments.includes('(public-route)');
-  const isPayrollEntry =
-    `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}` === hrPaths.payroll.runPayroll;
+  const isAcademicEntry = hrAcademicEntryPaths.has(
+    `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`
+  );
   const initializationVersion = useSelector((state: RootState) => state.auth.initializationVersion);
   const academicContext = useSelector((state: RootState) => state.globalState as RecoveryAcademicContext);
   const previousAcademicContext = useRef(academicContext);
@@ -179,7 +180,7 @@ export default function LoadSession() {
 
   useEffect(() => {
     if (
-      !isPayrollEntry ||
+      !isAcademicEntry ||
       isPublicRoute ||
       status !== 'authenticated' ||
       !userId ||
@@ -200,7 +201,7 @@ export default function LoadSession() {
       scope.unsubscribe();
     };
   }, [
-    dispatch, isPayrollEntry, isPublicRoute, status, userId, tenantId, accessToken,
+    dispatch, isAcademicEntry, isPublicRoute, status, userId, tenantId, accessToken,
     sessionError, initializationVersion,
   ]);
   return null;

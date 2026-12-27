@@ -154,7 +154,7 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
   if (cohortQuery.isLoading) return <DevelopmentLoading />;
   const cohort = cohortQuery.currentData ?? null;
   const rows = members.isError ? [] : members.currentData?.items ?? [];
-  const member = rows.find((item) => item.id === selected);
+  const member = cohort ? rows.find((item) => item.id === selected) : undefined;
   const close = () => setForm(undefined);
   return (
     <Stack spacing={2.5}>
@@ -179,7 +179,9 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
         </CardContent>
       </Card>
       {members.isError && <PilotQueryError error={members.error} retry={members.refetch} />}
-      {cohort && !members.isError && (
+      {!cohort ? (
+        <DevelopmentTable rows={[]} total={0} page={firstPilotPage} loading={false} />
+      ) : !members.isError && (
         <DevelopmentTable rows={rows}
           total={members.currentData?.totalCount ?? 0} page={page} setPage={setPage}
           loading={members.isFetching && !members.currentData}

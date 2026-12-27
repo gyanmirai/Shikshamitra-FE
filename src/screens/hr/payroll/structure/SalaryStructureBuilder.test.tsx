@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   pfHandledExternally: false,
   pfCovered: true,
   pfManagementFetching: false,
+  profileLoading: false,
   esiPolicyAvailable: true,
   esiPoliciesError: false,
   pfRulesError: false,
@@ -85,7 +86,7 @@ vi.mock('src/redux/hr/statutory-profile-api', async (importOriginal) => {
   return {
     ...actual,
     useGetStaffStatutoryProfileQuery: () => ({
-      currentData: {
+      currentData: mocks.profileLoading ? undefined : {
         employeeId: 'employee-1',
         effectiveMonth: '2026-10',
         concurrencyStamp: 'profile-stamp',
@@ -102,7 +103,7 @@ vi.mock('src/redux/hr/statutory-profile-api', async (importOriginal) => {
         warnings: [],
         history: [],
       },
-      isLoading: false,
+      isLoading: mocks.profileLoading,
     }),
     useSaveStaffStatutoryProfileMutation: () => [vi.fn(), { isLoading: false }],
   };
@@ -305,6 +306,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks.pfRuleAvailable = true;
     mocks.pfHandledExternally = false;
     mocks.pfCovered = true;
+    mocks.profileLoading = false;
     mocks.pfManagementFetching = false;
     mocks.esiPolicyAvailable = true;
     mocks.esiPoliciesError = false;
@@ -677,7 +679,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     const view = renderWithTheme(content());
     expect(screen.getByText('Enter a monthly amount greater than zero.')).toBeVisible();
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
-    await user.type(screen.getByLabelText('UAN'), '123456789012');
+    fireEvent.change(screen.getByLabelText('UAN'), { target: { value: '123456789012' } });
     const navigation = within(screen.getByRole('navigation', { name: 'Salary setup sections' }));
     await user.click(navigation.getByRole('button', { name: /^Template and amount/ }));
     expect(screen.getByLabelText('Salary details fields')).toHaveFocus();
@@ -1819,6 +1821,24 @@ describe('SalaryStructureBuilder initialization and activation', () => {
       )
     );
   });
+  it('does not treat a late statutory profile or a school coverage refresh as a salary edit', async () => {
+    mocks.profileLoading = true;
+    const onEditorStateChange = vi.fn();
+    const props = { formik, employeeId: 'employee-1', initialMonth: '2026-10', onEditorStateChange };
+    const view = renderWithTheme(<SalaryStructureBuilder {...props} />, false);
+    mocks.profileLoading = false;
+    view.rerender(<SalaryStructureBuilder {...props} />);
+    await waitFor(() => expect(onEditorStateChange).toHaveBeenLastCalledWith({ dirty: false, busy: false }));
+    mocks.pfHandledExternally = true;
+    view.rerender(<SalaryStructureBuilder {...props} />);
+    expect(onEditorStateChange.mock.calls.some(([state]) => state.dirty)).toBe(false);
+    const amount = screen.getByLabelText('Monthly cost to school (CTC)');
+    fireEvent.change(amount, { target: { value: '30000' } });
+    expect(onEditorStateChange).toHaveBeenLastCalledWith({ dirty: true, busy: false });
+    fireEvent.change(amount, { target: { value: '' } });
+    expect(onEditorStateChange).toHaveBeenLastCalledWith({ dirty: false, busy: false });
+  });
+
   it('includes an ESIC-only edit in salary navigation protection', async () => {
     const user = userEvent.setup();
     const onEditorStateChange = vi.fn();

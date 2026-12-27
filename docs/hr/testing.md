@@ -16,6 +16,11 @@ Hold responses open in the local Playwright fixtures and check the screen before
 Use `hr-navigation-performance.guest.spec.ts` for approval settings, report templates, academic years and school training periods.
 Fixed table headers and search controls should appear before rows arrive.
 Keep actions that require saved settings, a period or an academic year unavailable until those prerequisites resolve.
+Delay year selection and check the policy headers, calendar grid and absence of selection warnings.
+After an empty period response, Development Setup and School CPD should keep their headers.
+In `hr-payroll-ui.guest.spec.ts`, hold both register responses and verify that preview and approval requests start before either is released.
+For direct visits, time session verification, first visible columns, staff identities and final register separately.
+Open the salary editor with delayed registration data and cancel without editing, then repeat with an edit to verify navigation protection.
 Use `hr-ui-polish.guest.spec.ts` for the selected payroll register columns, policy prerequisites and section reviewers without salary access.
 Use `hr-payroll-ui.guest.spec.ts` for ESIC coverage changes and registration searches.
 A changed selection must hide previous rows and defer empty messages until the request finishes.

@@ -29,7 +29,7 @@ export function SalaryStatutorySection({
     canManage,
     salaryBasis,
     effectiveMonth,
-    setEffectiveMonth,
+    acceptSuggestedMonth,
     monthlyAmount,
     pfEnrollment,
     setPfEnrollment,
@@ -160,7 +160,7 @@ export function SalaryStatutorySection({
                   ]
                     .sort()
                     .at(-1)!;
-                  setEffectiveMonth(suggestedMonthRef.current);
+                  acceptSuggestedMonth(suggestedMonthRef.current);
                 }
                 setStatutoryDraft(draft);
                 if (draft)

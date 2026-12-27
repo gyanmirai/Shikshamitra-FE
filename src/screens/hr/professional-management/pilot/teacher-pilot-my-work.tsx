@@ -11,9 +11,9 @@ import { hrPaths, hrPilotPermissions } from 'src/constants/hr-menus';
 import { staffSelfServicePaths } from 'src/constants/staff-self-service';
 import { useWriteTeacherPilotMutation } from 'src/redux/hr/teacher-performance-pilot-api';
 
-import { TeacherPilotClaims } from './teacher-pilot-cpd';
-import { TeacherPilotGrowth } from './teacher-pilot-growth';
-import { PilotPageFrame, PilotFormDialog } from './teacher-pilot-ui';
+import { ClaimsTable, TeacherPilotClaims } from './teacher-pilot-cpd';
+import { GrowthTable, TeacherPilotGrowth } from './teacher-pilot-growth';
+import { PilotPageFrame, firstPilotPage, PilotFormDialog } from './teacher-pilot-ui';
 
 export default function TeacherPilotMyWork() {
   const granted = useSelector((state: RootState) => state.auth.permissions);
@@ -24,8 +24,11 @@ export default function TeacherPilotMyWork() {
   const growth = hasGrantedPermission(granted, [hrPilotPermissions.growthSelf, hrPilotPermissions.growthMentor]);
   const cpd = hasGrantedPermission(granted, hrPilotPermissions.cpdSelf);
 
+  const pending = cpd && (!growth || params.get('view') === 'cpd')
+    ? <ClaimsTable verify={false} rows={[]} total={0} page={firstPilotPage} loading />
+    : growth ? <GrowthTable rows={[]} total={0} page={firstPilotPage} loading /> : undefined;
   return (
-    <PilotPageFrame title="My Work" description="Manage coaching goals, classroom follow-up, and professional development claims.">
+    <PilotPageFrame pending={pending} title="My Work" description="Manage coaching goals, classroom follow-up, and professional development claims.">
       {(context, owner) => {
         const showGrowth = growth && context.coaching;
         const showCpd = cpd && context.cpd;

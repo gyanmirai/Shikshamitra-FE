@@ -239,7 +239,11 @@ Onboarding finalization builds form defaults and the submitted API request in se
 The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
 The adjustment editor loads active earning options only while an authorized reviewed row is open and an earning is being edited. It sends the selected `earningComponentId` with the adjustment and retains it during edit. Register readiness blocks finalization when `payslipSchoolDetailsReady` is false.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
-On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
+On direct entry to Run Payroll or the policy pages, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
+The HR access check renders no private content while the session is verified.
+The authorized workbench starts school approval settings independently of year selection.
+When the year is ready, the preview lookup or explicit run status starts without waiting for either register response.
+Section-only reviewers never mount those register or preview reads.
 When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.
 If the opening rows arrive first, they show staff identities while payroll values, statuses, and row actions wait for the full register.
 If the full register arrives first, it renders immediately without waiting for the opening rows.
@@ -283,6 +287,8 @@ It owns the complete template list, active-template choices, active component ca
 The calculation contract includes Monthly salary (GROSS) and Monthly cost to school (EMPLOYER_COST) salary bases, effective month, optional employee context, target variance, and ESI preview details.
 The separate employee-independent `previewSalaryTemplate` mutation posts current rules to `/payroll/salary-templates/preview` without invalidating cached templates.
 Create/update send the returned preview token with sample amount and effective month; saved-template employee calculations retain their existing endpoint and authorization.
+Salary navigation protection compares editable fields and the registration forms against their saved values.
+Late registration data, school coverage changes and automatic defaults can invalidate a preview without creating unsaved edits.
 The compensation-revision client saves recurring results directly through the employee-scoped compensation endpoint, reads immutable history and readiness, and never converts system statutory preview lines into editable salary rows.
 The configuration client posts the unsaved form and optional employee filters to the draft impact endpoint.
 Its summary remains unfiltered, employee rows use server-authored issue labels, and saving submits the exact reviewed fingerprint.

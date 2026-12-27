@@ -833,6 +833,25 @@ test.describe('HR UI polish', () => {
     await expect(table.getByRole('columnheader')).toHaveCount(2);
   });
 
+  test('assignment columns stay visible without asking for a year during automatic selection', async ({
+    page,
+  }) => {
+    const years = Promise.withResolvers<void>();
+    await page.route('**/api/app/academic-year**', async (route) => {
+      await years.promise;
+      await route.fallback();
+    });
+    try {
+      await page.goto('/hr/assignments');
+      await expect(page.getByRole('columnheader').filter({ hasText: 'Payroll Policy' })).toBeVisible();
+      await expect(page.getByText('Select an academic year', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('table', { name: /HR Policy Assignments/ })).toHaveAttribute('aria-busy', 'true');
+    } finally {
+      years.resolve();
+    }
+    await expect(page.getByText('Active payroll, attendance, and leave policies are required.')).toBeVisible();
+  });
+
   test('assignments wait for policy checks before warning about missing policies', async ({
     page,
   }) => {

@@ -11,7 +11,7 @@ import {
 
 import { PilotFacts, PilotTable, firstPilotPage, PilotFormDialog, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 
-import type { PilotField } from './teacher-pilot-ui';
+import type { PilotField, PilotTableData } from './teacher-pilot-ui';
 
 const statusNames = ['Proposed', 'Agreed', 'Completed', 'Deferred'];
 const columns: IColumn[] = [
@@ -81,6 +81,17 @@ function editValues(operation: GrowthOperation, record: GrowthPlan): Record<stri
   return {};
 }
 
+export function GrowthTable(data: PilotTableData<GrowthPlan>) {
+  return (
+    <PilotTable
+      title="Teacher growth goals"
+      id="teacher-pilot-growth" columns={columns}
+      empty="No coaching assignments are available in your scope."
+      {...data}
+    />
+  );
+}
+
 export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: string }) {
   const [page, setPage] = useState(firstPilotPage);
   const [selected, setSelected] = useState<string>();
@@ -94,11 +105,9 @@ export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: 
 
   return (
     <Stack spacing={2}>
-      <PilotTable
-        title="Teacher growth goals"
-        id="teacher-pilot-growth" columns={columns} rows={rows} total={query.currentData?.totalCount ?? 0}
+      <GrowthTable
+        rows={rows} total={query.currentData?.totalCount ?? 0}
         page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
-        empty="No coaching assignments are available in your scope."
         onRow={(row) => { setSelected(row.memberId); setOperation(undefined); }}
       />
       {active && (

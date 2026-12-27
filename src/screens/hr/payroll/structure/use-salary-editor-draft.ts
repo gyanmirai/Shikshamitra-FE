@@ -154,7 +154,11 @@ export function useSalaryEditorDraft({
   const [customizationReason, setCustomizationReason] = useState('');
   const [calculatedSignature, setCalculatedSignature] = useState('');
   const [initialized, setInitialized] = useState(false);
-  const [baseline, setBaseline] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState<{
+    fields: string;
+    effectiveMonth: string;
+    pfRuleId: string;
+  } | null>(null);
   const [amountTouched, setAmountTouched] = useState(false);
   const [reasonTouched, setReasonTouched] = useState(false);
   const initializedRef = useRef('');
@@ -237,12 +241,6 @@ export function useSalaryEditorDraft({
     selectedTemplate,
   ]);
 
-  useEffect(() => {
-    if (initialized && pfApplicable && !pfRuleId) {
-      setPfRuleId(selectedVersion?.defaultPfRuleId || pfOptions.onlyRuleId || '');
-    }
-  }, [initialized, pfApplicable, pfRuleId, selectedVersion?.defaultPfRuleId, pfOptions.onlyRuleId]);
-
   const { signature, salaryInputs, statutoryOverrides, reviewedSalary } = buildSalaryDraft({
     jurisdictionCode,
     templateChangeAccepted,
@@ -264,25 +262,45 @@ export function useSalaryEditorDraft({
     customizationReason,
     calculation,
   });
+  // Preview freshness includes server-managed coverage and profile versions.
+  // Navigation depends only on edits. The registration form tracks its own changes.
+  const fields = JSON.stringify({
+    selectedTemplateId,
+    templateChangeAccepted,
+    salaryBasis,
+    jurisdictionCode,
+    monthlyAmount,
+    pfEnrollment,
+    esiMode,
+    esiPolicyId,
+    esiReason,
+    overrides: customizing ? overrides : [],
+    customizationReason: customizing ? customizationReason.trim() : '',
+  });
   useEffect(() => {
-    if (
-      initialized &&
-      baseline === null &&
-      (!employeeId || statutoryDraft) &&
-      (!pfApplicable || pfRuleId || (!pfOptions.pending && !pfOptions.onlyRuleId))
-    )
-      setBaseline(signature);
-  }, [
-    initialized,
-    baseline,
-    signature,
-    employeeId,
-    statutoryDraft,
-    pfApplicable,
-    pfRuleId,
-    pfOptions.pending,
-    pfOptions.onlyRuleId,
-  ]);
+    if (initialized && !baseline) setBaseline({ fields, effectiveMonth, pfRuleId });
+  }, [initialized, baseline, fields, effectiveMonth, pfRuleId]);
+
+  useEffect(() => {
+    if (initialized && pfApplicable && !pfRuleId) {
+      const defaultId = selectedVersion?.defaultPfRuleId || pfOptions.onlyRuleId;
+      if (defaultId) {
+        setPfRuleId(defaultId);
+        setBaseline((prior) => prior && !prior.pfRuleId ? { ...prior, pfRuleId: defaultId } : prior);
+      }
+    }
+  }, [initialized, pfApplicable, pfRuleId, selectedVersion?.defaultPfRuleId, pfOptions.onlyRuleId]);
+
+  const salaryDirty = Boolean(
+    baseline &&
+      (baseline.fields !== fields ||
+        baseline.effectiveMonth !== effectiveMonth ||
+        baseline.pfRuleId !== pfRuleId)
+  );
+  const acceptSuggestedMonth = (month: string) => {
+    setEffectiveMonth(month);
+    setBaseline((prior) => prior && { ...prior, effectiveMonth: month });
+  };
   useEffect(() => {
     if (onboarding?.invalidatePreviewKey) {
       setCalculation(null);
@@ -323,6 +341,7 @@ export function useSalaryEditorDraft({
   };
 
   const changeEffectiveMonth = (month: string) => {
+    suggestedMonthRef.current = month;
     setStatutoryDraft(null);
     setSavedStatutoryProfile(undefined);
     setEffectiveMonth(month);
@@ -350,7 +369,7 @@ export function useSalaryEditorDraft({
     salaryBasis,
     setSalaryBasis,
     effectiveMonth,
-    setEffectiveMonth,
+    acceptSuggestedMonth,
     pendingMonth,
     setPendingMonth,
     monthlyAmount,
@@ -399,8 +418,8 @@ export function useSalaryEditorDraft({
     calculatedSignature,
     setCalculatedSignature,
     initialized,
-    baseline,
-    setBaseline,
+    salaryDirty,
+    markSalarySaved: () => setBaseline({ fields, effectiveMonth, pfRuleId }),
     amountTouched,
     setAmountTouched,
     reasonTouched,

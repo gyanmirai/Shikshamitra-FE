@@ -53,8 +53,8 @@ export function useSalaryEditorCommands(
     esiInvalid,
     calculatedSignature,
     setCalculatedSignature,
-    baseline,
-    setBaseline,
+    salaryDirty,
+    markSalarySaved,
     setReasonTouched,
     templates,
     templateLookupReady,
@@ -108,10 +108,10 @@ export function useSalaryEditorCommands(
   const historyUnavailable = revisionsError || Boolean(historyReloadError);
   useEffect(() => {
     onEditorStateChange?.({
-      dirty: (baseline !== null && baseline !== signature) || esiEditorState.dirty,
+      dirty: salaryDirty || Boolean(statutoryDraft?.dirty) || esiEditorState.dirty,
       busy: busy || esiEditorState.busy,
     });
-  }, [baseline, signature, busy, esiEditorState.dirty, esiEditorState.busy, onEditorStateChange]);
+  }, [salaryDirty, statutoryDraft?.dirty, busy, esiEditorState.dirty, esiEditorState.busy, onEditorStateChange]);
   const refreshSetup = async () => {
     if (!tryBegin('setup')) throw new Error('A salary operation is already in progress.');
     // Refetch options only: never reset salary/statutory drafts or advance a saved revision.
@@ -249,7 +249,7 @@ export function useSalaryEditorCommands(
           })
         : signature;
       setSavedStatutoryProfile(result.savedStatutoryProfile);
-      setBaseline(savedSignatureValue);
+      markSalarySaved();
       const message = result.isScheduled
         ? `Salary revision ${result.revisionNumber} is scheduled for ${effectiveMonth}.`
         : `Salary revision ${result.revisionNumber} is effective.`;
