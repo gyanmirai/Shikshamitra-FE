@@ -11,6 +11,8 @@ import { LeaveTeamOverviewPanel } from './leave-team-overview';
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
+  year: { id: 'year-1' } as { id?: string },
+  yearReady: true,
   push: vi.fn(),
   search: new URLSearchParams(),
   session: { data: null as unknown, status: 'authenticated' },
@@ -30,7 +32,7 @@ vi.mock('react-redux', () => ({
     select({
       auth: { permissions: mocks.permissions, employee: { id: 'me' }, user: {} },
       confirmPopup: { isChanges: false },
-      globalState: { currentYear: { id: 'year-1' } },
+      globalState: { currentYear: mocks.year, academicYearReady: mocks.yearReady },
     }),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => mocks.session }));
@@ -43,6 +45,7 @@ vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => n
 vi.mock('./apply-leave', () => ({ default: () => null }));
 vi.mock('./leave-approvals', () => ({ default: () => <p>Approvals table</p> }));
 vi.mock('./leave-center-overview', () => ({
+  LeaveBalanceLoading: () => <p>Loading leave balances</p>,
   LeaveCenterOverviewPanel: () => <p>My balance panel</p>,
 }));
 vi.mock('./use-leave-overview', () => ({ useLeaveOverview: () => ({}) }));
@@ -77,6 +80,8 @@ const show = (ui: React.ReactElement) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.year = { id: 'year-1' };
+  mocks.yearReady = true;
   mocks.query.mockReturnValue({ currentData: data, refetch: vi.fn() });
   mocks.search = new URLSearchParams();
   mocks.permissions = [];
@@ -115,6 +120,15 @@ describe('team leave overview', () => {
 
 describe('Leave Center landing tab', () => {
   const reviewer = [{ name: 'HR.LeaveManagement.LeaveCenter.Add', isGranted: true }];
+
+  it.each([false, true])('distinguishes a pending year from a missing one (resolved=%s)', (ready) => {
+    mocks.year = {};
+    mocks.yearReady = ready;
+    show(<LeaveCenter context="hr" initialTab="balance" />);
+    expect(Boolean(screen.queryByText(/Select an academic year/))).toBe(ready);
+    expect(Boolean(screen.queryByText('Loading leave balances'))).toBe(!ready);
+    expect(screen.queryByText('My balance panel')).toBeNull();
+  });
 
   it('opens reviewers on the team and keeps their own balance one tab away', () => {
     mocks.permissions = reviewer;
