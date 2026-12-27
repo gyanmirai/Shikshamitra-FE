@@ -288,7 +288,8 @@ export default defineConfig({
                   {
                     employeeId: 'fixture-staff-1', employeeName: 'Asha Rao',
                     employeeIdentifier: 'PAY-001', payableDays: 22, totalWorkingDays: 22,
-                    grossSalary: 39500, totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
+                    fullGrossSalary: 39500, grossSalary: 39500, additionalEarnings: 2500,
+                    totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
                     previousMonthNetPay: 37800, netPayDelta: 600, netPayDeltaPercent: 1.59,
                     reviewStatus: locked ? 'LOCKED' : 'REVIEWED', isLocked: locked, issueCodes: [],
                     hasPendingSectionReview: !locked && sectionBatch?.state === 'Pending',
@@ -297,7 +298,8 @@ export default defineConfig({
                   {
                     employeeId: 'fixture-staff-2', employeeName: 'Vikram Shah',
                     employeeIdentifier: 'PAY-002', payableDays: 20, totalWorkingDays: 22,
-                    grossSalary: 34800, totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
+                    fullGrossSalary: 38280, grossSalary: 34800, additionalEarnings: 0,
+                    totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
                     previousMonthNetPay: 33800, netPayDelta: -1800, netPayDeltaPercent: -5.33,
                     reviewStatus: 'PENDING', issueCodes: ['ESI_WAGE_CLASSIFICATION_REQUIRED'],
                   },
@@ -307,7 +309,10 @@ export default defineConfig({
             const reviewState = criteria.get('reviewState');
             const issueCode = criteria.get('issueCode');
             const issueClass = criteria.get('issueClass');
+            const employeeId = criteria.get('employeeId');
+            const compact = criteria.get('compact') === 'true';
             const matchingRows = registerRows.filter((row) =>
+              (!employeeId || employeeId === row.employeeId) &&
               (!search || `${row.employeeName} ${row.employeeIdentifier}`.toLowerCase().includes(search)) &&
               (!reviewState || row.reviewStatus === reviewState) &&
               (!issueCode || row.issueCodes.some((code) => code === issueCode)) &&
@@ -331,7 +336,16 @@ export default defineConfig({
                 totalCount: matchingRows.length,
                 currentPage: 0,
                 pageSize: 25,
-                items: matchingRows,
+                registerItems: compact
+                  ? matchingRows.map((row) => ({ ...row, hasPayrollAdjustments: false }))
+                  : undefined,
+                items: compact ? [] : matchingRows.map((row) => ({
+                  ...row,
+                  presentDays: row.payableDays,
+                  prorationFactor: row.payableDays / row.totalWorkingDays,
+                  dayCalculationMode: 'Working days',
+                  payrollAdjustments: [],
+                })),
                 readiness: {
                   month: requestedMonth ?? months.get(id!) ?? '2026-09',
                   employeeCount: registerRows.length || 1,

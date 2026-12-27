@@ -264,6 +264,13 @@ test('opens the staff behind a payroll check and resets the register without los
   await expect(page).not.toHaveURL(/search=|registerState=/);
   await expect(register.getByText('Vikram Shah')).toBeVisible();
   await expect(register.getByText('Asha Rao')).toHaveCount(0);
+  await register.getByRole('button', { name: 'View', exact: true }).click();
+  const details = page.getByLabel('Staff Payroll Details');
+  await expect(details.getByText('₹38,280')).toBeVisible();
+  await expect(details.getByText('0.9091')).toBeVisible();
+  await expect(details.getByText(/Review how earning components count/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
   await register.getByRole('button', { name: 'Show all staff' }).click();
   await expect(page).not.toHaveURL(/registerIssueCode=/);
   await expect(page).toHaveURL(/registerSort=netPay/);
@@ -324,23 +331,19 @@ test('loads fresh compact register details for one employee and never shows a mi
     const body = await response.json();
     if (params.get('compact') === 'true') {
       compactRequests += 1;
-      body.registerItems = body.items.map((row: { employeeId: string; grossSalary: number; totalEarnings: number }) => ({
+      expect(body.items).toEqual([]);
+      body.registerItems = body.registerItems.map((row: { employeeId: string }) => ({
         ...row,
-        fullGrossSalary: row.grossSalary,
-        additionalEarnings: row.totalEarnings - row.grossSalary,
         hasPayrollAdjustments: row.employeeId === 'fixture-staff-1',
       }));
-      body.items = [];
     } else if (params.has('employeeId')) {
       details.push(params);
       if (details.length === 1) return route.fulfill({ status: 503, json: {} });
-      const employee = body.items[details.length === 2 ? 1 : 0];
-      body.totalCount = 1;
+      expect(body.totalCount).toBe(1);
+      const [employee] = body.items;
       body.items = [{
         ...employee,
-        fullGrossSalary: employee.grossSalary,
-        additionalEarnings: employee.totalEarnings - employee.grossSalary,
-        prorationFactor: 1,
+        employeeId: details.length === 2 ? 'fixture-staff-2' : employee.employeeId,
         dayCalculationMode: details.length === 2 ? 'Wrong staff detail' : 'Calendar days',
         payrollAdjustments: [{ id: 'local', name: 'Local allowance', amount: 200, isEarning: true }],
       }];
@@ -664,7 +667,7 @@ test('missing attendance blocks payroll review and is skipped by select all', as
   await page.route('**/api/payroll/run/register?*', async (route) => {
     const response = await route.fetch();
     const result = await response.json();
-    result.items = result.items.map((row: { employeeName: string; issueCodes: string[] }) => ({
+    result.registerItems = result.registerItems.map((row: { employeeName: string; issueCodes: string[] }) => ({
       ...row,
       reviewStatus: 'PENDING',
       issueCodes: allAttendanceMissing || row.employeeName === 'Vikram Shah'
@@ -1300,7 +1303,7 @@ test('corrected staff must be submitted separately from new staff', async ({ pag
   await page.route('**/api/payroll/run/register?*', async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    if (json.items) Object.assign(json.items[1], { issueCodes: [], reviewStatus: 'REVIEWED' });
+    if (json.registerItems) Object.assign(json.registerItems[1], { issueCodes: [], reviewStatus: 'REVIEWED' });
     return route.fulfill({ response, json });
   });
   await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=section-hr');
@@ -1505,7 +1508,7 @@ test('routes section payroll for review and requires an HR override after return
   await page.route(registerUrl, async (route) => {
     const response = await route.fetch();
     const result = await response.json();
-    result.items = result.items.map((item: { employeeId: string }) =>
+    result.registerItems = result.registerItems.map((item: { employeeId: string }) =>
       item.employeeId === 'fixture-staff-1' ? { ...item, reviewStatus: 'PENDING' } : item
     );
     await route.fulfill({ response, json: result });
