@@ -81,6 +81,8 @@ const renderSession = (store = createStore()) => {
 
 it.each([
   { page: 'Run Payroll', path: ['(Payroll-Management)', 'payroll', 'run-payroll'] },
+  { page: 'Overview', path: ['payroll'] },
+  { page: 'Attendance', path: ['attendance-tracking'] },
   { page: 'Assignments', path: ['(Policies)', 'assignments'] },
 ])('starts the $page academic context while account verification is pending', async ({ path }) => {
   auth.session = staffSession();
@@ -95,6 +97,9 @@ it.each([
     if (pathname.endsWith('/host/session-context')) return context;
 
     expect(request.headers.get('Authorization')).toBe('Bearer current-token');
+    if (pathname.endsWith('/user-scope-hierarchy')) {
+      expect(new URL(request.url).searchParams.get('yearsOnly')).toBe('true');
+    }
     contextReads.push(pathname);
     return jsonResponse({ items: [], userId: 'user-1' });
   }));
@@ -103,9 +108,9 @@ it.each([
   try {
     await waitFor(() => expect(contextReads).toEqual(expect.arrayContaining([
       expect.stringMatching(/\/api\/app\/academic-year$/),
-      expect.stringMatching(/\/api\/app\/education-board$/),
       expect.stringMatching(/\/api\/app\/user-scope\/user-scope-hierarchy$/),
     ])));
+    expect(contextReads).toHaveLength(2);
     expect(store.getState().auth.permissionsInitialized).toBe(false);
   } finally {
     finishContext(jsonResponse(verifiedSchool));
@@ -138,6 +143,15 @@ afterEach(() => {
   cleanup();
   clearCachedAuthSession();
   vi.unstubAllGlobals();
+});
+
+it('leaves academic requests to the deferred header on direct approval entry', async () => {
+  auth.segments = ['(auth-route)', 'hr', '(Payroll-Management)', 'payroll', 'setting', 'approval-workflow'];
+  const fetch = vi.fn(successfulResponse);
+  vi.stubGlobal('fetch', fetch);
+  const { store } = renderSession();
+  await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 describe('public route session isolation', () => {
