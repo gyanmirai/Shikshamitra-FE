@@ -5,9 +5,19 @@ import type {
 
 import { FIELD_TYPES } from './form-dialog-model';
 import { parseFieldConfiguration } from './form-field-presets';
+import {
+  matchRuleChoice,
+  getRuleChoiceValues,
+  getManualChoiceRuleOptions,
+} from './field-choice-options';
 import { getAdmissionFormStepGroups } from './form-step-groups';
 import { getInquiryFormConfigurationIssues } from '../admission-inquiry-field-bindings';
-import { isJsonObject, parseOptions, extractRuleFields } from './form-builder-issue-utils';
+import {
+  isJsonObject,
+  parseOptions,
+  readRuleReferences,
+  findRuleDependencyCycle,
+} from './form-builder-issue-utils';
 import {
   getBuilderIssueTarget,
   type BuilderIssueTarget,
@@ -244,71 +254,127 @@ export function getBuilderIssues(
           fieldId: field.id,
           target: fieldTarget('optionsJson'),
         });
-      [
-        ['validation', field.validationJson, 'validationJson'],
-        ['visibility rule', field.visibilityRuleJson, 'visibilityRuleJson'],
-        ['required rule', field.requiredRuleJson, 'requiredRuleJson'],
-      ].forEach(([label, json, property]) => {
-        if (json && !isJsonObject(json))
-          issues.push({
-            message: `${field.label || 'Question'} has invalid ${label} settings.`,
-            fieldId: field.id,
-            target: fieldTarget(property!),
-          });
-      });
+      if (field.validationJson && !isJsonObject(field.validationJson))
+        issues.push({
+          message: `${field.label || 'Question'} has invalid validation settings.`,
+          fieldId: field.id,
+          target: fieldTarget('validationJson'),
+        });
     });
   });
-  const knownCodes = new Set(fields.map((field) => field.code.toUpperCase()));
-  form.sections.forEach((section, sectionIndex) =>
-    extractRuleFields(section.visibilityRuleJson)
-      .filter((reference) => !knownCodes.has(reference.toUpperCase()))
-      .forEach((reference) =>
+  const knownFields = new Map(fields.map((field) => [field.code.toUpperCase(), field]));
+  const graph = new Map<string, Set<string>>();
+  const checkRule = (
+    rule: string | null | undefined,
+    label: string,
+    kind: string,
+    target: BuilderIssueTarget | undefined,
+    fieldId?: string
+  ): string[] => {
+    const parsed = readRuleReferences(rule);
+    if (!parsed.valid) {
+      issues.push({ message: `${label} has invalid ${kind} settings.`, fieldId, target });
+      return [];
+    }
+    const references = [...new Set(parsed.fields.map((reference) => reference.toUpperCase()))];
+    references.forEach((reference) => {
+      const source = knownFields.get(reference);
+      if (!source)
         issues.push({
-          message: `${section.name || 'Section'} has a rule linked to a missing question.`,
-          target: getFormikBuilderIssueTarget(form, `sections[${sectionIndex}].visibilityRuleJson`),
-        })
-      )
+          message: `${label} has a rule linked to a missing question.`,
+          fieldId,
+          target,
+        });
+      else if ([10, 12].includes(source.fieldType))
+        issues.push({
+          message: `${label} has a rule linked to ${source.label || 'static text'}, which cannot collect an answer. Choose an answer field.`,
+          fieldId,
+          target,
+        });
+    });
+    if (
+      parsed.conditions.some((condition) => {
+        const source = knownFields.get(condition.field.toUpperCase());
+        const choices = getManualChoiceRuleOptions(source, condition.operator);
+        return (
+          choices.length > 0 &&
+          [6, 8].includes(source!.fieldType) &&
+          getRuleChoiceValues(condition.value, condition.operator).some(
+            (value) => !matchRuleChoice(value, choices)
+          )
+        );
+      })
+    )
+      issues.push({
+        message: `${label} has a rule with an answer that is not in the current choices. Choose a current answer.`,
+        fieldId,
+        target,
+      });
+    return references.filter((reference) => knownFields.has(reference));
+  };
+  form.sections.forEach((section, sectionIndex) =>
+    checkRule(
+      section.visibilityRuleJson,
+      section.name || 'Section',
+      'visibility rule',
+      getFormikBuilderIssueTarget(form, `sections[${sectionIndex}].visibilityRuleJson`)
+    )
   );
   if (form.layoutType === 1)
     steps.forEach((step) =>
-      extractRuleFields(step.visibilityRuleJson)
-        .filter((reference) => !knownCodes.has(reference.toUpperCase()))
-        .forEach((reference) =>
-          issues.push({
-            message: `${step.name || 'Step'} has a rule linked to a missing question.`,
-            target: getFormikBuilderIssueTarget(
-              form,
-              `sections[${step.sections[0].sectionIndex}].stepVisibilityRuleJson`
-            ),
-          })
+      checkRule(
+        step.visibilityRuleJson,
+        step.name || 'Step',
+        'visibility rule',
+        getFormikBuilderIssueTarget(
+          form,
+          `sections[${step.sections[0].sectionIndex}].stepVisibilityRuleJson`
         )
-    );
-  fields.forEach((field) =>
-    [
-      ...extractRuleFields(field.visibilityRuleJson).map((reference) => ({
-        reference,
-        property: 'visibilityRuleJson',
-      })),
-      ...extractRuleFields(field.requiredRuleJson).map((reference) => ({
-        reference,
-        property: 'requiredRuleJson',
-      })),
-    ]
-      .filter(({ reference }) => !knownCodes.has(reference.toUpperCase()))
-      .forEach(({ reference, property }) =>
-        issues.push({
-          message: `${field.label || 'Question'} has a rule linked to a missing question.`,
-          fieldId: field.id,
-          target: targetForField(field.id, property),
-        })
       )
-  );
+    );
+  fields.forEach((field) => {
+    const dependencies = [
+      ...checkRule(
+        field.visibilityRuleJson,
+        field.label || 'Question',
+        'visibility rule',
+        targetForField(field.id, 'visibilityRuleJson'),
+        field.id
+      ),
+      ...checkRule(
+        field.requiredRuleJson,
+        field.label || 'Question',
+        'required rule',
+        targetForField(field.id, 'requiredRuleJson'),
+        field.id
+      ),
+    ];
+    graph.set(field.code.toUpperCase(), new Set(dependencies));
+  });
+  const cycle = findRuleDependencyCycle(graph);
+  const cycleField = cycle && knownFields.get(cycle.code);
+  if (cycle && cycleField) {
+    issues.push({
+      message: `${cycleField.label || 'Question'} is part of a circular rule dependency. Change the dependent conditions before publishing.`,
+      fieldId: cycleField.id,
+      target: targetForField(
+        cycleField.id,
+        readRuleReferences(cycleField.visibilityRuleJson).fields.some(
+          (reference) => reference.toUpperCase() === cycle.dependency
+        )
+          ? 'visibilityRuleJson'
+          : 'requiredRuleJson'
+      ),
+    });
+  }
   fields.forEach((field) => {
     if (field.fieldType === 12 || getAddressLocationField(field)) return;
     const configuration = parseFieldConfiguration(field.validationJson);
     [configuration.countryField, configuration.stateField]
-      .filter((reference): reference is string => Boolean(reference))
-      .filter((reference) => !knownCodes.has(reference.toUpperCase()))
+      .filter(
+        (reference): reference is string => typeof reference === 'string' && Boolean(reference)
+      )
+      .filter((reference) => !knownFields.has(reference.toUpperCase()))
       .forEach((reference) =>
         issues.push({
           message: `${field.label || 'Question'} has a rule linked to a missing question.`,
