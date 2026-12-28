@@ -33,6 +33,8 @@ public/fonts/NotoSansGujarati-Bold.ttf
 .agents/skills/*
 !.agents/skills/shikshamitra-module-docs/
 !.agents/skills/shikshamitra-module-docs/**
+!.agents/skills/shikshamitra-secure-development/
+!.agents/skills/shikshamitra-secure-development/SKILL.md
 !.agents/skills/shikshamitra-fe-patterns/
 !.agents/skills/shikshamitra-fe-patterns/**
 !.agents/skills/shikshamitra-ui-consistency/
