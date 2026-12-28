@@ -118,11 +118,13 @@ const getBuilderKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) =>
 
 export function FormBuilderSections({
   formik,
+  reservedFieldCodes,
   footer,
   publishIssueTarget,
   onPublishIssueHandled,
 }: {
   formik: FormikProps<CreateUpdateAdmissionForm>;
+  reservedFieldCodes?: { current: Set<string> };
   footer?: ReactNode;
   publishIssueTarget?: BuilderIssueTarget;
   onPublishIssueHandled?: () => void;
@@ -257,7 +259,8 @@ export function FormBuilderSections({
     selection.select,
     inheritedFields,
     (field) => inheritance?.selectField(field),
-    inquiryFieldTarget
+    inquiryFieldTarget,
+    reservedFieldCodes
   );
   const addStep = (afterStepId?: string) => {
     const stepId = commands.addStep(afterStepId);
@@ -540,7 +543,9 @@ export function FormBuilderSections({
                 error={commands.systemFieldsQuery.isError}
                 onAddField={commands.addField}
                 canRemoveGroupSection={(fields) =>
-                  !formik.isSubmitting && groupRemovalReady && removableGroupFields(fields).length > 0
+                  !formik.isSubmitting &&
+                  groupRemovalReady &&
+                  removableGroupFields(fields).length > 0
                 }
                 onRemoveGroupSection={(name, fields) => setRemoveGroup({ name, fields })}
                 onViewExisting={(binding) => {

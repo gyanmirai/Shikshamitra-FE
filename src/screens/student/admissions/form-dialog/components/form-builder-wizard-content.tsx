@@ -5,7 +5,7 @@ import type {
   CreateUpdateAdmissionForm,
 } from 'src/redux/student/admissions/admission-forms-api';
 
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { Box, Stack } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 
@@ -46,6 +46,14 @@ export function FormBuilderWizardContent({
 }: Props) {
   const contentRef = useFormWizardFocus(activeStep);
   const starter = useRef(formik.initialValues);
+  const reservedFieldCodes = useRef(new Set<string>());
+  useEffect(() => {
+    editing?.sections.forEach(({ fields }) =>
+      fields.forEach(({ code, bindingType }) => {
+        if (bindingType === 1) reservedFieldCodes.current.add(code.toUpperCase());
+      })
+    );
+  }, [editing?.sections]);
   return (
     <FormInheritanceProvider
       formik={formik}
@@ -88,6 +96,7 @@ export function FormBuilderWizardContent({
           >
             <FormBuilderSections
               formik={formik}
+              reservedFieldCodes={reservedFieldCodes}
               footer={footer}
               publishIssueTarget={publishIssueTarget}
               onPublishIssueHandled={onPublishIssueHandled}
