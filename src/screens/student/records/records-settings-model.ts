@@ -1,5 +1,5 @@
 import type {
-  RecordsOutcome,
+  SchoolExitOutcome,
   RecordsFieldGroup,
   RecordsChangeAction,
 } from 'src/redux/student/records/student-records-types';
@@ -20,15 +20,7 @@ export const recordActions: RecordsChangeAction[] = [
   'LegacyOverride',
   'Photo',
 ];
-export const recordOutcomes: RecordsOutcome[] = [
-  'Promote',
-  'Repeat',
-  'Hold',
-  'Graduate',
-  'Withdraw',
-  'Transfer',
-  'Return',
-];
+export const recordOutcomes: SchoolExitOutcome[] = ['Graduate', 'Withdraw', 'Transfer'];
 export const sensitiveGroups: RecordsFieldGroup[] = [
   'Identity',
   'Contact',
@@ -123,16 +115,6 @@ export const recordsPolicySchema = Yup.object({
     maxPastDays: Yup.number().integer().min(0).max(3650).required(),
     maxFutureDays: Yup.number().integer().min(0).max(3650).required(),
     rosterRemovalTiming: Yup.string().oneOf(['Approval', 'EffectiveDate']).required(),
-    allowedReturnRoutes: Yup.array()
-      .of(Yup.string().oneOf(['ReuseProfile', 'FreshApplication', 'ResumeStage']))
-      .min(1, 'Allow at least one return route.')
-      .required(),
-    defaultReturnRoute: Yup.string()
-      .required()
-      .test('allowed-default', 'Choose an allowed return route.', function allowed(value) {
-        return this.parent.allowedReturnRoutes?.includes(value);
-      }),
-    annualRenewalMode: Yup.string().oneOf(['DirectEnrollment', 'ShortChecklist']).required(),
     batchExceptionMode: Yup.string().oneOf(['ReadyOnly', 'HoldAll']).required(),
   }),
 });
@@ -152,8 +134,8 @@ export const settingsTasks = [
   },
   {
     key: 'transitions',
-    title: 'Year-End & Transitions',
-    description: 'Set promotion, exit, renewal, and return rules.',
+    title: 'School Exit',
+    description: 'Set exit clearance, leaving dates, and roster removal rules.',
     icon: 'mdi:school-outline',
   },
   {

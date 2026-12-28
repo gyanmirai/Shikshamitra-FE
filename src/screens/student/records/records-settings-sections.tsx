@@ -1,7 +1,6 @@
 import type { FormikProps } from 'formik';
 import type {
   RecordsFieldGroup,
-  RecordsReturnRoute,
   StudentRecordsPolicy,
 } from 'src/redux/student/records/student-records-types';
 
@@ -28,7 +27,6 @@ import {
 import {
   actionLabels,
   recordActions,
-  recordOutcomes,
   sensitiveGroups,
 } from './records-settings-model';
 
@@ -413,12 +411,12 @@ export function TransitionsSettings({ form, disabled }: Pick<EditorProps, 'form'
     <Stack spacing={1.5}>
       <FormSectionCard
         icon="mdi:clipboard-check-outline"
-        title="Required checks by outcome"
-        description="Students with an unresolved required check appear as exceptions in the batch preview."
+        title="Required Exit Checks"
+        description="Choose the required clearance checks for each school exit type."
       >
-        {recordOutcomes.map((outcome) => (
+        {(['Graduate', 'Withdraw', 'Transfer'] as const).map((outcome) => (
           <Box key={outcome} sx={{ borderBottom: 1, borderColor: 'divider', pb: 1 }}>
-            <Typography variant="subtitle2">{outcome}</Typography>
+            <Typography variant="subtitle2">{{ Graduate: 'Graduation', Withdraw: 'Withdrawal', Transfer: 'Transfer' }[outcome]}</Typography>
             <Stack direction="row" useFlexGap flexWrap="wrap">
               {(
                 [
@@ -440,25 +438,7 @@ export function TransitionsSettings({ form, disabled }: Pick<EditorProps, 'form'
           </Box>
         ))}
       </FormSectionCard>
-      <FormSectionCard icon="mdi:calendar-sync-outline" title="Annual renewal and batch exceptions">
-        <Decision
-          label="Annual renewal"
-          path="transitions.annualRenewalMode"
-          form={form}
-          disabled={disabled}
-          choices={[
-            {
-              value: 'ShortChecklist',
-              title: 'Short renewal checklist',
-              description: 'Complete the school renewal checks before next-year enrollment.',
-            },
-            {
-              value: 'DirectEnrollment',
-              title: 'Direct next-year enrollment',
-              description: 'Approved year-end placement creates the next-year enrollment.',
-            },
-          ]}
-        />
+      <FormSectionCard icon="mdi:calendar-sync-outline" title="Batch Exceptions">
         <Decision
           label="When a batch has exceptions"
           path="transitions.batchExceptionMode"
@@ -532,47 +512,6 @@ export function TransitionsSettings({ form, disabled }: Pick<EditorProps, 'form'
               description: 'Remove the student as soon as approval is complete.',
             },
           ]}
-        />
-      </FormSectionCard>
-      <FormSectionCard
-        icon="mdi:account-arrow-left-outline"
-        title="Returning students"
-        description="A permanent profile remains visible while the next enrollment is being prepared."
-      >
-        <CustomSelect
-          multiple
-          label="Allowed return routes"
-          value={transition.allowedReturnRoutes}
-          options={[
-            { value: 'ReuseProfile', label: 'Reuse profile with short onboarding' },
-            { value: 'FreshApplication', label: 'Start a fresh application' },
-            { value: 'ResumeStage', label: 'Resume an eligible remaining stage' },
-          ]}
-          disabled={disabled}
-          error={Boolean(errorFor(form, 'transitions.allowedReturnRoutes'))}
-          helperText={errorFor(form, 'transitions.allowedReturnRoutes')}
-          onChange={(value) => {
-            const routes = value as RecordsReturnRoute[];
-            form.setFieldValue('transitions.allowedReturnRoutes', routes);
-            if (!routes.includes(transition.defaultReturnRoute))
-              form.setFieldValue('transitions.defaultReturnRoute', routes[0] ?? '');
-          }}
-        />
-        <CustomSelect
-          label="Default return route"
-          value={transition.defaultReturnRoute}
-          options={transition.allowedReturnRoutes.map((value) => ({
-            value,
-            label: {
-              ReuseProfile: 'Reuse profile',
-              FreshApplication: 'Fresh application',
-              ResumeStage: 'Resume eligible stage',
-            }[value],
-          }))}
-          disabled={disabled}
-          onChange={(value) => form.setFieldValue('transitions.defaultReturnRoute', value)}
-          error={Boolean(errorFor(form, 'transitions.defaultReturnRoute'))}
-          helperText={errorFor(form, 'transitions.defaultReturnRoute')}
         />
       </FormSectionCard>
     </Stack>

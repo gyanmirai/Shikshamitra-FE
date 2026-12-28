@@ -276,7 +276,6 @@ export function StudentProfile() {
           className={[exitRequest.student.standardName, exitRequest.student.divisionName]
             .filter(Boolean)
             .join(' / ')}
-          status={exitRequest.student.status}
           onClose={() => setExitRequest(null)}
         />
       )}
