@@ -1,6 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
-import { buildAdmissionPrintDocument, type AdmissionPrintDefinition } from './form-print-model';
+import { buildAdmissionPrintDocument, getSavedRegistrationPrintMode, type AdmissionPrintDefinition } from './form-print-model';
 
 const question = (code: string, changes: Record<string, unknown> = {}) => ({
   id: code,
@@ -363,5 +363,37 @@ describe('Registration print document', () => {
     ]);
     expect(JSON.stringify(model)).not.toContain('private-id');
     expect(JSON.stringify(model)).not.toContain('secret-coordinate');
+  });
+
+  it('preserves filled plain text, including JSON-looking answers and repeated text rows', () => {
+    const model = buildAdmissionPrintDocument({
+      definition: definition([
+        section('main', [
+          question('REFERENCE'), question('NOTE', { fieldType: 1 }), question('LIST_TEXT'), question('OBJECT_TEXT'),
+          question('CHOICE_TEXT', { fieldType: 6, optionsJson: '[{"value":"null","label":"No preference"}]' }),
+          question('CHOICE_ZERO', { fieldType: 8, optionsJson: '[{"value":"0","label":"None"}]' }),
+        ]),
+        section('rows', [question('ROW_NOTE')], { isRepeatable: true }),
+      ]),
+      values: {
+        REFERENCE: JSON.stringify('1.00'),
+        NOTE: JSON.stringify('null'),
+        LIST_TEXT: JSON.stringify('["A","B"]'),
+        OBJECT_TEXT: JSON.stringify('{"name":"Example"}'),
+        CHOICE_TEXT: JSON.stringify('null'),
+        CHOICE_ZERO: JSON.stringify('0'),
+        ROW_NOTE: JSON.stringify('["1.00","null"]'),
+      },
+      mode: 'filled',
+    });
+    expect(fields(model).map((field) => field.value)).toEqual([
+      '1.00', 'null', '["A","B"]', '{"name":"Example"}', 'No preference', 'None', '1.00', 'null',
+    ]);
+  });
+
+  it('opens a filled print for literal structured-looking text while treating cleared controls as blank', () => {
+    const sections = [section('main', [question('NOTE'), question('MULTI', { fieldType: 7 })])];
+    expect(getSavedRegistrationPrintMode([{ fieldCode: 'NOTE', valueJson: JSON.stringify('[]') }], sections)).toBe('filled');
+    expect(getSavedRegistrationPrintMode([{ fieldCode: 'MULTI', valueJson: JSON.stringify('[]') }], sections)).toBe('blank');
   });
 });

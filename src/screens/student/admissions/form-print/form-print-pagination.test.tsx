@@ -21,6 +21,31 @@ const pdfJsPackage = createRequire(import.meta.url).resolve('pdfjs-dist/package.
 
 beforeAll(() => mswServer.close());
 
+it('renders the saved literal text exactly in a filled PDF and omits it from a blank copy', async () => {
+  const definition = {
+    name: 'Registration form',
+    sections: [{
+      id: 'main', code: 'MAIN', name: 'Details', displayOrder: 0,
+      fields: ['Reference value', 'Remarks'].map((label, index) => ({
+        id: `field-${index}`, code: `FIELD_${index}`, label, fieldType: 0, bindingType: 1,
+        required: false, readOnly: false, displayOrder: index,
+      })),
+    }],
+  };
+  const input = {
+    definition,
+    values: { FIELD_0: JSON.stringify('1.00'), FIELD_1: JSON.stringify('null') },
+    settings: { template: 'boxed-grid' as const },
+  };
+  const filled = await readPages(buildAdmissionPrintDocument({ ...input, mode: 'filled' }));
+  const blank = await readPages(buildAdmissionPrintDocument({ ...input, mode: 'blank' }));
+  const filledText = filled.flatMap((page) => page.map((item) => item.str));
+  const blankText = blank.flatMap((page) => page.map((item) => item.str));
+  expect(filledText).toEqual(expect.arrayContaining(['1.00', 'null']));
+  expect(blankText).not.toContain('1.00');
+  expect(blankText).not.toContain('null');
+}, 30000);
+
 it.each([
   ['boxed-grid', true],
   ['boxed-grid', false],

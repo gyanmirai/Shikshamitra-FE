@@ -8,13 +8,13 @@ import { formatDateOnly } from 'src/utils/date-only';
 
 import { ADMISSION_DATE_FORMAT } from '../admission-date-formats';
 import { getAdmissionPhotoError } from '../admission-profile-photo';
+import { getRepeatableEntryCount } from '../form-repeatable-values';
 import { isAdmissionRuleVisible } from '../admission-visibility-rules';
 import { localizeAdmissionSection } from '../form-dialog/form-languages';
 import { parseFieldConfiguration } from '../form-dialog/form-field-presets';
 import { getAdmissionFormStepGroups } from '../form-dialog/form-step-groups';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
 import { hasLegacyAdmissionBuilderHint } from '../form-dialog/builder-field-hints';
-import { readRepeatableValues, getRepeatableEntryCount } from '../form-repeatable-values';
 
 export type AdmissionPrintSettings = AdmissionFormPrintSettings;
 
@@ -254,9 +254,20 @@ function hasPrintAnswer(value: unknown): boolean {
   return value != null;
 }
 
-export function getSavedRegistrationPrintMode(values: { valueJson?: string | null }[]) {
-  const hasSavedAnswer = values.some(({ valueJson }) => {
+export function getSavedRegistrationPrintMode(
+  values: { fieldCode?: string; valueJson?: string | null }[],
+  sections: PrintSectionDefinition[] = []
+) {
+  const fields = new Map(sections.flatMap((section) => section.fields.map((field) => [field.code, { field, repeatable: section.isRepeatable }] as const)));
+  const hasSavedAnswer = values.some(({ fieldCode, valueJson }) => {
     const value = parseValue(valueJson);
+    const definition = fieldCode ? fields.get(fieldCode) : undefined;
+    if (definition) {
+      const { field, repeatable } = definition;
+      return repeatable
+        ? readPrintRepeatableValues(value).some((answer) => hasPrintAnswer(decodePrintFieldAnswer(field, answer)))
+        : hasPrintAnswer(decodePrintFieldAnswer(field, value));
+    }
     // Runtime stores structured answers (such as repeating rows) inside a JSON string.
     const structured = parseValue(value);
     return hasPrintAnswer(structured && typeof structured === 'object' ? structured : value);
@@ -270,9 +281,31 @@ function runtimeValue(value: unknown): string {
 }
 
 function readAnswers(values: Record<string, string>) {
-  return Object.fromEntries(
-    Object.entries(values).map(([code, value]) => [code, runtimeValue(parseValue(value))])
-  );
+  return Object.fromEntries(Object.entries(values).map(([code, value]) => [code, parseValue(value)]));
+}
+
+function readPrintRepeatableValues(value: unknown): unknown[] {
+  const decoded = parseValue(value);
+  return Array.isArray(decoded) ? decoded : [];
+}
+
+function decodePrintFieldAnswer(field: PrintFieldDefinition, value: unknown): unknown {
+  const { format } = parseFieldConfiguration(field.validationJson);
+  // Plain text and single choices are already decoded from storage, even if they look like JSON.
+  // Decode only the structured answer shape expected by the control, or a legacy quoted date.
+  if (field.fieldType === 7 || field.bindingKey === 'Family.SiblingStudentIds') {
+    const decoded = parseValue(value);
+    return Array.isArray(decoded) ? decoded : value;
+  }
+  if (field.fieldType === 10 || field.fieldType === 11 || ['country', 'state', 'city'].includes(format ?? '')) {
+    const decoded = parseValue(value);
+    return decoded && typeof decoded === 'object' && !Array.isArray(decoded) ? decoded : value;
+  }
+  if (field.fieldType === 5) {
+    const decoded = parseValue(value);
+    return typeof decoded === 'string' ? decoded : value;
+  }
+  return value;
 }
 
 function fieldIdentity(field: PrintFieldDefinition) {
@@ -313,7 +346,7 @@ function readableValue(value: unknown): string {
 
 function printField(
   field: PrintFieldDefinition,
-  value: string,
+  value: unknown,
   mode: BuildInput['mode'],
   labels: AdmissionPrintDocument['labels'],
   choices: Record<string, string> = {},
@@ -335,7 +368,7 @@ function printField(
                 ? 'multiline'
                 : 'text';
   const options = readOptions(field.optionsJson);
-  const answer = parseValue(value);
+  const answer = decodePrintFieldAnswer(field, value);
   const displayChoices = {
     ...Object.fromEntries(options.map((option) => [option.value, option.label])),
     ...choices,
@@ -422,13 +455,13 @@ export function buildAdmissionPrintDocument({
     ...settings,
   };
   const labels = COPY[language as keyof typeof COPY] ?? COPY.en;
-  const answers =
-    mode === 'blank' ? {} : { ...readAnswers(values), ...readAnswers(inquiryContextValues) };
+  const contextAnswers = mode === 'blank' ? {} : readAnswers(inquiryContextValues);
+  const registrationAnswers = mode === 'blank' ? {} : readAnswers(values);
+  const decodedAnswers = { ...registrationAnswers, ...contextAnswers };
+  const answers = Object.fromEntries(Object.entries(decodedAnswers).map(([code, value]) => [code, runtimeValue(value)]));
   const contextIds = new Set(
     inquiryContextSections.flatMap((section) => section.fields.map((field) => field.id))
   );
-  const contextAnswers = mode === 'blank' ? {} : readAnswers(inquiryContextValues);
-  const registrationAnswers = mode === 'blank' ? {} : readAnswers(values);
   const sections = mergeInquiryContextSections(definition.sections, inquiryContextSections).map(
     (section) =>
       localizeAdmissionSection(
@@ -495,7 +528,7 @@ export function buildAdmissionPrintDocument({
                 ...Object.fromEntries(
                   section.fields.map((field) => [
                     field.code,
-                    readRepeatableValues(answers[field.code])[index] ?? '',
+                    runtimeValue(readPrintRepeatableValues(decodedAnswers[field.code])[index]),
                   ])
                 ),
               }
@@ -508,7 +541,7 @@ export function buildAdmissionPrintDocument({
             .map((field) => {
               const sourceAnswers = contextIds.has(field.id) ? contextAnswers : registrationAnswers;
               const value = section.isRepeatable
-                ? (readRepeatableValues(sourceAnswers[field.code])[index] ?? '')
+                ? (readPrintRepeatableValues(sourceAnswers[field.code])[index] ?? '')
                 : (sourceAnswers[field.code] ?? '');
               const printed = printField(
                 field,
