@@ -85,7 +85,8 @@ export function addAcademicClassSelector(
   form: CreateUpdateAdmissionForm,
   selectedSectionId: string | null,
   inheritedFields: AdmissionFormField[] = [],
-  choice: AcademicLabel = 'Class'
+  choice: AcademicLabel = 'Class',
+  reservedCodes: Iterable<string> = []
 ) {
   const local = form.sections.flatMap((section) => section.fields);
   const index = academicLabels.indexOf(choice);
@@ -113,7 +114,11 @@ export function addAcademicClassSelector(
     fields: [],
   };
   const usedCodes = new Set(
-    [...inheritedFields, ...local].map((field) => field.code.toUpperCase())
+    [
+      ...inheritedFields.map((field) => field.code),
+      ...local.map((field) => field.code),
+      ...reservedCodes,
+    ].map((code) => code.toUpperCase())
   );
   const additions: Field[] = [];
   const obtain = (label: string, key: string, parentField?: string, legacy?: Field) => {

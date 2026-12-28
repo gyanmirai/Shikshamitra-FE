@@ -174,7 +174,8 @@ function cloneField(
 export function materializeAdmissionFormSectionTemplate(
   templateId: AdmissionFormSectionTemplateId,
   form: CreateUpdateAdmissionForm,
-  targetSectionId?: string | null
+  targetSectionId?: string | null,
+  reservedCodes: Iterable<string> = []
 ): MaterializedSectionTemplate {
   const template = ADMISSION_FORM_SECTION_TEMPLATES.find((item) => item.id === templateId);
   if (!template) throw new Error(`Unknown admission form section template: ${templateId}`);
@@ -186,7 +187,10 @@ export function materializeAdmissionFormSectionTemplate(
     form.sections.find((section) => section.id === targetSectionId) ?? form.sections.at(-1);
   const usedSectionCodes = new Set(form.sections.map((section) => section.code));
   const usedFieldCodes = new Set(
-    form.sections.flatMap((section) => section.fields.map((field) => field.code))
+    [
+      ...form.sections.flatMap((section) => section.fields.map((field) => field.code)),
+      ...reservedCodes,
+    ].map((code) => code.toUpperCase())
   );
   const usedBindings = new Set(
     form.sections.flatMap((section) =>
