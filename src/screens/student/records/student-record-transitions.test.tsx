@@ -77,22 +77,22 @@ vi.mock('src/components/customizabaleTable', () => ({
     </div>
   ),
 }));
-vi.mock('./transition-batch-form', () => ({ default: () => null }));
-vi.mock('./returning-student-form', () => ({ default: () => null }));
 vi.mock('./school-exit-drawer', () => ({
   default: (props: any) => {
     mocks.exitProps = props;
-    return <div role="dialog" aria-label="School Exit">Exit clearance review</div>;
+    return (
+      <div role="dialog" aria-label="School Exit">
+        Exit clearance review
+      </div>
+    );
   },
 }));
 vi.mock('src/redux/student/records/student-record-transitions-api', () => ({
   useGetStudentRecordTransitionsQuery: () => ({
     currentData: { items: [mocks.row], totalCount: 1 },
   }),
-  useGetStudentRecordRenewalsQuery: () => ({ currentData: { items: [], totalCount: 0 } }),
   useDecideStudentRecordTransitionMutation: () => [mocks.decide, { isLoading: false }],
   useCorrectStudentRecordTransitionMutation: () => [vi.fn(), { isLoading: false }],
-  useUpdateStudentRecordRenewalMutation: () => [vi.fn(), { isLoading: false }],
 }));
 beforeEach(() => {
   vi.clearAllMocks();
@@ -106,7 +106,7 @@ beforeEach(() => {
     studentId: 'student-1',
     studentName: 'Riya Shah',
     status: 'Submitted',
-    outcome: 'Hold',
+    outcome: 'Correction',
     academicYearId: 'year-1',
     reason: 'School withdrawal',
     effectiveDate: '2026-09-30',
@@ -120,23 +120,35 @@ beforeEach(() => {
   mocks.decide.mockImplementation(() => ({ unwrap: () => Promise.resolve(mocks.row) }));
 });
 describe('Transition command permissions', () => {
+  it('retired creation URLs resolve to history and omit new-feature tabs', () => {
+    mocks.params = new URLSearchParams('view=return');
+    render(<StudentRecordTransitions />);
+    expect(screen.getByRole('heading', { name: 'Student Transition History' })).toBeVisible();
+    expect(screen.queryByText('Prepare batch')).not.toBeInTheDocument();
+    expect(screen.queryByText('Returning students')).not.toBeInTheDocument();
+    expect(screen.queryByText('Existing renewals')).not.toBeInTheDocument();
+  });
   it('opens pending exits in the contextual clearance drawer and retains history access', () => {
     mocks.row.outcome = 'Withdraw';
     render(<StudentRecordTransitions />);
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.getByRole('dialog', { name: 'School Exit' })).toBeVisible();
     expect(mocks.exitProps).toMatchObject({
-      studentId: 'student-1', academicYearId: 'year-1', transition: mocks.row,
+      studentId: 'student-1',
+      academicYearId: 'year-1',
+      transition: mocks.row,
     });
     expect(screen.getByRole('button', { name: 'History & actions' })).toBeVisible();
   });
   it('opens a stale school exit in history so the requester can cancel it', () => {
     mocks.row.outcome = 'Withdraw';
     mocks.row.canCancel = true;
-    mocks.row.readinessIssues = [{
-      code: 'Students:Records:InvalidTransitionYear',
-      message: 'This School Exit belongs to a previous academic year.',
-    }];
+    mocks.row.readinessIssues = [
+      {
+        code: 'Students:Records:InvalidTransitionYear',
+        message: 'This School Exit belongs to a previous academic year.',
+      },
+    ];
     render(<StudentRecordTransitions />);
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.queryByRole('dialog', { name: 'School Exit' })).not.toBeInTheDocument();
@@ -169,14 +181,21 @@ describe('Transition command permissions', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Awaiting Renewal' })).toBeInTheDocument();
   });
-  it('shows the Held status filter and explains why a promotion is waiting', () => {
+  it('keeps held promotion history visible without recovery actions', () => {
     mocks.row.status = 'Held';
     mocks.row.outcome = 'Promote';
     mocks.row.lastError = 'Students:Records:BatchHeld';
+    mocks.row.canApprove = true;
+    mocks.row.canApply = true;
+    mocks.row.canCancel = true;
     render(<StudentRecordTransitions />);
     expect(screen.getByRole('option', { name: 'Held' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.getByText('This transition is held until the other requests in its batch are ready.')).toBeVisible();
+    expect(screen.getByText(/This feature has been retired/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Cancel transition' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Apply or retry transition' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve stage' })).not.toBeInTheDocument();
   });
   it('sends the displayed concurrency stamp and keeps the reason on a stale decision', async () => {
@@ -213,11 +232,11 @@ describe('Transition command permissions', () => {
       screen.queryByRole('button', { name: 'Apply or retry transition' })
     ).not.toBeInTheDocument();
   });
-  it('shows the Admissions hold and links only to records the staff member can view', () => {
+  it('shows historical Admissions links only to records the staff member can view', () => {
     mocks.row = {
       ...mocks.row,
       outcome: 'Return',
-      status: 'AwaitingAdmission',
+      status: 'Cancelled',
       admissionInquiryId: 'inquiry-1',
       admissionApplicationId: 'application-1',
     };
@@ -225,7 +244,7 @@ describe('Transition command permissions', () => {
     render(<StudentRecordTransitions />);
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.getByRole('option', { name: 'Awaiting Admission' })).toBeInTheDocument();
-    expect(screen.getByText(/Finish Admissions and Onboarding/)).toBeVisible();
+    expect(screen.getByText(/This feature has been retired/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open admission inquiry' })).toHaveAttribute(
       'href',
       expect.stringContaining('inquiryId=inquiry-1')

@@ -15,7 +15,7 @@ export type RecordsOutcome =
   'Promote' | 'Repeat' | 'Hold' | 'Graduate' | 'Withdraw' | 'Transfer' | 'Return';
 export type RecordsFieldGroup = 'Identity' | 'Contact' | 'Medical' | 'Bank' | 'Guardian';
 export type RecordsCertificateType = 'Bonafide' | 'Character' | 'Leaving' | 'FirstTrial';
-export type RecordsReturnRoute = 'ReuseProfile' | 'FreshApplication' | 'ResumeStage';
+export type SchoolExitOutcome = 'Graduate' | 'Withdraw' | 'Transfer';
 export type RecordsChangeRule = {
   mode: 'Direct' | 'Approval';
   requireReason: boolean;
@@ -45,15 +45,12 @@ export type StudentRecordsPolicy = {
     leavingCertificateStage: 'ApprovedExit' | 'EffectiveExit';
   };
   transitions: {
-    outcomeChecks: Record<RecordsOutcome, RecordsOutcomeChecks>;
+    outcomeChecks: Record<SchoolExitOutcome, RecordsOutcomeChecks>;
     allowPastDates: boolean;
     maxPastDays: number;
     allowFutureDates: boolean;
     maxFutureDays: number;
     rosterRemovalTiming: 'Approval' | 'EffectiveDate';
-    allowedReturnRoutes: RecordsReturnRoute[];
-    defaultReturnRoute: RecordsReturnRoute;
-    annualRenewalMode: 'DirectEnrollment' | 'ShortChecklist';
     batchExceptionMode: 'ReadyOnly' | 'HoldAll';
   };
 };

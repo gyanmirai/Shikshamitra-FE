@@ -158,9 +158,6 @@ function policy(): StudentRecordsPolicy {
       allowFutureDates: true,
       maxFutureDays: 365,
       rosterRemovalTiming: 'EffectiveDate',
-      allowedReturnRoutes: ['ReuseProfile'],
-      defaultReturnRoute: 'ReuseProfile',
-      annualRenewalMode: 'ShortChecklist',
       batchExceptionMode: 'ReadyOnly',
     },
   };
@@ -215,7 +212,7 @@ describe('Student Records settings', () => {
       'href',
       '/student/records/settings/documents'
     );
-    expect(tabs.getByRole('tab', { name: 'Year-End & Transitions' })).toBeVisible();
+    expect(tabs.getByRole('tab', { name: 'School Exit' })).toBeVisible();
     expect(tabs.getByRole('tab', { name: 'Access & Visibility' })).toBeVisible();
     expect(tabs.queryByText(/^\d+$/)).not.toBeInTheDocument();
   });
@@ -353,11 +350,13 @@ describe('Student Records settings', () => {
     fireEvent.click(within(recovery.container).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });
-  it('rejects unsafe prefixes and a default return route that is not allowed', async () => {
+  it('rejects unsafe prefixes and validates the School Exit-only policy', async () => {
     const invalid = policy();
     invalid.documents.idNumberPrefix = 'ID /';
-    invalid.transitions.defaultReturnRoute = 'FreshApplication';
     await expect(recordsPolicySchema.validate(invalid)).rejects.toThrow();
     await expect(recordsPolicySchema.validate(policy())).resolves.toBeDefined();
+    const legacy = policy();
+    const historicalSettings = { ...legacy, transitions: { ...legacy.transitions, annualRenewalMode: 'retired', allowedReturnRoutes: [], outcomeChecks: { ...legacy.transitions.outcomeChecks, Promote: {} } } };
+    await expect(recordsPolicySchema.validate(historicalSettings)).resolves.toBeDefined();
   });
 });

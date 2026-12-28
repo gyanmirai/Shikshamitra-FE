@@ -146,7 +146,8 @@ The heading is Student List and its description uses the shared information tool
 | Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `transportation`, `history` | Real tab links retain the Student and list context                       |
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
-| School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities             |
+| School exit             | Contextual drawer on `/student/profile`; review pending requests in the same drawer | Uses exact Transitions View/Add and server stage capabilities |
+| Historical transitions | `/student/records/transitions` (historical records and School Exit review) | Historical records are read-only; new exits start from Student List |
 
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
 Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
