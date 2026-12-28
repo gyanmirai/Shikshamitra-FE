@@ -85,6 +85,67 @@ function expectTechnicalEditorsHidden() {
 }
 
 describe('Admission Form Builder custom field settings', () => {
+  it('uses stored choice values when picking the displayed answer for a visibility condition', async () => {
+    const user = userEvent.setup();
+    const transport = {
+      ...newField('section-1', 1, 6),
+      code: 'TRANSPORT',
+      label: 'Transport preference',
+      optionsJson: JSON.stringify([{ value: 'BUS_SERVICE', label: 'Bus service' }]),
+    };
+    const staticText = {
+      ...newField('section-1', 2, 12),
+      code: 'INSTRUCTIONS',
+      label: 'School instructions',
+    };
+    renderSettings(0, undefined, {}, [transport, staticText]);
+    await user.click(screen.getByRole('tab', { name: 'Rules' }));
+    await user.click(screen.getByRole('combobox', { name: 'Show field when' }));
+    expect(screen.queryByRole('option', { name: 'School instructions' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Transport preference' }));
+    await user.click(screen.getByRole('combobox', { name: 'Answer to match' }));
+    await user.click(screen.getByRole('option', { name: 'Bus service' }));
+    expect(JSON.parse(currentField().visibilityRuleJson)).toEqual({
+      field: 'TRANSPORT',
+      operator: 'Equals',
+      value: 'BUS_SERVICE',
+    });
+  });
+
+  it('keeps a saved invalid choice label visible until staff selects the correct code and preserves exact list values', async () => {
+    const user = userEvent.setup();
+    const transport = {
+      ...newField('section-1', 1, 6),
+      code: 'TRANSPORT',
+      label: 'Transport preference',
+      optionsJson: JSON.stringify([
+        { value: 'BUS_SERVICE', label: 'Bus service' },
+        { value: 'Parent, guardian', label: 'Parent or guardian' },
+      ]),
+    };
+    const savedRule = JSON.stringify({
+      field: 'TRANSPORT',
+      operator: 'Equals',
+      value: 'Bus service',
+    });
+    renderSettings(0, undefined, { visibilityRuleJson: savedRule }, [transport]);
+    await user.click(screen.getByRole('tab', { name: 'Rules' }));
+    expect(screen.getByRole('combobox', { name: 'Answer to match' })).toHaveTextContent(
+      'Bus service (Review answer)'
+    );
+    expect(currentField().visibilityRuleJson).toBe(savedRule);
+    await user.click(screen.getByRole('combobox', { name: 'Answer to match' }));
+    await user.click(screen.getByRole('option', { name: /^Bus service$/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Condition' }));
+    await user.click(screen.getByRole('option', { name: 'is one of' }));
+    await user.click(screen.getByRole('combobox', { name: 'Answer to match' }));
+    await user.click(screen.getByRole('option', { name: 'Parent or guardian' }));
+    expect(JSON.parse(currentField().visibilityRuleJson)).toEqual({
+      field: 'TRANSPORT',
+      operator: 'In',
+      value: ['BUS_SERVICE', 'Parent, guardian'],
+    });
+  });
   it('displays Photo Upload for the linked student profile photo', () => {
     renderSettings(0, undefined, {
       bindingType: 0,

@@ -6,6 +6,11 @@ import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 
 import {
+  matchRuleChoice,
+  getRuleChoiceValues,
+  getManualChoiceRuleOptions,
+} from '../field-choice-options';
+import {
   parseEditableAdmissionVisibilityRule,
   type EditableAdmissionVisibilityRule,
   serializeEditableAdmissionVisibilityRule,
@@ -35,9 +40,10 @@ const CONDITIONS = [
 export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: FieldSettingsProps) {
   const field = formik.values.sections[sectionIndex].fields[fieldIndex];
   const path = `sections[${sectionIndex}].fields[${fieldIndex}]`;
-  const otherFields = formik.values.sections
+  const sources = formik.values.sections
     .flatMap((section) => section.fields)
-    .filter((item) => item.code !== field.code);
+    .filter((item) => item.code.toUpperCase() !== field.code.toUpperCase());
+  const otherFields = sources.filter((item) => ![10, 12].includes(item.fieldType));
   const parsedRule = parseEditableAdmissionVisibilityRule(field.visibilityRuleJson);
   const { rule } = parsedRule;
   const updateRule = (patch: Partial<EditableAdmissionVisibilityRule>) => {
@@ -101,9 +107,21 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
     );
   }
 
-  const currentFieldIsMissing = Boolean(
-    rule?.field && !otherFields.some((item) => item.code === rule.field)
+  const currentField = sources.find((item) => item.code === rule?.field);
+  const currentFieldIsMissing = Boolean(rule?.field && !currentField);
+  const currentFieldIsUnavailable = Boolean(
+    currentField && [10, 12].includes(currentField.fieldType)
   );
+  const choices = rule ? getManualChoiceRuleOptions(currentField, rule.operator) : [];
+  const useChoiceValues = choices.length > 0 && Boolean(rule);
+  const multipleChoices = useChoiceValues && ['In', 'NotIn'].includes(rule!.operator);
+  const selectedAnswers = rule
+    ? getRuleChoiceValues(rule.value, rule.operator).map(
+        (answer) => matchRuleChoice(answer, choices)?.value ?? answer
+      )
+    : [];
+  const currentAnswer = selectedAnswers[0] ?? '';
+  const missingAnswers = selectedAnswers.filter((answer) => !matchRuleChoice(answer, choices));
   return (
     <Stack spacing={1.5}>
       <CustomSelect
@@ -112,8 +130,15 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
         value={rule?.field ?? ALWAYS_VISIBLE}
         options={[
           { value: ALWAYS_VISIBLE, label: 'Always visible' },
-          ...(currentFieldIsMissing
-            ? [{ value: rule?.field ?? '', label: `${rule?.field} (Field Not Found)` }]
+          ...(currentFieldIsMissing || currentFieldIsUnavailable
+            ? [
+                {
+                  value: rule?.field ?? '',
+                  label: currentFieldIsUnavailable
+                    ? `${currentField?.label} (No answer)`
+                    : `${rule?.field} (Field Not Found)`,
+                },
+              ]
             : []),
           ...otherFields.map((item) => ({ value: item.code, label: item.label })),
         ]}
@@ -126,17 +151,68 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
             label="Condition"
             value={rule.operator}
             options={CONDITIONS}
-            onChange={(value) => updateRule({ operator: String(value) })}
+            onChange={(value) =>
+              updateRule({
+                operator: String(value),
+                ...(Array.isArray(rule.value) && !['In', 'NotIn'].includes(String(value))
+                  ? { value: rule.value[0] ?? '' }
+                  : {}),
+              })
+            }
           />
-          {rule.operator !== 'IsEmpty' && rule.operator !== 'IsNotEmpty' && (
-            <TextField
-              fullWidth
-              size="small"
-              label="Answer to match"
-              value={String(rule.value ?? '')}
-              onChange={(event) => updateRule({ value: event.target.value })}
-            />
+          {currentFieldIsUnavailable && (
+            <StudentFeedback notificationKey="STU-0361" presentation="inline" severity="warning">
+              This field cannot collect an answer. Choose another field.
+            </StudentFeedback>
           )}
+          {rule.operator !== 'IsEmpty' &&
+            rule.operator !== 'IsNotEmpty' &&
+            (useChoiceValues && multipleChoices ? (
+              <CustomSelect
+                size="small"
+                label="Answer to match"
+                multiple
+                options={[
+                  ...choices,
+                  ...missingAnswers.map((answer) => ({
+                    value: answer,
+                    label: `${answer} (Review answer)`,
+                  })),
+                ]}
+                value={selectedAnswers}
+                error={missingAnswers.length > 0}
+                helperText={
+                  missingAnswers.length ? 'Choose current answers from the list.' : undefined
+                }
+                onChange={(value) => updateRule({ value: value.map(String) })}
+              />
+            ) : useChoiceValues ? (
+              <CustomSelect
+                size="small"
+                label="Answer to match"
+                options={[
+                  ...choices,
+                  ...missingAnswers.map((answer) => ({
+                    value: answer,
+                    label: `${answer} (Review answer)`,
+                  })),
+                ]}
+                value={currentAnswer}
+                error={missingAnswers.length > 0}
+                helperText={
+                  missingAnswers.length ? 'Choose a current answer from the list.' : undefined
+                }
+                onChange={(value) => updateRule({ value: String(value) })}
+              />
+            ) : (
+              <TextField
+                fullWidth
+                size="small"
+                label="Answer to match"
+                value={String(rule.value ?? '')}
+                onChange={(event) => updateRule({ value: event.target.value })}
+              />
+            ))}
           <Button
             size="small"
             color="inherit"
