@@ -56,7 +56,7 @@ Owners are relative to `src/screens/hr/`. “Shared coverage” means the route'
 | `/hr/employee` | `employee/employee` | Changed + shared coverage | Unverified |
 | `/hr/i-card` | `i-card` | Changed + shared coverage | Unverified |
 | `/hr/events-holidays` | `Redirect /calendar/view` | Calendar View owns the destination | Unverified |
-| `/hr/events-holidays/request` | `events-holidays/request` | Shared coverage | Unverified |
+| `/hr/events-holidays/request` | `Redirect /calendar/view` | Calendar View owns the destination | Unverified |
 | `/hr/apply-leave` | `Redirect /hr/leave-center` | Passed source: redirect retained | Unverified |
 | `/hr/leave-approvals` | `Redirect /hr/leave-center?tab=approvals` | Passed source: redirect retained | Unverified |
 | `/hr/leave-balance` | `Redirect /hr/leave-center?tab=balance` | Passed source: redirect retained | Unverified |

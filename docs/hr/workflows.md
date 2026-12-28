@@ -1383,7 +1383,7 @@ The HR audit intentionally retains these exceptions:
 
 | Surface | Reason |
 | --- | --- |
-| `hrNotification/Components/*`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
+| `hrNotification/Components/*` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
 | `employee/employee-dashboard.tsx` data notice; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
 | ESIC settings draft impact and staff-review summaries | Existing neutral outlined treatment already follows the feedback guide; preserve issue counts and review actions |
 | Dashboard alert categories, audit-event badges, attendance/leave states, metrics, charts, selected controls, and small help icons | Colors identify domain states or affordances; they are not equivalent informational/loading banners |

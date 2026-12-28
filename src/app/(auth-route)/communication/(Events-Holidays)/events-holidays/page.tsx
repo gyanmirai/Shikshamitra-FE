@@ -1,6 +1,6 @@
-import React from 'react';
-import HrEventsAndHolidaysScreen from 'src/screens/hr/events-holidays';
+import { redirect } from 'next/navigation';
+import { calendarPaths } from 'src/constants/calendar-menu';
 
-const HrEventsAndHolidays = () => <HrEventsAndHolidaysScreen />;
-
-export default HrEventsAndHolidays;
+export default function RetiredCommunicationEventsAndHolidaysPage() {
+  redirect(calendarPaths.view);
+}

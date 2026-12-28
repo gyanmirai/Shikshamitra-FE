@@ -292,11 +292,6 @@ export const entranceExamType = {
   entranceExam: 'Entrance-Exam',
 } as const;
 
-// ===== Event Holiday API (reducerPath: EventHolidayApi) =====
-export const eventHolidayType = {
-  eventHoliday: 'EventHoliday',
-} as const;
-
 // ===== Expense API (reducerPath: ExpenseApi) =====
 export const expenseType = {
   expense: 'Expense',
@@ -760,7 +755,6 @@ export const allTagTypes = {
   ...employeeType,
   ...studentReportType,
   ...entranceExamType,
-  ...eventHolidayType,
   ...expenseType,
   ...feeConcessionType,
   ...feeRefundTermsType,

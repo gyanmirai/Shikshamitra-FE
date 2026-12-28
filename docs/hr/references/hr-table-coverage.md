@@ -33,7 +33,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/employee` | 19 | page |
 | `/hr/i-card` | 2 | page |
 | `/hr/events-holidays` | 0 | redirect |
-| `/hr/events-holidays/request` | 1 | page |
+| `/hr/events-holidays/request` | 0 | redirect |
 | `/hr/apply-leave` | 0 | redirect |
 | `/hr/leave-approvals` | 0 | redirect |
 | `/hr/leave-balance` | 0 | redirect |
