@@ -17,6 +17,7 @@ import {
   useLazyGetGroupedAttendanceRegisterQuery,
 } from 'src/redux/hr/attendanceApi';
 
+import { selectRegisterYearId } from './register-year';
 import {
   getDayIdentifier,
   type AttendanceRegisterRow,
@@ -64,7 +65,8 @@ export const getEmployeeOptionLabel = (option: RegisterEmployeeOption | string) 
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
 export function useAttendanceRegister(queryLocked: boolean) {
   const dashboardParams = useSearchParams();
-  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
+  const selectedYear = useSelector(selectRegisterYearId);
+  const academicYearReady = useSelector((state: RootState) => state.globalState.academicYearReady);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canAdjust = hasGrantedPermission(
     permissions,
@@ -99,7 +101,7 @@ export function useAttendanceRegister(queryLocked: boolean) {
   const isDashboardEmployee = Boolean(
     filters.employeeId && filters.employeeId === dashboardFilters?.employeeId
   );
-  const academicYearId = isDashboardEmployee ? undefined : currentYear?.id;
+  const academicYearId = isDashboardEmployee ? undefined : selectedYear;
   const { options: stages, isLoading: stagesLoading } = useAcademicOrganizationOptions(
     academicYearId,
     advancedFiltersOpen || filters.educationMediumStageIds.length > 0

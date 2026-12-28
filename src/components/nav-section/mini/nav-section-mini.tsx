@@ -5,6 +5,7 @@ import { NavList } from './nav-list';
 import { NavUl, NavLi } from '../styles';
 import { navSectionClasses } from '../classes';
 import { navSectionCssVars } from '../css-vars';
+import { InitialNavList } from '../initial-nav-list';
 
 import type { NavGroupProps, NavSectionProps } from '../types';
 
@@ -27,7 +28,7 @@ export function NavSectionMini({
 
   return (
     <Stack component="nav" className={navSectionClasses.mini.root} sx={{ ...cssVars, ...sx }}>
-      <NavUl sx={{ flex: '1 1 auto', gap: 'var(--nav-item-gap)' }}>
+      <InitialNavList singleItem={data.length === 1 && data[0].items.length === 1}>
         {data.map((group) => (
           <Group
             key={group.subheader ?? group.items[0].title}
@@ -38,7 +39,7 @@ export function NavSectionMini({
             enabledRootRedirect={enabledRootRedirect}
           />
         ))}
-      </NavUl>
+      </InitialNavList>
     </Stack>
   );
 }
