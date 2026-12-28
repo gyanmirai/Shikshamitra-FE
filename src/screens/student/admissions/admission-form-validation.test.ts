@@ -1,7 +1,7 @@
 import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
 
-import { it, expect, describe } from 'vitest';
 import dayjs from 'dayjs';
+import { it, expect, describe } from 'vitest';
 
 import {
   buildDynamicAdmissionYupSchema,
@@ -130,6 +130,54 @@ it.each([false, true])(
     ).toHaveProperty('DETAILS');
   }
 );
+
+it('rejects cleared required multi-select and address answers but retains draft support', () => {
+  const form = {
+    sections: [
+      {
+        fields: [
+          { code: 'ACTIVITIES', label: 'Activities', fieldType: 7, required: true },
+          { code: 'ADDRESS', label: 'Address', fieldType: 11, required: true },
+          { code: 'NOTE', label: 'Note', fieldType: 0, required: true },
+        ],
+      },
+    ],
+  };
+  const cleared = {
+    ACTIVITIES: '[]',
+    ADDRESS: JSON.stringify({
+      addressLine1: '', addressLine2: '', city: '', state: '', country: '', postalCode: '',
+    }),
+    NOTE: '[]',
+  };
+  expect(getDynamicAdmissionValidationErrors(form, cleared)).toEqual({
+    ACTIVITIES: 'Activities is required.', ADDRESS: 'Address is required.',
+  });
+  expect(getDynamicAdmissionValidationErrors(form, cleared, undefined, 'draft')).toEqual({});
+  expect(getDynamicAdmissionValidationErrors(form, { ...cleared, ACTIVITIES: '["",null," "]', ADDRESS: '{}' })).toEqual({
+    ACTIVITIES: 'Activities is required.', ADDRESS: 'Address is required.',
+  });
+  expect(getDynamicAdmissionValidationErrors(form, {
+    ACTIVITIES: '["Sports"]', ADDRESS: '{"city":"Surat"}', NOTE: '[]',
+  })).toEqual({});
+});
+
+it('skips a hidden repeatable section before enforcing minimum rows', () => {
+  const form = {
+    sections: [
+      {
+        isRepeatable: true,
+        minEntries: 1,
+        visibilityRuleJson: '{"field":"HAS_SIBLINGS","operator":"Equals","value":"Yes"}',
+        fields: [{ code: 'SIBLING_NAME', label: 'Sibling name', fieldType: 0, required: true }],
+      },
+    ],
+  };
+  expect(getDynamicAdmissionValidationErrors(form, { HAS_SIBLINGS: 'No', SIBLING_NAME: '[]' })).toEqual({});
+  expect(getDynamicAdmissionValidationErrors(form, { HAS_SIBLINGS: 'Yes', SIBLING_NAME: '[]' })).toEqual({
+    SIBLING_NAME: 'Add at least 1 entries.',
+  });
+});
 
 it('keeps visible required row answers enforced when visibility depends on another repeated answer', () => {
   const definition = {

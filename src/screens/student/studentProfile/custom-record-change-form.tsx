@@ -18,9 +18,9 @@ import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Grid, Stack, Button, TextField, Typography } from '@mui/material';
-import { isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 import { useUpdateStudentRecordFormMutation } from 'src/redux/student/records/student-record-details-api';
 import { useCreateStudentRecordChangeMutation } from 'src/redux/student/records/student-record-changes-api';
+import { isRetainedRegistrationRuleVisible as isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 
 import { StudentCustomRuntimeField } from './student-custom-runtime-field';
 import { StudentRegistrationFormFields } from './student-registration-form-fields';
