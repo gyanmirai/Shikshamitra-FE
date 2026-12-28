@@ -43,6 +43,9 @@ public/fonts/NotoSansGujarati-Bold.ttf
 !.agents/skills/shikshamitra-user-guide/**
 !.agents/skills/erp-documentation-guardian/
 !.agents/skills/erp-documentation-guardian/**
+!.agents/skills/ecc-fe-*/
+!.agents/skills/ecc-fe-*/SKILL.md
+!.agents/skills/ECC-LICENSE.txt
 .claude/
 .swc
 _static
