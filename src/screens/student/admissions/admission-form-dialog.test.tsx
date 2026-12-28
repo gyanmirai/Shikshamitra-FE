@@ -38,9 +38,32 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 // Keep the real dialog, details, Formik and stepper; isolate field-library API reads.
 vi.mock('./form-dialog/form-builder-sections', () => ({
-  FormBuilderSections: ({ footer }: { footer?: ReactNode }) => (
+  FormBuilderSections: ({
+    footer,
+    formik,
+  }: {
+    footer?: ReactNode;
+    formik: FormikProps<CreateUpdateAdmissionForm>;
+  }) => (
     <>
       <h2>Build fields</h2>
+      <button
+        type="button"
+        onClick={() =>
+          formik.setFieldValue('sections', [
+            ...formik.values.sections,
+            {
+              id: 'unfinished',
+              code: 'UNFINISHED',
+              name: 'Unfinished section',
+              displayOrder: 99,
+              fields: [],
+            },
+          ])
+        }
+      >
+        Add unfinished section
+      </button>
       {footer}
     </>
   ),
@@ -75,6 +98,43 @@ async function clickContinue(user: { click: (element: HTMLElement) => Promise<vo
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
 }
+
+it('saves a draft from Build form with an unfinished section without advancing or publishing', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const onPublishNow = vi.fn();
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AdmissionFormDialog
+        open
+        initialPurpose={0}
+        saving={false}
+        onClose={vi.fn()}
+        onSave={onSave}
+        onPublishNow={onPublishNow}
+      />
+    </ThemeProvider>
+  );
+  await user.click(screen.getByRole('textbox', { name: 'Form Name *' }));
+  await user.paste('Incomplete inquiry test');
+  await clickContinue(user);
+  await screen.findByRole('heading', { name: 'Build fields' });
+  await user.click(screen.getByRole('button', { name: 'Add unfinished section' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByRole('heading', { name: 'Build fields' })).toBeVisible();
+  expect(onSave).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Draft' }));
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sections: expect.arrayContaining([
+          expect.objectContaining({ id: 'unfinished', fields: [] }),
+        ]),
+      })
+    )
+  );
+  expect(onPublishNow).not.toHaveBeenCalled();
+});
 
 it.each([
   { purpose: 0, title: 'Edit Inquiry Form' },
