@@ -3,7 +3,16 @@ import type { PricingVersion } from 'src/redux/transport/pricing-model-api';
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Typography } from '@mui/material';
+import {
+  Stack,
+  Typography,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableContainer,
+} from '@mui/material';
 import { DetailField } from 'src/components/detail-view';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 
@@ -79,15 +88,16 @@ export function FarePreview({ values }: { values: PricingFormValues }) {
   );
 }
 
-export function SavedModelDetails({ version }: { version: PricingVersion }) {
+export function SavedModelDetails({
+  version,
+  inEffect,
+}: {
+  version: PricingVersion;
+  inEffect: boolean;
+}) {
   return (
     <>
       <DetailField label="Fee period" value={version.feePeriod} labelAppearance="standard" />
-      <DetailField
-        label="Effective from"
-        value={dayjs(version.effectiveFrom).format('DD/MM/YYYY')}
-        labelAppearance="standard"
-      />
       {version.model === 'SchoolFixed' && version.amount != null && (
         <DetailField
           label="Fixed amount"
@@ -103,6 +113,19 @@ export function SavedModelDetails({ version }: { version: PricingVersion }) {
         />
       )}
       <DetailField label="Service" value="Pickup + Drop" labelAppearance="standard" />
+      <Stack spacing={0.5} alignItems="flex-start">
+        <DetailField
+          label="Effective from"
+          value={dayjs(version.effectiveFrom).format('DD/MM/YYYY')}
+          labelAppearance="standard"
+        />
+        <Label color={inEffect ? 'success' : 'info'}>{inEffect ? 'In Effect' : 'Scheduled'}</Label>
+        {!inEffect && (
+          <Typography variant="caption" color="text.secondary">
+            No price is in effect yet.
+          </Typography>
+        )}
+      </Stack>
     </>
   );
 }
@@ -114,24 +137,13 @@ function ScheduledPriceRow({ version }: { version: PricingVersion }) {
   if (version.ratePerKm != null) price = `${formatMoney(version.ratePerKm)} per km / ${period}`;
 
   return (
-    <Stack
-      component="li"
-      direction="row"
-      spacing={1}
-      useFlexGap
-      flexWrap="wrap"
-      alignItems="center"
-      justifyContent="space-between"
-      sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}
-    >
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle2">{price}</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Effective {dayjs(version.effectiveFrom).format('DD MMM YYYY')}
-        </Typography>
-      </Box>
-      <Label color="info">Scheduled</Label>
-    </Stack>
+    <TableRow>
+      <TableCell>{dayjs(version.effectiveFrom).format('DD MMM YYYY')}</TableCell>
+      <TableCell>{price}</TableCell>
+      <TableCell align="right">
+        <Label color="info">Scheduled</Label>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -141,15 +153,28 @@ export function ScheduledPrices({ versions }: { versions: PricingVersion[] }) {
       title="Scheduled Pricing"
       icon={pricingIcons.schedule}
       descriptionTooltip="Additional prices that are saved for a future effective date."
+      action={
+        <Typography variant="caption" color="text.secondary">
+          {versions.length} upcoming
+        </Typography>
+      }
     >
-      <Box
-        component="ul"
-        sx={{ m: 0, p: 0, listStyle: 'none', '& li:last-child': { borderBottom: 0 } }}
-      >
-        {versions.map((version) => (
-          <ScheduledPriceRow key={version.effectiveFrom} version={version} />
-        ))}
-      </Box>
+      <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Table size="small" aria-label="Scheduled pricing">
+          <TableHead>
+            <TableRow>
+              <TableCell>Effective date</TableCell>
+              <TableCell>Pricing</TableCell>
+              <TableCell align="right">Status</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {versions.map((version) => (
+              <ScheduledPriceRow key={version.effectiveFrom} version={version} />
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </FormSectionCard>
   );
 }

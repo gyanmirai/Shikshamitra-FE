@@ -36,6 +36,7 @@ type CustomDialogProps = Omit<DialogProps, 'title'> & {
   hasForm?: boolean;
   formProps?: { noValidate?: boolean; onSubmit?: (event: React.FormEvent) => void };
   disableClose?: boolean;
+  showCloseButton?: boolean;
   closeButtonLabel?: string;
   closeOnBackdropClick?: boolean;
   /** Local form state, when supplied, must not consume or clear a parent form's dirty state. */
@@ -60,6 +61,7 @@ const CustomDialog = ({
   hasForm = true,
   formProps,
   disableClose = false,
+  showCloseButton = true,
   closeButtonLabel = 'close',
   closeOnBackdropClick = false,
   hasUnsavedChanges,
@@ -196,20 +198,22 @@ const CustomDialog = ({
                   </CustomTooltip>
                 ))}
             </Box>
-            <IconButton
-              aria-label={closeButtonLabel}
-              disabled={disableClose}
-              onClick={() => handleCloseDialog({}, 'escapeKeyDown')}
-              sx={{
-                transition: 'all 0.2s',
-                '&:hover': {
-                  backgroundColor: theme.palette.action.hover,
-                  transform: 'scale(1.1)',
-                },
-              }}
-            >
-              <Close sx={{ fontSize: 20 }} />
-            </IconButton>
+            {showCloseButton && (
+              <IconButton
+                aria-label={closeButtonLabel}
+                disabled={disableClose}
+                onClick={() => handleCloseDialog({}, 'escapeKeyDown')}
+                sx={{
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    backgroundColor: theme.palette.action.hover,
+                    transform: 'scale(1.1)',
+                  },
+                }}
+              >
+                <Close sx={{ fontSize: 20 }} />
+              </IconButton>
+            )}
           </Box>
 
           {headerContent && <Box sx={{ px: 2, pb: 2 }}>{headerContent}</Box>}

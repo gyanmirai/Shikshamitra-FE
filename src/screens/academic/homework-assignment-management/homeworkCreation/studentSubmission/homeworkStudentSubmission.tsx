@@ -3,7 +3,7 @@
 import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
-import { Box, Button } from '@mui/material';
+import { Box } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -24,7 +24,7 @@ import {
 
 import AssignGrade from '../component/assignGradeForm';
 import EvaluationSubmissionDetail from '../../marksAndFeedback/evaluationSubmissionDetail';
-import { useLearningTaskReminder, getPendingReminderRecipients } from '../../marksAndFeedback/use-learning-task-reminder';
+import { useLearningTaskReminder } from '../../marksAndFeedback/use-learning-task-reminder';
 
 import type { TStudentGrade, IStudentSubmissionsProps } from '../type';
 
@@ -103,7 +103,6 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       })),
     [normalizedData]
   );
-  const pendingReminderCount = getPendingReminderRecipients(tableData).length;
 
   const getSubmissionStudent = React.useCallback(
     (row: any): TStudentGrade => ({
@@ -231,18 +230,6 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
         <CustomizableTable
           tableId="homework-evaluation-submissions"
           tableTitle="Homework Submissions"
-          headerContent={reminder.onNotifyPending && pendingReminderCount > 0 && (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={isFetching}
-                onClick={() => reminder.onNotifyPending?.(tableData)}
-              >
-                Review pending reminders ({pendingReminderCount})
-              </Button>
-            </Box>
-          )}
           noDataText="No student submissions match the selected task."
           error={submissionsError}
           onRetry={() => refetchSubmissions()}
