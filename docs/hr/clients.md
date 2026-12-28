@@ -58,6 +58,9 @@ Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shiksham
 Policy screens request only the current workspace's data and required policy lookups.
 `hr-policy-api.ts` defines RTK Query endpoints and re-exports the types in `hr-policy-contracts.ts`.
 The leave request form uses `/leave-management/my/effective-policy` for self-service, with no employee ID in the request. HR-managed leave retains the policy assignment preview client.
+For HR staff balances, [the leave overview](../../src/screens/hr/leave-request/use-leave-overview.ts) requests the 100-row history fallback only if a bucket lacks pending days.
+[Staff history](../../src/screens/hr/leave-balance/leave-balance.tsx) subscribes to the filtered or sorted table instead of the ordinary page while column criteria are active.
+Self-service keeps its own history reads for access checks.
 `use-policy-assignment-data.ts` owns assignment pagination and employee and group lookups.
 `use-policy-audit.ts` loads history for the selected target.
 `use-policy-impact.ts` owns impact previews and prevents concurrent confirmation submissions within the workspace.

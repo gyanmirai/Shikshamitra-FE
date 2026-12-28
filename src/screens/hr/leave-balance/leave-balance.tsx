@@ -11,17 +11,18 @@ import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
 import { EmployeeLeaveStatusOptions } from 'src/enums/employee-leave-status';
 import { Box, Chip, Alert, Stack, Tooltip, Typography } from '@mui/material';
 import { useGetLeaveRequestsQuery, useGetMyLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
-import type { LeaveRequestItem } from '../leave-request/leave-request-row';
 
 import { useLeaveOverview } from '../leave-request/use-leave-overview';
 import { selfLeaveAccessMessage } from '../leave-request/leave-request.utils';
 import { getLeaveStatusColor, getLeaveStatusLabel } from '../leave-request/leave-status.utils';
 import { formatLeaveDays, type LeaveBucketBreakdown } from '../leave-request/leave-overview.utils';
+
+import type { LeaveRequestItem } from '../leave-request/leave-request-row';
 
 const getUsagePct = (row: LeaveBucketBreakdown) =>
   !row.isUnlimited && row.total > 0 ? Math.min(100, Math.round((row.used / row.total) * 100)) : 0;
@@ -176,33 +177,31 @@ const LeaveBalance = ({
     ...(isSelfMode ? {} : { employeeId: scopedEmployeeId }),
     ...historyPage,
   };
+  const historyTable = isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests';
+  const skipHistory = !currentYear?.id || (!isSelfMode && !scopedEmployeeId);
+  const { active, filtered, tableProps } = useHrTableCriteria({
+    table: historyTable,
+    query: historyQuery,
+    page: historyPage.page - 1,
+    size: historyPage.pageSize,
+    resetPage: () => setHistoryPage((current) => ({ ...current, page: 1 })),
+    skip: skipHistory,
+  });
   const hrHistory = useGetLeaveRequestsQuery(historyQuery, {
-    skip: isSelfMode || !currentYear?.id || !scopedEmployeeId,
+    skip: isSelfMode || skipHistory || active,
   });
+  // Self-service also uses this response to detect a loss of access.
   const selfHistory = useGetMyLeaveRequestsQuery(historyQuery, {
-    skip: !isSelfMode || !currentYear?.id,
+    skip: !isSelfMode || skipHistory,
   });
-  const historyResult = useHrTableQuery(
-    {
-      table: isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests',
-      query: historyQuery,
-      page: historyPage.page - 1,
-      size: historyPage.pageSize,
-      resetPage: () => setHistoryPage((current) => ({ ...current, page: 1 })),
-      skip: !currentYear?.id || (!isSelfMode && !scopedEmployeeId),
-    },
-    isSelfMode ? selfHistory : hrHistory
-  );
+  const historyResult = active ? filtered : isSelfMode ? selfHistory : hrHistory;
   const selfAccessError = isSelfMode
     ? (leaveOverviewState.selfAccessError ??
       selfLeaveAccessMessage(selfHistory.error, historyResult.error))
     : null;
   const historyData = selfAccessError ? undefined : historyResult.currentData;
   const isLoadingHistory = historyResult.isFetching;
-  const exportHistory = useHrTableExport(
-    isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests',
-    historyQuery
-  );
+  const exportHistory = useHrTableExport(historyTable, historyQuery);
 
   const breakdownRows = useMemo(() => overview.bucketBreakdown, [overview.bucketBreakdown]);
 
@@ -408,7 +407,7 @@ const LeaveBalance = ({
                   </Typography>
                 </Box>
               }
-              {...historyResult.tableProps}
+              {...tableProps}
             />
           </Stack>
         </>

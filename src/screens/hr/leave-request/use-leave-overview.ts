@@ -11,7 +11,11 @@ import {
 } from 'src/redux/hr/leaveApi';
 
 import { selfLeaveAccessMessage } from './leave-request.utils';
-import { buildLeaveOverview, shouldFetchHrEmployeeLeaveOverview } from './leave-overview.utils';
+import {
+  buildLeaveOverview,
+  needsPendingHistory,
+  shouldFetchHrEmployeeLeaveOverview,
+} from './leave-overview.utils';
 
 export type LeaveOverviewMode = 'hr' | 'self';
 
@@ -79,7 +83,7 @@ export function useLeaveOverview({
       employeeId: resolvedEmployeeId,
     },
     options: {
-      skip: !canFetchHrEmployeeOverview,
+      skip: !canFetchHrEmployeeOverview || !needsPendingHistory(balanceDataForHr),
     },
   });
 
@@ -98,12 +102,12 @@ export function useLeaveOverview({
 
   const balanceData = isSelfMode ? balanceDataForSelf : balanceDataForHr;
   const historyData = isSelfMode ? historyDataForSelf : historyDataForHr;
-  const isLoadingBalance = isSelfMode
-    ? isBalanceLoadingForSelf || isBalanceFetchingForSelf
-    : isBalanceLoadingForHr || isBalanceFetchingForHr;
   const isLoadingHistory = isSelfMode
     ? isHistoryLoadingForSelf || isHistoryFetchingForSelf
     : isHistoryLoadingForHr || isHistoryFetchingForHr;
+  const isLoadingBalance = isSelfMode
+    ? isBalanceLoadingForSelf || isBalanceFetchingForSelf
+    : isBalanceLoadingForHr || isBalanceFetchingForHr || isLoadingHistory;
   const selfAccessError =
     enabled && isSelfMode ? selfLeaveAccessMessage(balanceErrorForSelf, historyErrorForSelf) : null;
 
