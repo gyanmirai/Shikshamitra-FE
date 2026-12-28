@@ -1,6 +1,6 @@
 import type { AdmissionFormPurpose } from 'src/redux/student/admissions/admission-forms-api';
 
-import { admissionFormSchema } from './form-dialog-model';
+import { admissionFormSchema, admissionDraftSchema } from './form-dialog-model';
 
 export const ADMISSION_FORM_STEPS = ['Form details', 'Build form', 'Review & save'];
 const REGISTRATION_FORM_STEPS = ['Form details', 'Build form', 'Review', 'Print layout'];
@@ -22,4 +22,8 @@ export function getAdmissionWizardSchema(activeStep: number) {
   if (activeStep === 0) return detailsSchema;
   if (activeStep === 1) return fieldsSchema;
   return admissionFormSchema;
+}
+
+export function getAdmissionDraftSchema() {
+  return admissionDraftSchema;
 }
