@@ -9,6 +9,7 @@ import type { GlobalAcademicSearchOption } from './types';
 const state = vi.hoisted(() => ({ show: vi.fn() }));
 beforeEach(() => state.show.mockReset());
 vi.mock('src/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => [state.show, null] }));
+vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 const option = {
   label: '2027-28',
   value: 'year-2',

@@ -3,7 +3,7 @@ module: hr
 domain: attendance-register
 content_type: Reference
 status: canonical
-updated_on: 2026-12-20
+updated_on: 2026-12-28
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -19,6 +19,12 @@ Register timing refreshes after accepted changes and when the register reopens.
 Backend query, scope and export semantics are owned by [the HR API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#attendance-register-query-composition).
 
 The register at `src/screens/hr/attendance-tracking/index.tsx` starts with 50 staff per page and keeps its expandable staff/day tables and adjustment dialogs.
+The first page requests summaries without day data and fetches days for the selected staff member on expansion.
+On direct entry, the protected screen can use the header's current-year default as soon as both the year list and the signed-in user's school scope confirm it.
+An explicit year takes precedence.
+An unresolved or restricted year leaves the summary pending until the header resolves the selection.
+The employee link from the dashboard retains its own period and employee scope.
+Adjustment dialogs mount when editable days are available and remain mounted during an open adjustment or save.
 The header holds the bulk adjustment action.
 The toolbar groups keyboard-accessible month navigation with the shared date range picker and keeps filters and request status visible.
 Returning to the current month uses month-to-date, and custom ranges can span up to 366 days between endpoints.
