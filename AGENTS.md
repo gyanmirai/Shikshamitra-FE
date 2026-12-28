@@ -14,6 +14,19 @@ Within project guidance, this guide, applicable nested `AGENTS.md` files, and `D
 - Preserve unrelated local changes and existing implementation. Do not delete existing code to retrofit a test-first workflow. Follow the existing Git hygiene, worktree tooling, publishing approval, and main-only GitHub Actions rules.
 - Run the relevant local checks, including `npm run ts` for TypeScript changes and focused tests where applicable. Follow the in-app browser requirement below when browser validation is part of the task. Report source checks, automated tests, browser results, and unverified states separately; Superpowers review alone is not proof of completion.
 
+## ECC integration
+
+Use these repository-local adaptations of ECC (Everything Claude Code) as supplemental guidance for the relevant task. Existing ShikshaMitra rules, nested `AGENTS.md` files, `DESIGN.md`, module documentation, and installed Superpowers and frontend skills take precedence. The ECC review and verification checklist fits within the existing Superpowers workflow.
+
+| Task | Local ECC skill |
+| --- | --- |
+| Playwright and browser regression testing | [ECC E2E testing](.agents/skills/ecc-fe-e2e-testing/SKILL.md) |
+| React and RTK Query component tests | [ECC React testing](.agents/skills/ecc-fe-react-testing/SKILL.md) |
+| Frontend security and permission review | [ECC security review](.agents/skills/ecc-fe-security-review/SKILL.md) |
+| Code review and verification | [ECC review and verification](.agents/skills/ecc-fe-review-verification/SKILL.md) |
+
+For API contract design, follow the [backend ECC API design skill](../Shikshamitra-BE/.agents/skills/ecc-be-api-design/SKILL.md) alongside the owning backend documentation when that repository is available. These skills contain reviewed local adaptations with pinned upstream sources. Keep automatic hooks, external MCP servers, and global ECC configuration outside this integration.
+
 ## Publishing approval
 
 Commits and feature-branch pushes for authorized work do not require a separate permission request.
