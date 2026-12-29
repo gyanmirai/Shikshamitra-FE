@@ -59,6 +59,7 @@ export function AdminDashboardClasses({
   scope,
   directoryHref,
   principal = false,
+  compact = false,
   activeStudents,
 }: {
   identityKey: string;
@@ -66,6 +67,7 @@ export function AdminDashboardClasses({
   scope: StudentDashboardScope;
   directoryHref: string;
   principal?: boolean;
+  compact?: boolean;
   activeStudents?: number;
 }) {
   const query = useGetStudentModuleDashboardClassStrengthQuery(
@@ -154,7 +156,7 @@ export function AdminDashboardClasses({
       }
     >
       <CustomizableTable
-        variant="embedded"
+        variant={compact ? 'compact' : 'embedded'}
         tableId="student-dashboard-class-strength"
         tableTitle="Class-wise strength"
         columns={columns}
@@ -180,7 +182,18 @@ export function AdminDashboardClasses({
           ) : undefined
         }
         wrapperProps={{ sx: { boxShadow: 'none' } }}
-        tableContainerProps={{ sx: { overflowX: 'auto' } }}
+        tableContainerProps={{
+          sx: {
+            overflowX: 'auto',
+            ...(compact && data?.items.length
+              ? {
+                  flex: '0 0 auto',
+                  height: 'auto',
+                  maxHeight: Math.min(320, (data.items.length + 1) * 48),
+                }
+              : {}),
+          },
+        }}
       />
     </AdminDashboardPanel>
   );

@@ -25,7 +25,8 @@ const managers = {
   'gr-number': dynamic(() => import('../onboarding/setting/numbering-rules-screen').then((module) => module.GrNumberSettingsScreen), { loading: LoadingSetting }),
   'roll-number': dynamic(() => import('../onboarding/setting/numbering-rules-screen').then((module) => module.RollNumberSettingsScreen), { loading: LoadingSetting }),
   houses: dynamic(() => import('../house-management'), { loading: LoadingSetting }),
-  'records-policy': dynamic(() => import('../records/records-settings'), { loading: LoadingSetting }),
+  'i-card-templates': dynamic(() => import('../records/student-icard-templates'), { loading: LoadingSetting }),
+  'certificate-settings': dynamic(() => import('../records/certificate-settings'), { loading: LoadingSetting }),
 };
 
 export default function StudentSetupManager({ setting }: { setting: StudentSetupSettingKey }) {

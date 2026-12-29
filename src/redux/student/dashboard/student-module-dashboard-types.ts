@@ -79,7 +79,7 @@ export type StudentDashboardAttentionItem = {
   href: string;
 };
 export type StudentDashboardAttendanceToday = {
-  studentAttendance?: { present: number; absent: number; onApprovedLeave: number } | null;
+  studentAttendance?: { present: number; absent: number; onApprovedLeave: number; expectedStudents?: number | null; markedStudents?: number | null; notMarkedStudents?: number | null } | null;
   schoolDate: string;
   schoolToday?: string;
   timeZone?: string;

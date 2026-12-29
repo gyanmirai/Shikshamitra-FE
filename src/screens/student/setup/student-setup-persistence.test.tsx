@@ -39,6 +39,22 @@ beforeEach(() => {
 });
 
 describe('Student guide first visit and saved navigation', () => {
+  it('restores the first permitted current setting from a retired Records policy URL', () => {
+    mocks.query = 'guideYear=year-a&stage=records&setting=records-policy';
+    const current = {
+      ...saved,
+      currentStageKey: 'records',
+      currentSettingKey: null,
+      settings: [{ key: 'certificate-settings', canView: true, canManage: false, configurationState: 'empty' as const }],
+    };
+    const hook = renderHook(() => useStudentSetupProgress({ tenantCacheKey: 'a', academicYearId: 'year-a' }, current));
+    expect(hook.result.current.position).toEqual({ stage: 'records', setting: 'certificate-settings' });
+    expect(mocks.replace).toHaveBeenCalledWith(
+      '/student/setup?guideYear=year-a&stage=records&setting=certificate-settings',
+      { scroll: false }
+    );
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
   it('ignores a different year URL cursor and restores that year’s server progress', () => {
     mocks.query = 'guideYear=year-a&stage=review';
     const otherYear = { ...saved, academicYearId: 'year-b', currentStageKey: 'admissions' };

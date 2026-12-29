@@ -44,6 +44,9 @@ export type AdmissionPipelineAcademicInput = {
 };
 export type AdmissionPipelineListInput = AdmissionPipelineAcademicInput & {
   myCases?: boolean;
+  dashboardWorkflowId?: string;
+  dashboardStageDefinitionIds?: string[];
+  dashboardUnassignedStage?: boolean;
   assignedCounsellorId?: string;
   currentStageCode?: string;
   status?: AdmissionApplicationStatus;

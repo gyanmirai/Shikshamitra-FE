@@ -105,6 +105,9 @@ export default function AdmissionInquiryPipelineScreen() {
   const listFilters = {
     ...academicInput,
     myCases: false,
+    dashboardWorkflowId: params.get('dashboardWorkflowId') || undefined,
+    dashboardStageDefinitionIds: params.getAll('dashboardStageDefinitionIds'),
+    dashboardUnassignedStage: params.get('dashboardUnassignedStage') === 'true' || undefined,
     currentStageCode: state.currentStageCode,
     status: state.status,
     columnFilters: serializeQueueColumnFilters(state.filters, 'pipeline') || undefined,

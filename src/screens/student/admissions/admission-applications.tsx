@@ -47,6 +47,7 @@ export default function AdmissionApplicationsScreen() {
   const params = useSearchParams();
   const activeApplications = params.get('dashboard') === 'active-applications';
   const pendingDecisions = params.get('dashboard') === 'admission-decisions';
+  const dashboardActivity = params.get('dashboardActivity') || undefined;
   const applicationId = params.get('application');
   const [retainedApplicationId, setRetainedApplicationId] = useState(applicationId);
   const drawerApplicationId = applicationId ?? retainedApplicationId;
@@ -96,7 +97,10 @@ export default function AdmissionApplicationsScreen() {
       mediumId: academic.mediumId || undefined,
       ...academicClassFilterInput(academic.standardId),
       status: state.status as AdmissionApplicationStatus | undefined,
-      decisionWorkspaceOnly: !activeApplications,
+      decisionWorkspaceOnly: !activeApplications && !dashboardActivity,
+      dashboardActivity,
+      activityFrom: dashboardActivity ? params.get('activityFrom') || undefined : undefined,
+      activityTo: dashboardActivity ? params.get('activityTo') || undefined : undefined,
       activeOnly: activeApplications || undefined,
       pendingDecisionOnly: pendingDecisions || undefined,
       divisionId: academic.dashboardScope ? params.get('division') || undefined : undefined,

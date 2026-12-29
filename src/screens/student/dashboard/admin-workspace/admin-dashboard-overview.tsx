@@ -1,5 +1,6 @@
 import type { GrantedPermission } from 'src/utils/permissions';
 import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/student-module-dashboard-types';
+import type { StudentModuleDashboardMetric } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { useState, useEffect } from 'react';
 import { fNumber } from 'src/utils/format-number';
@@ -8,6 +9,7 @@ import { Box, Card, Grid, Stack, Skeleton, Typography, useMediaQuery } from '@mu
 
 import {
   DashboardActionLink,
+  DashboardActionButton,
   DashboardMetricIcon,
   DashboardRetryButton,
 } from './admin-dashboard-panel';
@@ -103,11 +105,13 @@ export function AdminDashboardOverview({
   links,
   permissions,
   principal = false,
+  onPreview,
 }: {
   queries: StudentSectionQueries;
   links: StudentModuleDashboardLink[];
   permissions: GrantedPermission[];
   principal?: boolean;
+  onPreview?: (metric: StudentModuleDashboardMetric) => void;
 }) {
   const overview = principal ? principalOverview : adminOverview;
   const visible = overview.filter(
@@ -150,6 +154,10 @@ export function AdminDashboardOverview({
                 </Typography>
                 {loading ? (
                   <Skeleton width={48} height={31} aria-label={`Loading ${item.label}`} />
+                ) : metric && onPreview ? (
+                  <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
+                    {fNumber(metric.value)}
+                  </Typography>
                 ) : metric ? (
                   <DashboardAnimatedCount
                     key={`${metric.href}:${metric.value}`}
@@ -163,6 +171,8 @@ export function AdminDashboardOverview({
               </Stack>
               {query.isError ? (
                 <DashboardRetryButton label={`Retry ${item.label}`} onClick={query.refetch} />
+              ) : metric && onPreview ? (
+                <DashboardActionButton label={`${item.label}: ${fNumber(metric.value)}. View details`} onClick={() => onPreview(metric)} />
               ) : (
                 <DashboardActionLink
                   href={metric?.href}

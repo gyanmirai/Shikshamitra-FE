@@ -6,12 +6,11 @@ import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
-import StudentRecordDocuments from './student-record-documents';
+import StudentIssuedCardHistory from './student-issued-card-history';
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   query: 'view=issued',
-  ids: vi.fn(),
   issued: vi.fn(),
   options: vi.fn(),
   certificates: vi.fn(),
@@ -144,47 +143,17 @@ vi.mock('src/components/customizabaleTable', async (importOriginal) => {
     },
   };
 });
-vi.mock('./records-student-picker', () => ({
-  default: ({
-    onSelect,
-    selectedId,
-  }: {
-    onSelect: (student: { studentId: string } | null) => void;
-    selectedId: string;
-  }) => (
-    <div data-testid="history-student" data-selected={selectedId}>
-      <button type="button" onClick={() => onSelect({ studentId: 'student-2' })}>
-        Select student
-      </button>
-      <button type="button" onClick={() => onSelect(null)}>
-        Clear student
-      </button>
-    </div>
-  ),
-}));
 vi.mock('src/components/customDialog', () => ({
   default: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
     open ? <section role="dialog">{children}</section> : null,
   DialogScrollContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('./record-document-templates', () => ({ default: () => null }));
-vi.mock('./components/record-document-filters', () => ({ default: () => null }));
-vi.mock('./student-certificate-workspace', () => ({ default: () => null }));
-vi.mock('src/redux/student/records/student-record-transitions-api', () => ({
-  useGetStudentRecordTransitionsQuery: () => ({ currentData: { items: [] } }),
-}));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
-  useGetRecordIdHistoryQuery: mocks.ids,
   useGetRecordIssuedIdsQuery: mocks.issued,
   useGetRecordCertificateHistoryQuery: mocks.certificates,
-  useIssueRecordIdsMutation: () => [vi.fn(), {}],
-  usePreviewRecordIdsMutation: () => [vi.fn(), {}],
   useVoidRecordDocumentMutation: () => [vi.fn(), {}],
   useReprintRecordDocumentMutation: () => [vi.fn(), {}],
-  useIssueRecordCertificateMutation: () => [vi.fn(), {}],
   useDownloadRecordDocumentMutation: () => [mocks.download, {}],
-  usePreviewRecordCertificateMutation: () => [vi.fn(), {}],
-  useDuplicateRecordCertificateMutation: () => [vi.fn(), {}],
   downloadRecordPdf: vi.fn(),
 }));
 vi.mock('src/redux/student/records/student-records-api', () => ({
@@ -236,10 +205,8 @@ beforeEach(() => {
     name: `Students.Records.StudentICard.${action}`,
     isGranted: true,
   }));
-  mocks.ids.mockReturnValue({ currentData: [] });
   mocks.issued.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.options.mockReturnValue({ currentData: academicOptions });
-  mocks.certificates.mockReturnValue({ currentData: [] });
   mocks.download.mockReturnValue({ unwrap: async () => new Blob() });
   mocks.state.globalState.currentYear = { id: 'year-1' };
 });
@@ -247,7 +214,7 @@ beforeEach(() => {
 const history = () =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind="ids" />
+      <StudentIssuedCardHistory />
     </ThemeProvider>
   );
 
@@ -281,8 +248,7 @@ it('shows all issued cards with academic filters and ignores the legacy student 
     }),
     { skip: false }
   );
-  expect(mocks.ids).toHaveBeenCalledWith('student-1', { skip: true });
-  expect(mocks.certificates).toHaveBeenCalledWith('student-1', { skip: true });
+  expect(mocks.certificates).not.toHaveBeenCalled();
 });
 
 it('waits for academic options instead of making an unscoped issued-card request', () => {
@@ -378,7 +344,7 @@ it('loads a cached academic year when resetting scope leaves the URL unchanged',
   });
   view.rerender(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind="ids" />
+      <StudentIssuedCardHistory />
     </ThemeProvider>
   );
   await waitFor(() =>
@@ -400,7 +366,7 @@ it('preserves academic deep links when the global year first hydrates', async ()
   mocks.options.mockReturnValue({ currentData: academicOptions });
   view.rerender(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind="ids" />
+      <StudentIssuedCardHistory />
     </ThemeProvider>
   );
   await waitFor(() =>
@@ -437,7 +403,7 @@ it('preserves the real table page across server pagination and resets it for a n
   });
   view.rerender(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind="ids" />
+      <StudentIssuedCardHistory />
     </ThemeProvider>
   );
   expect(screen.getByText('PAGE-TWO')).toBeVisible();
@@ -448,7 +414,7 @@ it('preserves the real table page across server pagination and resets it for a n
   });
   view.rerender(
     <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind="ids" />
+      <StudentIssuedCardHistory />
     </ThemeProvider>
   );
   expect(screen.getByText('CLASS-TWO')).toBeVisible();
@@ -527,18 +493,11 @@ it('disables all actions for a voided card', () => {
   expect(screen.getByRole('button', { name: 'Void ID-0001' })).toBeDisabled();
 });
 
-it.each(['issued', 'generic'] as const)('links the %s I-Card creation action to the Assignment workspace', (source) => {
-  mocks.query = source === 'issued'
-    ? 'view=issued&board=board-2&medium=medium-3&page=2&search=Riya'
-    : 'view=ids';
-  render(
-    <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentRecordDocuments fixedKind={source === 'issued' ? 'ids' : undefined} />
-    </ThemeProvider>
-  );
+it('links the issued-card creation action to the Assignment workspace', () => {
+  mocks.query = 'view=issued&board=board-2&medium=medium-3&page=2&search=Riya';
+  history();
   expect(screen.getByRole('link', { name: 'Create I-Card' })).toHaveAttribute(
-    'href', source === 'issued'
-      ? '/student/student-i-card?board=board-2&medium=medium-3'
-      : '/student/student-i-card'
+    'href',
+    '/student/student-i-card?board=board-2&medium=medium-3'
   );
 });

@@ -144,6 +144,9 @@ export type AdmissionApplicationListInput = {
   pendingDecisionOnly?: boolean;
   divisionId?: string;
   decisionWorkspaceOnly?: boolean;
+  dashboardActivity?: string;
+  activityFrom?: string;
+  activityTo?: string;
   academicYearId?: string;
   boardId?: string;
   mediumId?: string;

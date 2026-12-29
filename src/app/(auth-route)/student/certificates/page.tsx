@@ -1,5 +1,5 @@
-import StudentRecordDocuments from 'src/screens/student/records/student-record-documents';
+import StudentCertificateWorkspace from 'src/screens/student/records/student-certificate-workspace';
 
-const StudentCertificates = () => <StudentRecordDocuments fixedKind="certificates" />;
-
-export default StudentCertificates;
+export default function StudentCertificates() {
+  return <StudentCertificateWorkspace />;
+}

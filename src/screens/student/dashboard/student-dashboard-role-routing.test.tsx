@@ -19,7 +19,8 @@ it('opens the Admin dashboard without offering old test roles', async () => {
   mountAdmin();
 
   expect(
-    await screen.findByRole('link', { name: 'Active students: 111. Open workspace' })
+    await screen.findByRole('button', { name: 'Active students: 111. View details' })
   ).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.queryByRole('combobox', { name: 'Dashboard view (test)' })).not.toBeInTheDocument();
 });

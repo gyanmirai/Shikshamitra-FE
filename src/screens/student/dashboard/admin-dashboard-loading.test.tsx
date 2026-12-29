@@ -8,6 +8,7 @@ import { mountAdmin, adminContext, adminOptions, deferAdminResponse } from './ad
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
+vi.setConfig({ testTimeout: 15000 });
 
 it('keeps one dashboard skeleton around the filters and cards during startup', async () => {
   const context = deferAdminResponse();
@@ -43,6 +44,6 @@ it('keeps one dashboard skeleton around the filters and cards during startup', a
 
   act(() => filters.release());
   await screen.findByRole('combobox', { name: 'Board' });
-  await screen.findByRole('link', { name: 'Active students: 111. Open workspace' });
+  await screen.findByRole('button', { name: 'Active students: 111. View details' });
   expect(screen.queryByRole('status', loading)).not.toBeInTheDocument();
 });

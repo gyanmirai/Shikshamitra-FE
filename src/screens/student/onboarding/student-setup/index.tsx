@@ -163,7 +163,14 @@ export default function StudentSetupScreen() {
   const searchParams = useSearchParams();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const dashboardQueue = readOnboardingDashboardQueue(searchParams.get('dashboard'));
-  const academicYearId = dashboardQueue
+  const dashboardActivity =
+    searchParams.get('dashboardActivity') === 'setupCompleted' ? 'setupCompleted' : undefined;
+  const activityFrom = dashboardActivity
+    ? searchParams.get('activityFrom') || undefined
+    : undefined;
+  const activityTo = dashboardActivity ? searchParams.get('activityTo') || undefined : undefined;
+  const dashboardScope = Boolean(dashboardQueue || dashboardActivity);
+  const academicYearId = dashboardScope
     ? searchParams.get('year') || currentYear?.id
     : currentYear?.id;
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -216,11 +223,11 @@ export default function StudentSetupScreen() {
   const filterOptionsQuery = useGetStudentOnboardingFilterOptionsQuery(academicYearId ?? '', {
     skip: !academicYearId,
   });
-  const taskFilters = activeView !== 'readiness' && !dashboardQueue;
+  const taskFilters = activeView !== 'readiness' && !dashboardScope;
   const showUnassigned =
-    !dashboardQueue && ['readiness', 'gr-number', 'roll-number'].includes(activeView);
+    !dashboardScope && ['readiness', 'gr-number', 'roll-number'].includes(activeView);
   const options = filterOptionsQuery.currentData;
-  const scope = dashboardQueue
+  const scope = dashboardScope
     ? {
         board: readAcademicFilterIds(searchParams.get('board'))[0] ?? '',
         medium: readAcademicFilterIds(searchParams.get('medium'))[0] ?? '',
@@ -260,7 +267,7 @@ export default function StudentSetupScreen() {
       unassignedSelected)
   );
   const worklistScopeReady = Boolean(
-    dashboardQueue ||
+    dashboardScope ||
     (selectedBoardId && selectedMediumId && (activeView === 'readiness' || taskScopeReady))
   );
   const placementDivisionId = searchParams.get('placementDivision') ?? '';
@@ -312,7 +319,10 @@ export default function StudentSetupScreen() {
     Boolean(
       readAcademicFilterIds(selectedStandardId).length ||
       readAcademicFilterIds(selectedDivisionId).length
-    ) || Boolean(placementDivisionId) || today || originalsPending;
+    ) ||
+    Boolean(placementDivisionId) ||
+    today ||
+    originalsPending;
 
   const applyReadinessFilters = (values: ReadinessFilters) =>
     navigate(() => {
@@ -331,13 +341,13 @@ export default function StudentSetupScreen() {
     (key: 'board' | 'medium' | 'class' | 'division', value: string) =>
       navigate(() => {
         const next = new URLSearchParams(searchParams.toString());
-        if (!value || (dashboardQueue && value === ALL_DIVISIONS)) next.delete(key);
+        if (!value || (dashboardScope && value === ALL_DIVISIONS)) next.delete(key);
         else next.set(key, value);
         if (key === 'board') ['medium', 'class', 'division'].forEach((item) => next.delete(item));
         if (key === 'medium') ['class', 'division'].forEach((item) => next.delete(item));
         if (key === 'class') next.delete('division');
         next.delete('placementDivision');
-        if (!dashboardQueue) {
+        if (!dashboardScope) {
           writeStudentSetupAcademicScope(
             next,
             resolveStudentSetupAcademicScope(options, next, showUnassigned, !taskFilters)
@@ -348,7 +358,7 @@ export default function StudentSetupScreen() {
         const query = next.toString();
         router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
       }),
-    [navigate, pathname, router, searchParams, dashboardQueue, options, showUnassigned, taskFilters]
+    [navigate, pathname, router, searchParams, dashboardScope, options, showUnassigned, taskFilters]
   );
 
   const clearWorklistFilters = () =>
@@ -357,7 +367,7 @@ export default function StudentSetupScreen() {
       ['class', 'division', 'placementDivision', 'today', 'originalsPending'].forEach((key) =>
         next.delete(key)
       );
-      if (!dashboardQueue) {
+      if (!dashboardScope) {
         writeStudentSetupAcademicScope(
           next,
           resolveStudentSetupAcademicScope(options, next, showUnassigned, !taskFilters)
@@ -445,12 +455,17 @@ export default function StudentSetupScreen() {
     () => ({
       academicYearId: academicYearId || '',
       dashboardQueue,
+      dashboardActivity,
+      activityFrom,
+      activityTo,
       useCurrentPlacement:
-        activeView === 'division' || activeView === 'roll-number' ? true : undefined,
+        !dashboardScope && (activeView === 'division' || activeView === 'roll-number')
+          ? true
+          : undefined,
       boardId: selectedBoardId || undefined,
       mediumId: selectedMediumId || undefined,
       ...academicClassFilterInput(selectedStandardId),
-      ...(!dashboardQueue
+      ...(!dashboardScope
         ? {
             divisionId: taskDivisionId,
             includeUnassignedDivisions:
@@ -470,7 +485,7 @@ export default function StudentSetupScreen() {
       placementDivisionId: placementFilterApplicable ? placementDivisionId || undefined : undefined,
       status: cancelledOnly ? cancelledStudentSetupStatus : undefined,
       statuses:
-        activeView === 'readiness' && !cancelledOnly
+        activeView === 'readiness' && !cancelledOnly && !dashboardScope
           ? (selectedStatusOption?.statuses ?? activeStudentSetupStatuses)
           : undefined,
       pendingTask: undefined,
@@ -504,6 +519,10 @@ export default function StudentSetupScreen() {
     [
       academicYearId,
       dashboardQueue,
+      dashboardActivity,
+      activityFrom,
+      activityTo,
+      dashboardScope,
       activeView,
       today,
       originalsPending,
@@ -645,7 +664,7 @@ export default function StudentSetupScreen() {
       : []),
   ];
   useEffect(() => {
-    if (!options || dashboardQueue) return;
+    if (!options || dashboardScope) return;
     const current = searchParams.toString();
     const next = new URLSearchParams(current);
     writeStudentSetupAcademicScope(
@@ -662,7 +681,7 @@ export default function StudentSetupScreen() {
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [
     options,
-    dashboardQueue,
+    dashboardScope,
     taskFilters,
     showUnassigned,
     placementDivisionId,
@@ -673,10 +692,11 @@ export default function StudentSetupScreen() {
   ]);
   const readsCurrentPlacement = activeView === 'division' || activeView === 'roll-number';
   const liveRows = useMemo(
-    () => (onboardingQuery.currentData?.items ?? []).map((item) => {
-      const row = mapOnboardingCaseToItem(item);
-      return readsCurrentPlacement ? withCurrentEnrollmentPlacement(row) : row;
-    }),
+    () =>
+      (onboardingQuery.currentData?.items ?? []).map((item) => {
+        const row = mapOnboardingCaseToItem(item);
+        return readsCurrentPlacement ? withCurrentEnrollmentPlacement(row) : row;
+      }),
     [onboardingQuery.currentData?.items, readsCurrentPlacement]
   );
   const assignmentType =
@@ -719,20 +739,39 @@ export default function StudentSetupScreen() {
   const rollContext = useGetRollNumberBatchContextQuery(rollScope!, {
     skip: activeView !== 'roll-number' || !rollScope,
   });
-  const canViewFeeAssignments = hasGrantedPermission(permissions, `${financePermissions.fees.structureAssign}.View`);
+  const canViewFeeAssignments = hasGrantedPermission(
+    permissions,
+    `${financePermissions.fees.structureAssign}.View`
+  );
   const financeFeeStudentIds = useMemo(() => {
     if (activeView !== 'fees' || !canViewFeeAssignments) return [];
-    return [...new Set(liveRows.flatMap((row) =>
-      row.studentEnrollmentId && row.studentId && row.currentEnrollment !== null ? [row.studentId] : []
-    ))];
+    return [
+      ...new Set(
+        liveRows.flatMap((row) =>
+          row.studentEnrollmentId && row.studentId && row.currentEnrollment !== null
+            ? [row.studentId]
+            : []
+        )
+      ),
+    ];
   }, [activeView, canViewFeeAssignments, liveRows]);
   const feeAssignmentsQuery = useAssignmentContextsQuery(
-    { academicYearId: academicYearId ?? '', studentIds: financeFeeStudentIds, includeEditDetails: false },
+    {
+      academicYearId: academicYearId ?? '',
+      studentIds: financeFeeStudentIds,
+      includeEditDetails: false,
+    },
     { skip: !academicYearId || financeFeeStudentIds.length === 0 }
   );
-  const feeAssignments = useMemo(() => new Map(
-    feeAssignmentsQuery.isError ? [] : feeAssignmentsQuery.currentData?.map(({ studentId, status }) => [studentId, status])
-  ), [feeAssignmentsQuery.currentData, feeAssignmentsQuery.isError]);
+  const feeAssignments = useMemo(
+    () =>
+      new Map(
+        feeAssignmentsQuery.isError
+          ? []
+          : feeAssignmentsQuery.currentData?.map(({ studentId, status }) => [studentId, status])
+      ),
+    [feeAssignmentsQuery.currentData, feeAssignmentsQuery.isError]
+  );
   const interactionBusy =
     assignment.busy || lockInteraction || quickSetupState.busy || Boolean(rollWorkspace);
   const { requestNavigation, confirmation } = useUnsavedNavigation(
@@ -797,7 +836,7 @@ export default function StudentSetupScreen() {
   const assignmentScopeLoading = Boolean(
     academicYearId &&
     ((filterOptionsQuery.isFetching && !filterOptionsQuery.currentData) ||
-      (!dashboardQueue &&
+      (!dashboardScope &&
         ((!selectedBoardId && filterOptionsQuery.currentData?.boards.length) ||
           (!selectedMediumId &&
             filterOptionsQuery.currentData?.mediums.some(
@@ -915,6 +954,11 @@ export default function StudentSetupScreen() {
   const getViewHref = (view: StudentSetupView) => {
     const next = new URLSearchParams(searchParams.toString());
     if (dashboardQueue && view !== activeView) next.set('dashboard', 'unfinished');
+    if (dashboardActivity && view !== activeView) {
+      next.delete('dashboardActivity');
+      next.delete('activityFrom');
+      next.delete('activityTo');
+    }
     next.set('view', view);
     next.delete('case');
     next.delete('setupTask');
@@ -1355,7 +1399,7 @@ export default function StudentSetupScreen() {
             </>
           )}
           <StudentSetupFilters
-            allowAllScope={Boolean(dashboardQueue)}
+            allowAllScope={dashboardScope}
             taskFilters={taskFilters}
             showAllClasses={!taskFilters}
             showUnassigned={showUnassigned}
@@ -1454,7 +1498,8 @@ export default function StudentSetupScreen() {
                 onAssignDivision={canManageOnboarding ? goToDivision : undefined}
                 onChangeEnrolledDivision={
                   canRequestRecordChange && academicYearId
-                    ? (studentId) => navigate(() => setEnrolledDivisionChange({ studentId, academicYearId }))
+                    ? (studentId) =>
+                        navigate(() => setEnrolledDivisionChange({ studentId, academicYearId }))
                     : undefined
                 }
                 manualEditing={assignment.manualEditing}

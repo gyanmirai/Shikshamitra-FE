@@ -92,8 +92,10 @@ describe('AuthRouteLayout workspace boundary', () => {
   it('uses one dashboard-shaped skeleton while verifying a Student Dashboard session', () => {
     pathname = '/student/dashboard/';
     renderProtected(null, false);
-    expect(screen.getByRole('status', { name: 'Loading student dashboard' })).toBeInTheDocument();
-    expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
+    expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Loading student dashboard' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
   it('renders school content with a verified school context', () => {

@@ -11,6 +11,7 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/rea
 
 import CertificateSettings from './index';
 import DesignPreviewDialog from './design-preview-dialog';
+import { StudentSetupEmbeddingProvider } from '../../setup/embedding';
 
 const fixture = vi.hoisted(() => ({
   canView: true,
@@ -56,6 +57,20 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/student/records/settings/certificate-settings',
   useSearchParams: () => new URLSearchParams(fixture.search),
 }));
+
+it('switches certificate types inside the setup guide without leaving its route', () => {
+  const onFormStateChange = vi.fn();
+  render(
+    <StudentSetupEmbeddingProvider onFormStateChange={onFormStateChange}>
+      <CertificateSettings />
+    </StudentSetupEmbeddingProvider>
+  );
+  const character = screen.getByRole('tab', { name: 'Character' });
+  expect(character).not.toHaveAttribute('href');
+  fireEvent.click(character);
+  expect(character).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('button', { name: 'New template' })).toBeVisible();
+});
 vi.mock('react-redux', () => ({
   useSelector: () => [
     { name: 'Students.Records.CertificateTemplates.View', isGranted: fixture.canView },

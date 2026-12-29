@@ -21,7 +21,7 @@ export function getStudentConfigurationSetting(pathname: string, search = '') {
   }
   return studentSetupSettings.find((item) => {
     const route = item.path.split('?')[0];
-    return path === route || ((item.key === 'admission-stages' || item.key === 'admission-forms' || item.key === 'records-policy')
+    return path === route || ((item.key === 'admission-stages' || item.key === 'admission-forms')
       && path.startsWith(`${route}/`));
   })?.key ?? null;
 }

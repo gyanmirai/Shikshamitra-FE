@@ -24,11 +24,13 @@ export function useAdminDashboardBirthdays({
   academicYearId,
   scope,
   enabled,
+  live = false,
 }: {
   identityKey: string;
   academicYearId?: string;
   scope: StudentDashboardScope;
   enabled: boolean;
+  live?: boolean;
 }) {
   const schoolDayKey = useBirthdaySchoolDay();
   const [requestedRange, setRequestedRange] = useState<{ startDate: string; endDate: string }>();
@@ -53,6 +55,7 @@ export function useAdminDashboardBirthdays({
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
+      ...(live ? { pollingInterval: 29000, skipPollingIfUnfocused: true } : {}),
     }
   );
   const schoolDate = query.currentData?.schoolDate ?? schoolDayKey;
@@ -145,7 +148,7 @@ export function AdminDashboardBirthdays({
         ) : roster.items.length ? (
           <Scrollbar ariaLabel="Birthday list" sx={{ maxHeight: 144 }}>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, pr: 1.5, pl: 0 }}>
-              {roster.items.map((student, index) => (
+              {roster.items.map((student) => (
                 <Stack
                   component="li"
                   key={`${student.studentId}:${student.occurrenceDate}`}
@@ -160,8 +163,8 @@ export function AdminDashboardBirthdays({
                       width: 32,
                       height: 32,
                       typography: 'subtitle2',
-                      bgcolor: index % 2 === 0 ? 'primary.lighter' : 'secondary.lighter',
-                      color: index % 2 === 0 ? 'primary.darker' : 'secondary.darker',
+                      bgcolor: 'background.neutral',
+                      color: 'text.secondary',
                     }}
                   >
                     {Array.from(student.studentName.trim())[0]?.toLocaleUpperCase()}
