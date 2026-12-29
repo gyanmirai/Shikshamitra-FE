@@ -38,6 +38,28 @@ Always obtain explicit user approval before merging a pull request into `main`.
 Approval to push is not approval to merge; do not bypass this requirement with a direct push to `main`.
 Approval applies only to the specific pull requests and scope the user approved.
 
+## Pull request titles
+
+Use `[Module] [Type] Short action summary` for every PR, including drafts.
+Check the title against the final diff before opening the PR and again if the scope changes.
+
+- Use the owning module, such as `[HR]`, `[Finance]` or `[Transport]`, based on the behavior changed.
+- Name both modules when they share the change, as in `[HR + Finance]`.
+- Use `[All]` for product changes shared across the application and `[General]` for repository-wide tooling, CI or maintenance.
+- Choose one primary type.
+  Use `[Feature]` to add a capability, `[Fix]` to correct a defect or `[Enhancement]` to improve existing behavior, performance or maintainability.
+- Start the summary with a verb and replace any old prefix instead of stacking labels.
+
+Examples include `[HR] [Fix] Keep leave tabs visible`, `[Finance] [Feature] Add fee refunds` and `[All] [Enhancement] Speed up school sign-in`.
+
+### GitHub Actions run titles
+
+For an approved merge to `main`, use the final PR title as the merge or squash commit subject and retain the PR number once, as in `[HR] [Fix] Keep leave tabs visible (#1892)`.
+If the merge tool takes a commit title, set it explicitly.
+Where rebase merging is enabled, check the final commit subject before merging.
+The [Actions run name](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#run-name) for a push comes from the commit on `main`.
+Renaming the PR later leaves existing runs unchanged.
+
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
