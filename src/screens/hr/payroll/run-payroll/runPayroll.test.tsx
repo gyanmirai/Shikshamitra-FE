@@ -179,6 +179,13 @@ vi.mock('./salary-details-table-card', () => ({ SalaryDetailsTableCard: () => nu
 vi.mock('src/redux/hr/hr-policy-api', () => ({
   useGetHrAuditEventsQuery: (...args: unknown[]) => mocks.audit(...args),
 }));
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 12500, remainingMonths: 8 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useGetPayrollFundingOptionsQuery: () => ({ currentData: [{ id: 'default-bank', name: 'Default bank', isDefault: true, openingBalance: 1000000, credits: 0, debits: 0, availableBalance: 1000000 }], isFetching: false, isLoading: false, isError: false, refetch: vi.fn() }),
   useMarkPayrollReviewedMutation: () => mocks.mark,
@@ -186,6 +193,8 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useGenerateAndLockPayrollMutation: () => mocks.lock,
   useLazyGetPayrollLockResultQuery: () => [mocks.lookup, { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({ data: [{ id: 'qa-bonus-component', name: 'Bonus' }], isFetching: false, isError: false }),
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
@@ -988,11 +997,12 @@ describe('Run Payroll preview feedback', () => {
     await userEvent.type(screen.getByLabelText('Prior TDS'), '24800');
     const save = screen.getByRole('button', { name: 'Add adjustment' });
     expect(save).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /I verified resident/ })).toBeEnabled());
     await userEvent.click(screen.getByRole('checkbox', { name: /I verified resident/ }));
     await userEvent.click(save);
     expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 'employee-1', month: '2026-08', name: 'TDS', amount: 12500, isEarning: false,
-      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true},
+      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true, ruleId: 'rule-1'},
     }));
   });
 

@@ -18,7 +18,16 @@ vi.mock('src/components/customDialog', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
   DialogScrollContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 20000, remainingMonths: 6 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({
     data: state.optionsFailed ? undefined : [{ id: 'overtime', name: 'Overtime' }],
     isFetching: false,
@@ -163,13 +172,14 @@ it('needs annual inputs again to change calculated TDS', async () => {
   expect(screen.getByRole('button', { name: 'Save amount' })).toBeDisabled();
   change(/Projected annual salary/, '1675000');
   change(/Prior TDS/, '4800');
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled());
   fireEvent.click(screen.getByRole('checkbox'));
   click('Save amount');
   click('Recalculate');
   // Annual tax 124800 less 4800, across October through March.
   await waitFor(() => expect(state.calculate.mock.calls[0][0].adjustments).toContainEqual({
     id: 'tds', name: 'TDS', amount: 20000, isEarning: false, reason: 'TDS reason',
-    salaryTds: { annualSalary: 1675000, priorWithholding: 4800, confirmedResidentSalaryOnly: true },
+    salaryTds: { annualSalary: 1675000, priorWithholding: 4800, confirmedResidentSalaryOnly: true, ruleId: 'rule-1' },
   }));
 });
 

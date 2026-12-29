@@ -171,12 +171,14 @@ Complete payroll setup and verify permissions before approving access through **
 The previous period stays closed and its personal details and account email are read-only.
 The returning employee’s date of birth, joining date, PAN and Aadhaar are fixed for the new period.
 
-For a reviewed row from April 2026 through March 2027 in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+The option appears when the server has published rules for the selected month.
+The preview comes from the server and the saved deduction must match its rule and amount.
 Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
 Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
 Changing either input clears the confirmation.
 Repeat with current totals each month, including the final March reconciliation.
-Choose **Manual salary TDS** for cases outside the supported tax year or with exceptions.
+Choose **Manual salary TDS** for cases when no rules are available for the selected month or with exceptions.
 Enter the verified amount and explain how it was checked.
 An ordinary deduction with a reserved tax name cannot be used to record withholding.
 A zero calculation needs no posting.
@@ -184,7 +186,7 @@ A zero calculation needs no posting.
 Open the employee from Run Payroll, then add a TDS adjustment to a reviewed row or enter a reason and select **Record no TDS due**.
 The reason lasts for the tax year and the review returns if the estimated salary rises.
 Recording a reason needs payroll adjustment permission and recalculates payroll.
-**Manual TDS review required** blocks locking outside the supported tax year.
+**Manual TDS review required** blocks locking when no rules are available for the selected month.
 Check the April to March period shown in the staff drawer.
 A recurring TDS line alone does not complete the review.
 Reconcile it first, then add **Manual salary TDS** to the reviewed row or record why no further TDS is due.

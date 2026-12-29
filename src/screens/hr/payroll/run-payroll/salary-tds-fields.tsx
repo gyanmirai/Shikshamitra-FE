@@ -2,11 +2,12 @@ import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { Stack, Checkbox, Typography, FormControlLabel } from '@mui/material';
 
-import type { salaryTds, SalaryTdsDraft } from './salary-tds';
+import type { SalaryTdsDraft } from './salary-tds';
+import type { useSalaryTds } from './use-salary-tds';
 
 type Props = {
   draft: SalaryTdsDraft;
-  result: ReturnType<typeof salaryTds>;
+  result: NonNullable<ReturnType<typeof useSalaryTds>>;
   onChange: (change: Partial<SalaryTdsDraft>) => void;
 };
 
@@ -14,7 +15,7 @@ export function SalaryTdsFields({ draft, result, onChange }: Props) {
   return (
     <Stack spacing={1}>
       <Typography variant="body2">
-        April 2026 to March 2027. Include previous employers. Enter gross salary before the standard
+        Include previous employers for this April to March tax year. Enter gross salary before the standard
         deduction and TDS withheld through last month. Use a manual deduction for exceptions.
       </Typography>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
@@ -60,6 +61,7 @@ export function SalaryTdsFields({ draft, result, onChange }: Props) {
       <FormControlLabel
         control={
           <Checkbox
+            disabled={!result.amount}
             checked={draft.confirmedResidentSalaryOnly}
             onChange={(_, checked) => onChange({ confirmedResidentSalaryOnly: checked })}
           />
