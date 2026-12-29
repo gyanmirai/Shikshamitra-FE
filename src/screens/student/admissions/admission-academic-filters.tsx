@@ -26,16 +26,22 @@ const DASHBOARD_PRESETS = new Set([
   'active-applications',
   'admission-decisions',
   'inquiry-followups',
+  'inquiry-followups-overdue',
+  'inquiry-followups-due-today',
   'open-inquiries',
   'pipeline',
 ]);
+
+const isDashboardScope = (params: Pick<URLSearchParams, 'get'>) =>
+  DASHBOARD_PRESETS.has(params.get('dashboard') ?? '') ||
+  Boolean(params.get('dashboardActivity') || params.get('dashboardWorkflowId'));
 
 export function useAdmissionAcademicFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const currentYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
-  const dashboardScope = DASHBOARD_PRESETS.has(params.get('dashboard') ?? '');
+  const dashboardScope = isDashboardScope(params);
   const boardId = readAcademicFilterIds(params.get('board'))[0] ?? '';
   const mediumId = readAcademicFilterIds(params.get('medium'))[0] ?? '';
   const [standardId, setStandardId] = useUrlFilterValue(params.get('class') ?? '');
@@ -114,7 +120,7 @@ export function AdmissionAcademicFilters({
 }) {
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const params = useSearchParams();
-  const dashboardScope = DASHBOARD_PRESETS.has(params.get('dashboard') ?? '');
+  const dashboardScope = isDashboardScope(params);
   const showAllHierarchy = dashboardScope || allowAllHierarchy;
   const effectiveYearId = dashboardScope ? params.get('year') || academicYearId : academicYearId;
   const hierarchy = useGetAcademicOrganizationOptionsQuery(

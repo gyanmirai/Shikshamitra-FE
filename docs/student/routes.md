@@ -115,17 +115,17 @@ Student Records links to the following workspaces. Record actions and Student Se
 | I-Card Assignment | `/student/student-i-card` | `src/screens/student/records/student-icard-workspace.tsx`                                   | `Students.Records.StudentICard.View`    |
 | Settings → I-Card Templates | `/student/records/settings/i-card-templates` | `src/screens/student/records/student-icard-templates.tsx` | `Students.Records.StudentICard.View` |
 | Settings → Create House | `/student/records/settings/create-house` | `src/screens/student/house-management/index.tsx` in catalogue mode | `Students.Records.HouseManagement.View` |
-| Certificates     | `/student/certificates`   | `src/screens/student/records/student-certificate-workspace.tsx`, through the document screen | `Students.Records.Certificates.View`    |
+| Certificates     | `/student/certificates`   | `src/screens/student/records/student-certificate-workspace.tsx` | `Students.Records.Certificates.View`    |
 | Certificate Settings | `/student/records/settings/certificate-settings` | `src/screens/student/records/certificate-settings/` | `Students.Records.CertificateTemplates.View` |
 | Reports          | `/student/reports`        | `src/screens/student/reports/index.tsx`                                                      | `Students.Records.Reports.View`         |
 
 App Access opens within Student Profile Overview. Onboarding links to `/student/profile?student={id}&view=overview#student-app-access-{relationship}` for the selected Student, Father or Mother. The profile route uses Student List View and the card uses App Access View.
 
-The Student Records **Settings** group shows each permitted destination independently. Create House opens the existing catalogue, including permitted create, edit and empty-house delete actions. Authorized staff access the separate policy workspace from Student Setup or `/student/records/settings` and its existing task links under `Students.Records.Settings.View`.
+The Student Records **Settings** group shows each permitted destination independently. Create House opens the existing catalogue, including permitted create, edit and empty-house delete actions. The Settings root redirects to the first permitted current destination. Setup Guide uses these same three settings and their owning permissions. Retired policy settings routes have been removed.
 
 I-Card and Certificates use the persisted document APIs rather than the sample rows in the earlier screens. Server permissions and school Records policy still control issuance and record changes.
 
-I-Card Assignment shows the selected class roster on the page. Board, Medium, Class, Division, roster search and paging are URL-backed. The issued-card history remains available at `/student/student-i-card?view=issued` and through the retained `/student/records/documents` I-Card view. Its filters use current Student placement in the global academic year. **View templates** goes to the catalogue in Student Records Settings. **Create I-Card** in history opens I-Card Assignment.
+I-Card Assignment shows the selected class roster on the page. Board, Medium, Class, Division, roster search and paging are URL-backed. The issued-card history is available at `/student/student-i-card?view=issued`. Its filters use current Student placement in the global academic year. **View templates** goes to the catalogue in Student Records Settings. **Create I-Card** in history opens I-Card Assignment.
 
 Certificates opens the roster with the first available class and its first available division unless the URL specifies a selection or a cleared filter. Export includes all matching pages and the visible data columns. Explicit `student` and `year` query parameters restore a scoped selected student; `type` filters that student's all-type history. Student List row/bulk actions and the selected-student page action share `components/certificate-generation-drawer.tsx`, retaining the source students/year without another academic-selection form. A global-year change clears the usable context.
 **I-Card Templates** lists reusable designs with permission-gated View, Edit and Delete actions. Create and Edit open the Template and Designer steps for layout, fields and branding. Saving a design preserves existing assignments. Student selection and card commands belong to their operational workflows.
@@ -147,7 +147,6 @@ The heading is Student List and its description uses the shared information tool
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
 | School exit             | Contextual drawer on `/student/profile`; review pending requests in the same drawer | Uses exact Transitions View/Add and server stage capabilities |
-| Historical transitions | `/student/records/transitions` (historical records and School Exit review) | Historical records are read-only; new exits start from Student List |
 
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
 Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
@@ -208,7 +207,7 @@ The Applicant 360 and application detail pages are deep-linked detail surfaces a
 
 The legacy `/student/admissions/settings/intake-assignment` route redirects to Public Inquiry Links. Intake setup editors, assignment controls and Onboarding Case owner are no longer mounted by active routes.
 
-The legacy `/student/student-sibling` and `/student/setting` routes redirect to Student List and Records Settings respectively. Their existing destination permission guards apply.
+The legacy `/student/student-sibling` route redirects to Student List with its destination permission guard. The old policy setting route is retired.
 
 ## Public parent Registration
 

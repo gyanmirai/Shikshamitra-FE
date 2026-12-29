@@ -83,7 +83,8 @@ describe('student production API wiring', () => {
     expect(screenSource).toContain('onClick={refresh}');
     expect(hookSource).toContain('studentModuleDashboardApi.util.invalidateTags');
     expect(hookSource).toContain("id: 'MODULE-DASHBOARD'");
-    expect(dashboardSources).not.toContain('pollingInterval');
+    expect(readSource('src/screens/student/dashboard/admin-workspace/admin-phase2-model.ts')).toContain('pollingInterval: 29000');
+    expect(readSource('src/screens/student/dashboard/hooks/use-student-dashboard-sections.ts')).toContain('...(live ? { pollingInterval: 29000');
     expect(dashboardSources).not.toContain('/students/dashboard/previews/');
     expect(dashboardSources).not.toContain('useRefreshStudentDashboardPreviewMutation');
     expect(dashboardSources).not.toContain('window.setTimeout');

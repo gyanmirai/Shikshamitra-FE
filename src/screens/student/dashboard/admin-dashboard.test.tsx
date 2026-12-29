@@ -25,7 +25,7 @@ vi.hoisted(() => {
 // Real shared tables and MUI menus render alongside several authenticated reads.
 vi.setConfig({ testTimeout: 15000 });
 const ready = () =>
-  screen.findByRole('link', { name: 'Active students: 111. Open workspace' }, { timeout: 5000 });
+  screen.findByRole('button', { name: 'Active students: 111. View details' }, { timeout: 5000 });
 const sectionRequests = () =>
   adminRequests.filter(({ path }) => ['records', 'admissions', 'attendance'].includes(path));
 const scopedQuery = 'year=year-1&board=board-1&medium=medium-1&class=class-5&division=division-a';
@@ -35,44 +35,69 @@ const select = async (label: string, option: string) => {
 };
 
 describe('Admin Student dashboard with real shared components and scoped RTK reads', () => {
-  it('shows the Option A sections and permission-safe work queues without duplicate summary reads', async () => {
+  it('shows the Phase 2 views, scoped counts and details without duplicate summary reads', async () => {
+    mswServer.use(
+      http.get('*/api/students/dashboard/admin/activity', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          from: params.get('from'),
+          to: params.get('to'),
+          groupBy: params.get('groupBy'),
+          milestones: [],
+          buckets: [],
+          recent: [],
+          conversion: null,
+          workflows: [
+            {
+              id: 'primary',
+              name: 'Primary admissions',
+              version: 1,
+              stages: [
+                { id: 'registration', label: 'Registration', value: 16, averageDays: 2 },
+                { id: 'documents', label: 'Documents', value: 5, averageDays: null },
+                { id: 'review', label: 'Application review', value: 0, averageDays: null },
+              ],
+            },
+            {
+              id: 'secondary',
+              name: 'Secondary admissions',
+              version: 1,
+              stages: [{ id: 'documents-2', label: 'Documents', value: 3, averageDays: 1 }],
+            },
+          ],
+        });
+      })
+    );
     mountAdmin();
     await ready();
-    expect(await screen.findByText('Admission Stages')).toBeVisible();
-    const cards = screen.getAllByRole('heading', { level: 2 });
-    expect(cards.map((card) => card.textContent)).toEqual([
-      'Needs attention',
-      'Attendance',
-      'Admission Stages',
-      "Today's birthdays",
-      'Class-wise strength',
+    expect(screen.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen
+        .getAllByRole('button', { name: /View details$/ })
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Open inquiries: 18. View details',
+      'Applications in pipeline: 24. View details',
+      'Setup pending: 12. View details',
+      'Active students: 111. View details',
     ]);
-    const summaryActions = screen.getAllByRole('link', { name: /Open workspace$/ });
-    expect(summaryActions.map((link) => link.getAttribute('aria-label'))).toEqual([
-      'Open inquiries: 18. Open workspace',
-      'Applications in pipeline: 24. Open workspace',
-      'Setup pending: 12. Open workspace',
-      'Active students: 111. Open workspace',
-    ]);
-    const queueActions = ['Review decisions', 'Open setup', 'Open registers'];
-    const iconLinks = [
-      ...summaryActions,
-      ...queueActions.map((name) => screen.getByRole('link', { name })),
-    ];
-    iconLinks.forEach((link) => {
-      expect(link.textContent).toBe('');
-      expect(link).toHaveAttribute('href');
-    });
-    const stages = screen.getByRole('table', { name: 'Admission stages table' });
-    expect(screen.queryByRole('link', { name: 'Open pipeline' })).not.toBeInTheDocument();
-    const stageRows = within(stages).getAllByRole('row').slice(1);
-    expect(stageRows).toHaveLength(3);
-    const [registration, documents, review] = stageRows;
-    expect(within(registration).getByText('Registration')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'View Setup blockers' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Open registers' })).toHaveAttribute('href');
+    expect(screen.getByRole('heading', { name: "Today's birthdays" })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Class-wise strength' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        sectionRequests()
+          .map(({ path }) => path)
+          .sort()
+      ).toEqual(['admissions', 'attendance', 'records'])
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+    const stages = await screen.findByRole('table', { name: 'Applications by stage table' });
+    const [registration, documents, review] = within(stages).getAllByRole('row').slice(1);
     expect(within(registration).getByText('16')).toBeVisible();
-    expect(within(documents).getByText('Documents')).toBeVisible();
     expect(within(documents).getByText('5')).toBeVisible();
-    expect(within(review).getByText('Application review')).toBeVisible();
     expect(within(review).getByText('0')).toBeVisible();
     const workflow = screen.getByRole('combobox', { name: 'Workflow' });
     expect(workflow).toHaveTextContent('Primary admissions');
@@ -82,34 +107,12 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       within(workflows)
         .getAllByRole('option')
         .map((option) => option.textContent)
-    ).toEqual(['Primary admissions', 'Secondary admissions']);
-    fireEvent.click(within(workflows).getByRole('option', { name: 'Secondary admissions' }));
-    expect(workflow).toHaveTextContent('Secondary admissions');
-    expect(within(stages).getByRole('cell', { name: '3' })).toBeVisible();
+    ).toEqual(['Primary admissions (v1)', 'Secondary admissions (v1)']);
+    fireEvent.click(within(workflows).getByRole('option', { name: 'Secondary admissions (v1)' }));
+    expect(within(stages).getByText('3')).toBeVisible();
     expect(within(stages).queryByText('Registration')).not.toBeInTheDocument();
-    expect(screen.queryByText('Active students in the selected scope')).not.toBeInTheDocument();
-    expect(screen.queryByText('Onboarding tasks')).not.toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('table')).toHaveLength(2);
-    expect(
-      screen.getByRole('link', { name: 'Open inquiries: 18. Open workspace' })
-    ).toHaveAttribute('href', '/student/admissions/inquiries?dashboard=open-inquiries');
-    expect(
-      screen.getByRole('link', { name: 'Applications in pipeline: 24. Open workspace' })
-    ).toHaveAttribute('href', '/student/admissions/pipeline?dashboard=pipeline');
-    expect(screen.getByRole('link', { name: 'Open registers' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('status=missing')
-    );
-    expect(screen.queryByRole('button', { name: 'View work queues' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        sectionRequests()
-          .map(({ path }) => path)
-          .sort()
-      ).toEqual(['admissions', 'attendance', 'records'])
-    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps zero student counts distinct from loading and shows real empty work without invented health', async () => {
@@ -123,31 +126,33 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
           )
         )
       ),
+      http.get('*/api/students/dashboard/admin/tasks', () =>
+        HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          schoolDate: '2026-12-28',
+          queues: [],
+        })
+      ),
       http.get('*/api/students/dashboard/class-strength', () =>
         HttpResponse.json({ items: [], totalCount: 0 })
       )
     );
     mountAdmin();
-    await screen.findByRole('link', { name: 'Active students: 0. Open workspace' });
-    const emptyTitles = [
-      'No admission stages found for this scope.',
-      'No birthdays today in the selected scope.',
-      'No active class placements match this scope.',
-    ];
-    const emptyStates = await Promise.all(emptyTitles.map((title) => screen.findByText(title)));
-    emptyStates.forEach((title) => {
-      const illustration = title.parentElement?.querySelector('svg image');
-      expect(illustration).toHaveAttribute(
-        'href',
-        '/assets/illustrations/characters/shikshamitra-student-empty.webp'
-      );
-    });
-    expect(screen.queryByRole('link', { name: 'Show more birthdays' })).not.toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Active students: 0. View details' });
+    const birthdayEmpty = await screen.findByText('No birthdays today in the selected scope.');
+    expect(birthdayEmpty).toBeVisible();
+    expect(birthdayEmpty.parentElement?.querySelector('svg image')).toHaveAttribute(
+      'href',
+      '/assets/illustrations/characters/shikshamitra-student-empty.webp'
+    );
     expect(await screen.findByText('Nothing needs attention in this scope.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Setup pending: 0. Open workspace' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Setup pending: 0. View details' })).toBeVisible();
     expect(await screen.findByText('No attendance registers')).toBeVisible();
     expect(screen.queryByText('Healthy')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Open setup for/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+    expect(await screen.findByText('Admission stages are unavailable')).toBeVisible();
+    const classEmpty = await screen.findAllByText('No active class placements match this scope.');
+    classEmpty.forEach((title) => expect(title).toBeVisible());
   });
 
   it('keeps filters compact and exposes helper guidance through focusable custom tooltips', async () => {
@@ -156,19 +161,8 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     const header = screen.getByRole('heading', { name: 'Student Dashboard' }).closest('header');
     expect(header).toContainElement(screen.getByRole('combobox', { name: 'Board' }));
     expect(header).toContainElement(screen.getByRole('combobox', { name: 'Division' }));
-    const content = screen.getByRole('region', { name: 'Student dashboard content' });
-    expect(content).toContainElement(screen.getByRole('heading', { name: 'Needs attention' }));
-    expect(content).not.toContainElement(header);
-    expect(screen.queryByText(/^Updated /)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
     expect(screen.queryByText('Select a class first')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Stages from Admission Settings/)).not.toBeInTheDocument();
-    const info = screen.getByRole('button', { name: 'Admission Stages information' });
-    act(() => info.focus());
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Stages from Admission Settings');
-    act(() => info.blur());
-    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(), {
-      timeout: 2500,
-    });
     const divisionInfo = screen.getByRole('button', { name: 'About Division filter' });
     expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
       'aria-disabled',
@@ -185,19 +179,16 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     mswServer.use(
       http.get('*/api/students/dashboard/sections/admissions', () =>
         HttpResponse.json({}, { status: 500 })
-      )
+      ),
+      http.get('*/api/students/dashboard/admin/tasks', () => HttpResponse.json({}, { status: 500 }))
     );
     mountAdmin();
     await ready();
-    expect(
-      await within(screen.getByRole('region', { name: 'Admission Stages' })).findByText(
-        /Admission Stages could not be loaded/
-      )
-    ).toBeVisible();
-    expect(screen.queryByText('No admission stages found for this scope.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry Admission decisions' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Retry Student setup' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open registers' })).toBeVisible();
+    expect(await screen.findByText('Data could not be loaded.')).toBeVisible();
+    expect(screen.queryByText('Nothing needs attention in this scope.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry Setup pending' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry Applications in pipeline' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Open registers' })).toBeVisible();
   });
 
   it('retains the header and loading state while an authorized section is pending', async () => {
@@ -214,55 +205,92 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     await waitFor(() => expect(release).toBeDefined());
     expect(screen.getByRole('heading', { name: 'Student Dashboard' })).toBeVisible();
     expect(screen.getByLabelText('Loading Setup pending')).toBeVisible();
-    expect(screen.getByLabelText('Loading Admission decisions')).toBeVisible();
-    expect(screen.queryByRole('link', { name: /^Active students: 0/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Loading Applications in pipeline')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Active students: 0/ })).not.toBeInTheDocument();
     act(() => release?.());
     await ready();
-    await screen.findByRole('link', { name: 'Open setup' });
+    await screen.findByRole('button', { name: 'View Setup blockers' });
   });
 
   it('keeps successful sections usable and recovers through the existing dashboard refresh', async () => {
     let attempts = 0;
     mswServer.use(
-      http.get('*/api/students/dashboard/sections/attendance', () => {
+      http.get('*/api/students/dashboard/sections/attendance', ({ request }) => {
         attempts += 1;
         return attempts === 1
           ? HttpResponse.json({}, { status: 500 })
-          : HttpResponse.json(adminSection('attendance'));
+          : HttpResponse.json(
+              adminSection(
+                'attendance',
+                'year-1',
+                111,
+                new URL(request.url).searchParams.get('date') ?? undefined
+              )
+            );
       })
     );
-    mountAdmin();
+    mountAdmin(adminPermissions, 'date=2026-10-14');
     await ready();
-    const attendance = within(screen.getByRole('region', { name: 'Attendance' }));
-    await attendance.findByText(/Attendance could not be loaded/);
-    expect(screen.queryByText(/No priority actions/)).not.toBeInTheDocument();
+    const attendance = within(screen.getByRole('region', { name: "Today's attendance" }));
+    await attendance.findByText(/Today's attendance could not be loaded/);
     expect(
-      screen.getByRole('link', { name: 'Active students: 111. Open workspace' })
+      screen.getByRole('button', { name: 'Active students: 111. View details' })
     ).toBeVisible();
     expect(
-      screen.queryByRole('list', { name: 'Attendance register status' })
+      screen.queryByRole('progressbar', { name: 'Registers submitted' })
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(attempts).toBe(2));
-    expect(
-      await screen.findByRole('list', { name: 'Attendance register status' })
-    ).toHaveTextContent('Submitted7');
-    expect(screen.getByRole('link', { name: 'Open pending registers' })).toHaveAttribute(
+    expect(await screen.findByRole('progressbar', { name: 'Registers submitted' })).toHaveAttribute(
+      'aria-valuenow',
+      '70'
+    );
+    expect(screen.getByRole('link', { name: 'Open registers' })).toHaveAttribute(
       'href',
       '/student/attendance/take-attendance?date=2026-10-14&view=pending'
     );
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('region', { name: 'Attendance' })).queryByText(
-          /Attendance could not be loaded/
-        )
-      ).not.toBeInTheDocument()
-    );
+    expect(
+      attendance.queryByText(/Today's attendance could not be loaded/)
+    ).not.toBeInTheDocument();
     expect(adminRequests.filter(({ path }) => path === 'records')).toHaveLength(2);
     expect(adminRequests.filter(({ path }) => path === 'admissions')).toHaveLength(2);
   });
 
-  it('applies the selected attendance day to both register links without reloading other summaries', async () => {
+  it('applies the selected school day to attendance and its task preview without reloading unrelated summaries', async () => {
+    const previewRequests: URLSearchParams[] = [];
+    mswServer.use(
+      http.get('*/api/students/dashboard/admin/tasks', () =>
+        HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          schoolDate: '2026-12-28',
+          queues: [
+            {
+              id: 'registers-not-submitted',
+              module: 'attendance',
+              priority: 'pending',
+              label: 'Registers not submitted',
+              count: 3,
+              href: '/student/attendance/take-attendance?dashboard=pending-registers&status=not-submitted',
+            },
+          ],
+        })
+      ),
+      http.get('*/api/students/dashboard/admin/tasks/registers-not-submitted', ({ request }) => {
+        previewRequests.push(new URL(request.url).searchParams);
+        return HttpResponse.json({
+          totalCount: 3,
+          items: [],
+          queue: {
+            id: 'registers-not-submitted',
+            module: 'attendance',
+            label: 'Registers not submitted',
+            priority: 'pending',
+            count: 3,
+            href: '/student/attendance/take-attendance?date=2026-09-15&dashboard=pending-registers&status=not-submitted',
+          },
+        });
+      })
+    );
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('pointer: fine') || query.includes('prefers-reduced-motion'),
       media: query,
@@ -272,32 +300,35 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       removeListener: () => {},
     }));
     try {
-      mountAdmin(adminPermissions, scopedQuery);
-      await screen.findByRole('link', { name: 'Open pending registers' });
+      mountAdmin(adminPermissions, scopedQuery + '&date=2026-10-14');
+      await screen.findByRole('link', { name: 'Open registers' });
       fireEvent.click(screen.getByRole('button', { name: /Choose date/ }));
       fireEvent.click(await screen.findByRole('button', { name: 'Previous month' }));
-      expect(sectionRequests().filter(({ path }) => path === 'attendance')).toHaveLength(1);
       fireEvent.click(screen.getByRole('gridcell', { name: '15' }));
-      await waitFor(() =>
-        expect(screen.getByRole('link', { name: 'Open pending registers' })).toHaveAttribute(
-          'href',
-          expect.stringContaining('date=2026-09-15')
-        )
-      );
-      expect(screen.getByRole('link', { name: 'Open registers' })).toHaveAttribute(
-        'href',
-        expect.stringContaining('date=2026-09-15&view=pending&status=missing')
-      );
-      expect(
-        sectionRequests()
-          .filter(({ path }) => path === 'attendance')
-          .at(-1)
-          ?.query.get('date')
-      ).toBe('2026-09-15');
-      expect(sectionRequests().filter(({ path }) => path !== 'attendance')).toHaveLength(2);
     } finally {
       vi.unstubAllGlobals();
     }
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Open registers' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('date=2026-09-15')
+      )
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'View Registers not submitted' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Registers not submitted' });
+    expect(await within(drawer).findByText('3 matching records')).toBeVisible();
+    expect(previewRequests[0].get('date')).toBe('2026-09-15');
+    expect(within(drawer).getByRole('link', { name: 'View all' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('date=2026-09-15')
+    );
+    expect(
+      sectionRequests()
+        .filter(({ path }) => path === 'attendance')
+        .at(-1)
+        ?.query.get('date')
+    ).toBe('2026-09-15');
+    expect(sectionRequests().filter(({ path }) => path !== 'attendance')).toHaveLength(2);
   });
 
   it('hydrates scope from URLs and sends all four hierarchy filters to every summary exactly once', async () => {
@@ -317,6 +348,22 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
         divisionId: 'division-a',
       })
     );
+    await waitFor(() =>
+      expect(adminRequests.filter(({ path }) => ['activity', 'tasks'].includes(path))).toHaveLength(
+        2
+      )
+    );
+    adminRequests
+      .filter(({ path }) => ['activity', 'tasks'].includes(path))
+      .forEach(({ query }) =>
+        expect(Object.fromEntries(query)).toMatchObject({
+          academicYearId: 'year-1',
+          boardId: 'board-1',
+          mediumId: 'medium-1',
+          standardId: 'class-5',
+          divisionId: 'division-a',
+        })
+      );
   });
 
   it('applies all four picker selections while route navigation is unavailable', async () => {
@@ -324,17 +371,38 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     mountAdmin();
     await ready();
 
-    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     await select('Board', 'CBSE');
     expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('CBSE');
-    expect(screen.getByRole('combobox', { name: 'Medium' })).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Medium' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     await select('Medium', 'English');
     expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
-    expect(screen.getByRole('combobox', { name: 'Class' })).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Class' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     await select('Class', 'Class 5');
     expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 5');
     await select('Division', 'A');
@@ -392,8 +460,14 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     await select('Medium', 'All mediums');
     expect(new URLSearchParams(adminNavigation.query).has('class')).toBe(false);
     expect(new URLSearchParams(adminNavigation.query).has('division')).toBe(false);
-    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('clears scope through Reset filters and preserves unrelated URL context', async () => {
@@ -410,9 +484,10 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
 
   it('rejects a stale or incompatible hierarchy before requesting any section and recovers through Clear filters', async () => {
     mountAdmin(adminPermissions, 'year=year-1&board=board-2&medium=medium-1&class=class-5');
-    await screen.findByText(/These academic filters are no longer available/);
+    await screen.findByText(/These filters are outside the selected year or permitted scope/);
     expect(sectionRequests()).toEqual([]);
-    expect(screen.queryByRole('link', { name: /^Active students:/ })).not.toBeInTheDocument();
+    expect(adminRequests.filter(({ path }) => ['activity', 'tasks'].includes(path))).toEqual([]);
+    expect(screen.queryByRole('button', { name: /^Active students:/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await ready();
     expect(sectionRequests()).toHaveLength(3);
@@ -429,6 +504,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     mountAdmin();
     await screen.findByText(/Academic filter choices could not be loaded/);
     expect(sectionRequests()).toEqual([]);
+    expect(adminRequests.filter(({ path }) => ['activity', 'tasks'].includes(path))).toEqual([]);
     expect(screen.getByRole('combobox', { name: 'Board' })).toHaveAttribute(
       'aria-disabled',
       'true'
@@ -440,8 +516,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
   });
 
   it('shows every class without a footer and opens the matching active-enrollment directory', async () => {
-    mountAdmin(adminPermissions, scopedQuery);
-    await ready();
+    mountAdmin(adminPermissions, `${scopedQuery}&tab=analytics`);
     expect(await screen.findByRole('row', { name: /Unassigned class/ })).toBeVisible();
     const table = screen.getByRole('table', { name: 'Class-wise strength table' });
     expect(within(table).getAllByRole('row')).toHaveLength(6);
@@ -470,8 +545,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
   });
 
   it('shows Other separately and withholds hidden gender values without losing the class total', async () => {
-    mountAdmin();
-    await ready();
+    mountAdmin(adminPermissions, 'tab=analytics');
     expect(await screen.findByText('Includes 1 other')).toBeVisible();
     const row = await screen.findByRole('row', { name: /Unassigned class/ });
     expect(within(row).getAllByLabelText('Unavailable')).toHaveLength(3);
@@ -479,7 +553,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     expect(screen.queryByRole('link', { name: 'Unassigned class' })).not.toBeInTheDocument();
   });
 
-  it('refreshes only admissions after a successful owner assignment and keeps dashboard reads unchanged after rejection', async () => {
+  it('refreshes admissions, activity and task data after successful owner assignment and preserves reads after rejection', async () => {
     let admissionsReads = 0;
     let attentionCount = 21;
     let rejectAssignment = false;
@@ -515,8 +589,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     );
     mountAdmin();
     await ready();
-    const setupRow = () => screen.getByRole('link', { name: 'Open setup' }).closest('li');
-    await screen.findByRole('link', { name: 'Open setup' });
+    const setupRow = () =>
+      screen.getByRole('button', { name: 'View Setup blockers' }).parentElement;
+    await screen.findByRole('button', { name: 'View Setup blockers' });
     expect(setupRow()).toHaveTextContent('21');
     const store = getAdminStore();
     await act(async () => {
@@ -533,6 +608,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     });
     await waitFor(() => expect(setupRow()).toHaveTextContent('20'));
     expect(admissionsReads).toBe(2);
+    ['activity', 'tasks'].forEach((path) =>
+      expect(adminRequests.filter((request) => request.path === path)).toHaveLength(2)
+    );
     ['records', 'attendance', 'context', 'filters'].forEach((path) =>
       expect(adminRequests.filter((request) => request.path === path)).toHaveLength(1)
     );
@@ -549,6 +627,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
     });
     expect(admissionsReads).toBe(2);
+    ['activity', 'tasks'].forEach((path) =>
+      expect(adminRequests.filter((request) => request.path === path)).toHaveLength(2)
+    );
     ['records', 'attendance', 'context', 'filters'].forEach((path) =>
       expect(adminRequests.filter((request) => request.path === path)).toHaveLength(1)
     );
@@ -578,11 +659,12 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       getAdminStore().dispatch(setCurrentYear({ id: 'year-2', name: '2027–28' }));
     });
     await waitFor(() => expect(release).toBeDefined());
-    expect(screen.queryByRole('link', { name: /^Active students: 111/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Active students: 111/ })).not.toBeInTheDocument();
     expect(
       adminRequests
         .filter(
-          ({ path, query }) => path === 'class-strength' && query.get('academicYearId') === 'year-2'
+          ({ path, query }) =>
+            ['activity', 'tasks'].includes(path) && query.get('academicYearId') === 'year-2'
         )
         .every(({ query }) => !query.has('standardId'))
     ).toBe(true);
@@ -593,7 +675,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
         .every(({ query }) => !query.has('boardId') && !query.has('standardId'))
     ).toBe(true);
     act(() => release?.());
-    await screen.findByRole('link', { name: 'Active students: 222. Open workspace' });
+    await screen.findByRole('button', { name: 'Active students: 222. View details' });
   });
 
   it('does not render or request dashboard content without the dashboard view permission', async () => {
@@ -604,24 +686,62 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
   });
 
   it('does not expose onboarding data when its module visibility is missing even if responses contain it', async () => {
+    mswServer.use(
+      http.get('*/api/students/dashboard/admin/tasks', () =>
+        HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          schoolDate: '2026-12-28',
+          queues: [
+            {
+              id: 'setup-overdue',
+              module: 'onboarding',
+              priority: 'overdue',
+              label: 'Student setup',
+              count: 4,
+              href: '/student/onboarding/setup?dashboard=overdue',
+            },
+          ],
+        })
+      )
+    );
     mountAdmin(
       adminPermissions.filter(({ name }) => name !== 'ShikshaMitra.Module.Students.Onboarding')
     );
     await ready();
     expect(screen.queryByText('Aarav Shah')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open setup' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Setup pending:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View Setup blockers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View Student setup' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Setup pending:/ })).not.toBeInTheDocument();
   });
 
   it('keeps admission decisions hidden for an Admin with only the owning View permission', async () => {
+    mswServer.use(
+      http.get('*/api/students/dashboard/admin/tasks', () =>
+        HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          schoolDate: '2026-12-28',
+          queues: [
+            {
+              id: 'admission-decisions',
+              module: 'admissions',
+              priority: 'pending',
+              count: 4,
+              label: 'Admission decisions',
+              href: '/student/admissions/applications?dashboard=admission-decisions',
+            },
+          ],
+        })
+      )
+    );
     mountAdmin(
       adminPermissions.filter(({ name }) => name !== 'Students.Admissions.Applications.Add')
     );
     await ready();
-    await screen.findByRole('link', { name: 'Open setup' });
-    const queue = within(screen.getByRole('list', { name: 'Work needing attention' }));
-    expect(queue.queryByText('Admission decisions')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Applications in pipeline:/ })).toBeVisible();
+    await screen.findByRole('button', { name: 'View Setup blockers' });
+    expect(
+      screen.queryByRole('button', { name: 'View Admission decisions' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Applications in pipeline:/ })).toBeVisible();
   });
 
   it('ignores the retired record approvals queue in a cached dashboard response', async () => {
@@ -655,12 +775,27 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
             },
           ],
         })
+      ),
+      http.get('*/api/students/dashboard/admin/tasks', () =>
+        HttpResponse.json({
+          generatedAt: '2026-12-28T12:00:00Z',
+          schoolDate: '2026-12-28',
+          queues: [
+            {
+              id: 'recordApprovals',
+              module: 'records',
+              priority: 'pending',
+              count: 3,
+              label: 'Record changes',
+              href: oldHref,
+            },
+          ],
+        })
       )
     );
     mountAdmin();
     await ready();
-    const queue = within(screen.getByRole('list', { name: 'Work needing attention' }));
-    expect(queue.queryByText('Record changes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Record changes')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Review changes' })).not.toBeInTheDocument();
   });
 
@@ -668,7 +803,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     let release: (() => void) | undefined;
     mountAdmin();
     await ready();
-    await screen.findByRole('link', { name: 'Open setup' });
+    await screen.findByRole('button', { name: 'View Setup blockers' });
     mswServer.use(
       http.get('*/api/students/dashboard/context', async () => {
         const pending = deferAdminResponse();
@@ -703,8 +838,8 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       );
     });
     await waitFor(() => expect(release).toBeDefined());
-    expect(screen.queryByRole('link', { name: 'Open setup' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Active students:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View Setup blockers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Active students:/ })).not.toBeInTheDocument();
     act(() => release?.());
     await waitFor(() =>
       expect(screen.queryByLabelText('Loading student dashboard')).not.toBeInTheDocument()

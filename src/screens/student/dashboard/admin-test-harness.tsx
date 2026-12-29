@@ -396,6 +396,45 @@ beforeEach(() => {
       record(request);
       return HttpResponse.json({ data: adminOptions });
     }),
+    http.get('*/api/students/dashboard/admin/activity', ({ request }) => {
+      record(request);
+      const params = new URL(request.url).searchParams;
+      const milestones = [
+        { id: 'newInquiries', label: 'New inquiries', value: 3 },
+        { id: 'applicationsSubmitted', label: 'Applications submitted', value: 2 },
+        { id: 'admissionsFinalized', label: 'Admissions finalized', value: 1 },
+        { id: 'setupCompleted', label: 'Student setup completed', value: 1 },
+      ];
+      return HttpResponse.json({
+        generatedAt: '2026-12-28T12:00:00Z',
+        from: params.get('from'),
+        to: params.get('to'),
+        groupBy: params.get('groupBy'),
+        milestones,
+        buckets: [{ from: params.get('from'), to: params.get('to'), values: milestones }],
+        recent: [],
+        workflows: [],
+        conversion: { inquiries: 3, submitted: 2, finalized: 1, rate: 33.3, asOf: '2026-12-28' },
+      });
+    }),
+    http.get('*/api/students/dashboard/admin/tasks', ({ request }) => {
+      record(request);
+      return HttpResponse.json({
+        generatedAt: '2026-12-28T12:00:00Z',
+        schoolDate: '2026-12-28',
+        queues: [],
+      });
+    }),
+    http.get('*/api/students/dashboard/admin/analytics/attendance', ({ request }) => {
+      record(request);
+      return HttpResponse.json({
+        generatedAt: '2026-12-28T12:00:00Z',
+        timeZone: 'Asia/Kolkata',
+        points: [],
+        classes: [],
+        reportHref: '/student/attendance/reports',
+      });
+    }),
     http.get('*/api/students/dashboard/sections/:section', ({ params, request }) => {
       record(request);
       const query = new URL(request.url).searchParams;

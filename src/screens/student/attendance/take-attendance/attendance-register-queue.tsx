@@ -49,6 +49,34 @@ const queueViews = {
   },
 };
 
+const adminQueueViews = {
+  'admin-all': queueViews.all,
+  'not-submitted': {
+    heading: 'Attendance registers not submitted',
+    breadcrumb: 'Registers not submitted',
+    description: 'Expected registers awaiting submission.',
+    empty: 'No registers waiting for submission.',
+  },
+  review: {
+    heading: 'Attendance registers needing review',
+    breadcrumb: 'Registers needing review',
+    description: 'Submitted registers awaiting review.',
+    empty: 'No registers awaiting review.',
+  },
+  submitted: {
+    heading: 'Submitted attendance registers',
+    breadcrumb: 'Submitted registers',
+    description: 'Registers already submitted.',
+    empty: 'No submitted registers.',
+  },
+  draft: {
+    heading: 'Draft attendance registers',
+    breadcrumb: 'Draft registers',
+    description: 'Registers saved as drafts.',
+    empty: 'No draft registers.',
+  },
+};
+
 export default function AttendanceRegisterQueue() {
   const params = useSearchParams();
   const router = useRouter();
@@ -61,9 +89,12 @@ export default function AttendanceRegisterQueue() {
   const scope = readDashboardAcademicScope(params);
   const academicYearId = scope.academicYearId || currentYear?.id || '';
   const requestedStatus = params.get('status');
+  const availableViews = { ...queueViews, ...adminQueueViews };
   const status =
-    requestedStatus === 'missing' || requestedStatus === 'all' ? requestedStatus : undefined;
-  const view = queueViews[status ?? 'pending'];
+    requestedStatus && Object.prototype.hasOwnProperty.call(availableViews, requestedStatus)
+      ? (requestedStatus as keyof typeof availableViews)
+      : undefined;
+  const view = availableViews[status ?? 'pending'];
   const date = params.get('date') || undefined;
   const emptyMessage = date
     ? `No matching registers on ${formatDateOnly(date, formatStr.split.date)} in the selected scope.`

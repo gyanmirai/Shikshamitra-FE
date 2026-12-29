@@ -12,7 +12,7 @@ import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { Box, Button, Typography, CssBaseline } from '@mui/material';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { StudentFeedbackScope } from 'src/screens/student/student-feedback-scope';
-import StudentRecordDocuments from 'src/screens/student/records/student-record-documents';
+import StudentIssuedCardHistory from 'src/screens/student/records/student-issued-card-history';
 import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
 import { api, calls } from './service';
@@ -77,7 +77,7 @@ function Fixture() {
       <Box sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
         <SubLayout>
           <StudentFeedbackScope>
-            <StudentRecordDocuments fixedKind="ids" />
+            <StudentIssuedCardHistory />
           </StudentFeedbackScope>
         </SubLayout>
       </Box>

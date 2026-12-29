@@ -15,19 +15,19 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Link, Alert, Button, Typography } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   useGetRecordIdTemplatesQuery,
   useDeleteRecordIdTemplateMutation,
 } from 'src/redux/student/records/student-record-documents-api';
 
+import { StudentSetupManagerHeader } from '../setup/embedding';
 import { StudentCardPreview } from './components/student-card-preview';
 import StudentICardTemplateEditor from './student-icard-template-editor';
 
@@ -211,7 +211,10 @@ export default function StudentICardTemplates() {
         minWidth: 0,
       }}
     >
-      <CustomBreadcrumbs
+      <StudentSetupManagerHeader
+        editorOpen={form.value || preview.value || Boolean(templateToDelete)}
+        dirty={dirty}
+        busy={busy || deleting.isLoading}
         heading="I-Card Templates"
         description="Design reusable student identity cards."
         links={[

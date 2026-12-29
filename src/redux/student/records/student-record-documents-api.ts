@@ -1,5 +1,5 @@
+import type { IdentityContext, IdentitySelection } from 'src/screens/setting/school-identity/types';
 import type { IdentityCardPhotoEdit, IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
-import type { IdentityChoices, IdentityContext, IdentitySelection } from 'src/screens/setting/school-identity/types';
 
 import { api } from 'src/redux/service';
 import { studentType } from 'src/redux/tagTypes';
@@ -9,7 +9,6 @@ import { unwrapRecordsResult } from './student-records-api';
 import type { CertificateDesign } from './student-certificate-design-api';
 
 export type CertificateType = 1 | 2 | 3 | 4;
-export type CertificateTemplate = { identityChoices?: Partial<IdentityChoices> | null; id?: string | null; certificateType: CertificateType; headerContent: string; footerContent: string; logoUrl?: string | null; schoolAddress?: string | null; principalSignatureUrl?: string | null; schoolStampUrl?: string | null; isActive: boolean };
 export type CertificatePreviewInput = { studentId: string; expectedAcademicYearId?: string; includeBranding?: boolean; omitSchoolBranding?: boolean; certificateType: CertificateType; transitionId?: string; issueDate?: string; certificateFields: Record<string, string>; templateRevisionId?: string; includePdfPreview?: boolean };
 export type CertificateIssueInput = CertificatePreviewInput & { idempotencyKey: string; expectedPreviewFingerprint?: string };
 export type CertificateBranding = { logoDataUrl?: string | null; bannerDataUrl?: string | null };
@@ -83,8 +82,6 @@ export const studentRecordDocumentsApi = api.injectEndpoints({
     getRecordCertificate: builder.query<CertificateResponse, string>({ query: id => ({ url: `/students/records/certificates/${id}`, params: { includeBranding: true, includePdfPreview: true } }), transformResponse: unwrap<CertificateResponse>, providesTags: documentTags }),
     getRecordCertificateBatches: builder.query<{ items: CertificateBatch[]; totalCount: number }, CertificateBatchQuery>({ query: params => ({ url: '/students/records/certificates/batches', params }), transformResponse: unwrap<{ items: CertificateBatch[]; totalCount: number }>, providesTags: documentTags }),
     getRecordCertificateBatch: builder.query<CertificateBatchDetail, { batchId: string; certificateType: CertificateType }>({ query: ({ batchId, certificateType }) => ({ url: `/students/records/certificates/batches/${batchId}`, params: { certificateType } }), transformResponse: unwrap<CertificateBatchDetail>, providesTags: documentTags }),
-    getRecordCertificateTemplate: builder.query<CertificateTemplate, CertificateType>({ query: type => `/students/records/certificates/templates/${type}`, transformResponse: unwrap<CertificateTemplate>, providesTags: documentTags }),
-    saveRecordCertificateTemplate: builder.mutation<CertificateTemplate, CertificateTemplate>({ query: body => ({ url: `/students/records/certificates/templates/${body.certificateType}`, method: 'PUT', body }), transformResponse: unwrap<CertificateTemplate>, invalidatesTags: (_result, error) => error ? [] : documentTags }),
     previewRecordCertificate: builder.mutation<CertificateResponse, CertificatePreviewInput>({ query: body => ({ url: '/students/records/certificates/preview', method: 'POST', body }), transformResponse: unwrap<CertificateResponse> }),
     issueRecordCertificate: builder.mutation<CertificateResponse, CertificateIssueInput>({ query: body => ({ url: '/students/records/certificates', method: 'POST', body }), transformResponse: unwrap<CertificateResponse>, invalidatesTags: (_result, error) => error ? [] : documentTags }),
     getRecordCertificateHistory: builder.query<CertificateHistory[], string>({ query: studentId => `/students/records/certificates/students/${studentId}/history`, transformResponse: unwrap<CertificateHistory[]>, providesTags: documentTags }),
@@ -102,7 +99,6 @@ export const studentRecordDocumentsApi = api.injectEndpoints({
     previewRecordIds: builder.mutation<IdCard[], { studentIds: string[]; templateId?: string }>({ query: body => ({ url: '/students/records/ids/preview', method: 'POST', body }), transformResponse: unwrap<IdCard[]> }),
     issueRecordIds: builder.mutation<IdCard[], { studentIds: string[]; idempotencyKey: string; templateId?: string; photoEdits?: IdentityCardPhotoEdit[] }>({ query: body => ({ url: '/students/records/ids/issue', method: 'POST', body }), transformResponse: unwrap<IdCard[]>, invalidatesTags: (_result, error) => error ? [] : [...documentTags, iCardRosterTag] }),
     exportRecordIds: builder.mutation<Blob, { studentIds: string[]; cardsPerPage: number; templateId?: string; photoEdits?: IdentityCardPhotoEdit[] }>({ query: body => ({ url: '/students/records/ids/export', method: 'POST', body, responseHandler: blobResponse }) }),
-    getRecordIdHistory: builder.query<IdCard[], string>({ query: studentId => `/students/records/ids/students/${studentId}/history`, transformResponse: unwrap<IdCard[]>, providesTags: documentTags }),
     getRecordIssuedIds: builder.query<{ items: IssuedIdCard[]; totalCount: number }, IssuedIdCardQuery>({
       query: params => ({ url: '/students/records/ids/history', params }),
       transformResponse: unwrap<{ items: IssuedIdCard[]; totalCount: number }>,
@@ -118,7 +114,7 @@ export const studentRecordDocumentsApi = api.injectEndpoints({
     resolveRecordGuardianReview: builder.mutation<GuardianReview, ResolveGuardianReview>({ query: ({ reviewId, ...body }) => ({ url: `/students/records/guardian-access/reviews/${reviewId}/resolve`, method: 'POST', body }), transformResponse: unwrap<GuardianReview>, invalidatesTags: (_result, error) => error ? [] : [...guardianTags, { type: studentType.student, id: 'RECORDS-CHANGES' }] }),
   }),
 });
-export const { useGetRecordCertificateTemplateQuery, useSaveRecordCertificateTemplateMutation, usePreviewRecordCertificateMutation, useIssueRecordCertificateMutation, useExportRecordIdsMutation, useGetRecordCertificateHistoryQuery, useGetRecordIdTemplateQuery, useSaveRecordIdTemplateMutation, useGetRecordIdTemplatesQuery, useCreateRecordIdTemplateMutation, useUpdateRecordIdTemplateMutation, useDeleteRecordIdTemplateMutation, usePreviewRecordIdsMutation, useIssueRecordIdsMutation, useGetRecordIdHistoryQuery, useDownloadRecordDocumentMutation, useReprintRecordDocumentMutation, useVoidRecordDocumentMutation, useDuplicateRecordCertificateMutation, useGetRecordGuardianLinksQuery, useGetRecordGuardianReviewsQuery, useGetRecordGuardianCandidateQuery, useResolveRecordGuardianReviewMutation } = studentRecordDocumentsApi;
+export const { usePreviewRecordCertificateMutation, useIssueRecordCertificateMutation, useExportRecordIdsMutation, useGetRecordCertificateHistoryQuery, useGetRecordIdTemplateQuery, useSaveRecordIdTemplateMutation, useGetRecordIdTemplatesQuery, useCreateRecordIdTemplateMutation, useUpdateRecordIdTemplateMutation, useDeleteRecordIdTemplateMutation, usePreviewRecordIdsMutation, useIssueRecordIdsMutation, useDownloadRecordDocumentMutation, useReprintRecordDocumentMutation, useVoidRecordDocumentMutation, useDuplicateRecordCertificateMutation, useGetRecordGuardianLinksQuery, useGetRecordGuardianReviewsQuery, useGetRecordGuardianCandidateQuery, useResolveRecordGuardianReviewMutation } = studentRecordDocumentsApi;
 
 export const { useGetRecordCertificateBatchesQuery, useGetRecordCertificateBatchQuery } = studentRecordDocumentsApi;
 export const { useCheckRecordIdTemplateTextFitMutation } = studentRecordDocumentsApi;

@@ -38,7 +38,6 @@ const features = [
   'Records.StudentICard',
   'Records.Certificates',
   'Records.Reports',
-  'Records.Settings',
   'Records.Changes',
   'Records.Transitions',
   'Attendance.MarkAttendance',

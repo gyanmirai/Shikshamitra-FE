@@ -210,28 +210,6 @@ export const studentRecordTransitionsApi = api.injectEndpoints({
                 : []),
             ],
     }),
-    correctStudentRecordTransition: builder.mutation<
-      TransitionPreviewRow,
-      {
-        id: string;
-        concurrencyStamp: string;
-        idempotencyKey: string;
-        reason: string;
-        previewOnly: boolean;
-      }
-    >({
-      query: ({ id, ...body }) => ({
-        url: `/students/records/transitions/${id}/correct`,
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (response: TransitionPreviewRow | { data?: TransitionPreviewRow }) =>
-        unwrapRecordsResult(response),
-      invalidatesTags: (_result, error, body) =>
-        error || body.previewOnly
-          ? []
-          : [financeModuleType.studentFeeAssignment, studentType.student, ...withdrawalFinanceTags],
-    }),
   }),
 });
 export const {
@@ -241,5 +219,4 @@ export const {
   usePreviewStudentRecordTransitionsMutation,
   useSubmitStudentRecordTransitionsMutation,
   useDecideStudentRecordTransitionMutation,
-  useCorrectStudentRecordTransitionMutation,
 } = studentRecordTransitionsApi;

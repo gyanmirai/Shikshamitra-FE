@@ -9,7 +9,7 @@ export type AttendanceRegisterQueueInput = {
   standardId?: string;
   divisionId?: string;
   date?: string;
-  status?: 'missing' | 'all';
+  status?: 'missing' | 'all' | 'pending' | 'not-submitted' | 'review' | 'submitted' | 'draft' | 'admin-all';
   skipCount: number;
   maxResultCount: number;
 };

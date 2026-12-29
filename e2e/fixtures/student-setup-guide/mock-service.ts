@@ -4,7 +4,6 @@ import type { StudentSetupState, StudentSetupProgress } from 'src/redux/student/
 import { tagTypes } from 'src/redux/tagTypes';
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { studentSetupSettings } from 'src/screens/student/setup/student-setup-catalog';
-import { recordActions, recordOutcomes } from 'src/screens/student/records/records-settings-model';
 
 import { years, boards } from './structure';
 
@@ -17,19 +16,9 @@ function initialState(year: string): StudentSetupState {
   return { academicYearId: year, concurrencyStamp: 'v1', currentStageKey: 'welcome', currentSettingKey: null,
     deferredSettingKeys: [], reviewedAt: null, settings: studentSetupSettings.map((item, index) => ({
       key: item.key, canView: !flags().has('limited') || index < 5, canManage: !flags().has('readonly'),
-      configurationState: item.key === 'records-policy' || flags().has('configured') ? 'configured' : 'empty',
-      ...(item.key === 'records-policy' ? { configurationSource: 'school-default' as const } : {}),
+      configurationState: flags().has('configured') ? 'configured' : 'empty',
     })) };
 }
-
-const starterPolicy = {
-  schemaVersion: 1,
-  changes: Object.fromEntries(recordActions.map((action) => [action, { mode: 'Approval', requireReason: true, stages: [{ roleNames: ['admin'] }], condition: null }])),
-  provisioning: { mode: 'Summary', allowPlacementEdits: false }, access: { masks: [] },
-  guardianAccess: { onApprovedChange: 'SuspendUntilReview' },
-  documents: { enabledCertificateTypes: ['Bonafide', 'Character', 'Leaving', 'FirstTrial'], certificateNumberPrefix: 'CERT', idNumberPrefix: 'ID', leavingCertificateStage: 'ApprovedExit' },
-  transitions: { outcomeChecks: Object.fromEntries(recordOutcomes.map((outcome) => [outcome, { requireAcademicResult: false, requireFinanceClearance: false, requireLibraryClearance: false, requireTransportClearance: false }])), allowPastDates: false, maxPastDays: 30, allowFutureDates: true, maxFutureDays: 365, rosterRemovalTiming: 'EffectiveDate', allowedReturnRoutes: ['ReuseProfile'], defaultReturnRoute: 'ReuseProfile', annualRenewalMode: 'ShortChecklist', batchExceptionMode: 'ReadyOnly' },
-};
 
 type FixtureRequest = string | { url: string; method?: string; body?: unknown; params?: Record<string, unknown> };
 
@@ -62,7 +51,7 @@ const baseQuery: BaseQueryFn<FixtureRequest, unknown, FetchBaseQueryError> = asy
     // Native manager reads use synthetic empty lists; all domain mutation endpoints are rejected.
     if (request.method && request.method !== 'GET') return { error: { status: 400, data: { detail: 'This verification fixture does not save school settings. Your draft is retained.' } } };
     if (url.includes('onboarding') && url.includes('settings')) return { data: [] };
-    if (url.includes('/students/records/') && url.includes('settings') && !url.includes('roles')) return { data: { draftPolicy: starterPolicy, effectivePolicy: starterPolicy, publishedVersionNumber: 0, isStarter: true } };
+    if (url === '/students/records/ids/templates/list' || url === '/students/records/certificates/design-templates') return { data: [] };
     if (url.includes('user-scope-hierarchy')) return { data: { userId: 'synthetic-user', isAdmin: true, generatedAt: 'fixture-v1', accessibleHierarchy: [] } };
     if (url === '/app/education-board') return { data: { items: boards, totalCount: boards.length } };
     if (url.includes('academic-year')) return { data: { items: years, totalCount: years.length } };

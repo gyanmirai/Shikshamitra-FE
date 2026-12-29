@@ -5,6 +5,9 @@ export type StudentOnboardingServiceHandoffStatus = 0 | 1 | 2 | 3 | 4;
 
 export type StudentOnboardingListInput = {
   dashboardQueue?: import('src/utils/student-dashboard-drilldown').OnboardingDashboardQueue;
+  dashboardActivity?: string;
+  activityFrom?: string;
+  activityTo?: string;
   search?: string;
   status?: StudentOnboardingStatus;
   statuses?: StudentOnboardingStatus[];

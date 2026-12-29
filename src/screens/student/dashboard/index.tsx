@@ -9,9 +9,9 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import useStudentDashboard from './hooks/use-student-dashboard';
 import HodDashboardWorkspace from './hod-workspace/hod-dashboard-workspace';
+import AdminPhase2Workspace from './admin-workspace/admin-phase2-workspace';
 import StudentDashboardWorkspace from './components/student-dashboard-workspace';
 import StaffDashboardWorkspace from './staff-workspace/staff-dashboard-workspace';
-import AdminDashboardWorkspace from './admin-workspace/admin-dashboard-workspace';
 import { StudentDashboardSkeleton } from './components/student-dashboard-skeleton';
 import TeacherDashboardWorkspace from './teacher-workspace/teacher-dashboard-workspace';
 
@@ -32,7 +32,7 @@ export default function StudentDashboardScreen() {
 
   if (context?.mode === 'admin' || context?.mode === 'principal') {
     return (
-      <AdminDashboardWorkspace
+      <AdminPhase2Workspace
         key={`${identityKey}:${year.id ?? ''}:${context.mode}`}
         context={context}
         links={links}

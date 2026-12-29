@@ -27,8 +27,8 @@ describe('Student setup client persistence', () => {
   it.each([
     { type: studentType.student, id: 'HOUSE-MANAGEMENT' },
     { type: studentOnboardingType.onboardingSettings, id: 'SCOPES' },
-    { type: studentType.student, id: 'RECORDS-SETTINGS-school' },
-    { type: studentType.student, id: 'RECORDS-SETTINGS-year-a' },
+    { type: studentType.student, id: 'RECORDS-DOCUMENTS' },
+    { type: studentType.student, id: 'CERTIFICATE-DESIGNS' },
   ])('refreshes setup checks after the owning setting invalidates $id', async (tag) => {
     let reads = 0;
     mswServer.use(http.get('*/api/student/setup/year-a', () => {

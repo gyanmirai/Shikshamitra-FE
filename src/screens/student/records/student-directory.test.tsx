@@ -112,13 +112,6 @@ vi.mock('src/components/custom-select', () => ({
     </div>
   ),
 }));
-vi.mock('./legacy-record-entry', () => ({
-  default: () => (
-    <div role="dialog" aria-label="Historical entry">
-      Historical entry
-    </div>
-  ),
-}));
 vi.mock('src/redux/student/records/student-records-api', () => ({
   useGetStudentRecordsDirectoryOptionsQuery: (input: any, options: any) => {
     mocks.optionsInput = input;

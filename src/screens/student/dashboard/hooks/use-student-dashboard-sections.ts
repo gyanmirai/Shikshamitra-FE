@@ -21,13 +21,15 @@ export function useStudentDashboardSections(
   academicYearId?: string,
   scope: StudentDashboardScope = {},
   enabled = true,
-  attendanceDate?: string
+  attendanceDate?: string,
+  live = false
 ): StudentSectionQueries {
   const options = (section: StudentDashboardSectionKey) => ({
     skip: !enabled || !academicYearId || !sections.includes(section),
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
+    ...(live ? { pollingInterval: 29000, skipPollingIfUnfocused: true } : {}),
   });
   const input = (section: StudentDashboardSectionKey) => ({
     identityKey,

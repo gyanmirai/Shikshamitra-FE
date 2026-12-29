@@ -19,7 +19,6 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { Box, Tab, Paper, Stack, Button } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
@@ -32,6 +31,7 @@ import {
 import DesignEditor from './design-editor';
 import { recordsQueryUrl } from '../records-url-state';
 import { certificateChoices } from '../components/certificate-flow';
+import { useStudentSetupEmbedding, StudentSetupManagerHeader } from '../../setup/embedding';
 
 type EditorTarget = { mode: 'starter' | 'view' | 'edit' | 'copy'; id?: string };
 
@@ -109,6 +109,8 @@ function TemplateEditorEntry({
 export default function CertificateSettings() {
   const pathname = usePathname();
   const params = useSearchParams();
+  const { embedded } = useStudentSetupEmbedding();
+  const [embeddedType, setEmbeddedType] = useState<CertificateType>(certificateChoices[0].type);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(
     permissions,
@@ -118,7 +120,7 @@ export default function CertificateSettings() {
     canView &&
     hasGrantedPermission(permissions, studentPermissions.records.manageCertificateTemplates);
   const selectedType =
-    certificateChoices.find((choice) => String(choice.type) === params.get('type')) ??
+    certificateChoices.find((choice) => embedded ? choice.type === embeddedType : String(choice.type) === params.get('type')) ??
     certificateChoices[0];
   const query = useGetCertificateDesignTemplatesQuery(selectedType.type, { skip: !canView });
   const [target, setTarget] = useState<(EditorTarget & { type: CertificateType }) | null>(null);
@@ -301,7 +303,9 @@ export default function CertificateSettings() {
 
   return (
     <Stack sx={{ height: 1, minHeight: 0, minWidth: 0, gap: 1 }}>
-      <CustomBreadcrumbs
+      <StudentSetupManagerHeader
+        editorOpen={Boolean(target || decision)}
+        busy={state.isLoading}
         heading="Certificate Settings"
         description="Design, preview and publish templates for student certificates."
         links={[
@@ -323,6 +327,7 @@ export default function CertificateSettings() {
           >
             <CustomTabs
               value={selectedType.type}
+              onChange={embedded ? (_, value: CertificateType) => setEmbeddedType(value) : undefined}
               aria-label="Certificate types"
               density="compact"
               variant="scrollable"
@@ -339,11 +344,15 @@ export default function CertificateSettings() {
                   label={choice.label}
                   icon={<Iconify icon={choice.icon} width={20} />}
                   iconPosition="start"
-                  component={RouterLink}
-                  href={recordsQueryUrl(pathname, params.toString(), {
-                    type: choice.type === 1 ? undefined : choice.type,
-                  })}
-                  scroll={false}
+                  {...(embedded
+                    ? {}
+                    : {
+                        component: RouterLink,
+                        href: recordsQueryUrl(pathname, params.toString(), {
+                          type: choice.type === 1 ? undefined : choice.type,
+                        }),
+                        scroll: false,
+                      })}
                 />
               ))}
             </CustomTabs>
