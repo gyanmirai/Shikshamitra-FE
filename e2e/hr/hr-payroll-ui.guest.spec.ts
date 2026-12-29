@@ -1008,6 +1008,53 @@ test.describe('Payroll interface consistency', () => {
     }
   }
 
+  test('salary TDS uses the current server preview and requires fresh confirmation after edits', async ({ page }) => {
+    await mockPayroll(page, { missingPfBasis: true });
+    const writes: unknown[] = [];
+    await page.route('**/payroll/run/tds-availability?*', (route) => route.fulfill({ json: true }));
+    await page.route('**/payroll/run/tds-preview', async (route) => {
+      const { annualSalary } = route.request().postDataJSON();
+      const changed = annualSalary === 1800000;
+      await route.fulfill({
+        json: {
+          status: 'CALCULATED',
+          ruleId: changed ? 'revision-2' : 'revision-1',
+          annualTax: changed ? 120000 : 90000,
+          monthlyTax: changed ? 20000 : 15000,
+          remainingMonths: 6,
+        },
+      });
+    });
+    await page.route('**/payroll/run/adjustments', async (route) => {
+      writes.push(route.request().postDataJSON());
+      await route.fulfill({ json: { id: 'adjustment' } });
+    });
+    await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    await page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' }).check();
+    await page.getByRole('row', { name: /Ready Test Staff/ }).getByRole('button', { name: 'View', exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('combobox', { name: 'Type' }).click();
+    await page.getByRole('option', { name: 'Salary TDS', exact: true }).click();
+    const salary = drawer.getByLabel('Projected annual salary');
+    await salary.fill('1675000');
+    await drawer.getByLabel('Prior TDS').fill('0');
+    const confirm = drawer.getByRole('checkbox', { name: /I verified resident/ });
+    const submit = drawer.getByRole('button', { name: 'Add adjustment' });
+    await expect(drawer.getByRole('status')).toContainText('15,000');
+    await confirm.check();
+    await expect(submit).toBeEnabled();
+    await salary.fill('1800000');
+    await expect(confirm).not.toBeChecked();
+    await expect(submit).toBeDisabled();
+    await expect(drawer.getByRole('status')).toContainText('20,000');
+    await confirm.check();
+    await submit.click();
+    await expect.poll(() => writes).toEqual([expect.objectContaining({
+      amount: 20000,
+      salaryTds: { annualSalary: 1800000, priorWithholding: 0, confirmedResidentSalaryOnly: true, ruleId: 'revision-2' },
+    })]);
+  });
+
   test('payroll adjustments reject sub-paise amounts and preserve the corrected value', async ({
     page,
   }) => {

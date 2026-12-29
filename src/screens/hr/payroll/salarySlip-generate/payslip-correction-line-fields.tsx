@@ -5,7 +5,10 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
-import { useGetPayrollAdjustmentEarningOptionsQuery } from 'src/redux/runPayroll/runPayrollApi';
+import {
+  useHasSalaryTdsRulesQuery,
+  useGetPayrollAdjustmentEarningOptionsQuery,
+} from 'src/redux/runPayroll/runPayrollApi';
 import {
   Box,
   Chip,
@@ -20,8 +23,9 @@ import {
 } from '@mui/material';
 
 import { isIncomeTaxLine } from './payslip-correction-lines';
+import { useSalaryTds } from '../run-payroll/use-salary-tds';
 import { SalaryTdsFields } from '../run-payroll/salary-tds-fields';
-import { salaryTds, SALARY_TDS, isSalaryTdsName, reservedTdsName, manualTdsReason, MANUAL_SALARY_TDS, supportsSalaryTds } from '../run-payroll/salary-tds';
+import { SALARY_TDS, isSalaryTdsName, reservedTdsName, manualTdsReason, MANUAL_SALARY_TDS } from '../run-payroll/salary-tds';
 import {
   newAdjustment,
   adjustmentType,
@@ -62,7 +66,9 @@ export function PayslipCorrectionLines({
   const options = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
     skip: disabled || editor?.type !== 'earning',
   });
-  const tds = editor?.type === 'tds' ? salaryTds(sourceMonth, editor.tds) : null;
+  const rules = useHasSalaryTdsRulesQuery(sourceMonth, { skip: paid || !editor || disabled });
+  const supportsTdsCalculation = rules.currentData === true && !rules.isError;
+  const tds = useSalaryTds(sourceMonth, editor?.type === 'tds' ? editor.tds : undefined);
   const editing = lines.find((line) => line.key === editor?.key);
   const open = (next: Editor | null) => {
     setEditor(next);
@@ -223,7 +229,7 @@ export function PayslipCorrectionLines({
               {(!paid || editor.type === 'deduction') && (
                 <MenuItem value="deduction">Deduction</MenuItem>
               )}
-              {!paid && supportsSalaryTds(sourceMonth) && <MenuItem value="tds">Salary TDS</MenuItem>}
+              {!paid && supportsTdsCalculation && <MenuItem value="tds">Salary TDS</MenuItem>}
               {!paid && <MenuItem value="manualTds">Manual salary TDS</MenuItem>}
             </TextField>
           </Grid>

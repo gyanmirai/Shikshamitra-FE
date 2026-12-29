@@ -41,9 +41,17 @@ export type PayrollFundingOption = {
 
 type PayrollReviewResponse = { message: string; employeesProcessed: number };
 
+export type SalaryTdsPreview = {
+  status: 'CALCULATED' | 'RULES_UNAVAILABLE' | 'MANUAL_REVIEW' | 'EXCESS_WITHHELD';
+  ruleId?: string;
+  annualTax?: number;
+  monthlyTax?: number;
+  remainingMonths?: number;
+};
+
 export type SalaryTdsEvidence = {
   isManualSalaryTds?: boolean;
-  salaryTds?: { annualSalary: number; priorWithholding: number; confirmedResidentSalaryOnly: boolean };
+  salaryTds?: { annualSalary: number; priorWithholding: number; confirmedResidentSalaryOnly: boolean; ruleId: string };
 };
 
 export type PayrollAdjustmentRequest = SalaryTdsEvidence & {
@@ -138,6 +146,18 @@ export const runPayrollApi = employeeApi.injectEndpoints({
       invalidatesTags: [employeeType.runPayroll],
     }),
 
+    hasSalaryTdsRules: builder.query<boolean, string>({
+      query: (month) => ({ url: '/payroll/run/tds-availability', params: { month } }),
+      keepUnusedDataFor: 0,
+    }),
+
+    previewSalaryTds: builder.mutation<
+      SalaryTdsPreview,
+      { month: string; annualSalary: number; priorWithholding: number }
+    >({
+      query: (body) => ({ url: '/payroll/run/tds-preview', method: 'POST', body }),
+    }),
+
     recordNoTdsDue: builder.mutation<
       void,
       { month: string; academicYearId: string; employeeId: string; reason: string }
@@ -191,6 +211,8 @@ export const {
   useGetPayrollAdjustmentEarningOptionsQuery,
   useUpdatePayrollAdjustmentMutation,
   useDeletePayrollAdjustmentMutation,
+  useHasSalaryTdsRulesQuery,
+  usePreviewSalaryTdsMutation,
   useRecordNoTdsDueMutation,
   useGetEmployeeSalarySlipQuery,
   useLazyGetEmployeeSalarySlipQuery,

@@ -2,6 +2,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import {
+  useHasSalaryTdsRulesQuery,
   useMarkPayrollReviewedMutation,
   useUnmarkPayrollReviewedMutation,
   useCreatePayrollAdjustmentMutation,
@@ -9,11 +10,12 @@ import {
   useDeletePayrollAdjustmentMutation,
 } from 'src/redux/runPayroll/runPayrollApi';
 
+import { useSalaryTds } from './use-salary-tds';
 import { usePayrollLock } from './use-payroll-lock';
 import { useTdsDecision } from './use-tds-decision';
 import { normalizeHrFailure } from '../../recovery/hr-failure';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
-import { salaryTds, emptyTdsDraft, isSalaryTdsName, reservedTdsName, supportsSalaryTds } from './salary-tds';
+import { emptyTdsDraft, isSalaryTdsName, reservedTdsName } from './salary-tds';
 import {
   newAdjustment,
   adjustmentType,
@@ -69,8 +71,11 @@ export function usePayrollCommands(options: Props) {
     adjustmentDraft.type === 'deduction' && isSalaryTdsName(adjustmentDraft.name)
       ? reservedTdsName
       : '';
-  const tds =
-    adjustmentDraft.type === 'tds' ? salaryTds(selectedMonthKey, adjustmentDraft.tds) : null;
+  const rules = useHasSalaryTdsRulesQuery(selectedMonthKey, {
+    skip: !canAdjustPayroll || !activeRowIsCurrent || activeRow?.status !== 'REVIEWED',
+  });
+  const supportsTdsCalculation = rules.currentData === true && !rules.isError;
+  const tds = useSalaryTds(selectedMonthKey, adjustmentDraft.type === 'tds' ? adjustmentDraft.tds : undefined);
   const amountError = tds
     ? tds.error ||
       (!tds.input?.confirmedResidentSalaryOnly
@@ -452,7 +457,7 @@ export function usePayrollCommands(options: Props) {
     tdsDecision,
     adjustments: {
       tds,
-      supportsTdsCalculation: supportsSalaryTds(selectedMonthKey),
+      supportsTdsCalculation,
       activeRowCanAdjust,
       adjustmentDraft,
       amountError: amountTouched ? amountError : '',
