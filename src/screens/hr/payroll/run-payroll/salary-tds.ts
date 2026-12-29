@@ -1,3 +1,15 @@
+export const SALARY_TDS = 'SALARY_TDS';
+export const MANUAL_SALARY_TDS = 'MANUAL_SALARY_TDS';
+
+// Match SalaryTdsCalculator.IsWithheldIncomeTax for validation only. A name never authorizes withholding.
+export const isSalaryTdsName = (name: string) =>
+  ['TDS', 'TAXDEDUCTEDATSOURCE', 'INCOMETAX', 'INCOMETAX(TDS)', 'INCOMETAXTDS'].includes(
+    name.trim().replace(/ \(\d{4}-\d{2} correction\)$/, '').replace(/[ .]/g, '').toUpperCase()
+  );
+
+export const reservedTdsName = 'Choose Manual salary TDS to enter a verified withholding amount.';
+export const manualTdsReason = 'Explain how you verified the amount for this tax year. Exclude personal and bank details.';
+
 export type SalaryTdsDraft = {
   annualSalary: string;
   priorWithholding: string;
@@ -10,9 +22,12 @@ export const emptyTdsDraft: SalaryTdsDraft = {
   confirmedResidentSalaryOnly: false,
 };
 
+export const supportsSalaryTds = (monthKey: string) =>
+  /^(2026-(0[4-9]|1[0-2])|2027-0[1-3])$/.test(monthKey);
+
 // Keep the preview in integer paise until annual rounding. The API recomputes before saving.
 export function salaryTds(monthKey: string, draft: SalaryTdsDraft) {
-  if (!/^(2026-(0[4-9]|1[0-2])|2027-0[1-3])$/.test(monthKey))
+  if (!supportsSalaryTds(monthKey))
     return { error: 'Use manual review outside April 2026 to March 2027.' };
   const { annualSalary, priorWithholding } = draft;
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(annualSalary) || Number(annualSalary) <= 0)

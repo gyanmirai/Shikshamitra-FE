@@ -289,6 +289,27 @@ it.each([false, true])('isolates real cached histories across repeated/interrupt
   }
 });
 
+it('blocks stale payment and correction actions when an exception opens during a document edit', async () => {
+  const f = fixture();
+  await selectEmployee();
+  fireEvent.click(screen.getByRole('button', { name: 'Replace document details' }));
+  mswServer.use(
+    http.get('http://payslip-document.test/api/payroll/payslip-documents', () =>
+      HttpResponse.json([{ ...first, paymentExceptionPending: true }])
+    )
+  );
+  await act(async () => { await f.refresh(); });
+  expect(await screen.findByText(/Resolve the payment issue in Salary payments/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Issue replacement' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByText(/Payment under review in Salary payments/)).toBeVisible();
+  ['Record payment', 'Correct payroll', 'Replace document details'].forEach((name) => {
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  });
+  expect(f.writes()).toBe(0);
+});
+
 it('keeps the loaded immutable artifact during pending and failed metadata refreshes', async () => {
   const f = fixture(); await selectEmployee();
   expect(f.pdfReads()).toBe(1);

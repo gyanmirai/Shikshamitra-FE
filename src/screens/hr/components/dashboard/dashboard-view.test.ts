@@ -33,6 +33,7 @@ const cycle = (overrides: Partial<PayrollCycle> = {}): PayrollCycle => ({
   submitted: 0,
   issued: 0,
   paid: 0,
+  underReview: 0,
   blockedCount: 0,
   missingAttendanceCount: 0,
   missingSalaryStructureCount: 0,
@@ -129,7 +130,8 @@ describe('payroll progress', () => {
       toReview: 2,
       reviewed: 1,
       submitted: 3,
-      issued: 2,
+      issued: 1,
+      underReview: 1,
       paid: 1,
     });
     expect(payrollSegments(value).reduce((sum, segment) => sum + segment.value, 0)).toBe(10);
@@ -139,6 +141,11 @@ describe('payroll progress', () => {
     [{ staffCount: 0 }, 'No staff are eligible for payroll this month.'],
     [{ paid: 10 }, 'Everyone is paid for this month.'],
     [{ issued: 1, paid: 9 }, 'All payslips are issued. 1 payment left to record.'],
+    [{ underReview: 1, paid: 9 }, 'All payslips are issued. 1 payment is under review.'],
+    [
+      { issued: 1, underReview: 2, paid: 7 },
+      'All payslips are issued. 2 payments are under review. 1 payment left to record.',
+    ],
     [
       { notCalculated: 10, runState: 'NotStarted' },
       'Payroll has not been calculated for this month.',

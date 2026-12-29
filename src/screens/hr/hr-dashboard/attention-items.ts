@@ -74,6 +74,13 @@ function payrollNextStep(
       detail: `${month} pay is reviewed and ready to lock.`,
     };
   }
+  if (cycle.underReview > 0)
+    return {
+      urgency: 'soon',
+      icon: 'mdi:cash-clock',
+      title: `Check ${plural(cycle.underReview, 'salary payment')} under review`,
+      detail: `Finance needs to verify the disputed transfers for ${month}.`,
+    };
   if (issued > 0)
     return {
       urgency: 'later',

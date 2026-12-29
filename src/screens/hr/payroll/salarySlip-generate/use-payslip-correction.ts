@@ -9,7 +9,6 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useRouter } from 'src/routes/hooks';
 import { useRef, useState, useEffect } from 'react';
-import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 import {
@@ -56,7 +55,6 @@ export function usePayslipCorrection({
   canReview,
   canApply,
   disabledReason,
-
   onClose,
 }: PayslipCorrectionProps) {
   const router = useRouter();
@@ -250,9 +248,6 @@ export function usePayslipCorrection({
       setBusy(false);
     }
   };
-  const candidate = correction?.candidate;
-  const attentionIssues =
-    candidate?.issueCodes.filter((code) => PAYROLL_ISSUE_LABELS[code]?.severity !== 'INFO') ?? [];
   const unavailable =
     !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
   const blocked = !canEdit || unavailable;
@@ -291,36 +286,47 @@ export function usePayslipCorrection({
   const previousCorrections =
     history.currentData?.filter((item) => !activeStatuses.includes(item.status)) ?? [];
   return {
-    previousCorrections,
-    history,
+    history: {
+      loading: blockingHistoryLoad,
+      isError: history.isError,
+      isSuccess: history.isSuccess,
+      refetch: history.refetch,
+      showForm: !blockingHistoryLoad && (!history.isError || Boolean(saved) || form.dirty),
+      previousCorrections,
+    },
     error,
-    setSettlementBusy,
-    setSettlementDirty,
-    paid,
-    newDate,
-    setNewDate,
-    newStatus,
-    setNewStatus,
-    saved,
     correction,
-    usesFrozenAttendance,
     form,
-    saving,
-    pendingAttendance,
-    blockingHistoryLoad,
-    requestNavigation,
-    confirmation,
-    close,
-    action,
-    candidate,
-    attentionIssues,
+    paid,
     blocked,
-    completionBlocked,
+    saving,
     approvalMessage,
-    addAttendance,
-    tab,
-    setTab,
-    pendingLine,
-    setPendingLine,
+    attendance: {
+      form,
+      blocked,
+      usesFrozenAttendance,
+      newDate,
+      setNewDate,
+      newStatus,
+      setNewStatus,
+      addAttendance,
+    },
+    settlement: {
+      disabled: completionBlocked,
+      onSettled: onClose,
+      onBusy: setSettlementBusy,
+      onDirty: setSettlementDirty,
+    },
+    editor: { tab, setTab, pendingLine, setPendingLine },
+    actions: {
+      close,
+      cancel: () => requestNavigation(() => action('cancel')),
+      review: () => action('review'),
+      apply: () => action('apply'),
+      canRecalculate: !blocked && !pendingAttendance && !pendingLine,
+      canReview: !blocked && canReview && !form.dirty && !pendingAttendance && !pendingLine,
+      canApply: !completionBlocked,
+    },
+    confirmation,
   };
 }

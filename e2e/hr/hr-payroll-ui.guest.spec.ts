@@ -96,6 +96,8 @@ async function mockPayroll(
     delayDashboard?: boolean;
     zeroTaxRange?: boolean;
     missingPfBasis?: boolean;
+    needsManualTds?: boolean;
+    salaryPayments?: boolean;
     pendingReview?: boolean;
     withAdjustment?: boolean;
     esiEnabled?: boolean;
@@ -103,6 +105,10 @@ async function mockPayroll(
     academicYearResponse?: Promise<void>;
   } = {}
 ) {
+  const grants = options.salaryPayments
+    ? [...permissions, 'HR.Employee.EmployeeList.Edit', 'Finance.Accounts.Reconciliation.View', 'Finance.Accounts.Reconciliation.Add']
+    : permissions;
+  const previewMonth = options.needsManualTds ? '2027-04' : readiness.month;
   let esiVersion = {
     id: 'ui-esic',
     enabled: Boolean(options.esiEnabled),
@@ -153,7 +159,7 @@ async function mockPayroll(
     else if (path.endsWith('/me/preferences')) body = { toast: defaultToastPreferences };
     else if (path.endsWith('/host/session-context'))
       body = {
-        permissions: permissions.map((name) => ({
+        permissions: grants.map((name) => ({
           name,
           isGranted: !(options.denyCalculation && name.endsWith('.ConfigureCalculation')),
         })),
@@ -195,6 +201,7 @@ async function mockPayroll(
               submitted: 0,
               issued: 0,
               paid: 0,
+              underReview: 0,
               blockedCount: 3,
               missingAttendanceCount: 0,
               missingSalaryStructureCount: readiness.missingSalaryStructureCount,
@@ -203,9 +210,21 @@ async function mockPayroll(
               runState: 'Current',
               lastCalculatedAt: '2026-10-09T03:30:00Z',
             },
-            amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0 },
+            amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0, underReviewNetPay: 0 },
             trend: [{ month, staffCount: 0, netPay: 0 }],
           };
+    } else if (path.endsWith('/payroll/run/funding-options')) {
+      body = [
+        {
+          id: 'fixture-payroll-bank',
+          name: 'School payroll bank',
+          isDefault: true,
+          openingBalance: 1_000_000,
+          credits: 0,
+          debits: 0,
+          availableBalance: 1_000_000,
+        },
+      ];
     } else if (path.endsWith('/payroll/run/adjustments/earning-options')) {
       body = [{ id: 'bonus', name: 'Performance bonus' }];
     } else if (path.endsWith('/payroll/run/reviews')) {
@@ -247,7 +266,7 @@ async function mockPayroll(
       body = { mode: 'Legacy', version: 0, approverId: null, allowSelfFinalization: false };
     } else if (path.endsWith('/payroll/run/submissions/summary')) {
       body = { totalCount: 0, pendingSections: 0, pendingApprovals: 0, hasCorrections: false };
-    } else if (path.endsWith('/payroll/run/submissions')) {
+    } else if (path.endsWith('/payroll/run/submissions') || path.endsWith('/undecided-leave')) {
       body = [];
     } else if (path.endsWith('/payroll/pf-rules/coverage')) {
       body = { hasSchoolWideScope: true, history: [] };
@@ -258,10 +277,10 @@ async function mockPayroll(
       } else if (path.endsWith('/employees') || path.endsWith('/register'))
         body = {
           previewLookup: {
-            currentRun: new URL(route.request().url()).searchParams.get('month') === readiness.month
+            currentRun: new URL(route.request().url()).searchParams.get('month') === previewMonth
               ? {
                   id: 'ui-preview',
-                  month: readiness.month,
+                  month: previewMonth,
                   academicYearId: year.id,
                   status: 'SUCCEEDED',
                   employeeCount: 3,
@@ -293,7 +312,7 @@ async function mockPayroll(
                   netPay: 10000,
                   reviewStatus:
                     !options.pendingReview || reviewed.has('ready-staff') ? 'REVIEWED' : 'PENDING',
-                  issueCodes: [],
+                  issueCodes: options.needsManualTds ? ['TDS_RULES_UNAVAILABLE'] : [],
                 },
                 {
                   employeeId: 'pf-staff',
@@ -318,7 +337,7 @@ async function mockPayroll(
       else
         body = {
           id: 'ui-preview',
-          month: '2026-10',
+          month: previewMonth,
           academicYearId: year.id,
           status: 'SUCCEEDED',
           employeeCount: 3,
@@ -999,11 +1018,14 @@ test.describe('Payroll interface consistency', () => {
       await route.fulfill({ json: { id: 'adjustment' } });
     });
     await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    await page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' }).check();
+    await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeEnabled();
     await page
       .getByRole('row', { name: /Ready Test Staff/ })
       .getByRole('button', { name: 'View', exact: true })
       .click();
     const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
     await drawer.getByLabel('Name', { exact: true }).fill('Bonus');
     await drawer.getByLabel('Reason').fill('Extra shift');
     const amount = drawer.getByLabel(/^Amount/);
@@ -1032,7 +1054,7 @@ test.describe('Payroll interface consistency', () => {
     page,
   }) => {
     await mockPayroll(page, { missingPfBasis: true });
-    const writes: { operationId: string; employeeIds: string[] }[] = [];
+    const writes: { operationId: string; employeeIds: string[]; bankAccountId: string }[] = [];
     const lookups: string[] = [];
     await page.route('**/payroll/run', async (route) => {
       writes.push(route.request().postDataJSON());
@@ -1053,6 +1075,7 @@ test.describe('Payroll interface consistency', () => {
     await expect(retry).toBeEnabled();
     expect(writes).toHaveLength(1);
     expect(writes[0].employeeIds).toEqual(['ready-staff']);
+    expect(writes[0].bankAccountId).toBe('fixture-payroll-bank');
     expect(lookups).toEqual([
       expect.stringContaining(`/payroll/run/locks/${writes[0].operationId}`),
     ]);
@@ -1076,6 +1099,99 @@ test.describe('Payroll interface consistency', () => {
     await adjusted.uncheck();
     await expect(unmark).toBeEnabled();
   });
+
+  test('an unsupported TDS year blocks lock and offers a manual decision', async ({ page }) => {
+    await mockPayroll(page, { missingPfBasis: true, needsManualTds: true });
+    await page.goto('/hr/payroll/run-payroll?month=2027-04&previewRunId=ui-preview');
+    await page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' }).check();
+    await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeDisabled();
+    await page.getByRole('row', { name: /Ready Test Staff/ })
+      .getByRole('button', { name: 'View', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Blocks locking', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/April 2027 to March 2028/)).toBeVisible();
+    await expect(dialog.getByLabel('Reason no TDS is due')).toBeVisible();
+  });
+
+  test('changed bank details require review before a salary sheet download', async ({ page }) => {
+    await mockPayroll(page, { salaryPayments: true });
+    await page.route('**/api/payroll/salary-payments?*', (route) =>
+      route.fulfill({ json: { monthYear: '2026-10', totalCount: 1,
+        summary: {unpaid:1,paid:0,review:0,unpaidNetPay:12500,paidNetPay:0,reviewNetPay:0},items: [{
+        employeeName: 'Salary Test Staff', employeeId: 'employee', documentId: 'slip',
+        netPay: 12500, bankName: 'Example Bank', maskedAccountNumber: 'XXXX4321',
+        bankDetailsChanged: true, bankRevision: 'revision-1', isPaid: false,
+        sheetIssue:null, paymentException:null, paymentReference:null, paidAt:null,
+        employeeCode:null, ifscCode:'SBIN0001234',
+        canOpenException: true, correctionPending: false, isOwnPayslip: false,
+      }] } })
+    );
+    await page.goto('/hr/payroll/payslip-generation?month=2026-10&view=payments');
+    await page.getByRole('checkbox', { name: 'Select salary payment for Salary Test Staff' }).check();
+    await page.getByRole('button', { name: 'Download bank sheet (1)' }).click();
+    const dialog = page.getByRole('dialog');
+    const download = dialog.getByRole('button', { name: 'Download', exact: true });
+    await expect(download).toBeDisabled();
+    await expect(dialog.getByText(/XXXX4321/)).toBeVisible();
+    await dialog.getByRole('checkbox', { name: /I verified/ }).check();
+    await expect(download).toBeEnabled();
+  });
+
+  for (const width of [390, 1366]) {
+    test(`a Finance reviewer resolves an unpaid payment exception at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockPayroll(page, { salaryPayments: true });
+      const staff = {
+        employeeName: 'Salary Test Staff', employeeId: 'employee', documentId: 'slip',
+        netPay: 12500, isPaid: false, correctionPending: false, isOwnPayslip: false,
+        employeeCode:null, bankDetailsChanged:false, bankRevision:null, bankName:null, ifscCode:null,
+        maskedAccountNumber:null, paymentReference:null, paidAt:null,
+      };
+      const issue = {
+        id: 'exception', kind: 'UNKNOWN', reason: 'No bank receipt', canResolve: true, resolution: null,
+        openedAt:'2026-10-31T06:00:00Z',resolutionNote:null,resolvedAt:null,reference:null,
+      };
+      let resolved = false;
+      const confirmed={...issue,resolution:'UNPAID',canResolve:false,reference:'•••• 104',
+        resolvedAt:'2026-10-31T07:00:00Z',resolutionNote:'No transfer found'};
+      await page.route('**/api/payroll/salary-payments?*', (route) => {
+        const status=new URL(route.request().url()).searchParams.get('status');
+        const items=status===(resolved?'unpaid':'review')?[{
+          ...staff,canOpenException:resolved,sheetIssue:resolved?'BANK_DETAILS_MISSING':'EXCEPTION_PENDING',
+          paymentException:resolved?confirmed:issue,
+        }]:[];
+        return route.fulfill({json:{monthYear:'2026-10',items,totalCount:items.length,summary:{
+          unpaid:resolved?1:0,paid:0,review:resolved?0:1,
+          unpaidNetPay:resolved?12500:0,paidNetPay:0,reviewNetPay:resolved?0:12500,
+        }}});
+      });
+      await page.route('**/api/payroll/salary-payments/exceptions/exception/resolve', (route) => {
+        const body = route.request().postDataJSON();
+        expect(body).toEqual({
+          documentId: 'slip', idempotencyKey: expect.any(String), resolution: 'UNPAID',
+          reference: 'Case 104', resolutionNote: 'No transfer found',
+        });
+        resolved = true;
+        return route.fulfill({ json: confirmed });
+      });
+      await page.goto('/hr/payroll/payslip-generation?month=2026-10&view=payments');
+      await page.getByRole('tab', { name: 'Under review (1)' }).click();
+      await page.getByRole('button', { name: 'Resolve for Salary Test Staff' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('No bank receipt')).toBeVisible();
+      await dialog.getByRole('combobox', { name: /Verified outcome/ }).click();
+      await page.getByRole('option', { name: 'No payment made' }).click();
+      await dialog.getByRole('textbox', { name: /Payment reference/ }).fill('Case 104');
+      await dialog.getByRole('textbox', { name: /Resolution note/ }).fill('No transfer found');
+      const overflow = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('payment-review.png') });
+      await dialog.getByRole('button', { name: 'Confirm unpaid' }).click();
+      await expect(dialog).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Unpaid (1)' }).click();
+      await expect(page.getByText('Confirmed unpaid')).toBeVisible();
+    });
+  }
 
   test('missing PF basis stays critical and fully readable in a narrow staff drawer', async ({
     page,

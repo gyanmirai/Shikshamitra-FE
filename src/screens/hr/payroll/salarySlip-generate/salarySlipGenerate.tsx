@@ -98,6 +98,10 @@ export default function PaySlipGenerationScreen({
     canReadDocument,
   } = documents;
   const canMutateCurrent = canReadDocument && canSend && viewingCurrent;
+  const editableDocument =
+    canReadDocument && displayedDocument?.isCurrent && !currentDocument?.paymentExceptionPending
+      ? currentDocument
+      : undefined;
   const {
     sending,
     resendConfirmation,
@@ -180,6 +184,8 @@ export default function PaySlipGenerationScreen({
     if (!documentStatusKnown) return 'Refresh the payslip before saving.';
     if (currentDocument?.id !== documentId)
       return 'This revision is no longer current. Close this form to select the current revision.';
+    if (currentDocument.paymentExceptionPending)
+      return 'Resolve the payment issue in Salary payments before changing this payslip.';
     return null;
   };
   const retryDocumentStatus =
@@ -290,15 +296,15 @@ export default function PaySlipGenerationScreen({
             >
               {previousAttempts.length ? 'Resend' : 'Send'}
             </Button>
-            {canReadDocument && currentDocument && displayedDocument?.isCurrent && canSend && (
+            {editableDocument && canSend && (
               <>
-                {currentDocument.paymentStatus === 'Finalized' && (
+                {editableDocument.paymentStatus === 'Finalized' && (
                   <Button
                     size="small"
                     disabled={!canMutateCurrent}
                     onClick={(event) => {
                       dialogOpener.current = event.currentTarget;
-                      setAction({ document: currentDocument, mode: 'payment' });
+                      setAction({ document: editableDocument, mode: 'payment' });
                     }}
                   >
                     Record payment
@@ -309,24 +315,22 @@ export default function PaySlipGenerationScreen({
                   disabled={!canMutateCurrent}
                   onClick={(event) => {
                     dialogOpener.current = event.currentTarget;
-                    setAction({ document: currentDocument, mode: 'replace' });
+                    setAction({ document: editableDocument, mode: 'replace' });
                   }}
                 >
                   Replace document details
                 </Button>
               </>
             )}
-            {canReadDocument &&
-              currentDocument &&
-              displayedDocument?.isCurrent &&
+            {editableDocument &&
               (canCorrect || canApplyCorrection) &&
-              ['Finalized', 'Paid'].includes(currentDocument.paymentStatus) && (
+              ['Finalized', 'Paid'].includes(editableDocument.paymentStatus) && (
                 <Button
                   size="small"
                   disabled={!viewingCurrent}
                   onClick={(event) => {
                     dialogOpener.current = event.currentTarget;
-                    setCorrectionDocument(currentDocument);
+                    setCorrectionDocument(editableDocument);
                   }}
                 >
                   {canCorrect ? 'Correct payroll' : 'Review correction'}
@@ -344,7 +348,9 @@ export default function PaySlipGenerationScreen({
               {documentStatusKnown && (
                 <>
                   {' '}
-                  · {currentDocument?.paymentStatus === 'Paid' ? 'Paid' : 'Finalized, unpaid'}
+                  · {currentDocument?.paymentExceptionPending
+                    ? 'Payment under review in Salary payments'
+                    : currentDocument?.paymentStatus === 'Paid' ? 'Paid' : 'Finalized, unpaid'}
                   {currentDocument?.recipientEmail
                     ? ` · Email: ${currentDocument.recipientEmail}`
                     : ' · Add an employee email address to send.'}

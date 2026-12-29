@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { syntheticPayments } from '../fixtures/payroll-overview/payments';
+
 test.beforeEach(async ({ request }) => {
   await request.post('/fixture/state');
 });
@@ -58,6 +60,126 @@ test('overview access alone reads no payroll, and payslip access reads issued am
     '/hr/payroll/payslip-generation?month=2026-09'
   );
   expect(new Set(reads)).toEqual(new Set(['/api/payroll/run/overview']));
+});
+
+test('keeps disputed pay separate until Finance confirms the transfer', async ({ page }, testInfo) => {
+  let underReview = true;
+  await page.route('**/api/payroll/run/overview?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...json,
+        cycle: {
+          ...json.cycle,
+          toReview: 0,
+          reviewed: 0,
+          blockedCount: 0,
+          blockingIssues: [],
+          underReview: underReview ? 1 : 0,
+          paid: underReview ? 1 : 2,
+        },
+        amounts: {
+          ...json.amounts,
+          issuedNetPay: 70400,
+          paidNetPay: underReview ? 38400 : 70400,
+          underReviewNetPay: underReview ? 32000 : 0,
+        },
+        trend: [{ month: json.month, staffCount: 2, netPay: 70400 }],
+      },
+    });
+  });
+  await page.goto('/hr/payroll?month=2026-09');
+  const progress = page.getByRole('region', { name: 'Payroll Progress' });
+  const amounts = page.getByRole('region', { name: 'Net Pay', exact: true });
+  await expect(progress).toContainText('2 of 2');
+  await expect(progress).toContainText('1 payment is under review.');
+  await expect(amounts).toContainText('Under review₹32,000');
+  await expect(amounts).toContainText('Paid₹38,400');
+  await expect(amounts).toContainText('Left to pay₹0');
+  const checkLayout = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`payment-review-${width}.png`), fullPage: true });
+  };
+  await checkLayout(1280);
+  await checkLayout(390);
+  underReview = false;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(progress).toContainText('Everyone is paid for this month.');
+  await expect(amounts).toContainText('Paid₹70,400');
+  await expect(amounts).not.toContainText('Under review');
+});
+
+test('salary payments page the month and review the full filtered selection', async ({ page }, testInfo) => {
+  const queries: URLSearchParams[] = [];
+  const selections: { search?: string; documentIds?: string[] }[] = [];
+  page.on('request', (request) => {
+    const url=new URL(request.url());
+    if(url.pathname==='/api/payroll/salary-payments')queries.push(url.searchParams);
+    if(url.pathname==='/api/payroll/salary-payments/selection')selections.push(request.postDataJSON());
+  });
+  await page.goto('/hr/payroll/payslip-generation?month=2026-09&view=payments&actor=payments');
+  await expect(page.getByText('Team 01', { exact: true })).toBeVisible();
+  expect(queries[0].get('maxResultCount')).toBe('25');
+  expect(queries[0].get('status')).toBe('unpaid');
+  await expect(page.getByText('Team 32', { exact: true })).toHaveCount(0);
+  await page.getByPlaceholder('Search staff name or code').fill('Team');
+  await expect.poll(() => queries.at(-1)?.get('search')).toBe('Team');
+  const selectAll = page.getByRole('checkbox', { name: /Select all 32 unpaid/ });
+  await selectAll.click();
+  await expect(selectAll).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Download bank sheet (32)' })).toBeEnabled();
+  expect(selections[0]).toMatchObject({ search: 'Team' });
+  await page.getByRole('button', { name: /next page/i }).click();
+  await expect(page.getByRole('checkbox', { name: 'Select salary payment for Team 32' })).toBeChecked();
+  expect(queries.at(-1)?.get('skipCount')).toBe('25');
+  await page.screenshot({ path: testInfo.outputPath('payment-page.png') });
+  await page.getByRole('button', { name: 'Download bank sheet (32)' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Team 32');
+  expect(selections[1].documentIds).toHaveLength(32);
+  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog.getByRole('checkbox')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('payment-phone.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('clearing a filtered batch keeps only separate selections after an off-page staff swap', async ({ page }) => {
+  const monthYear = '2026-09';
+  const params = new URLSearchParams({ monthYear, status: 'unpaid', maxResultCount: '100' });
+  const { items } = syntheticPayments(params);
+  let swapped = false;
+  const staff = () => items.map((row, index) => ({
+    ...row,
+    employeeCode: index > 0 && index !== (swapped ? 30 : 31) ? `Group-${index}` : null,
+  }));
+  const selected = () => staff().filter((row) => row.employeeCode);
+  await page.route('**/api/payroll/salary-payments?*', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const matches = query.get('search') === 'Group' ? selected() : staff();
+    return route.fulfill({ json: {
+      ...syntheticPayments(params), items: matches.slice(0, 25), totalCount: matches.length,
+    } });
+  });
+  await page.route('**/api/payroll/salary-payments/selection', (route) =>
+    route.fulfill({ json: { monthYear, items: selected(), totalCount: selected().length } })
+  );
+  await page.goto('/hr/payroll/payslip-generation?month=2026-09&view=payments&actor=payments');
+  await page.getByRole('checkbox', { name: 'Select salary payment for Team 01' }).check();
+  const search = page.getByPlaceholder('Search staff name or code');
+  await search.fill('Group');
+  const header = page.getByRole('checkbox', { name: /Select all 30 unpaid/ });
+  await header.click();
+  await expect(header).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Record payments (31)' })).toBeEnabled();
+  swapped = true;
+  await header.click();
+  await expect(page.getByRole('button', { name: 'Record payments (1)' })).toBeEnabled();
+  await search.clear();
+  await expect(page.getByRole('checkbox', { name: 'Select salary payment for Team 01' })).toBeChecked();
 });
 
 test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
@@ -1337,7 +1459,11 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
   const sizes: number[] = [];
   const commands: string[] = [];
   const reads: string[] = [];
-  let changed = true;
+  const rosterReads: string[] = [];
+  const roster = staff.map(({ employeeId, employeeName, employeeIdentifier }) => ({
+    employeeId, employeeName, employeeIdentifier, reviewSectionId: null, reviewSectionName: null,
+  }));
+  let partial = true;
   await page.route('**/api/payroll/run/approval-settings', (route) => route.fulfill({
     json: { mode: 'Combined', version: 2, approverId: 'principal', allowSelfFinalization: false },
   }));
@@ -1357,8 +1483,16 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
       const size = Number(searchParams.get('size'));
       sizes.push(size);
       return route.fulfill({ json: {
-        submission: changed && offset === 100 ? { ...submission, version: 3 } : submission,
+        submission,
         totalCount: staff.length, items: staff.slice(offset, offset + size),
+      } });
+    }
+    if (pathname.endsWith(`/${id}/return-roster`)) {
+      rosterReads.push(searchParams.toString());
+      const { version, staffCount, state, isStale, allowedActions } = submission;
+      return route.fulfill({ json: {
+        submission: { id, version, staffCount, state, isStale, allowedActions },
+        totalCount: staff.length, items: partial ? roster.slice(0, -1) : roster,
       } });
     }
     return route.fulfill({ status: 404 });
@@ -1373,16 +1507,21 @@ test('a linked batch pages 500 staff and refuses a partial return roster', async
   await dialog.getByRole('button', { name: 'Approve and finalize' }).click();
   await expect(page.getByText(/500 staff.*net pay/)).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
+  expect(rosterReads).toEqual([]);
+  const tableReads = sizes.length;
   await dialog.getByRole('button', { name: 'Return to HR' }).click();
   await expect(page.getByText(/Could not verify the full staff list/)).toBeVisible();
+  expect(rosterReads).toEqual(['version=2']);
   await page.getByLabel(/Reason/).fill('Check attendance');
   await expect(page.getByRole('button', { name: 'Return to HR' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  changed = false;
+  partial = false;
   await dialog.getByRole('button', { name: 'Return to HR' }).click();
   await expect(page.getByText(/Return 0 of 500 staff/)).toBeVisible();
-  expect(sizes.slice(-5)).toEqual([100, 100, 100, 100, 100]);
-  expect(reads.filter((path) => !path.endsWith('/page') && !path.endsWith('/staff'))).toEqual([]);
+  expect(rosterReads).toEqual(['version=2', 'version=2']);
+  expect(sizes).toHaveLength(tableReads);
+  expect(new Set(sizes)).toEqual(new Set([25]));
+  expect(reads.filter((path) => !/\/(page|staff|return-roster)$/.test(path))).toEqual([]);
   expect(commands).toEqual([]);
 });
 

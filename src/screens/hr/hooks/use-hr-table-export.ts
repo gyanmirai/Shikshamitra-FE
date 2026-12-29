@@ -28,6 +28,7 @@ const searchInCriteria = new Set([
   'hr-professional-tax',
   'hr-attendance-import-rows',
   'hr-salary-documents',
+  'hr-salary-payments',
 ]);
 
 export const isReportPending = ({ status }: { status: string }) =>

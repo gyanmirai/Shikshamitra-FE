@@ -66,7 +66,7 @@ export type LeaveTeamOverview = {
   days: { date: string; away: number; halfDay: number }[];
 };
 export type PayrollRunState = 'NotStarted' | 'Calculating' | 'Current' | 'OutOfDate' | 'Failed';
-/** The six step counts are exclusive and add up to staffCount. */
+/** Each staff member belongs to one step. Issued, under review and paid all have payslips. */
 export type PayrollCycle = {
   staffCount: number;
   notCalculated: number;
@@ -74,6 +74,7 @@ export type PayrollCycle = {
   reviewed: number;
   submitted: number;
   issued: number;
+  underReview: number;
   paid: number;
   blockedCount: number;
   missingAttendanceCount: number;
@@ -92,7 +93,12 @@ export type PayrollOverview = {
     canViewIssuedAmounts: boolean;
   };
   cycle?: PayrollCycle | null;
-  amounts?: { workingNetPay?: number | null; issuedNetPay: number; paidNetPay: number } | null;
+  amounts?: {
+    workingNetPay?: number | null;
+    issuedNetPay: number;
+    underReviewNetPay: number;
+    paidNetPay: number;
+  } | null;
   trend?: { month: string; staffCount: number; netPay: number }[] | null;
 };
 export type AttendanceDashboard = {

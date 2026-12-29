@@ -4,25 +4,25 @@ import type { SalaryPayment, SalaryPaymentResult } from 'src/redux/hr/salary-pay
 
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
+import { useState } from 'react';
 import { useFormik } from 'formik';
-import { useRef, useState } from 'react';
 import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import ShakingTextField from 'src/components/shaking-text-field';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { Stack, Button, Typography, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useRecordSalaryPaymentsMutation } from 'src/redux/hr/salary-payments-api';
-import { Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
 
 import { countStaff, outcomeLabels } from './salary-payment-labels';
+import { samePayment, validPaymentReceipt } from './payment-validation';
 import { payslipActionError } from '../salarySlip-generate/payslip-action-error';
+import { paymentFields, usePaymentRequestKey, PaymentEvidenceFields } from './payment-evidence';
 
 type Props = {
   monthYear: string;
@@ -34,20 +34,7 @@ type Props = {
   onClose: () => void;
 };
 
-const schema = Yup.object({
-  paidAt: Yup.mixed<dayjs.Dayjs>()
-    .required('Enter the payment date and time.')
-    .test(
-      'valid',
-      'Enter a valid date and time.',
-      (value) => dayjs.isDayjs(value) && value.isValid()
-    )
-    .test('past', 'The payment date cannot be in the future.', (value) => !value?.isAfter(dayjs())),
-  reference: Yup.string()
-    .trim()
-    .required('Enter a payment reference.')
-    .max(200, 'Use up to 200 characters.'),
-});
+const schema = Yup.object(paymentFields);
 
 export function RecordPaymentsDialog({
   monthYear,
@@ -62,27 +49,31 @@ export function RecordPaymentsDialog({
   const [skipped, setSkipped] = useState<{ recorded: number; items: SalaryPaymentResult[] } | null>(
     null
   );
-  const request = useRef<{ payload: string; key: string } | null>(null);
+  const requestKey = usePaymentRequestKey();
   // The list refreshes behind the dialog, so keep the reviewed payslips fixed.
   const [batch] = useState(rows);
+  const [uncertain, setUncertain] = useState(false);
+  const stale = rows.length !== batch.length || batch.some((row, i) => !samePayment(row, rows[i]));
   const total = batch.reduce((sum, row) => sum + row.netPay, 0);
 
   const form = useFormik({
     initialValues: { paidAt: dayjs() as dayjs.Dayjs | null, reference: '' },
     validationSchema: schema,
     onSubmit: async ({ paidAt, reference }) => {
+      if (stale && !uncertain) return;
       const body = {
         monthYear,
         documentIds: batch.map((row) => row.documentId),
         paidAt: paidAt!.toISOString(),
         reference: reference.trim(),
       };
-      // An unanswered request is retried with the same key, so nobody is recorded twice.
-      const payload = JSON.stringify(body);
-      if (request.current?.payload !== payload)
-        request.current = { payload, key: crypto.randomUUID() };
       try {
-        const { items } = await record({ ...body, idempotencyKey: request.current.key }).unwrap();
+        const result = await record({ ...body, idempotencyKey: requestKey(body) }).unwrap();
+        if (!validPaymentReceipt(batch, result?.items)) {
+          setUncertain(true);
+          return;
+        }
+        const { items } = result;
         const left = items.filter((item) => item.outcome !== 'RECORDED');
         const recorded = items.length - left.length;
         onRecorded();
@@ -93,6 +84,13 @@ export function RecordPaymentsDialog({
         shikshaMitraToast.success({ message: `Payment recorded for ${countStaff(recorded)}.` });
         onClose();
       } catch (problem) {
+        setUncertain(
+          !problem ||
+            typeof problem !== 'object' ||
+            !('status' in problem) ||
+            typeof problem.status !== 'number' ||
+            problem.status >= 500
+        );
         shikshaMitraToast.error({
           message: payslipActionError(problem, 'The payments could not be recorded. Try again.'),
         });
@@ -105,8 +103,6 @@ export function RecordPaymentsDialog({
   const close = () => {
     if (!form.isSubmitting) requestNavigation(onClose);
   };
-  const dateError = form.touched.paidAt ? (form.errors.paidAt as string | undefined) : undefined;
-  const referenceError = form.touched.reference ? form.errors.reference : undefined;
 
   return (
     <>
@@ -165,46 +161,24 @@ export function RecordPaymentsDialog({
                   descriptionTooltip="The same date and reference are saved on every selected payslip."
                 >
                   <Stack spacing={2}>
-                    <ShakingTextField error={!!dateError}>
-                      <DateTimePicker
-                        label="Payment date and time"
-                        format="DD/MM/YYYY hh:mm A"
-                        disableFuture
-                        disabled={form.isSubmitting}
-                        value={form.values.paidAt}
-                        onChange={(value) => form.setFieldValue('paidAt', value)}
-                        slotProps={{
-                          textField: {
-                            size: 'small',
-                            fullWidth: true,
-                            required: true,
-                            name: 'paidAt',
-                            onBlur: () => form.setFieldTouched('paidAt'),
-                            error: !!dateError,
-                            helperText: dateError,
-                          },
-                        }}
-                      />
-                    </ShakingTextField>
-                    <ShakingTextField error={!!referenceError}>
-                      <TextField
-                        label="Payment reference"
-                        name="reference"
-                        size="small"
-                        fullWidth
-                        required
-                        disabled={form.isSubmitting}
-                        value={form.values.reference}
-                        onChange={form.handleChange}
-                        onBlur={form.handleBlur}
-                        error={!!referenceError}
-                        helperText={
-                          referenceError || 'For example, the bank batch or transaction number.'
-                        }
-                      />
-                    </ShakingTextField>
+                    <PaymentEvidenceFields
+                      form={form}
+                      disabled={form.isSubmitting || uncertain || stale}
+                    />
                   </Stack>
                 </FormSectionCard>
+                {uncertain ? (
+                  <HrNotice severity="warning">
+                    The full payment receipt could not be verified. Retry with the same details to
+                    check the result.
+                  </HrNotice>
+                ) : (
+                  stale && (
+                    <HrNotice severity="warning">
+                      These payslips changed. Close this dialog and select staff again.
+                    </HrNotice>
+                  )
+                )}
                 <HrNotice severity="warning">
                   A recorded payment cannot be removed. Check that the bank has completed these
                   payments first.
@@ -218,6 +192,7 @@ export function RecordPaymentsDialog({
               <LoadingButton
                 size="small"
                 type="submit"
+                disabled={stale && !uncertain}
                 variant="contained"
                 loading={form.isSubmitting}
                 loadingPosition="start"
