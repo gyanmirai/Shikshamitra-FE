@@ -88,6 +88,7 @@ vi.mock('src/redux/student/student-leave/student-leave-api', () => ({
   useApproveStudentLeaveMutation: vi.fn(),
   useRejectStudentLeaveMutation: vi.fn(),
   useGetStudentLeaveQuery: () => ({ currentData: { totalCount: 1 } }),
+  useGetStudentLeaveDetailsQuery: () => ({ currentData: undefined, isError: false }),
   useGetStudentLeaveStatusCountsQuery: () => ({
     currentData: { pendingCount: 1, approvedCount: 1, rejectedCount: 1 },
   }),

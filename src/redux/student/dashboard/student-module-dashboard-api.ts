@@ -1,6 +1,8 @@
 import { api } from 'src/redux/service';
 import { studentType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 
+import { dashboardTabCacheSeconds } from './student-dashboard-cache';
+
 import type {
   HodStudentDashboard,
   StaffStudentDashboard,
@@ -14,9 +16,11 @@ import type {
   StudentModuleDashboardContext,
   StudentModuleDashboardSection,
   StudentDashboardFilterOptions,
+  TeacherStudentDashboardFollowUps,
   StudentDashboardClassStrengthPage,
   TeacherStudentDashboardTrendInput,
   StudentDashboardClassStrengthInput,
+  TeacherStudentDashboardFollowUpsInput,
 } from './student-module-dashboard-types';
 
 const unwrap = <T>(response: T | { data: T }): T =>
@@ -37,10 +41,11 @@ export const studentModuleDashboardApi = api.injectEndpoints({
       }),
       transformResponse: (response: StaffStudentDashboard | { data: StaffStudentDashboard }) =>
         unwrap(response),
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: [
         ...teacherAttendanceTags,
         { type: studentType.student, id: 'MODULE-DASHBOARD-records' },
+        { type: studentType.student, id: 'MODULE-DASHBOARD-admissions' },
       ],
     }),
     getHodStudentDashboard: builder.query<HodStudentDashboard, HodStudentDashboardInput>({
@@ -50,7 +55,7 @@ export const studentModuleDashboardApi = api.injectEndpoints({
       }),
       transformResponse: (response: HodStudentDashboard | { data: HodStudentDashboard }) =>
         unwrap(response),
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: teacherAttendanceTags,
     }),
     getTeacherStudentDashboard: builder.query<
@@ -63,7 +68,7 @@ export const studentModuleDashboardApi = api.injectEndpoints({
       }),
       transformResponse: (response: TeacherStudentDashboard | { data: TeacherStudentDashboard }) =>
         unwrap(response),
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: [
         ...teacherAttendanceTags,
         { type: studentType.student, id: 'MODULE-DASHBOARD-records' },
@@ -80,7 +85,21 @@ export const studentModuleDashboardApi = api.injectEndpoints({
       transformResponse: (
         response: TeacherStudentDashboardTrend | { data: TeacherStudentDashboardTrend }
       ) => unwrap(response),
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
+      providesTags: teacherAttendanceTags,
+    }),
+    getTeacherStudentDashboardFollowUps: builder.query<
+      TeacherStudentDashboardFollowUps,
+      TeacherStudentDashboardFollowUpsInput
+    >({
+      query: ({ identityKey: _identityKey, ...params }) => ({
+        url: '/students/dashboard/teacher/follow-ups',
+        params,
+      }),
+      transformResponse: (
+        response: TeacherStudentDashboardFollowUps | { data: TeacherStudentDashboardFollowUps }
+      ) => unwrap(response),
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: teacherAttendanceTags,
     }),
     getStudentModuleDashboardContext: builder.query<
@@ -109,20 +128,23 @@ export const studentModuleDashboardApi = api.injectEndpoints({
         { type: studentType.student, id: 'MODULE-DASHBOARD' },
         { type: studentType.student, id: `MODULE-DASHBOARD-${section}` },
       ],
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getStudentModuleDashboardFilters: builder.query<
       StudentDashboardFilterOptions,
-      StudentDashboardQueryIdentity & { academicYearId: string }
+      StudentDashboardQueryIdentity & { academicYearId: string; workspace?: 'staff' }
     >({
-      query: ({ academicYearId }) => ({
-        url: '/students/dashboard/filters',
+      query: ({ academicYearId, workspace }) => ({
+        url:
+          workspace === 'staff'
+            ? '/students/dashboard/staff/filters'
+            : '/students/dashboard/filters',
         params: { academicYearId },
       }),
       transformResponse: (
         response: StudentDashboardFilterOptions | { data: StudentDashboardFilterOptions }
       ) => unwrap(response),
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: [{ type: studentType.student, id: 'MODULE-DASHBOARD' }],
     }),
     getStudentModuleDashboardClassStrength: builder.query<
@@ -174,7 +196,7 @@ export const studentModuleDashboardApi = api.injectEndpoints({
         }
         return { data: { items, totalCount } };
       },
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
       providesTags: [
         { type: studentType.student, id: 'MODULE-DASHBOARD' },
         { type: studentType.student, id: 'MODULE-DASHBOARD-records' },
@@ -187,6 +209,7 @@ export const {
   useGetHodStudentDashboardQuery,
   useGetTeacherStudentDashboardQuery,
   useGetTeacherStudentDashboardTrendQuery,
+  useGetTeacherStudentDashboardFollowUpsQuery,
   useGetStudentModuleDashboardContextQuery,
   useGetStudentModuleDashboardSectionQuery,
   useGetStudentModuleDashboardFiltersQuery,

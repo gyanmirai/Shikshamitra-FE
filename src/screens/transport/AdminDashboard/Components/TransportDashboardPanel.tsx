@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import Link from 'next/link';
+import { Iconify } from 'src/components/iconify';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Button, Skeleton, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -30,10 +31,26 @@ export function TransportDashboardPanel({ title, icon, help, action, children }:
   );
 }
 
-export function DashboardViewAll({ href, label }: { href?: string; label: string }) {
+export function DashboardViewAll({
+  href,
+  label,
+  text = 'View all',
+}: {
+  href?: string;
+  label: string;
+  text?: string;
+}) {
   return href ? (
-    <Button component={Link} href={href} size="small" color="inherit" aria-label={label}>
-      View all
+    <Button
+      component={Link}
+      href={href}
+      prefetch={false}
+      size="small"
+      color="inherit"
+      aria-label={label}
+      endIcon={<Iconify icon="mdi:chevron-right" width={16} aria-hidden />}
+    >
+      {text}
     </Button>
   ) : null;
 }

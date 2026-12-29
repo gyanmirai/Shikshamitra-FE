@@ -177,6 +177,18 @@ export const memberManageApi = transportApi.injectEndpoints({
       transformResponse: normalizeTransportApplicationListResponse,
       providesTags: [transportType.member],
     }),
+    getTransportApplication: builder.query<
+      ReturnType<typeof normalizeApplicationRow>,
+      { applicationId: string; academicYearId: string }
+    >({
+      query: ({ applicationId, academicYearId }) => ({
+        url: `/transport/applications/${encodeURIComponent(applicationId)}`,
+        method: 'GET',
+        params: { academicYearId },
+      }),
+      transformResponse: (response: unknown) => normalizeApplicationRow(unwrapResult(response)),
+      providesTags: [transportType.member],
+    }),
     getTransportMemberCandidates: builder.query<any, CandidateListQuery | void>({
       query: buildTransportMemberCandidateRequest,
       transformResponse: normalizeTransportCandidateResponse,
@@ -250,6 +262,7 @@ export const memberManageApi = transportApi.injectEndpoints({
 export const {
   useGetTransportMembersQuery,
   useGetTransportApplicationsQuery,
+  useGetTransportApplicationQuery,
   useGetTransportMemberCandidatesQuery,
   useLazyGetTransportMemberCandidatesQuery,
   useGetTransportMembersListQuery,

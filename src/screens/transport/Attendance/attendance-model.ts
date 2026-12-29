@@ -25,7 +25,8 @@ export function attendanceError(error: unknown, readFallback?: string) {
   if (errorCode === 'TR:Attendance:110002') {
     return {
       refresh: true,
-      message: 'Resolve all attendance exceptions and confirm everyone has left the bus.',
+      message:
+        'Resolve unmarked attendance and missing drop-offs, then confirm everyone has left the bus.',
     };
   }
   if (errorCode === 'TR:Attendance:110003') {
@@ -62,13 +63,11 @@ export function attendanceCounts(riders: AttendanceRider[]) {
   const boarded = riders.filter((rider) => rider.boardedAt).length;
   const dropped = riders.filter((rider) => rider.droppedAt).length;
   const skipped = riders.filter((rider) => rider.didNotRideReason).length;
-  const flagged = riders.filter((rider) => rider.flagReason).length;
   return {
     expected: riders.length,
     boarded,
     dropped,
     skipped,
-    flagged,
     onBoard: boarded - dropped,
     unmarked: riders.length - boarded - skipped,
   };
@@ -128,7 +127,6 @@ export function attendanceRowActions(rider: AttendanceRider, isBoarding: boolean
   const actions: (AttendanceActionState & { id: string })[] = [
     { id: 'attendance-primary', ...primaryAttendanceAction(rider, isBoarding) },
     { id: 'attendance-absent', mark: 'DidNotRide', disabledReason: absentDisabledReason },
-    { id: 'attendance-exceptions', mark: rider.flagReason ? 'ClearFlag' : 'Flag' },
   ];
   return actions;
 }

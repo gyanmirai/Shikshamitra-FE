@@ -20,6 +20,7 @@ export const studentSetupApi = api.enhanceEndpoints({ addTagTypes: ['StudentSetu
       providesTags: ['StudentSetupGuide', studentAdmissionsCrmType.admissionCycle,
         studentAdmissionsCrmType.admissionOffering, studentAdmissionsCrmType.admissionForm,
         studentAdmissionsCrmType.admissionWorkflow, studentAdmissionsCrmType.configuration,
+        studentAdmissionsCrmType.assessmentSlot,
         studentOnboardingType.onboardingSettings, studentType.student,
         { type: studentType.student, id: 'HOUSE-MANAGEMENT' },
         { type: studentOnboardingType.onboardingSettings, id: 'SCOPES' },

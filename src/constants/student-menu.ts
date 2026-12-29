@@ -234,6 +234,7 @@ export const studentSetupViewPermissions = [
   studentPermissions.enrollment.settings.forms,
   studentPermissions.enrollment.settings.workflows,
   studentPermissions.enrollment.settings.offerings,
+  studentPermissions.enrollment.assessments,
   studentPermissions.onboarding.settings,
   ...studentRecordSettings.map((setting) => setting.permission),
 ];

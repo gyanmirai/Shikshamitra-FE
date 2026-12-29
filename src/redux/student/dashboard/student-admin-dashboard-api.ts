@@ -1,6 +1,8 @@
 import { api } from 'src/redux/service';
 import { studentType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 
+import { dashboardTabCacheSeconds } from './student-dashboard-cache';
+
 import type {
   StudentDashboardScope,
   StudentDashboardQueryIdentity,
@@ -10,6 +12,7 @@ export type AdminDashboardInput = StudentDashboardQueryIdentity &
   StudentDashboardScope & {
     academicYearId: string;
     date?: string;
+    workspace?: 'staff';
   };
 
 export type AdminDashboardPeriod = AdminDashboardInput & {
@@ -198,7 +201,7 @@ export const studentAdminDashboardApi = api.injectEndpoints({
         response: PrincipalAttendanceInsights | { data: PrincipalAttendanceInsights }
       ) => unwrap(response),
       providesTags: attendanceTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getPrincipalEnrollmentGrowth: builder.query<PrincipalEnrollmentGrowth, AdminDashboardPeriod>({
       query: ({ identityKey: _identityKey, ...params }) => ({
@@ -209,23 +212,23 @@ export const studentAdminDashboardApi = api.injectEndpoints({
         response: PrincipalEnrollmentGrowth | { data: PrincipalEnrollmentGrowth }
       ) => unwrap(response),
       providesTags: taskTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getAdminDashboardActivity: builder.query<AdminActivity, AdminDashboardPeriod>({
-      query: ({ identityKey: _identityKey, ...params }) => ({
-        url: '/students/dashboard/admin/activity',
+      query: ({ identityKey: _identityKey, workspace, ...params }) => ({
+        url: `/students/dashboard/${workspace ?? 'admin'}/activity`,
         params,
       }),
       transformResponse: (response: AdminActivity | { data: AdminActivity }) => unwrap(response),
       providesTags: admissionsTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getAdminDashboardActivityRecords: builder.query<
       AdminDashboardPage<AdminActivityRow>,
       AdminDashboardPeriod & Pagination & { metric: string }
     >({
-      query: ({ identityKey: _identityKey, metric, ...params }) => ({
-        url: `/students/dashboard/admin/activity/${encodeURIComponent(metric)}`,
+      query: ({ identityKey: _identityKey, workspace, metric, ...params }) => ({
+        url: `/students/dashboard/${workspace ?? 'admin'}/activity/${encodeURIComponent(metric)}`,
         params,
       }),
       transformResponse: (
@@ -239,37 +242,37 @@ export const studentAdminDashboardApi = api.injectEndpoints({
       AdminAttendanceAnalytics,
       AdminDashboardPeriod
     >({
-      query: ({ identityKey: _identityKey, ...params }) => ({
-        url: '/students/dashboard/admin/analytics/attendance',
+      query: ({ identityKey: _identityKey, workspace, ...params }) => ({
+        url: `/students/dashboard/${workspace ?? 'admin'}/analytics/attendance`,
         params,
       }),
       transformResponse: (
         response: AdminAttendanceAnalytics | { data: AdminAttendanceAnalytics }
       ) => unwrap(response),
       providesTags: attendanceTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getAdminDashboardTasks: builder.query<AdminTaskSummary, AdminDashboardInput>({
-      query: ({ identityKey: _identityKey, ...params }) => ({
-        url: '/students/dashboard/admin/tasks',
+      query: ({ identityKey: _identityKey, workspace, ...params }) => ({
+        url: `/students/dashboard/${workspace ?? 'admin'}/tasks`,
         params,
       }),
       transformResponse: (response: AdminTaskSummary | { data: AdminTaskSummary }) =>
         unwrap(response),
       providesTags: taskTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
     getAdminDashboardTaskRecords: builder.query<
       AdminTaskPage,
       AdminDashboardInput & Pagination & { queue: string }
     >({
-      query: ({ identityKey: _identityKey, queue, ...params }) => ({
-        url: `/students/dashboard/admin/tasks/${encodeURIComponent(queue)}`,
+      query: ({ identityKey: _identityKey, workspace, queue, ...params }) => ({
+        url: `/students/dashboard/${workspace ?? 'admin'}/tasks/${encodeURIComponent(queue)}`,
         params,
       }),
       transformResponse: (response: AdminTaskPage | { data: AdminTaskPage }) => unwrap(response),
       providesTags: taskTags,
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
   }),
 });

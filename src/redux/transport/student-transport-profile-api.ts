@@ -132,7 +132,6 @@ export type StudentTransportProfileData = StudentTransportProfileScope & {
           status: string;
           boardedAt?: string | null;
           droppedAt?: string | null;
-          flagged?: boolean;
         }[]
       | null;
   };

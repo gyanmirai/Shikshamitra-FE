@@ -76,6 +76,7 @@ export default function StudentDashboardScreen() {
         key={`${identityKey}:${year.id ?? ''}`}
         context={context}
         links={links}
+        permissions={permissions}
         identityKey={identityKey}
         year={year}
         refresh={refresh}

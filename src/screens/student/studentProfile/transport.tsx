@@ -116,7 +116,7 @@ function StudentTransportScope({
           })),
       attention: data.attention?.filter((issue) => {
         if (issue === 'FarePending' || issue === 'ActionRequired') return showFinanceDetails;
-        if (issue === 'AttendanceFlagged') return canViewAttendance;
+        if (issue === 'AttendanceFlagged') return false;
         return true;
       }),
     });

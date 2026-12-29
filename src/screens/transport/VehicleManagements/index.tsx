@@ -34,6 +34,8 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
   const router = useRouter();
   const linkedVehicleId = params.get('vehicleId') || undefined;
   const linkedSection = params.get('section') ?? undefined;
+  const linkedRegister = params.get('register') === '1';
+  const linkedAction = params.get('action');
   const canRegister = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, registerVehiclePermission)
   );
@@ -49,7 +51,14 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
       hasGrantedPermission(state.auth.permissions, transportVehicleSettings.layouts.writePermission)
   );
   const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
-  const [drawer, setDrawer] = useState<{ vehicleId?: string }>();
+  const [localDrawer, setDrawer] = useState<{ vehicleId?: string }>();
+  const linkedEdit = Boolean(linkedVehicleId && linkedAction === 'edit' && canUpdateVehicle);
+  const linkedMaintenance = Boolean(
+    linkedVehicleId && linkedAction === 'maintenance' && canUpdateVehicle
+  );
+  const drawer =
+    localDrawer ??
+    (linkedEdit ? { vehicleId: linkedVehicleId } : linkedRegister && canRegister ? {} : undefined);
   const [viewVehicleId, setViewVehicleId] = useState<string>();
   const editingId = drawer?.vehicleId;
   const canOpenDrawer = drawer && (editingId ? canUpdateVehicle : canRegister);
@@ -62,14 +71,30 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
     { skip: !editingId || !yearId || !canUpdateVehicle }
   );
 
-  const closeDrawer = () => setDrawer(undefined);
-  const displayedVehicleId = linkedVehicleId ?? viewVehicleId;
+  const closeDrawer = () => {
+    setDrawer(undefined);
+    if (linkedRegister || linkedEdit || linkedMaintenance) {
+      const next = new URLSearchParams(params.toString());
+      next.delete('register');
+      if (linkedEdit || linkedMaintenance) {
+        next.delete('vehicleId');
+        next.delete('section');
+        next.delete('action');
+      }
+      router.replace(`${transportPaths.vehicleManagement}${next.size ? `?${next}` : ''}`, {
+        scroll: false,
+      });
+    }
+  };
+  const displayedVehicleId =
+    linkedEdit || linkedMaintenance ? viewVehicleId : (linkedVehicleId ?? viewVehicleId);
   const closeView = () => {
     setViewVehicleId(undefined);
     if (linkedVehicleId) {
       const next = new URLSearchParams(params.toString());
       next.delete('vehicleId');
       next.delete('section');
+      next.delete('action');
       router.replace(
         `${transportPaths.vehicleManagement}${next.size ? `?${next.toString()}` : ''}`,
         { scroll: false }
@@ -106,6 +131,8 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
       <VehicleTableView
         onEdit={canUpdateVehicle ? (vehicle) => setDrawer({ vehicleId: vehicle.id }) : undefined}
         onView={(vehicle) => setViewVehicleId(vehicle.id)}
+        linkedMaintenanceVehicleId={linkedMaintenance ? linkedVehicleId : undefined}
+        onCloseLinkedMaintenance={closeDrawer}
       />
 
       {displayedVehicleId && yearId && (
@@ -153,6 +180,15 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
             canCreateSeatLayout={canRegister && canCreateSeatLayout}
             schoolName={tenant?.extraProperties?.InstituteName || tenant?.name}
             editVehicle={editingId ? vehicleDetails.currentData : undefined}
+            initialStep={
+              linkedEdit
+                ? linkedSection === 'documents'
+                  ? 1
+                  : linkedSection === 'compliance'
+                    ? 2
+                    : 0
+                : 0
+            }
             onClose={closeDrawer}
             onFinish={closeDrawer}
           />

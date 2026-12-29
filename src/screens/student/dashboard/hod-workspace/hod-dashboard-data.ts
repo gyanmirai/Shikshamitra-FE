@@ -9,6 +9,9 @@ import { registerNeedsSubmission } from '../teacher-workspace/teacher-dashboard-
 export type HodScope = Pick<HodStudentDashboardInput, 'subjectId' | 'standardId' | 'divisionId'>;
 export type ProgressFilter = 'all' | 'syllabus' | 'evaluations';
 
+export const hodTeacherNames = (row: HodStudentDashboard['rows'][number]) =>
+  row.teachers?.map(({ name }) => name).join(', ') || '—';
+
 export const hodClassName = ({ standardName, divisionName }: HodDashboardPath) =>
   `${standardName} · ${divisionName}`;
 
@@ -109,6 +112,7 @@ export function hodDashboardCounts(data: HodStudentDashboard) {
   const { rows, registers } = data;
   const registerAvailable = data.canViewAttendance && data.attendanceAvailability === 'available';
   return {
+    teachers: data.reportingTeachers?.length ?? null,
     classes: hodClasses(rows).length,
     registers: registerAvailable ? registers.filter(registerNeedsSubmission).length : null,
     evaluations: data.canViewEvaluations
@@ -117,5 +121,13 @@ export function hodDashboardCounts(data: HodStudentDashboard) {
     syllabus: data.canViewProgress
       ? rows.reduce((total, row) => total + (row.behindChapters ?? 0), 0)
       : null,
+    completedChapters:
+      data.canViewProgress && rows.every((row) => row.completedChapters != null)
+        ? rows.reduce((total, row) => total + (row.completedChapters ?? 0), 0)
+        : null,
+    totalChapters:
+      data.canViewProgress && rows.every((row) => row.totalChapters != null)
+        ? rows.reduce((total, row) => total + (row.totalChapters ?? 0), 0)
+        : null,
   };
 }

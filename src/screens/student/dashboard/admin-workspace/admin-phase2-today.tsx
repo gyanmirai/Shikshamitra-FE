@@ -22,15 +22,7 @@ import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import {
-  Box,
-  Card,
-  Grid,
-  Stack,
-  Button,
-  Typography,
-  LinearProgress,
-} from '@mui/material';
+import { Box, Card, Grid, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import { useGetAdminDashboardActivityRecordsQuery } from 'src/redux/student/dashboard/student-admin-dashboard-api';
 import {
   studentPaths,
@@ -244,11 +236,13 @@ export function scopedDashboardHref(href: string, scopeQuery: string) {
   return `${path}?${params}`;
 }
 
-function QuickActions({
+export function QuickActions({
   module,
   permissions,
   scopeQuery,
   principal = false,
+  staff = false,
+  staffLinks = [],
   registerHref,
   decisionHref,
   setupHref,
@@ -257,6 +251,8 @@ function QuickActions({
   permissions: GrantedPermission[];
   scopeQuery: string;
   principal?: boolean;
+  staff?: boolean;
+  staffLinks?: StudentModuleDashboardLink[];
   registerHref?: string;
   decisionHref?: string;
   setupHref?: string;
@@ -264,8 +260,38 @@ function QuickActions({
   const allowed = (principal ? principalQuickActions : quickActions)[module].filter(
     (item) =>
       hasGrantedPermission(permissions, item.permission) &&
-      hasGrantedPermission(permissions, item.visibility)
+      hasGrantedPermission(permissions, item.visibility) &&
+      (!staff || item.label !== 'Open register' || Boolean(registerHref))
   );
+  if (staff && allowed.length < 4) {
+    const categories: Record<string, Exclude<AdminDashboardModule, 'all'>> = {
+      inquiries: 'admissions',
+      applications: 'admissions',
+      assessments: 'admissions',
+      reviews: 'admissions',
+      onboarding: 'onboarding',
+      directory: 'records',
+      documents: 'records',
+      transitions: 'records',
+      reports: 'records',
+      leave: 'attendance',
+      'attendance-reports': 'attendance',
+    };
+    staffLinks.forEach((link) => {
+      if (allowed.length >= 4) return;
+      if (
+        categories[link.id] &&
+        includesModule(module, categories[link.id]) &&
+        !allowed.some((item) => item.href === link.href) &&
+        hasGrantedPermission(permissions, link.permission) &&
+        hasGrantedPermission(permissions, link.visibilityPermission)
+      ) {
+        allowed.push(
+          action(link.label, link.href, link.icon, link.permission, link.visibilityPermission)
+        );
+      }
+    });
+  }
   if (!allowed.length) return null;
   return (
     <AdminDashboardPanel title="Quick actions" icon="mdi:lightning-bolt-outline">
@@ -276,7 +302,11 @@ function QuickActions({
             'Review decisions': decisionHref,
             'Review setup': setupHref,
           };
-          const destination = principal ? destinations[label] : undefined;
+          const destination = principal
+            ? destinations[label]
+            : staff && label === 'Open register'
+              ? registerHref
+              : undefined;
           if (principal && label === 'View registers' && !destination) return null;
           return (
             <Grid key={label} size={{ xs: 6, sm: 3 }}>
@@ -308,7 +338,7 @@ function QuickActions({
   );
 }
 
-function ActivityCard({
+export function ActivityCard({
   query,
   module,
   period,
@@ -384,13 +414,14 @@ const attentionLabel: Record<string, string> = {
   'setup-overdue': 'Overdue setup',
 };
 
-function Attention({
+export function Attention({
   query,
   module,
   setup,
   preview,
   openTasks,
   principal = false,
+  staff = false,
 }: {
   query: ReadState<AdminTaskSummary>;
   module: AdminDashboardModule;
@@ -398,6 +429,7 @@ function Attention({
   preview: (request: AdminPreviewRequest) => void;
   openTasks: () => void;
   principal?: boolean;
+  staff?: boolean;
 }) {
   return (
     <AdminDashboardPanel
@@ -443,13 +475,21 @@ function Attention({
                 'leave-requests',
                 'onboarding-ready',
               ]
-            : attentionOrder;
+            : staff
+              ? [
+                  'inquiry-followups-overdue',
+                  'admission-decisions',
+                  'setup-blockers',
+                  'registers-not-submitted',
+                  'leave-requests',
+                ]
+              : attentionOrder;
           const queues = available
             .filter(
               (q) =>
                 q.count > 0 &&
                 includesModule(module, q.module) &&
-                (!principal || order.includes(q.id))
+                (!(principal || staff) || order.includes(q.id))
             )
             .sort(
               (a, b) =>
@@ -669,7 +709,7 @@ function Attendance({
   );
 }
 
-function RecentActivity({
+export function RecentActivity({
   query,
   period,
   module,
@@ -793,8 +833,10 @@ export function AdminPhase2Today({
   insights?: PrincipalReadState<PrincipalAttendanceInsights>;
   openInsightQueue?: (queue: string) => void;
 }) {
-  const showActivity = (module === 'all' || module === 'admissions' || module === 'onboarding') &&
-    (!principal || links.some((link) => ['inquiries', 'applications', 'onboarding'].includes(link.id)));
+  const showActivity =
+    (module === 'all' || module === 'admissions' || module === 'onboarding') &&
+    (!principal ||
+      links.some((link) => ['inquiries', 'applications', 'onboarding'].includes(link.id)));
   const setupMetric =
     !principal &&
     links.some((link) => link.id === 'onboarding') &&
