@@ -186,7 +186,7 @@ function ColumnsChart({
   );
 }
 
-function ActivityAnalytics({
+export function ActivityAnalytics({
   query,
   module,
   period,
@@ -397,7 +397,7 @@ function Conversion({
   );
 }
 
-function ApplicationsByStage({ query }: { query: ReadState<AdminActivity> }) {
+export function ApplicationsByStage({ query }: { query: ReadState<AdminActivity> }) {
   const [selectedId, setSelectedId] = useState('');
   const workflows = query.currentData?.workflows ?? [];
   const selected = workflows.find((workflow) => workflow.id === selectedId) ?? workflows[0];
@@ -511,7 +511,7 @@ const taskQueue: Record<string, string> = {
   ready: 'onboarding-ready',
 };
 
-function OnboardingChart({
+export function OnboardingChart({
   query,
   permissions,
   preview,
@@ -595,7 +595,13 @@ function OnboardingChart({
   );
 }
 
-function AttendanceAnalytics({ query }: { query: ReadState<AdminAttendanceAnalytics> }) {
+export function AttendanceAnalytics({
+  query,
+  trendOnly = false,
+}: {
+  query: ReadState<AdminAttendanceAnalytics>;
+  trendOnly?: boolean;
+}) {
   const columns: IColumn[] = [
     {
       id: 'className',
@@ -659,49 +665,51 @@ function AttendanceAnalytics({ query }: { query: ReadState<AdminAttendanceAnalyt
           </AdminReadState>
         </AdminDashboardPanel>
       </Grid>
-      <Grid size={{ xs: 12, lg: 6 }}>
-        <AdminDashboardPanel
-          title="Attendance by class"
-          icon="mdi:account-group-outline"
-          action={
-            <DashboardWorkspaceLink
-              href={dashboardSafeHref(query.currentData?.reportHref)}
-              label="View class attendance"
-              text="View details"
-              icon="mdi:arrow-right"
-            />
-          }
-        >
-          <AdminReadState query={query}>
-            {(data) => (
-              <CustomizableTable
-                variant="compact"
-                tableId="student-phase2-attendance-classes"
-                tableTitle="Attendance by class"
-                columns={columns}
-                data={data.classes}
-                getRowKey={(row) => `${row.standardId}:${row.divisionId ?? ''}`}
-                isSearch={false}
-                isFilter={false}
-                isPagination={false}
-                showToolbar={false}
-                showCheckbox={false}
-                isShowedDense={false}
-                noDataText="No attendance records in this period."
-                tableContainerProps={{
-                  sx: {
-                    flex: '0 0 auto',
-                    height: 'auto',
-                    maxHeight: data.classes.length
-                      ? Math.min(320, (data.classes.length + 1) * 48)
-                      : 240,
-                  },
-                }}
+      {!trendOnly && (
+        <Grid size={{ xs: 12, lg: 6 }}>
+          <AdminDashboardPanel
+            title="Attendance by class"
+            icon="mdi:account-group-outline"
+            action={
+              <DashboardWorkspaceLink
+                href={dashboardSafeHref(query.currentData?.reportHref)}
+                label="View class attendance"
+                text="View details"
+                icon="mdi:arrow-right"
               />
-            )}
-          </AdminReadState>
-        </AdminDashboardPanel>
-      </Grid>
+            }
+          >
+            <AdminReadState query={query}>
+              {(data) => (
+                <CustomizableTable
+                  variant="compact"
+                  tableId="student-phase2-attendance-classes"
+                  tableTitle="Attendance by class"
+                  columns={columns}
+                  data={data.classes}
+                  getRowKey={(row) => `${row.standardId}:${row.divisionId ?? ''}`}
+                  isSearch={false}
+                  isFilter={false}
+                  isPagination={false}
+                  showToolbar={false}
+                  showCheckbox={false}
+                  isShowedDense={false}
+                  noDataText="No attendance records in this period."
+                  tableContainerProps={{
+                    sx: {
+                      flex: '0 0 auto',
+                      height: 'auto',
+                      maxHeight: data.classes.length
+                        ? Math.min(320, (data.classes.length + 1) * 48)
+                        : 240,
+                    },
+                  }}
+                />
+              )}
+            </AdminReadState>
+          </AdminDashboardPanel>
+        </Grid>
+      )}
     </>
   );
 }

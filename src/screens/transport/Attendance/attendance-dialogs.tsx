@@ -64,17 +64,13 @@ export function AttendanceExceptionDialog({
     options.push({ value: 'UndoBoarding', label: 'Undo boarding' });
   }
   if (!boarding && rider.droppedAt) options.push({ value: 'UndoDropOff', label: 'Undo drop-off' });
-  options.push({ value: 'Flag', label: 'Flag for review' });
-  if (rider.flagReason) options.push({ value: 'ClearFlag', label: 'Clear flag' });
 
   const form = useFormik<ExceptionValues>({
     initialValues: {
       action:
         initialAction && options.some((option) => option.value === initialAction)
           ? initialAction
-          : rider.flagReason
-            ? 'ClearFlag'
-            : options[0].value,
+          : (options[0]?.value ?? 'DidNotRide'),
       reason: '',
     },
     validationSchema: exceptionSchema.shape({
@@ -104,7 +100,7 @@ export function AttendanceExceptionDialog({
         open
         fullWidth
         title="Attendance Exception"
-        titleInfo="Record an absence, flag an issue, or correct an attendance mark."
+        titleInfo="Record an absence or correct an attendance mark."
         handleClose={requestClose}
         disableClose={saving}
         guardUnsavedChanges={false}
@@ -133,11 +129,6 @@ export function AttendanceExceptionDialog({
                 >
                   Absence reason: {rider.didNotRideReason}
                 </Typography>
-              )}
-              {rider.flagReason && (
-                <Alert severity="warning" sx={{ overflowWrap: 'anywhere' }}>
-                  Open flag: {rider.flagReason}
-                </Alert>
               )}
               <ShakingTextField error={Boolean(outcomeError)}>
                 <CustomSelect
@@ -211,7 +202,7 @@ export function AttendanceCompletionDialog({
   const [busChecked, setBusChecked] = useState(false);
   const counts = attendanceCounts(detail.riders);
   const openTrip = detail.trip.status === 'InProgress' || detail.trip.status === 'Scheduled';
-  const pending = Boolean(counts.unmarked || counts.onBoard || counts.flagged);
+  const pending = Boolean(counts.unmarked || counts.onBoard);
   const canComplete = openTrip && !pending;
 
   return (
@@ -234,11 +225,6 @@ export function AttendanceCompletionDialog({
               <Box component="ul" sx={{ pl: 2, my: 0.5 }}>
                 {counts.unmarked > 0 && <li>{counts.unmarked} without a boarding outcome</li>}
                 {counts.onBoard > 0 && <li>{counts.onBoard} without a drop-off</li>}
-                {counts.flagged > 0 && (
-                  <li>
-                    {counts.flagged} unresolved attendance {counts.flagged === 1 ? 'flag' : 'flags'}
-                  </li>
-                )}
               </Box>
             </Alert>
           )}

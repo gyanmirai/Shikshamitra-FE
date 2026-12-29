@@ -4,6 +4,7 @@ import type {
   StudentModuleDashboardSection,
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 import { useGetStudentModuleDashboardSectionQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
 export type StudentSectionQuery = {
@@ -29,7 +30,7 @@ export function useStudentDashboardSections(
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
-    ...(live ? { pollingInterval: 29000, skipPollingIfUnfocused: true } : {}),
+    ...(live ? dashboardLiveQueryOptions : {}),
   });
   const input = (section: StudentDashboardSectionKey) => ({
     identityKey,

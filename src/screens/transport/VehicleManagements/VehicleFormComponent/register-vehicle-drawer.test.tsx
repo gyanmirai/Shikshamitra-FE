@@ -131,7 +131,11 @@ beforeEach(() => {
   seatLayoutOptions.mockReturnValue({ currentData: [], isFetching: false, isError: false });
 });
 
-function openRegistration(editVehicle?: IVehicleData, canCreateSeatLayout = false) {
+function openRegistration(
+  editVehicle?: IVehicleData,
+  canCreateSeatLayout = false,
+  initialStep: 0 | 1 | 2 = 0
+) {
   const onClose = vi.fn();
 
   renderWithTransportYear(
@@ -141,6 +145,7 @@ function openRegistration(editVehicle?: IVehicleData, canCreateSeatLayout = fals
         schoolName="Greenfield School"
         editVehicle={editVehicle}
         canCreateSeatLayout={canCreateSeatLayout}
+        initialStep={initialStep}
         onClose={onClose}
       />
     </ThemeProvider>
@@ -639,5 +644,34 @@ it('can jump between edit steps and saves validated details before jumping forwa
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(saveCompliance).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ body: expect.objectContaining({ policyNo: 'POL-123' }) })
+  );
+});
+
+it('saves compliance when opened directly from a dashboard task', async () => {
+  const { onClose } = openRegistration(
+    {
+      ...savedVehicle,
+      vehicleNo: 'BUS-01',
+      vehicleTypeId: 'bus-id',
+      vehicleType: 'Bus',
+      fuelTypeId: 'diesel-id',
+      seatingCapacity: 30,
+      status: VehicleStatusType.Active,
+      model: '',
+      yearOfManufacture: '',
+      vehicleColor: '',
+    },
+    false,
+    2
+  );
+  fireEvent.change(screen.getByLabelText('Policy number'), { target: { value: 'POL-DASHBOARD' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(updateVehicle).not.toHaveBeenCalled();
+  expect(saveCompliance).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      vehicleId: savedVehicle.id,
+      body: expect.objectContaining({ policyNo: 'POL-DASHBOARD' }),
+    })
   );
 });

@@ -8,6 +8,7 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import { createTheme } from 'src/theme/create-theme';
 import { TextField, ThemeProvider } from '@mui/material';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { StudentSetupEmbeddingProvider } from 'src/screens/student/setup/embedding';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionAssessmentSlotsScreen from './assessment-slots-screen';
@@ -76,12 +77,16 @@ const slot = {
   canDelete: true,
 } satisfies AssessmentSlot;
 
-const mount = () => {
+const mount = (onFormStateChange?: (state: { dirty: boolean; busy: boolean }) => void) => {
   const store = configureStore({ reducer: () => ({ confirmPopup: { isChanges: false } }) });
   return render(
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
-        <AdmissionAssessmentSlotsScreen />
+        {onFormStateChange ? (
+          <StudentSetupEmbeddingProvider onFormStateChange={onFormStateChange}>
+            <AdmissionAssessmentSlotsScreen />
+          </StudentSetupEmbeddingProvider>
+        ) : <AdmissionAssessmentSlotsScreen />}
       </ThemeProvider>
     </Provider>
   );
@@ -98,6 +103,16 @@ beforeEach(() => {
     currentData: { items: [slot], totalCount: 1 },
     refetch: mocks.refetch,
   });
+});
+
+it('reuses the slots table and locks guide navigation while the slot editor is open', () => {
+  const onFormStateChange = vi.fn();
+  mount(onFormStateChange);
+  expect(screen.getByRole('table', { name: 'Assessment Slots table' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Assessment Slots' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Create Slot' }));
+  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(onFormStateChange).toHaveBeenLastCalledWith({ dirty: true, busy: false });
 });
 
 it('shows the duration and opens use review for the selected slot', () => {

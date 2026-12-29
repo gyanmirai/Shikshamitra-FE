@@ -4,17 +4,15 @@ import type {
   HodDashboardRegister,
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
-import { useState } from 'react';
 import { Label } from 'src/components/label';
-import { DatePicker } from '@mui/x-date-pickers';
+import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import { formatStr } from 'src/utils/format-time';
+import { Chart, useChart } from 'src/components/chart';
 import { EmptyContent } from 'src/components/empty-content';
-import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
+import { formatDateOnly } from 'src/utils/date-only';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Stack, Skeleton, Typography, LinearProgress } from '@mui/material';
+import { Box, Stack, Button, Skeleton, Typography, useTheme } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
 
 import { hodClasses, hodClassKey } from './hod-dashboard-data';
 import {
@@ -61,21 +59,31 @@ export function HodRegistersDialog({
   open,
   data,
   onClose,
+  pendingOnly = true,
 }: {
   open: boolean;
   data: HodStudentDashboard;
   onClose: () => void;
+  pendingOnly?: boolean;
 }) {
   const classes = new Map(hodClasses(data.rows).map(({ id, label }) => [id, label]));
-  const registers = data.registers.filter(registerNeedsSubmission).map((register) => ({
-    ...register,
-    className: classes.get(hodClassKey(register)),
-  }));
+  const registers = data.registers
+    .filter((register) =>
+      pendingOnly ? registerNeedsSubmission(register) : register.status !== 'notScheduled'
+    )
+    .map((register) => ({
+      ...register,
+      className: classes.get(hodClassKey(register)),
+    }));
   return (
     <CustomDialog
       open={open}
       handleClose={onClose}
-      title="Registers to Submit"
+      title={
+        pendingOnly
+          ? 'Registers to Submit'
+          : `Attendance Registers · ${formatDateOnly(data.date, 'D MMM YYYY')}`
+      }
       maxWidth="sm"
       hasForm={false}
       guardUnsavedChanges={false}
@@ -84,7 +92,7 @@ export function HodRegistersDialog({
         <CustomizableTable
           variant="embedded"
           tableId="hod-dashboard-registers"
-          tableTitle="Registers to submit"
+          tableTitle={pendingOnly ? 'Registers to submit' : 'Attendance registers'}
           columns={registerColumns}
           data={registers}
           getRowKey={(row) => hodClassKey(row as HodDashboardRegister)}
@@ -94,7 +102,11 @@ export function HodRegistersDialog({
           isPagination={false}
           showToolbar={false}
           showCheckbox={false}
-          noDataText="No registers to submit for this date."
+          noDataText={
+            pendingOnly
+              ? 'No registers to submit for this date.'
+              : 'No registers expected for this date.'
+          }
           wrapperProps={{ sx: { boxShadow: 'none' } }}
         />
       </DialogScrollContent>
@@ -113,25 +125,14 @@ export const dashboardProgressSx = {
 
 export function HodDashboardAttendance({
   data,
-  canViewAttendance,
   loading,
-  requestedDate,
-  schoolToday,
-  yearStart,
-  yearEnd,
-  onDateChange,
+  onOpenRegisters,
 }: {
   data?: HodStudentDashboard;
-  canViewAttendance?: boolean;
   loading: boolean;
-  requestedDate?: string;
-  schoolToday?: string;
-  yearStart?: string;
-  yearEnd?: string;
-  onDateChange: (date: string | undefined) => void;
+  onOpenRegisters: () => void;
 }) {
-  const [dateError, setDateError] = useState('');
-  const date = requestedDate ?? data?.date ?? schoolToday;
+  const theme = useTheme();
   const registers = data?.registers ?? [];
   const expected = registers.filter(({ status }) => status !== 'notScheduled').length;
   const submitted = registers.filter(
@@ -142,54 +143,40 @@ export function HodDashboardAttendance({
   const review = registers.filter(({ status }) => status === 'review').length;
   const percentage = expected ? (100 * submitted) / expected : 0;
   const progressLabel = `${fNumber(submitted)} of ${fNumber(expected)} ${expected === 1 ? 'register' : 'registers'} submitted`;
-  const maxDate = yearEnd && schoolToday && yearEnd < schoolToday ? yearEnd : schoolToday;
   const states = [
-    { status: 'submitted', count: submitted },
-    { status: 'draft', count: draft },
-    { status: 'missing', count: missing },
+    { label: 'Submitted', count: submitted, color: theme.palette.primary.main },
+    { label: 'Draft', count: draft, color: theme.palette.grey[500] },
+    { label: 'Not started', count: missing, color: theme.palette.grey[400] },
   ] as const;
+  const options = useChart({
+    labels: states.map(({ label }) => label),
+    colors: states.map(({ color }) => color),
+    dataLabels: { enabled: false },
+    legend: { show: false },
+    plotOptions: { pie: { donut: { size: '78%' } } },
+  });
 
   return (
     <AdminDashboardPanel
-      title={date && date !== schoolToday ? 'Attendance' : 'Today’s Attendance'}
+      title="Attendance registers"
       icon="mdi:calendar-check-outline"
       description={
         registers.some((register) => register.provisional)
           ? 'Some classes do not have a confirmed attendance schedule.'
           : undefined
       }
-      actionFullWidthOnMobile
       action={
-        canViewAttendance && (
-          <DatePicker
-            label="Attendance date"
-            value={parseDateOnly(date)}
-            minDate={parseDateOnly(yearStart) ?? undefined}
-            maxDate={parseDateOnly(maxDate) ?? undefined}
-            format={formatStr.split.date}
-            openTo="day"
-            views={['year', 'month', 'day']}
-            slots={{ calendarHeader: DatePickerCalendarHeader }}
-            onChange={(value, context) => {
-              if (!context.validationError && (context.source === 'field' || !value)) {
-                onDateChange(toDateOnly(value) || undefined);
-              }
-            }}
-            onAccept={(value, context) => {
-              if (value && !context.validationError) onDateChange(toDateOnly(value) || undefined);
-            }}
-            onError={(error) =>
-              setDateError(error ? 'Choose a valid date within the academic year.' : '')
-            }
-            slotProps={{
-              textField: {
-                size: 'small',
-                error: Boolean(dateError),
-                helperText: dateError,
-                sx: { width: { xs: 158, sm: 170 } },
-              },
-            }}
-          />
+        data?.canViewAttendance &&
+        data.attendanceAvailability === 'available' && (
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Iconify icon="mdi:calendar-check-outline" />}
+            onClick={onOpenRegisters}
+          >
+            View registers
+          </Button>
         )
       }
     >
@@ -214,25 +201,55 @@ export function HodDashboardAttendance({
           sx={{ py: 2 }}
         />
       ) : (
-        <Stack spacing={1.5}>
-          <Typography variant="subtitle1">{progressLabel}</Typography>
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <LinearProgress
-              variant="determinate"
-              value={percentage}
+        <Stack spacing={1}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems="center">
+            <Box
+              role="progressbar"
               aria-label="Attendance register submission progress"
               aria-valuetext={progressLabel}
-              sx={{ ...dashboardProgressSx, flex: 1 }}
-            />
-            <Typography variant="subtitle2">{Math.round(percentage)}%</Typography>
-          </Stack>
-          <Stack useFlexGap direction="row" spacing={1.5} flexWrap="wrap">
-            {states.map(({ status, count }) => (
-              <Stack key={status} direction="row" spacing={0.75} alignItems="center">
-                <HodRegisterStatus status={status} />
-                <Typography variant="subtitle2">{fNumber(count)}</Typography>
+              aria-valuenow={Math.round(percentage)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              sx={{ width: 150, height: 150, flexShrink: 0, position: 'relative' }}
+            >
+              <Chart
+                type="donut"
+                options={options}
+                series={states.map(({ count }) => count)}
+                height={150}
+              />
+              <Stack
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  pointerEvents: 'none',
+                }}
+              >
+                <Typography variant="h5">
+                  {fNumber(submitted)} / {fNumber(expected)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" textAlign="center">
+                  Registers
+                  <br />
+                  submitted
+                </Typography>
               </Stack>
-            ))}
+            </Box>
+            <Stack spacing={1} sx={{ flex: 1, width: 1 }}>
+              {states.map(({ label, count, color }) => (
+                <Stack key={label} direction="row" gap={1} alignItems="center">
+                  <Box
+                    sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: color, flexShrink: 0 }}
+                  />
+                  <Typography variant="body2" sx={{ flex: 1 }}>
+                    {label}
+                  </Typography>
+                  <Typography variant="subtitle2">{fNumber(count)}</Typography>
+                </Stack>
+              ))}
+            </Stack>
           </Stack>
           {review > 0 && (
             <Typography variant="caption" color="text.secondary">

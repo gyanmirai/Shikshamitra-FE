@@ -1,7 +1,7 @@
 import { it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
-import { screen, within, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 
 import { mountAdmin, adminContext } from './admin-test-harness';
 
@@ -63,7 +63,7 @@ it('shows the merged work card and keeps the birthday card and its roster link o
   );
 
   mountAdmin();
-  await screen.findByRole('heading', { name: 'Needs Attention' });
+  await screen.findByRole('heading', { name: 'Needs Attention & student follow-up' });
   expect(screen.getByRole('heading', { name: 'Absent today' })).toBeVisible();
   expect(screen.getByText('Riya Shah')).toBeVisible();
   expect(screen.getByText('Pending leave requests')).toBeVisible();
@@ -84,13 +84,15 @@ it('shows the merged work card and keeps the birthday card and its roster link o
     expect.stringContaining('division=division-a')
   );
 
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Birthday period' }));
-  fireEvent.click(
-    within(await screen.findByRole('listbox')).getByRole('option', { name: 'Today' })
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open calendar for Birthday dates' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
   expect(await screen.findByRole('link', { name: 'View birthdays' })).toHaveAttribute(
     'href',
-    expect.stringContaining('period=today&division=division-a')
+    expect.stringContaining(
+      'period=custom&startDate=2026-12-04&endDate=2026-12-04&division=division-a'
+    )
   );
-  expect(birthdayReads.at(-1)?.get('period')).toBe('today');
+  expect(birthdayReads.at(-1)?.get('period')).toBe('custom');
+  expect(birthdayReads.at(-1)?.get('startDate')).toBe('2026-12-04');
 });

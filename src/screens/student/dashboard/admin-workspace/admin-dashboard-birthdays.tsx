@@ -7,6 +7,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { useGetStudentBirthdaysQuery } from 'src/redux/student/records/student-birthdays-api';
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 import { Box, Stack, Avatar, Button, Skeleton, Typography, Link as MuiLink } from '@mui/material';
 
 import { AdminDashboardPanel } from './admin-dashboard-panel';
@@ -55,7 +56,7 @@ export function useAdminDashboardBirthdays({
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
       refetchOnReconnect: true,
-      ...(live ? { pollingInterval: 29000, skipPollingIfUnfocused: true } : {}),
+      ...(live ? dashboardLiveQueryOptions : {}),
     }
   );
   const schoolDate = query.currentData?.schoolDate ?? schoolDayKey;

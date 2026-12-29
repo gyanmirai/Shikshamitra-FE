@@ -58,7 +58,6 @@ const attentionLabels: Record<string, string> = {
   FarePending: 'Transport fare is pending.',
   ActionRequired: 'The transport fee needs Finance attention.',
   ScheduleUnavailable: 'A schedule is missing for the assigned service.',
-  AttendanceFlagged: 'A transport attendance record has been flagged.',
   VehicleUnassigned: 'A vehicle is missing from an assigned schedule.',
 };
 

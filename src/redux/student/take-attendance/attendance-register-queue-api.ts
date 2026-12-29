@@ -4,6 +4,7 @@ import { studentType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 export type AttendanceRegisterQueueInput = {
   identityKey: string;
   academicYearId: string;
+  workspace?: 'staff';
   boardId?: string;
   mediumId?: string;
   standardId?: string;
@@ -26,9 +27,10 @@ export type AttendanceRegisterQueueItem = {
 
 export const buildAttendanceRegisterQueueRequest = ({
   identityKey: _identityKey,
+  workspace,
   ...params
 }: AttendanceRegisterQueueInput) => ({
-  url: '/students/dashboard/attendance-registers',
+  url: workspace === 'staff' ? '/students/dashboard/staff/attendance-registers' : '/students/dashboard/attendance-registers',
   params,
 });
 

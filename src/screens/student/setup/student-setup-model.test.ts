@@ -14,13 +14,17 @@ describe('Student guide scope and navigation', () => {
     ]);
     expect(studentSetupSettings.map((item) => item.key)).toEqual([
       'admission-periods', 'admission-forms', 'admission-stages', 'admission-offerings',
-      'public-inquiry-links', 'gr-number', 'roll-number', 'i-card-templates', 'houses', 'certificate-settings',
+      'public-inquiry-links', 'assessment-slots', 'gr-number', 'roll-number', 'i-card-templates', 'houses', 'certificate-settings',
     ]);
   });
 
   it('keeps inquiry links after offerings and visits workflow guidance before review', () => {
     expect(nextStudentSetupPosition({ stage: 'admissions', setting: 'admission-offerings' },
       studentSetupSettings.map((item) => item.key))).toEqual({ stage: 'admissions', setting: 'public-inquiry-links' });
+    expect(nextStudentSetupPosition({ stage: 'admissions', setting: 'public-inquiry-links' },
+      studentSetupSettings.map((item) => item.key))).toEqual({ stage: 'admissions', setting: 'assessment-slots' });
+    expect(nextStudentSetupPosition({ stage: 'admissions', setting: 'assessment-slots' },
+      studentSetupSettings.map((item) => item.key))).toEqual({ stage: 'numbering', setting: 'gr-number' });
     expect(nextStudentSetupPosition({ stage: 'records', setting: 'certificate-settings' },
       studentSetupSettings.map((item) => item.key))).toEqual({ stage: 'workflows', setting: null });
     expect(nextStudentSetupPosition({ stage: 'workflows', setting: null }, [])).toEqual({ stage: 'review', setting: null });
@@ -30,6 +34,7 @@ describe('Student guide scope and navigation', () => {
     expect(getStudentConfigurationSetting('/student/onboarding/settings', 'tab=roll-number')).toBe('roll-number');
     expect(getStudentConfigurationSetting('/student/onboarding/settings', '')).toBe('gr-number');
     expect(getStudentConfigurationSetting('/student/admissions/settings/workflows/id', '')).toBe('admission-stages');
+    expect(getStudentConfigurationSetting(studentPaths.enrollment.settings.assessmentSlots)).toBe('assessment-slots');
     expect(getStudentConfigurationSetting('/student/records/settings/access', '')).toBeNull();
     expect(getStudentConfigurationSetting('/student/records/settings/i-card-templates', '')).toBe('i-card-templates');
     expect(getStudentConfigurationSetting('/student/records/settings/certificate-settings', 'type=2')).toBe('certificate-settings');
@@ -53,11 +58,13 @@ describe('Student guide scope and navigation', () => {
     const settings = studentSetupSettings.map((item) => ({ key: item.key, canView: true,
       canManage: true, configurationState: 'empty' as 'empty' | 'configured' | 'unavailable' }));
     expect(getStudentSetupStepStates(settings, ['gr-number', 'roll-number'], null).numbering).toBe('deferred');
-    settings[5].configurationState = 'configured';
+    const gr = settings.find((item) => item.key === 'gr-number')!;
+    const roll = settings.find((item) => item.key === 'roll-number')!;
+    gr.configurationState = 'configured';
     expect(getStudentSetupStepStates(settings, [], '2026-11-16T00:00:00Z').numbering).toBeUndefined();
-    settings[6].configurationState = 'configured';
+    roll.configurationState = 'configured';
     expect(getStudentSetupStepStates(settings, [], null).numbering).toBe('complete');
-    settings[6].configurationState = 'unavailable';
+    roll.configurationState = 'unavailable';
     expect(getStudentSetupStepStates(settings, ['gr-number', 'roll-number'], null).numbering).toBeUndefined();
   });
 
@@ -75,6 +82,8 @@ describe('Student guide scope and navigation', () => {
     expect(canAccessStudentSetup([grant(studentPermissions.root)])).toBe(false);
     expect(canAccessStudentSetup([grant(studentPermissions.root), grant('Students.Onboarding.Add')])).toBe(false);
     expect(canAccessStudentSetup([grant(studentPermissions.root), grant('Students.Onboarding.View')])).toBe(true);
+    expect(canAccessStudentSetup([grant(studentPermissions.root), grant('Students.Admissions.Assessments.View')])).toBe(true);
+    expect(canAccessStudentSetup([grant(studentPermissions.root), grant('Students.Admissions.Assessments.Add')])).toBe(false);
     expect(canAccessStudentSetup([grant('Students.Onboarding.View')])).toBe(false);
   });
 

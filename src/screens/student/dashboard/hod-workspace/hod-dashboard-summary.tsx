@@ -40,16 +40,25 @@ function evaluationAction(counts: Counts | undefined, onClick: () => void): Acti
 
 export function HodDashboardSummary({
   counts,
+  onOpenTeachers,
   onOpenClasses,
   onOpenRegisters,
   onOpenEvaluations,
 }: {
   counts?: Counts;
+  onOpenTeachers: () => void;
   onOpenClasses: () => void;
   onOpenRegisters: () => void;
   onOpenEvaluations: () => void;
 }) {
   const cards: Action[] = [
+    {
+      label: 'Reporting teachers',
+      action: 'View reporting teachers',
+      value: counts?.teachers,
+      icon: 'mdi:account-group-outline',
+      onClick: onOpenTeachers,
+    },
     {
       label: 'Classes in scope',
       action: 'View classes in scope',
@@ -63,7 +72,7 @@ export function HodDashboardSummary({
   return (
     <Grid container spacing={1.5} aria-label="Student dashboard totals">
       {cards.map(({ label, action, icon, value, onClick }) => (
-        <Grid key={label} size={{ xs: 12, sm: 4 }}>
+        <Grid key={label} size={{ xs: 12, sm: 6, lg: 3 }}>
           <Card
             variant="outlined"
             role="group"
@@ -118,11 +127,13 @@ export function HodDashboardSummary({
 
 export function HodDashboardAttention({
   counts,
+  onOpenTasks,
   onOpenRegisters,
   onOpenSyllabus,
   onOpenEvaluations,
 }: {
   counts?: Counts;
+  onOpenTasks: () => void;
   onOpenRegisters: () => void;
   onOpenSyllabus: () => void;
   onOpenEvaluations: () => void;
@@ -130,7 +141,7 @@ export function HodDashboardAttention({
   const items: Action[] = [
     attendanceAction(counts, onOpenRegisters),
     {
-      label: 'Syllabus progress to review',
+      label: 'Chapters behind schedule',
       action: 'View syllabus',
       value: counts?.syllabus,
       icon: 'mdi:book-open-variant-outline',
@@ -141,7 +152,22 @@ export function HodDashboardAttention({
   const rows = items.filter(({ value }) => value != null);
 
   return (
-    <AdminDashboardPanel title="Needs Attention" icon="mdi:calendar-alert-outline">
+    <AdminDashboardPanel
+      title="Needs attention"
+      icon="mdi:calendar-alert-outline"
+      action={
+        rows.length > 0 && (
+          <Button
+            size="small"
+            color="inherit"
+            endIcon={<Iconify icon="mdi:arrow-right" />}
+            onClick={onOpenTasks}
+          >
+            View tasks
+          </Button>
+        )
+      }
+    >
       {!counts ? (
         <Skeleton variant="rounded" height={138} aria-label="Loading needs attention" />
       ) : !rows.length ? (
@@ -167,8 +193,8 @@ export function HodDashboardAttention({
               sx={{
                 display: 'grid',
                 gridTemplateColumns: {
-                  xs: 'auto 1fr auto',
-                  sm: 'auto 1fr auto minmax(116px, auto)',
+                  xs: 'auto minmax(0, 1fr) auto auto',
+                  sm: 'auto minmax(0, 1fr) auto auto',
                 },
                 gap: 1,
                 alignItems: 'center',
@@ -178,19 +204,16 @@ export function HodDashboardAttention({
               <DashboardMetricIcon icon={icon} />
               <Typography variant="body2">{label}</Typography>
               <Typography variant="subtitle2">{fNumber(value)}</Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                onClick={onClick}
-                sx={{
-                  gridColumn: { xs: '2 / -1', sm: 'auto' },
-                  justifySelf: 'end',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {action}
-              </Button>
+              <CustomTooltip title={action} describeChild>
+                <IconButton
+                  size="small"
+                  aria-label={action}
+                  onClick={onClick}
+                  sx={{ color: 'text.secondary' }}
+                >
+                  <Iconify icon="mdi:arrow-right" width={20} aria-hidden />
+                </IconButton>
+              </CustomTooltip>
             </Box>
           ))}
         </Stack>

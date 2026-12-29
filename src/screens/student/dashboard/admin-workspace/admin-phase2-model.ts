@@ -1,17 +1,18 @@
 import type { GrantedPermission } from 'src/utils/permissions';
 import type {
+  StudentDashboardSectionKey,
+  StudentModuleDashboardLink,
+} from 'src/redux/student/dashboard/student-module-dashboard-types';
+import type {
   AdminTaskQueue,
   AdminTaskPriority,
   AdminDashboardModule,
 } from 'src/redux/student/dashboard/student-admin-dashboard-api';
-import type {
-  StudentDashboardSectionKey,
-  StudentModuleDashboardLink,
-} from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { parseDateOnly } from 'src/utils/date-only';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { studentPermissions, studentVisibilityPermissions } from 'src/constants/student-menu';
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 
 export const adminTabs = ['today', 'analytics', 'tasks'] as const;
 export type AdminDashboardTab = (typeof adminTabs)[number];
@@ -160,9 +161,4 @@ export function updateDashboardQuery(changes: Record<string, string | undefined>
     window.history.replaceState(null, '', `?${params}${window.location.hash}`);
 }
 
-export const liveDashboardOptions = {
-  pollingInterval: 29000,
-  skipPollingIfUnfocused: true,
-  refetchOnFocus: true,
-  refetchOnReconnect: true,
-} as const;
+export const liveDashboardOptions = dashboardLiveQueryOptions;

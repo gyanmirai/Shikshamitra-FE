@@ -82,13 +82,16 @@ vi.mock('./Components/VehicleChangeStatus', () => ({
 vi.mock('./VehicleFormComponent/register-vehicle-drawer', () => ({
   RegisterVehicleDrawer: ({
     editVehicle,
+    initialStep,
     onFinish,
   }: {
     editVehicle?: IVehicleData;
+    initialStep?: number;
     onFinish: () => void;
   }) => (
     <div role="dialog">
       {editVehicle && <span>{editVehicle.registrationNo}</span>}
+      <span>Initial step {initialStep ?? 0}</span>
       <button type="button" onClick={onFinish}>
         Finish
       </button>
@@ -169,6 +172,33 @@ it('opens the same drawer with the saved vehicle when editing from the fleet', (
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(getVehicleRow()).toBeVisible();
+});
+
+it('opens the dashboard register action and clears the navigation request on completion', () => {
+  linkedVehicle = 'register=1';
+  openFleet();
+  expect(screen.getByRole('dialog')).toBeVisible();
+  expect(screen.getByText('Initial step 0')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  expect(replaceRoute).toHaveBeenCalledWith('/transport/vehicle-management', { scroll: false });
+});
+
+it('opens the existing compliance editor directly from a permitted task', () => {
+  linkedVehicle = 'vehicleId=vehicle-1&section=compliance&action=edit';
+  openFleet();
+  expect(screen.getByText('Initial step 2')).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'View Vehicle' })).not.toBeInTheDocument();
+  expect(loadDetails).toHaveBeenCalledWith(
+    { vehicleId: 'vehicle-1', academicYearId: 'year-1' },
+    expect.objectContaining({ skip: false })
+  );
+});
+
+it('opens maintenance for the exact vehicle from the dashboard task', () => {
+  linkedVehicle = 'vehicleId=vehicle-1&section=maintenance&action=maintenance';
+  openFleet();
+  expect(within(screen.getByRole('dialog')).getByText('Maintenance for vehicle-1')).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'View Vehicle' })).not.toBeInTheDocument();
 });
 
 it('opens a read-only vehicle dialog from a row and restores focus on close', () => {

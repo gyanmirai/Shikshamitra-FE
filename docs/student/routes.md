@@ -18,6 +18,8 @@ The Student layout's `StudentSetupEntry` uses backend school-wide visit state fo
 
 The guide uses the existing Academic Year, Board and Medium selector so its configuration checks can follow each authorized medium. Other Student routes keep their year-only selector. Numbering checks additionally require a class selection.
 
+Assessment Slots is included in Admission Setup after Public Inquiry Links. The guide reuses the existing `/student/admissions/settings/assessment-slots` screen and the `Students.Admissions.Assessments.View` grant. Its guide position is `stage=admissions&setting=assessment-slots`.
+
 TL;DR: use this page to map the implemented Admissions and Onboarding routes to their screens and visible Student menu entries.
 
 ## Student dashboard

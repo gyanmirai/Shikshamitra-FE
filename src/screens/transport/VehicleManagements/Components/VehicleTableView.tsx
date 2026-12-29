@@ -32,9 +32,16 @@ const vehicleStatusActionIcons: Record<VehicleStatusType, string> = {
 interface VehicleTableViewProps {
   onEdit?: (row: IVehicleData) => void;
   onView: (row: IVehicleData) => void;
+  linkedMaintenanceVehicleId?: string;
+  onCloseLinkedMaintenance?: () => void;
 }
 
-const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
+const VehicleTableView = ({
+  onEdit,
+  onView,
+  linkedMaintenanceVehicleId,
+  onCloseLinkedMaintenance,
+}: VehicleTableViewProps) => {
   const dispatch = useDispatch();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -48,6 +55,7 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
   const changeStatusDialog = useBoolean();
 
   const [selectedVehicle, setSelectedVehicle] = useState<IVehicleData | null>(null);
+  const linkedMaintenance = Boolean(onEdit && linkedMaintenanceVehicleId);
 
   const handleClose = (_e: any, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
@@ -55,10 +63,12 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
       changeStatusDialog.onFalse();
       setSelectedVehicle(null);
       dispatch(setIsChanges(false));
+      if (linkedMaintenance) onCloseLinkedMaintenance?.();
     } else if (!isChanges) {
       maintainDialog.onFalse();
       changeStatusDialog.onFalse();
       setSelectedVehicle(null);
+      if (linkedMaintenance) onCloseLinkedMaintenance?.();
     }
   };
 
@@ -198,10 +208,11 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
       />
 
       <CustomDialog
-        open={maintainDialog.value}
+        open={maintainDialog.value || linkedMaintenance}
         handleClose={() => {
           maintainDialog.onFalse();
           setSelectedVehicle(null);
+          if (linkedMaintenance) onCloseLinkedMaintenance?.();
         }}
         maxWidth="sm"
         title={
@@ -219,9 +230,9 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
         }
       >
         <AddMaintenanceForm
-          open={maintainDialog.value}
+          open={maintainDialog.value || linkedMaintenance}
           onClose={handleClose}
-          vehicleId={selectedVehicle?.id || ''}
+          vehicleId={linkedMaintenance ? linkedMaintenanceVehicleId! : selectedVehicle?.id || ''}
         />
       </CustomDialog>
 

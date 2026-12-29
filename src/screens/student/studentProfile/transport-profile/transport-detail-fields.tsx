@@ -20,7 +20,6 @@ function statusColor(status: string): LabelColor {
     case 'fare pending':
     case 'finance action required':
     case 'schedule unavailable':
-    case 'flagged':
     case 'end scheduled':
       return 'warning';
     case 'rejected':

@@ -22,6 +22,7 @@ const managers = {
   'admission-stages': dynamic(() => import('../admissions/admission-workflows'), { loading: LoadingSetting }),
   'admission-offerings': dynamic(() => import('../admissions/admission-offerings'), { loading: LoadingSetting }),
   'public-inquiry-links': dynamic(() => import('../admissions/admission-public-inquiry-links-screen'), { loading: LoadingSetting }),
+  'assessment-slots': dynamic(() => import('../admissions/assessments/assessment-slots-screen'), { loading: LoadingSetting }),
   'gr-number': dynamic(() => import('../onboarding/setting/numbering-rules-screen').then((module) => module.GrNumberSettingsScreen), { loading: LoadingSetting }),
   'roll-number': dynamic(() => import('../onboarding/setting/numbering-rules-screen').then((module) => module.RollNumberSettingsScreen), { loading: LoadingSetting }),
   houses: dynamic(() => import('../house-management'), { loading: LoadingSetting }),

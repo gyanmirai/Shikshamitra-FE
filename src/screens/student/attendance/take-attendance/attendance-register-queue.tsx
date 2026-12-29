@@ -89,6 +89,7 @@ export default function AttendanceRegisterQueue() {
   const scope = readDashboardAcademicScope(params);
   const academicYearId = scope.academicYearId || currentYear?.id || '';
   const requestedStatus = params.get('status');
+  const workspace = params.get('workspace') === 'staff' ? 'staff' as const : undefined;
   const availableViews = { ...queueViews, ...adminQueueViews };
   const status =
     requestedStatus && Object.prototype.hasOwnProperty.call(availableViews, requestedStatus)
@@ -104,7 +105,7 @@ export default function AttendanceRegisterQueue() {
   const requestedSize = Number(params.get('size'));
   const size = [10, 25, 50, 100].includes(requestedSize) ? requestedSize : 25;
   const filters = useGetStudentModuleDashboardFiltersQuery(
-    { academicYearId, identityKey },
+    { academicYearId, identityKey, ...(workspace ? { workspace } : {}) },
     { skip: !academicYearId || !identityKey, refetchOnMountOrArgChange: true }
   );
   const query = useGetAttendanceRegisterQueueQuery(
@@ -112,6 +113,7 @@ export default function AttendanceRegisterQueue() {
       ...scope,
       identityKey,
       academicYearId,
+      ...(workspace ? { workspace } : {}),
       status,
       date,
       skipCount: page * size,
