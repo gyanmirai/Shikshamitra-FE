@@ -32,6 +32,7 @@ import {
 import { recordsQueryUrl } from './records-url-state';
 import { recordsPolicySchema } from './records-settings-model';
 import RecordsSettingsWorkspace from './components/records-settings-workspace';
+import HistoricalReviewActions from './historical-review-actions';
 import {
   AccessSettings,
   ChangesSettings,
@@ -351,6 +352,7 @@ function RecordsSettingsEditor({
           unavailable until this succeeds.
         </StudentFeedback>
       )}
+      {task === 'access' && <HistoricalReviewActions />}
       <Box component="form" onSubmit={form.handleSubmit} noValidate>
         {task === 'changes' && <ChangesSettings {...editor} />}
         {task === 'documents' && <DocumentsSettings {...editor} />}
