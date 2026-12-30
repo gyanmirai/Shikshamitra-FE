@@ -1,6 +1,9 @@
+import type { RootState } from 'src/redux/store';
 import type { HrReportPreview, HrReportRequest } from 'src/redux/hr/hrReportsApi';
 
+import { useSelector } from 'react-redux';
 import { useRef, useState, useEffect } from 'react';
+import { useEventCallback } from '@mui/material/utils';
 import { usePreviewHrReportMutation } from 'src/redux/hr/hrReportsApi';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 
@@ -42,8 +45,17 @@ export function useSalaryDocumentPreview({
   closeNotes: () => void;
   resetPage: () => void;
 }) {
-  const signature = JSON.stringify(request);
+  const user = useSelector((state: RootState) => state.auth.user);
+  // A register move changes presentation only. Keep the original order on every actual read.
+  const signature = JSON.stringify([
+    user?.tenantid,
+    user?.sub,
+    request.dataSource === 'payroll_register' && request.columns
+      ? { ...request, columns: [...request.columns].sort() }
+      : request,
+  ]);
   const [loadPreview] = usePreviewHrReportMutation();
+  const requestPreview = useEventCallback(() => loadPreview(request));
   const [basePreview, setPreview] = useState<{ signature: string; data: HrReportPreview }>();
   const [baseLoading, setLoading] = useState(false);
   const [baseError, setError] = useState<string | null>(null);
@@ -92,7 +104,7 @@ export function useSalaryDocumentPreview({
     setError(null);
     setLoading(active && ready && !hasTableCriteria);
     if (!active || !ready || hasTableCriteria) return undefined;
-    const pendingRequest = loadPreview(JSON.parse(signature));
+    const pendingRequest = requestPreview();
     pendingRequest
       .unwrap()
       .then((data) => {
@@ -109,7 +121,7 @@ export function useSalaryDocumentPreview({
       sequence.current += 1;
       pendingRequest.abort();
     };
-  }, [signature, ready, active, hasTableCriteria, refresh, loadPreview, closeNotes]);
+  }, [signature, ready, active, hasTableCriteria, refresh, requestPreview, closeNotes]);
   const error =
     typeof previewView.error === 'string'
       ? previewView.error

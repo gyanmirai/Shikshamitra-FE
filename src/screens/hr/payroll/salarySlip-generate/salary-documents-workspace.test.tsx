@@ -16,6 +16,7 @@ const render = (ui: ReactElement) =>
   });
 
 const state = vi.hoisted(() => ({
+  user: { sub: 'operator', tenantid: 'first-school' },
   preview: vi.fn(),
   layouts: {} as any,
   saveLayout: vi.fn(),
@@ -36,7 +37,10 @@ vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: state.successToast } }));
-vi.mock('react-redux', () => ({ useSelector: () => [] }));
+vi.mock('react-redux', () => ({
+  useSelector: (select: (store: any) => unknown) =>
+    select({ auth: { permissions: [], user: state.user } }),
+}));
 vi.mock('src/redux/hr/payslip-api', () => ({
   useGetPayslipSettingsQuery: () => ({}),
   useGetPayrollRegisterLayoutsQuery: () => state.layouts,
@@ -69,6 +73,9 @@ vi.mock('../../reports/components/HrReportPreviewTable', () => ({
     <div>
       {operationalProps.headerContent}
       {operationalProps.columnsControl}
+      <span data-testid="preview-columns">
+        {preview?.columns?.map(({ id }: { id: string }) => id).join(',')}
+      </span>
       {preview?.reportType}
       {headerAction}
       {operationalProps.error && (
@@ -130,6 +137,7 @@ const settlePreview = () => act(async () => {});
 describe('salary document previews', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    state.user = { sub: 'operator', tenantid: 'first-school' };
     state.preview.mockReset();
     state.layouts = {};
     state.saveLayout.mockReset();
@@ -157,10 +165,13 @@ describe('salary document previews', () => {
       refetch: () => ({ unwrap: async () => undefined }),
     };
     state.saveLayout.mockReturnValue({ unwrap: async () => undefined });
-    state.preview.mockReturnValue({
+    state.preview.mockImplementation(({ columns }) => ({
       abort: vi.fn(),
-      unwrap: async () => ({ reportType: 'Saved payroll' }),
-    });
+      unwrap: async () => ({
+        reportType: 'Saved payroll',
+        columns: [...columns, 'pf'].map((id) => ({ id })),
+      }),
+    }));
     render(<SalaryDocumentsWorkspace kind="register" />);
     await settlePreview();
     expect(state.preview.mock.calls[0][0].columns.slice(-2)).toEqual(['grossSalary', 'designation']);
@@ -169,8 +180,10 @@ describe('salary document previews', () => {
     expect(screen.queryByRole('button', { name: 'Save school layout' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Move Designation up' }));
     await settlePreview();
-    const displayedColumns = state.preview.mock.calls.at(-1)?.[0].columns;
+    expect(state.preview).toHaveBeenCalledOnce();
+    const displayedColumns = state.exportHook.mock.calls.at(-1)?.[1].columns;
     expect(displayedColumns.slice(-2)).toEqual(['designation', 'grossSalary']);
+    expect(screen.getByTestId('preview-columns').textContent).toBe(displayedColumns.join(','));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save personal layout' }));
     });
@@ -178,6 +191,59 @@ describe('salary document previews', () => {
       target: 'personal',
       layout: { columns: displayedColumns, concurrencyStamp: 'personal-revision' },
     });
+  });
+
+  it('keeps one pending preview through a reorder and refreshes in the visible order', async () => {
+    const abort = vi.fn();
+    let finish!: (data: unknown) => void;
+    state.layouts = { currentData: { school: { columns: ['pf', 'pt'] } } };
+    state.preview.mockReturnValueOnce({
+      abort,
+      unwrap: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    state.preview.mockReturnValue({ abort: vi.fn(), unwrap: async () => ({}) });
+    render(<SalaryDocumentsWorkspace kind="register" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move PT up' }));
+    expect(abort).not.toHaveBeenCalled();
+    expect(state.preview).toHaveBeenCalledOnce();
+    await act(async () => finish({ columns: [{ id: 'pf' }, { id: 'pt' }] }));
+    expect(screen.getByTestId('preview-columns')).toHaveTextContent('pt,pf');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh preview' }));
+    await settlePreview();
+    expect(state.preview).toHaveBeenCalledTimes(2);
+    expect(state.preview.mock.calls[1][0].columns.slice(-2)).toEqual(['pt', 'pf']);
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'PF' }));
+    await settlePreview();
+    expect(state.preview).toHaveBeenCalledTimes(3);
+    expect(state.preview.mock.calls[2][0].columns).not.toContain('pf');
+  });
+
+  it('drops the visible preview on an account or school change', async () => {
+    state.preview.mockReturnValueOnce({
+      abort: vi.fn(),
+      unwrap: async () => ({ reportType: 'Previous payroll' }),
+    });
+    state.preview.mockReturnValue({ abort: vi.fn(), unwrap: async () => ({}) });
+    const view = render(<SalaryDocumentsWorkspace kind="register" />);
+    await settlePreview();
+    expect(screen.getByText('Previous payroll')).toBeVisible();
+    state.user = { ...state.user, tenantid: 'another-school' };
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    expect(screen.queryByText('Previous payroll')).not.toBeInTheDocument();
+    await settlePreview();
+    state.user = { ...state.user, sub: 'second-operator' };
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    await settlePreview();
+    expect(state.preview).toHaveBeenCalledTimes(3);
   });
 
   it('sends register sorting to the server rather than sorting only the visible page', async () => {
