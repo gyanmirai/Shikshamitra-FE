@@ -3,7 +3,7 @@ module: library
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-11-20
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -199,6 +199,16 @@ The client preserves supplied titles, messages and counts for collectible, overd
 It performs no balance or school-date classification.
 The charge-register link requires current Charges View and the exact supported Library destination; unavailable or unsupported links leave the notice readable.
 When `financePosition` is absent or null, pending/overdue financial demands are replaced by an unavailable notice while review and nonfinancial notices remain visible.
+
+## Direct entry to Dashboard, All Books and Members
+
+The authenticated layout hints both API connections while the browser loads the page scripts.
+Each screen retains its own access checks and request scope.
+The overview waits for the selected academic year.
+The catalogue still needs the verified school, All Books View and a selected academic year.
+`src/components/auth-route-layout/initial-workspace-reads.tsx` keeps the academic picker mounted while deferring school branding and the navigation list for the first render.
+`src/screens/library/BookList/Components/LIbraryMainScreen/useCatalogPage.ts` owns the paged query and the search delay.
+For a three-title fixture, check three enabled title buttons and a single catalogue request before opening a title.
 
 ## Client rules
 

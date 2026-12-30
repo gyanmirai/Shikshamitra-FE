@@ -14,6 +14,7 @@ it('starts authorized unfiltered summaries alongside the hierarchy and shows usa
   const context = deferAdminResponse();
   const filters = deferAdminResponse();
   const requestFilters = vi.fn();
+  const requests = vi.spyOn(globalThis, 'fetch');
   mswServer.use(
     http.get('*/api/students/dashboard/context', async () => {
       await context.promise;
@@ -43,8 +44,15 @@ it('starts authorized unfiltered summaries alongside the hierarchy and shows usa
       )
     );
     const activity = adminRequests.find(({ path }) => path === 'activity');
+    // Record dispatch order at fetch. The asynchronous MSW handlers may run out of order.
+    const summaries = requests.mock.calls
+      .map(([input]) => (input instanceof Request ? input.url : String(input)))
+      .filter((url) => /dashboard\/(sections\/|admin\/)/.test(url));
+    expect(summaries[0]).toContain('/dashboard/admin/tasks');
+    expect(adminRequests.filter(({ path }) => path === 'tasks')).toHaveLength(1);
     expect(activity?.query.get('includeConversion')).toBe('false');
   } finally {
+    requests.mockRestore();
     act(() => filters.release());
   }
   await waitFor(() =>

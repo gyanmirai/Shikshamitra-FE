@@ -3,7 +3,7 @@ module: student
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-11-17
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -664,8 +664,10 @@ Activated and terminal cases retain their pinned requirements and existing autom
 | `src/screens/student/dashboard/dashboard-insights.ts` and `dashboard-graph-data.ts` | Permission-filtered presentation of existing scoped totals; no independent data fetch |
 
 Context reads `/api/students/dashboard/context` and sections read `/api/students/dashboard/sections/{section}?academicYearId={guid}`, with section `records`, `admissions` or `attendance`.
+Direct entry keeps the academic picker and Student setup checks active while deferring school branding and the navigation list for the first render.
 Admin and Principal request the filter hierarchy and permitted summaries together after context resolves.
 Selected filters must match the current hierarchy before summaries run.
+When eligible, the Tasks subscription starts before section and activity subscriptions so the queue can start while those summaries load.
 An unfiltered view stays usable if the filter request fails.
 Today requests `summaryOnly=true` for Records and Admissions and `includeConversion=false` for Activity.
 Analytics uses dedicated class and attendance endpoints, the full Admissions section and the conversion cohort.

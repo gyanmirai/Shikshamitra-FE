@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-27
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -263,6 +263,11 @@ Approval Workflow keeps its existing deferred header to prioritize the settings 
 On other direct HR entries the school year list and the signed-in user's scope with `yearsOnly=true` begin alongside session verification.
 The header uses the same tenant and user cache key and leaves board and medium loading to screens that need them.
 A year-only response cannot grant access to a board.
+On direct entry to the Attendance Register or Staff Directory, the guarded page mounts before the navigation list and school branding.
+The Directory retains its year picker during this render.
+The register can use the live verified year and scope already in the store while its picker mounts.
+Expanding a staff row constructs its day details, and opening Profile loads the employee card.
+Neither action is required for the first page of staff.
 The HR access check renders no private content while the session is verified.
 The authorized workbench starts school approval settings independently of year selection.
 Once the period is ready, the default register request includes `compact=true` and `includePreview=true`.
@@ -285,7 +290,7 @@ The authorized Payroll Settings link prefetches the same approval settings query
 Opening the editor within ten seconds reuses that response, and successful workflow writes invalidate it.
 On direct entry the server hints that the browser can connect to the API while scripts load.
 The page still waits for the school session and the existing payroll grants before requesting approval settings.
-The workspace defers the logo, academic selector and notification reads until the first settings result, an access decision, navigation away or a two-second deadline.
+The workspace defers school branding, the academic selector and notification reads until the first settings result, an access decision, navigation away or a two-second deadline.
 Opening the editor from another screen leaves the mounted header alone.
 The section menu groups the complete options by `academicYearId` using the global year, without filtering saved routes or parsing labels.
 Section review handoff reuses the selected generation and staff IDs.

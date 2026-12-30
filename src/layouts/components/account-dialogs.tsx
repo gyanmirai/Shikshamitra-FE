@@ -1,8 +1,16 @@
-import HrProfile from 'src/screens/hr/profile';
+import dynamic from 'next/dynamic';
+import { lazy, Suspense } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
+import LinearProgress from '@mui/material/LinearProgress';
+import EmployeeViewSkeleton from 'src/screens/hr/employee/employee-view-skeleton';
 
-import { ChangePasswordDialog } from './change-password-dialog';
+const HrProfile = dynamic(() => import('src/screens/hr/profile'), {
+  loading: EmployeeViewSkeleton,
+});
+const ChangePasswordDialog = lazy(async () => ({
+  default: (await import('./change-password-dialog')).ChangePasswordDialog,
+}));
 
 export type AccountDialog = 'password' | 'profile' | null;
 
@@ -15,7 +23,22 @@ export function AccountDialogs({
 }) {
   return (
     <>
-      {active === 'password' && <ChangePasswordDialog onClose={onClose} />}
+      {active === 'password' && (
+        <Suspense
+          fallback={
+            <CustomDialog
+              open
+              title="Change Password"
+              handleClose={onClose}
+              guardUnsavedChanges={false}
+            >
+              <LinearProgress aria-label="Loading password form" />
+            </CustomDialog>
+          }
+        >
+          <ChangePasswordDialog onClose={onClose} />
+        </Suspense>
+      )}
       <CustomDialog
         title="User Profile"
         open={active === 'profile'}

@@ -152,6 +152,18 @@ export default function AdminPhase2Workspace({
   } = useAdminDashboardScope(identityKey, academicYearId, context.sections.length > 0);
   const input = { identityKey, academicYearId, ...scope };
   const ready = Boolean(academicYearId && identityKey && valid && context.sections.length);
+  // Give the task queue a connection before the other independent dashboard summaries.
+  const tasksEnabled =
+    ready && (tab !== 'analytics' || (!principal && includesModule(module, 'records')));
+  // Both tabs use the server's school date by default. Keep explicit and past-year dates.
+  const taskInput = {
+    ...input,
+    ...(principal || (tab === 'today' && (requestedDay || day !== schoolDay)) ? { date: day } : {}),
+  };
+  const tasks = useGetAdminDashboardTasksQuery(taskInput, {
+    ...liveDashboardOptions,
+    skip: !tasksEnabled,
+  });
   const selectedSections =
     principal && tab === 'tasks' && includesModule(module, 'attendance')
       ? context.sections.filter((section) => section === 'attendance')
@@ -261,17 +273,6 @@ export default function AdminPhase2Workspace({
   const enrollmentGrowth = useGetPrincipalEnrollmentGrowthQuery(period, {
     ...liveDashboardOptions,
     skip: !growthEnabled,
-  });
-  const tasksEnabled =
-    ready && (tab !== 'analytics' || (!principal && includesModule(module, 'records')));
-  // Both tabs use the server's school date by default. Keep explicit and past-year dates.
-  const taskInput = {
-    ...input,
-    ...(principal || (tab === 'today' && (requestedDay || day !== schoolDay)) ? { date: day } : {}),
-  };
-  const tasks = useGetAdminDashboardTasksQuery(taskInput, {
-    ...liveDashboardOptions,
-    skip: !tasksEnabled,
   });
   const taskSummary =
     !tasks.isError && tasks.currentData

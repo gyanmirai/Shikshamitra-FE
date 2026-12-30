@@ -12,6 +12,7 @@ import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
 import { hrRecoveryScope } from 'src/screens/hr/recovery/hr-recovery-events';
 import { HrRecoveryProvider } from 'src/screens/hr/recovery/hr-recovery-provider';
 import { TableExportContext } from 'src/components/customizabaleTable/export-context';
+import { useWorkspaceReadsDeferred } from 'src/components/auth-route-layout/initial-workspace-reads';
 
 const HRLayout: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -23,7 +24,10 @@ const HRLayout: React.FC<{ children: React.ReactNode }> = ({
     (state: RootState) => state.auth
   );
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const school = useGetTenantByIdQuery(user?.profile?.tenantid, { skip: !user?.profile?.tenantid });
+  const deferred = useWorkspaceReadsDeferred();
+  const school = useGetTenantByIdQuery(user?.profile?.tenantid, {
+    skip: deferred || !user?.profile?.tenantid,
+  });
   const exportContext = useMemo(
     () =>
       [

@@ -1,8 +1,8 @@
 import { it, vi, expect } from 'vitest';
-import { screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
+import { screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import CustomizableTable from '.';
@@ -29,6 +29,21 @@ function table(props: Partial<ICustomizableTableProps> = {}) {
     </ThemeProvider>
   );
 }
+
+it('builds row details only when the user expands that row', () => {
+  const details = vi.fn((row) => <div>Details for {row.name}</div>);
+  renderWithProviders(
+    table({
+      isRefreshing: false,
+      columns: [{ id: 'name', label: 'Applicant', children: details }],
+      data: [{ id: 'one', name: 'First' }, { id: 'two', name: 'Second' }],
+    })
+  );
+  expect(details).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand row 2' }));
+  expect(screen.getByText('Details for Second')).toBeVisible();
+  expect(details).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'one' }));
+});
 
 it('shows body skeletons by default when refreshing saved rows', () => {
   renderWithProviders(table());

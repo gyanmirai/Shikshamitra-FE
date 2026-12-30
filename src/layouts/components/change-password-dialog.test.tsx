@@ -42,7 +42,7 @@ function Harness() {
     </>
   );
 }
-function view() {
+async function view() {
   const store = configureStore({
     reducer: { [api.reducerPath]: api.reducer, confirmPopup },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
@@ -54,6 +54,7 @@ function view() {
       </ThemeProvider>
     </Provider>
   );
+  await screen.findByLabelText('Old password', { exact: false });
   return userEvent.setup();
 }
 async function fill(user: ReturnType<typeof userEvent.setup>) {
@@ -66,7 +67,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
 }
 
 it('groups required fields with header and section guidance and focuses the first invalid field', async () => {
-  const user = view();
+  const user = await view();
   expect(screen.getByRole('button', { name: 'Change Password information' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Password Details' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Password Details information' })).toBeVisible();
@@ -79,7 +80,7 @@ it('groups required fields with header and section guidance and focuses the firs
 it.each(['Cancel', 'close', 'Escape'])(
   'guards dirty %s and discards only after a decision',
   async (action) => {
-    const user = view();
+    const user = await view();
     await user.type(screen.getByLabelText('Old password', { exact: false }), 'draft');
     if (action === 'Escape') await user.keyboard('{Escape}');
     else await user.click(screen.getByRole('button', { name: action }));
@@ -107,7 +108,7 @@ it('submits once with Enter, locks editing and dismissal, and closes on success'
       return new HttpResponse(null, { status: 204 });
     })
   );
-  const user = view();
+  const user = await view();
   await fill(user);
   await user.keyboard('{Enter}');
   try {
@@ -138,7 +139,7 @@ it('keeps server errors and values visible and allows retry', async () => {
         : new HttpResponse(null, { status: 204 });
     })
   );
-  const user = view();
+  const user = await view();
   await fill(user);
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The current password is incorrect.');
