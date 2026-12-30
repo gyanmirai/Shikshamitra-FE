@@ -25,6 +25,7 @@ interface DashboardCardProps {
   labels?: LabelItem[];
   description?: string;
   titleInfo?: string;
+  showDetailIcons?: boolean;
   density?: 'default' | 'compact' | 'overview';
   valueTypographyProps?: TypographyProps;
   sx?: SxProps<Theme>;
@@ -40,6 +41,7 @@ export const DashboardCard = ({
   labels = [],
   description,
   titleInfo,
+  showDetailIcons = true,
   density = 'default',
   valueTypographyProps,
   sx,
@@ -51,6 +53,7 @@ export const DashboardCard = ({
 
   const cardContent = (
     <Card
+      aria-description={!href && !showDetailIcons ? titleInfo : undefined}
       sx={{
         p: overview ? 1.5 : compact ? 2 : 1,
         display: 'flex',
@@ -109,7 +112,14 @@ export const DashboardCard = ({
         {/* Content */}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {compact && (
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: overview ? 0.25 : 0.75 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                mb: overview ? 0.25 : 0.75,
+                pr: showDetailIcons && href && titleInfo ? (overview ? 3 : 2) : 0,
+              }}
+            >
               <Typography
                 variant="body2"
                 color={overview ? 'text.primary' : 'text.secondary'}
@@ -117,7 +127,7 @@ export const DashboardCard = ({
               >
                 {title}
               </Typography>
-              {titleInfo && !href && (
+              {showDetailIcons && titleInfo && !href && (
                 <InfoTooltipIcon title={titleInfo} label={`${title} information`} />
               )}
             </Box>
@@ -163,7 +173,7 @@ export const DashboardCard = ({
             </Typography>
           )}
         </Box>
-        {overview && href && (
+        {showDetailIcons && overview && href && (
           <Iconify
             icon="mdi:arrow-right"
             width={18}
@@ -216,10 +226,11 @@ export const DashboardCard = ({
   );
 
   if (href) {
-    return (
+    const linkedCard = (
       <Box
         component={Link}
         href={href}
+        aria-description={!showDetailIcons ? titleInfo : undefined}
         sx={{
           textDecoration: 'none',
           display: 'block',
@@ -235,6 +246,17 @@ export const DashboardCard = ({
         {cardContent}
       </Box>
     );
+    if (showDetailIcons && titleInfo && compact) {
+      return (
+        <Box sx={{ position: 'relative', height: 1, minWidth: 0 }}>
+          {linkedCard}
+          <Box sx={{ position: 'absolute', insetInlineEnd: overview ? 34 : 0, top: 0 }}>
+            <InfoTooltipIcon title={titleInfo} label={`${title} information`} />
+          </Box>
+        </Box>
+      );
+    }
+    return linkedCard;
   }
 
   return cardContent;
