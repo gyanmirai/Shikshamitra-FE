@@ -30,13 +30,16 @@ type AcademicSession = {
   profile?: { sub?: string; tenantId?: string; tenantid?: string; tenant?: string };
 };
 
-export function useAcademicOptions(refreshOnMount = true) {
+export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   const { data } = useSession();
   const owner = useStaffSessionOwner();
   const session = data as AcademicSession | null;
   const pathname = usePathname();
   const isHr = isHrWorkspace(pathname);
-  const refetchContext = refreshOnMount && (isHr ? 30 : true);
+  // AcademicWorkspaceReads already started the full refresh for this mount.
+  // HR keeps its separate year-only handoff from LoadSession.
+  const sharedRefresh = refreshOnMount === 'header' && Boolean(session?.profile?.tenantid);
+  const refetchContext = refreshOnMount && (isHr ? 30 : !sharedRefresh);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');
@@ -83,7 +86,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   );
   const attendanceYearQuery = useGetAttendanceYearsQuery(owner ?? '', {
     skip: !isAttendance || !canViewAttendance || !owner || !session?.accessToken || isYearLoading,
-    refetchOnMountOrArgChange: refetchContext,
+    refetchOnMountOrArgChange: Boolean(refreshOnMount),
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });

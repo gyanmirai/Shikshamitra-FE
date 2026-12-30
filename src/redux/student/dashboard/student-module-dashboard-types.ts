@@ -235,12 +235,13 @@ export type HodStudentDashboardInput = StudentDashboardQueryIdentity & {
 export type StudentDashboardSectionInput = StudentDashboardQueryIdentity &
   StudentDashboardScope & {
     section: StudentDashboardSectionKey;
+    summaryOnly?: boolean;
     academicYearId: string;
     date?: string;
   };
 export type StudentDashboardClassStrengthInput = Omit<
   StudentDashboardSectionInput,
-  'section' | 'date'
+  'section' | 'date' | 'summaryOnly'
 >;
 
 export type TeacherDashboardClass = {

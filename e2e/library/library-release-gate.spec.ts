@@ -1,17 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies */
-import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-
-import type {
-  LibraryCopyLookup,
-  LibraryIssuePlan,
-  LibraryLoanCommandResult,
-  LibraryReturnLookup,
-} from '../../src/redux/library/circulation-types';
-import type {
-  LibraryReservation,
-  ReservationPreview,
-} from '../../src/redux/library/reservation-types';
+import { test, expect, type Page } from '@playwright/test';
 
 import {
   todayIso,
@@ -29,6 +18,17 @@ import {
   deleteLibraryResource,
   requireLocalLibraryUrl,
 } from './library-api';
+
+import type {
+  LibraryReservation,
+  ReservationPreview,
+} from '../../src/redux/library/reservation-types';
+import type {
+  LibraryIssuePlan,
+  LibraryCopyLookup,
+  LibraryReturnLookup,
+  LibraryLoanCommandResult,
+} from '../../src/redux/library/circulation-types';
 
 type RouteSmoke = { path: string } & ({ testId: string } | { heading: string });
 
@@ -51,7 +51,7 @@ const activeRoutes: RouteSmoke[] = [
   { path: '/library/settings/library-timing', testId: 'library-settings-library-hours-page' },
   {
     path: '/library/settings/borrowing-and-return-rules',
-    testId: 'library-settings-borrowing-rules-page',
+    heading: 'Borrowing Rules',
   },
   { path: '/library/settings/calendar', heading: 'Library Calendar' },
   { path: '/library/settings/catalogue-configuration', heading: 'Catalogue Configuration' },

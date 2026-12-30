@@ -2,33 +2,54 @@
 
 import type { RootState } from 'src/redux/store';
 
+import dynamic from 'next/dynamic';
 import React, { useState } from 'react';
-import { Add } from '@mui/icons-material';
+import Add from '@mui/icons-material/Add';
 import { useRouter } from 'src/routes/hooks';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { libraryPaths } from 'src/constants/library-menus';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Card, Button, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { Box, Card, Button, Typography, LinearProgress } from '@mui/material';
 
 import { useBookDeletion } from './useBookDeletion';
 import { BookDeleteDialog } from './BookDeleteDialog';
 import LibraryMainScreen from './Components/LIbraryMainScreen';
 import BookViewDetail from './Components/BookView/BookViewDetail';
-import { CirculationDialogs } from '../circulation/CirculationDialogs';
 import { useReservationAccess } from '../reservations/useReservationAccess';
-import BookFormStepper from '../BookManagement/BookFormComponents/BookForm';
-import ReservationBookModal from './Components/BookView/BookReservationForm';
-import ChangeBookStatusForm from './Components/BookView/BookStatusChangeForm';
-import ViewReservedMembersTable from './Components/BookView/BookReservedLIst';
-import ViewBookCopyHistoryTable from './Components/BookView/ViewBookCopyHistory';
 
 import type { IBook, IBookPayload, IBookCopyWithBook } from '../BookManagement/Components/type';
+
+function LoadingPanel() {
+  return <LinearProgress aria-label="Loading book controls" />;
+}
+
+const CirculationDialogs = dynamic(
+  () => import('../circulation/CirculationDialogs').then((module) => module.CirculationDialogs),
+  { loading: LoadingPanel }
+);
+const BookFormStepper = dynamic(() => import('../BookManagement/BookFormComponents/BookForm'), {
+  loading: LoadingPanel,
+});
+const ReservationBookModal = dynamic(() => import('./Components/BookView/BookReservationForm'), {
+  loading: LoadingPanel,
+});
+const ChangeBookStatusForm = dynamic(() => import('./Components/BookView/BookStatusChangeForm'), {
+  loading: LoadingPanel,
+});
+const ViewReservedMembersTable = dynamic(() => import('./Components/BookView/BookReservedLIst'), {
+  loading: LoadingPanel,
+});
+const ViewBookCopyHistoryTable = dynamic(
+  () => import('./Components/BookView/ViewBookCopyHistory'),
+  { loading: LoadingPanel }
+);
 
 const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
   // State to control book form visibility
@@ -118,7 +139,7 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
   return (
     <Box
       data-testid="library-books-page"
-      sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}
+      sx={{ height: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
     >
       {/* Breadcrumbs */}
       {showBreadCumb && (
@@ -135,10 +156,10 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
               backDisabled={bookFormBusy}
               onBack={() => handleClose(null, false)}
               links={[
-                { name: 'Library', href: '/library/dashboard' },
+                { name: 'Library', href: libraryPaths.dashboard },
                 {
                   name: 'All Books',
-                  href: '/library/book-list',
+                  href: libraryPaths.allBooks,
                   onClick: () => {
                     handleClose(null, false);
                   },
@@ -159,28 +180,28 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
                 setSelectedBook(null);
               }}
               links={[
-                { name: 'Library', href: '/library/dashboard' },
+                { name: 'Library', href: libraryPaths.dashboard },
                 {
                   name: 'All Books',
-                  href: '/library/book-list',
+                  href: libraryPaths.allBooks,
                   onClick: () => {
                     viewDialog.onFalse();
                     setSelectedBook(null);
                   },
                 },
-                { name: 'View Book', href: '#' },
+                { name: 'View Book' },
               ]}
               sx={{ px: 1 }}
             />
           ) : (
             <CustomBreadcrumbs
               heading="All Books"
-              description="Manage all books with details—title, author, category, and availability. Add, edit, or delete books as required."
+              description="Search the catalogue and open a title to see its copies and availability."
               links={[
-                { name: 'Library', href: '/library/dashboard' },
+                { name: 'Library', href: libraryPaths.dashboard },
                 {
                   name: 'All Books',
-                  href: '/library/book-list',
+                  href: libraryPaths.allBooks,
                   onClick: () => {
                     setOpen(false);
                     setSelectedBook(null);
@@ -194,9 +215,8 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
                     variant="contained"
                     size="small"
                     onClick={() => setOpen(true)}
-                    sx={{ px: '32px' }}
                   >
-                    Book
+                    Add Book
                   </Button>
                 ) : undefined
               }
@@ -256,29 +276,6 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
           />
         </Card>
       ) : (
-        // <LibrarySearch
-        //   onDelete={(data) => {
-        //     setSelectedBook(data);
-        //     deleteDialog.onTrue();
-        //   }}
-        //   onView={(data) => {
-        //     viewDialog.onTrue();
-        //     setSelectedBook(data);
-        //   }}
-        //   onEdit={(data) => {
-        //     setSelectedBook(data);
-        //     setOpen(true);
-        //   }}
-        //   onReserveBook={(data) => {
-        //     setSelectedBook(data);
-        //
-        //     reserveDialog.onTrue();
-        //   }}
-        //   onViewAllReservationBook={(data) => {
-        //     viewAllReservationDialog.onTrue();
-        //     setSelectedBook(data);
-        //   }}
-        // />
         <LibraryMainScreen
           onDelete={canDelete ? deletion.open : undefined}
           onView={(data) => {
@@ -308,19 +305,18 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
         />
       )}
 
-      <CirculationDialogs
-        dialog={
-          issueDialog.value
-            ? { kind: 'issue', accessionNo: selectedCopy?.accessionNo || '' }
-            : returnDialog.value
-              ? { kind: 'return', accessionNo: selectedCopy?.accessionNo || '' }
-              : null
-        }
-        copy={selectedCopy}
-        busy={bookFormBusy}
-        onBusyChange={setBookFormBusy}
-        onClose={handleCloseReturn}
-      />
+      {(issueDialog.value || returnDialog.value) && (
+        <CirculationDialogs
+          dialog={{
+            kind: issueDialog.value ? 'issue' : 'return',
+            accessionNo: selectedCopy?.accessionNo || '',
+          }}
+          copy={selectedCopy}
+          busy={bookFormBusy}
+          onBusyChange={setBookFormBusy}
+          onClose={handleCloseReturn}
+        />
+      )}
       {reserveDialog.value && (
         <ReservationBookModal
           onClose={handleClose}
@@ -339,56 +335,60 @@ const BookList = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
         />
       )}
 
-      <CustomDialog
-        open={changeStatusDialog.value}
-        hasForm={false}
-        guardUnsavedChanges={false}
-        disableClose={bookFormBusy}
-        disableEscapeKeyDown={bookFormBusy}
-        handleClose={() => handleCloseStatus(false)}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Change Book Status</Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="You can update the status of the selected book, e.g., Removed, Lost, or Under Maintenance."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
-      >
-        <ChangeBookStatusForm
-          editData={selectedCopy}
-          onBusyChange={setBookFormBusy}
-          onClose={(_event, submitted) => handleCloseStatus(submitted)}
-        />
-      </CustomDialog>
+      {changeStatusDialog.value && (
+        <CustomDialog
+          open={changeStatusDialog.value}
+          hasForm={false}
+          guardUnsavedChanges={false}
+          disableClose={bookFormBusy}
+          disableEscapeKeyDown={bookFormBusy}
+          handleClose={() => handleCloseStatus(false)}
+          title={
+            <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+              <Typography variant="h5">Change Book Status</Typography>
+              <CustomTooltip
+                arrow
+                placement="right"
+                sx={{ textAlign: 'justify' }}
+                title="You can update the status of the selected book, e.g., Removed, Lost, or Under Maintenance."
+              >
+                <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
+              </CustomTooltip>
+            </Box>
+          }
+        >
+          <ChangeBookStatusForm
+            editData={selectedCopy}
+            onBusyChange={setBookFormBusy}
+            onClose={(_event, submitted) => handleCloseStatus(submitted)}
+          />
+        </CustomDialog>
+      )}
       {closeGuard.confirmation}
       <BookDeleteDialog deletion={deletion} />
 
-      <CustomDialog
-        open={bookHistoryDialog.value}
-        hasForm={false}
-        guardUnsavedChanges={false}
-        handleClose={() => {
-          bookHistoryDialog.onFalse();
-          setSelectedCopy(null);
-        }}
-        maxWidth="lg"
-        title={`${selectedCopy?.book?.title || 'Book Copy'} (${selectedCopy?.accessionNo || 'Unavailable'}) History`}
-        titleInfo="Review this saved copy's borrowing records across authorized recorded years. School-date evidence and overdue classification remain distinct from original timestamps."
-      >
-        <ViewBookCopyHistoryTable
-          editData={selectedCopy}
-          onClose={() => {
+      {bookHistoryDialog.value && (
+        <CustomDialog
+          open={bookHistoryDialog.value}
+          hasForm={false}
+          guardUnsavedChanges={false}
+          handleClose={() => {
             bookHistoryDialog.onFalse();
             setSelectedCopy(null);
           }}
-        />
-      </CustomDialog>
+          maxWidth="lg"
+          title={`${selectedCopy?.book?.title || 'Book Copy'} (${selectedCopy?.accessionNo || 'Unavailable'}) History`}
+          titleInfo="Review this saved copy's borrowing records across authorized recorded years. School-date evidence and overdue classification remain distinct from original timestamps."
+        >
+          <ViewBookCopyHistoryTable
+            editData={selectedCopy}
+            onClose={() => {
+              bookHistoryDialog.onFalse();
+              setSelectedCopy(null);
+            }}
+          />
+        </CustomDialog>
+      )}
     </Box>
   );
 };

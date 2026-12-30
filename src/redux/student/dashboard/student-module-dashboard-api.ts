@@ -117,9 +117,9 @@ export const studentModuleDashboardApi = api.injectEndpoints({
       StudentModuleDashboardSection,
       StudentDashboardSectionInput
     >({
-      query: ({ section, academicYearId, boardId, mediumId, standardId, divisionId, date }) => ({
+      query: ({ section, identityKey: _identityKey, ...params }) => ({
         url: `/students/dashboard/sections/${section}`,
-        params: { academicYearId, boardId, mediumId, standardId, divisionId, date },
+        params,
       }),
       transformResponse: (
         response: StudentModuleDashboardSection | { data: StudentModuleDashboardSection }

@@ -4,7 +4,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Card, Grid, Stack, Button, Skeleton, Typography, IconButton } from '@mui/material';
 
-import { DashboardAnimatedCount } from '../admin-workspace/admin-dashboard-overview';
+import { DashboardCount } from '../admin-workspace/admin-dashboard-overview';
 import { AdminDashboardPanel, DashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
 
 import type { hodDashboardCounts } from './hod-dashboard-data';
@@ -99,7 +99,7 @@ export function HodDashboardSummary({
                   —
                 </Typography>
               ) : (
-                <DashboardAnimatedCount key={value} value={value} />
+                <DashboardCount value={value} />
               )}
             </Stack>
             {value != null && (

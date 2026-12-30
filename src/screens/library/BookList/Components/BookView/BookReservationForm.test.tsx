@@ -17,6 +17,9 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 it('finds an eligible borrower with Reserve access without member-management or circulation-view grants', async () => {
   const requests: string[] = [];
   mswServer.use(
+    http.get('http://library.test/api/library/reservations/pickup-locations', () =>
+      HttpResponse.json([])
+    ),
     http.get('http://library.test/api/library/members', () => {
       requests.push('unrelated-members');
       return HttpResponse.json({ detail: 'Member management is not authorized.' }, { status: 403 });

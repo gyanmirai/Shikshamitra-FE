@@ -23,7 +23,8 @@ export function useStudentDashboardSections(
   scope: StudentDashboardScope = {},
   enabled = true,
   attendanceDate?: string,
-  live = false
+  live = false,
+  summaryOnly = false
 ): StudentSectionQueries {
   const options = (section: StudentDashboardSectionKey) => ({
     skip: !enabled || !academicYearId || !sections.includes(section),
@@ -36,6 +37,7 @@ export function useStudentDashboardSections(
     identityKey,
     academicYearId: academicYearId ?? '',
     section,
+    summaryOnly: (summaryOnly && section !== 'attendance') || undefined,
     ...scope,
   });
   const records = useGetStudentModuleDashboardSectionQuery(input('records'), options('records'));

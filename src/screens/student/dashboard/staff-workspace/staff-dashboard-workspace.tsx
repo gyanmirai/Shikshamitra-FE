@@ -60,10 +60,10 @@ import { StaffAttendanceSnapshot } from './staff-dashboard-activity';
 import { AdminPhase2Tasks } from '../admin-workspace/admin-phase2-tasks';
 import { AdminPhase2Preview } from '../admin-workspace/admin-phase2-preview';
 import { useBirthdaySchoolDay } from '../../records/use-birthday-school-day';
+import { DashboardCount } from '../admin-workspace/admin-dashboard-overview';
 import { StaffLeaveChart, StaffClassOverview } from './staff-phase2-insights';
 import StudentDashboardShortcuts from '../components/student-dashboard-shortcuts';
 import { StudentDashboardSkeleton } from '../components/student-dashboard-skeleton';
-import { DashboardAnimatedCount } from '../admin-workspace/admin-dashboard-overview';
 import StudentDirectoryFilterFields from '../../records/student-directory-filter-fields';
 import { StaffClassAttendance, StaffPendingRegistersDialog } from './staff-dashboard-registers';
 import { dashboardSafeHref, AdminRecordsSearch } from '../admin-workspace/admin-phase2-records';
@@ -150,7 +150,7 @@ function StaffMetrics({ metrics }: { metrics: StaffMetric[] }) {
                 {value == null ? (
                   <Skeleton width={48} height={31} aria-label={`Loading ${label}`} />
                 ) : (
-                  <DashboardAnimatedCount key={value} value={value} />
+                  <DashboardCount value={value} />
                 )}
               </Stack>
               {value == null ? null : onOpen ? (
@@ -296,6 +296,8 @@ export default function StaffDashboardWorkspace({
     }
   );
   const scopeError = tab === 'tasks' ? filterQuery.isError : query.isError;
+  // The workspace remounts for each identity and year. Keep only the shared hierarchy and
+  // school clock during a date or class change. Counts always come from currentData.
   const options = !scopeError
     ? tab === 'tasks'
       ? filterQuery.currentData
@@ -305,14 +307,33 @@ export default function StaffDashboardWorkspace({
   const ready = Boolean(
     academicYearId &&
     identityKey &&
-    options &&
+    canViewActivity &&
+    (!hasFilters || options) &&
     !invalidFilters &&
     context.scopeLabel !== 'No academic scope is assigned'
   );
   const data = !query.isError && !invalidFilters ? query.currentData : undefined;
   const loading = query.isFetching && !data;
   const attendance = showAttendance ? (data?.attendance ?? undefined) : undefined;
-  const schoolToday = canViewAttendance ? query.data?.attendance?.schoolToday : undefined;
+  const scopeInput: AdminDashboardInput = {
+    identityKey,
+    academicYearId,
+    ...scope,
+    workspace: 'staff',
+    date: requestedDate,
+  };
+  const tasksEnabled =
+    ready && tab !== 'analytics' && (showAdmissions || showSetup || showAttendance || showLeave);
+  const tasks = useGetAdminDashboardTasksQuery(scopeInput, {
+    ...liveDashboardOptions,
+    skip: !tasksEnabled,
+  });
+  // Either independently authorized response supplies the attendance policy's school date.
+  const schoolToday = canViewAttendance
+    ? (data?.attendance?.schoolToday ??
+      tasks.currentData?.schoolDate ??
+      query.data?.attendance?.schoolToday)
+    : undefined;
   const lastSchoolDay =
     yearEnd && yearEnd < (schoolToday ?? clockDay) ? yearEnd : (schoolToday ?? clockDay);
   const day = date && validDate(date) ? date : lastSchoolDay;
@@ -321,13 +342,6 @@ export default function StaffDashboardWorkspace({
     (loading && schoolToday && showAttendance
       ? { schoolToday, schoolDate: date ?? schoolToday }
       : undefined);
-  const scopeInput: AdminDashboardInput = {
-    identityKey,
-    academicYearId,
-    ...scope,
-    workspace: 'staff',
-    date: requestedDate,
-  };
   const period: AdminDashboardPeriod = {
     ...scopeInput,
     ...(tab === 'analytics' ? analyticsPeriod : { from: day, to: day, groupBy: 'day' }),
@@ -335,7 +349,13 @@ export default function StaffDashboardWorkspace({
     includeWorkflows: tab === 'analytics',
   };
   const activityEnabled =
-    ready && tab !== 'tasks' && (showAdmissions || showSetup) && period.from <= period.to;
+    ready &&
+    tab !== 'tasks' &&
+    (showAdmissions || showSetup) &&
+    (tab === 'analytics' ||
+      !canViewAttendance ||
+      Boolean(requestedDate || schoolToday || data || (query.isError && !tasks.isFetching))) &&
+    period.from <= period.to;
   const activity = useGetAdminDashboardActivityQuery(period, {
     ...liveDashboardOptions,
     skip: !activityEnabled,
@@ -343,12 +363,6 @@ export default function StaffDashboardWorkspace({
   const attendanceQuery = useGetAdminDashboardAttendanceAnalyticsQuery(period, {
     ...liveDashboardOptions,
     skip: !ready || tab !== 'analytics' || !showTrend || !validPeriod,
-  });
-  const tasksEnabled =
-    ready && tab !== 'analytics' && (showAdmissions || showSetup || showAttendance || showLeave);
-  const tasks = useGetAdminDashboardTasksQuery(scopeInput, {
-    ...liveDashboardOptions,
-    skip: !tasksEnabled,
   });
   const visibleTasks =
     !tasks.isError && tasks.currentData
@@ -542,6 +556,30 @@ export default function StaffDashboardWorkspace({
     activity.isFetching ||
     tasks.isFetching ||
     attendanceQuery.isFetching;
+  const activityCard = (
+    <ActivityCard query={activityState} module={module} period={period} preview={openPreview} />
+  );
+  const attention = (
+    <Attention
+      staff
+      query={taskState}
+      module={module}
+      preview={openPreview}
+      openTasks={() => updateDashboardQuery({ tab: 'tasks', queue: undefined })}
+    />
+  );
+  const taskList = (
+    <AdminPhase2Tasks
+      scope={scopeInput}
+      module={module}
+      priority={priority}
+      search={taskSearch}
+      summary={visibleTasks}
+      loading={tasks.isFetching}
+      error={tasks.isError}
+      retry={tasks.refetch}
+    />
+  );
   const timestamps = [
     data?.generatedAt,
     activityData?.generatedAt,
@@ -816,41 +854,41 @@ export default function StaffDashboardWorkspace({
               No academic scope is assigned for this account.
             </StudentFeedback>
           ) : scopeError ? (
-            <StudentFeedback
-              notificationKey="STU-0727"
-              presentation="inline"
-              severity="error"
-              action={
-                <Button
-                  size="small"
-                  onClick={tab === 'tasks' ? filterQuery.refetch : query.refetch}
-                >
-                  Retry
-                </Button>
-              }
-            >
-              The Student Dashboard could not be loaded.
-            </StudentFeedback>
+            <>
+              <StudentFeedback
+                notificationKey="STU-0727"
+                presentation="inline"
+                severity="error"
+                action={
+                  <Button
+                    size="small"
+                    onClick={tab === 'tasks' ? filterQuery.refetch : query.refetch}
+                  >
+                    Retry
+                  </Button>
+                }
+              >
+                {tab === 'tasks'
+                  ? 'Academic filter choices could not be loaded.'
+                  : 'The student summary could not be loaded.'}
+              </StudentFeedback>
+              {activityEnabled && activityCard}
+              {tasksEnabled && tab === 'today' && attention}
+              {tasksEnabled && tab === 'tasks' && taskList}
+            </>
           ) : invalidFilters ? (
             <StudentFeedback notificationKey="STU-0719" presentation="inline" severity="info">
               These filters are no longer available in your assigned scope. Select Reset filters to
               continue.
             </StudentFeedback>
-          ) : canViewActivity && !options ? (
+          ) : canViewActivity && !options && (hasFilters || tab !== 'tasks') ? (
             <StudentDashboardSkeleton showHeading={false} />
           ) : tab === 'today' ? (
             <>
               <StaffMetrics metrics={metrics} />
               <Grid container spacing={1.5} alignItems="stretch">
                 {(showAdmissions || showSetup) && (
-                  <Grid size={{ xs: 12, lg: 7 }}>
-                    <ActivityCard
-                      query={activityState}
-                      module={module}
-                      period={period}
-                      preview={openPreview}
-                    />
-                  </Grid>
+                  <Grid size={{ xs: 12, lg: 7 }}>{activityCard}</Grid>
                 )}
                 <Grid size={{ xs: 12, lg: showAdmissions || showSetup ? 5 : 12 }}>
                   <QuickActions
@@ -866,15 +904,7 @@ export default function StaffDashboardWorkspace({
               {(tasksEnabled || attendanceContext) && (
                 <Grid container spacing={1.5}>
                   {tasksEnabled && (
-                    <Grid size={{ xs: 12, lg: attendanceContext ? 6 : 12 }}>
-                      <Attention
-                        staff
-                        query={taskState}
-                        module={module}
-                        preview={openPreview}
-                        openTasks={() => updateDashboardQuery({ tab: 'tasks', queue: undefined })}
-                      />
-                    </Grid>
+                    <Grid size={{ xs: 12, lg: attendanceContext ? 6 : 12 }}>{attention}</Grid>
                   )}
                   {attendanceContext && (
                     <Grid size={{ xs: 12, lg: tasksEnabled ? 6 : 12 }}>
@@ -993,16 +1023,7 @@ export default function StaffDashboardWorkspace({
               )}
             </Grid>
           ) : (
-            <AdminPhase2Tasks
-              scope={scopeInput}
-              module={module}
-              priority={priority}
-              search={taskSearch}
-              summary={visibleTasks}
-              loading={tasks.isFetching}
-              error={tasks.isError}
-              retry={tasks.refetch}
-            />
+            taskList
           )}
           {preview?.key === previewKey && (
             <AdminPhase2Preview

@@ -63,7 +63,7 @@ Eva Icons (eva)
 Author: Akveo
 Source: https://github.com/akveo/eva-icons/
 License: MIT — https://github.com/akveo/eva-icons/blob/master/LICENSE.txt
-Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill, eva:more-vertical-fill
+Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill, eva:more-vertical-fill, eva:search-fill
 
 Fluent UI System Icons (fluent)
 Author: Microsoft Corporation

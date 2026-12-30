@@ -3,14 +3,14 @@ import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { act, screen, waitFor } from '@testing-library/react';
 
-import { mountAdmin, adminContext, adminOptions, deferAdminResponse } from './admin-test-harness';
+import { mountAdmin, adminContext, adminOptions, adminRequests, deferAdminResponse } from './admin-test-harness';
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
 vi.setConfig({ testTimeout: 15000 });
 
-it('keeps one dashboard skeleton around the filters and cards during startup', async () => {
+it('starts authorized unfiltered summaries alongside the hierarchy and shows usable totals first', async () => {
   const context = deferAdminResponse();
   const filters = deferAdminResponse();
   const requestFilters = vi.fn();
@@ -34,16 +34,24 @@ it('keeps one dashboard skeleton around the filters and cards during startup', a
   act(() => context.release());
   await waitFor(() => expect(requestFilters).toHaveBeenCalledOnce());
 
-  const dashboard = screen.getByRole('region', { name: 'Student dashboard' });
-  const skeleton = screen.getByRole('status', loading);
-  const placeholders = [...dashboard.querySelectorAll('.MuiSkeleton-root')];
-  expect(placeholders.length).toBeGreaterThan(0);
-  expect(placeholders.every((placeholder) => skeleton.contains(placeholder))).toBe(true);
-  expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
-
-  act(() => filters.release());
-  await screen.findByRole('combobox', { name: 'Board' });
-  await screen.findByRole('button', { name: 'Active students: 111. View details' });
-  expect(screen.queryByRole('status', loading)).not.toBeInTheDocument();
+  try {
+    await screen.findByRole('button', { name: 'Active students: 111. View details' });
+    expect(screen.queryByRole('status', loading)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(adminRequests.map(({ path }) => path)).toEqual(
+        expect.arrayContaining(['records', 'admissions', 'attendance', 'activity', 'tasks'])
+      )
+    );
+    const activity = adminRequests.find(({ path }) => path === 'activity');
+    expect(activity?.query.get('includeConversion')).toBe('false');
+  } finally {
+    act(() => filters.release());
+  }
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Board' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+  );
+  expect(adminRequests.filter(({ path }) => path === 'records')).toHaveLength(1);
 });

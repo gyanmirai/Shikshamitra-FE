@@ -3,7 +3,7 @@ module: library
 domain: workflows
 content_type: How-to
 status: canonical
-updated_on: 2026-11-20
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -23,6 +23,18 @@ Catalog changes start at `/library/book-list`.
 4. Inspect `src/redux/library/library-adapters.ts`.
 5. Confirm backend behavior in `../../../Shikshamitra-BE/docs/modules/library/api.md`.
 
+## Browse books and members
+
+`src/screens/library/useLibraryListLocation.ts` updates the current URL and controls together without requesting a fresh route for each keystroke.
+Both lists wait for search text to settle before reading a server page.
+The catalogue requires two search characters and keeps its first-letter filter separate.
+`CatalogResults.tsx` uses the saved title ID across List, Cover and Summary.
+Open a title to see its copies or use its actions to view reservations.
+Editor and transaction controls load when opened.
+
+Library Members opens the selected person's record from the roster.
+See [member roster reads](./clients.md#member-roster-reads) for access, paging and year handling.
+
 ## Configure and edit the catalogue
 
 1. Open Catalogue Configuration with its dedicated View permission.
@@ -32,7 +44,7 @@ Catalog changes start at `/library/book-list`.
 3. Required-field controls, school language choices and material choices share one validated definition.
    Saved codes can be retired; new duplicate-code rows remain editable and removable.
    The form explains the effect of newly required fields before submission.
-4. The catalogue header shows the Add control to users with catalogue View and Add grants. List, Cover, and Summary show Edit to users with View and Update grants.
+4. The catalogue header shows Add Book to users with catalogue View and Add grants. List, Cover, and Summary show Edit to users with View and Update grants.
    Cover actions stay visible and reachable by keyboard.
    The editor opens through `BookEditor.tsx` with a forced owning editor-options read.
    Its effective configuration and academic-year context stay with the editor session.

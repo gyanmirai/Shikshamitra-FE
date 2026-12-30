@@ -27,7 +27,10 @@ export function useAdminDashboardScope(
     }
   );
   const options = !query.isError ? query.currentData : undefined;
-  const valid = Boolean(options && validDashboardFilters(filters, options));
+  // Each summary authorizes its own scope. Only an explicit selection needs the hierarchy.
+  const valid =
+    !Object.values(filters).some(Boolean) ||
+    Boolean(options && validDashboardFilters(filters, options));
   const update = useCallback(
     (changes: Partial<DirectoryFilters>) => {
       const { search, hash } = window.location;

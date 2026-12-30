@@ -1,6 +1,8 @@
 import type { GrantedPermission } from 'src/utils/permissions';
-import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/student-module-dashboard-types';
-import type { StudentModuleDashboardMetric } from 'src/redux/student/dashboard/student-module-dashboard-types';
+import type {
+  StudentModuleDashboardLink,
+  StudentModuleDashboardMetric,
+} from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { useState, useEffect } from 'react';
 import { fNumber } from 'src/utils/format-number';
@@ -9,9 +11,9 @@ import { Box, Card, Grid, Stack, Skeleton, Typography, useMediaQuery } from '@mu
 
 import {
   DashboardActionLink,
-  DashboardActionButton,
   DashboardMetricIcon,
   DashboardRetryButton,
+  DashboardActionButton,
 } from './admin-dashboard-panel';
 
 import type { StudentSectionQueries } from '../hooks/use-student-dashboard-sections';
@@ -100,6 +102,14 @@ export function DashboardAnimatedCount({ value }: { value: number }) {
   );
 }
 
+export function DashboardCount({ value }: { value: number }) {
+  return (
+    <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
+      {fNumber(value)}
+    </Typography>
+  );
+}
+
 export function AdminDashboardOverview({
   queries,
   links,
@@ -154,15 +164,8 @@ export function AdminDashboardOverview({
                 </Typography>
                 {loading ? (
                   <Skeleton width={48} height={31} aria-label={`Loading ${item.label}`} />
-                ) : metric && onPreview ? (
-                  <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
-                    {fNumber(metric.value)}
-                  </Typography>
                 ) : metric ? (
-                  <DashboardAnimatedCount
-                    key={`${metric.href}:${metric.value}`}
-                    value={metric.value}
-                  />
+                  <DashboardCount value={metric.value} />
                 ) : (
                   <Typography variant="body2" color="text.secondary">
                     Unavailable

@@ -10,8 +10,8 @@ import { useAcademicSelection } from './use-academic-selection';
 import { useAcademicConfirmation } from './use-academic-confirmation';
 import { AcademicSelectionWrapper } from './academic-selection-wrapper';
 
-export default function GlobalAcademicSearch() {
-  const data = useAcademicOptions();
+export default function GlobalAcademicSearch({ inHeader = false }: { inHeader?: boolean }) {
+  const data = useAcademicOptions(inHeader ? 'header' : true);
   const { selectedYearOption, selectedBoardMediumOption, applyAcademicOption } =
     useAcademicSelection(data);
   const selectedOption = data.isYearOnly ? selectedYearOption : selectedBoardMediumOption;
