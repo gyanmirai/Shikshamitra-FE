@@ -35,6 +35,14 @@ export const libraryPaths = {
   },
 };
 
+// Circulation and reservations still need the selected board and medium.
+export function isLibraryYearWorkspace(pathname: string) {
+  const path = pathname.replace(/\/+$/, '');
+  return (
+    path === libraryPaths.dashboard || path === libraryPaths.allBooks || path === libraryPaths.members
+  );
+}
+
 export const libraryPermissions = {
   root: 'Library',
   dashboard: `${defaultLibraryPermissionName}Dashboard.View`,

@@ -182,6 +182,13 @@ The owning Members View is sufficient for this read; no per-row Finance call or 
 Search, sorting, filtering and export are unavailable because this endpoint supplies only paging.
 Existing memberCharges/libraryCharge/member-ID tags remain the cache boundary.
 
+## Academic year selection
+
+The Dashboard, All Books and Library Members pages use the selected school year without board or medium choices.
+The initial subscriptions and the header share the live year list and the current user's year scope for that school.
+Entering circulation or reservations restores the full hierarchy and board list.
+The dashboard still waits for an authorized academic year.
+
 ## Dashboard Finance summary
 
 The existing `dashboard-api.ts` overview query supplies the selected year and keeps the dashboard cache tag.
