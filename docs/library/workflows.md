@@ -253,6 +253,23 @@ Changing members clears the previous person's rows while the new read loads.
 A failed read remains an inline error with Retry; permission loss or a missing saved member hides rows and skips the request.
 Columns and fullscreen remain available, while unsupported search/filter/sort/export controls are omitted.
 
+## Read the Library Dashboard
+
+Choose the school year in the header and check the school date above the metrics.
+The daily figures compare issues and returns across the last seven calendar days.
+Choose **Show chart** to load the weekly graph and **Daily figures** to return to the table.
+An all-zero series stays in the table.
+Missing dates do not establish zero circulation or a zero overdue rate.
+When dates are incomplete, review confirmed counts and the outstanding date evidence.
+
+Operators can follow authorized metric links and use the shortcuts to open the owning workspace.
+Choose **Issue & Return** and then **Issue** or **Return** with the corresponding permission.
+In **All Books**, choose **Add Book** with Add access or select a title to inspect its reservations.
+If a refresh fails or the returned year is missing or different, the dashboard hides the previous figures until a successful retry.
+Principals see weekly circulation, overdue rate, verified Finance sources, section usage and financial notices without operational shortcuts.
+Category counts distinguish titles from copies.
+Section usage measures the share issued, and low usage marks a stocked section with at most 10 percent issued.
+
 ## Read the dashboard Finance position
 
 Open Library Dashboard with its own View permission and select the academic year through the existing global context.

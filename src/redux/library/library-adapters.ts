@@ -377,7 +377,14 @@ export function buildUpdateChargePayload(values: any) {
   };
 }
 
-export function mapLibraryDashboardOverviewDto(dto: any = {}) {
+// Missing dashboard measurements must not look like a recorded zero.
+function dashboardNumber(value: unknown) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+export function mapLibraryDashboardOverviewDto(dto: Record<string, any> = {}) {
   const stockTotals = dto?.stockTotals || {};
   const circulation = dto?.circulation || {};
   const charges = dto?.charges || {};
@@ -391,84 +398,82 @@ export function mapLibraryDashboardOverviewDto(dto: any = {}) {
     generatedAt: dto?.generatedAt ?? null,
     financePosition: mapDashboardFinancePosition(dto?.financePosition),
     stockTotals: {
-      totalBooks: toNumberValue(stockTotals.totalBooks),
-      totalCopies: toNumberValue(stockTotals.totalCopies),
-      availableCopies: toNumberValue(stockTotals.availableCopies),
-      issuedCopies: toNumberValue(stockTotals.issuedCopies),
-      reservedCopies: toNumberValue(stockTotals.reservedCopies),
-      lostCopies: toNumberValue(stockTotals.lostCopies),
-      damagedCopies: toNumberValue(stockTotals.damagedCopies),
-      underRepairCopies: toNumberValue(stockTotals.underRepairCopies),
-      inCustodyCopies:
-        stockTotals.inCustodyCopies == null ? null : toNumberValue(stockTotals.inCustodyCopies),
-      inTransitCopies:
-        stockTotals.inTransitCopies == null ? null : toNumberValue(stockTotals.inTransitCopies),
-      discardedCopies: toNumberValue(stockTotals.discardedCopies),
+      totalBooks: dashboardNumber(stockTotals.totalBooks),
+      totalCopies: dashboardNumber(stockTotals.totalCopies),
+      availableCopies: dashboardNumber(stockTotals.availableCopies),
+      issuedCopies: dashboardNumber(stockTotals.issuedCopies),
+      reservedCopies: dashboardNumber(stockTotals.reservedCopies),
+      lostCopies: dashboardNumber(stockTotals.lostCopies),
+      damagedCopies: dashboardNumber(stockTotals.damagedCopies),
+      underRepairCopies: dashboardNumber(stockTotals.underRepairCopies),
+      inCustodyCopies: dashboardNumber(stockTotals.inCustodyCopies),
+      inTransitCopies: dashboardNumber(stockTotals.inTransitCopies),
+      discardedCopies: dashboardNumber(stockTotals.discardedCopies),
     },
     circulation: {
       ...mapOverdueEvidence(circulation),
-      activeIssues: toNumberValue(circulation.activeIssues),
-      overdueIssues: toNumberValue(circulation.overdueIssues),
-      issuesToday: toNumberValue(circulation.issuesToday),
-      returnsToday: toNumberValue(circulation.returnsToday),
-      issuesThisWeek: toNumberValue(circulation.issuesThisWeek),
-      returnsThisWeek: toNumberValue(circulation.returnsThisWeek),
+      activeIssues: dashboardNumber(circulation.activeIssues),
+      overdueIssues: dashboardNumber(circulation.overdueIssues),
+      issuesToday: dashboardNumber(circulation.issuesToday),
+      returnsToday: dashboardNumber(circulation.returnsToday),
+      issuesThisWeek: dashboardNumber(circulation.issuesThisWeek),
+      returnsThisWeek: dashboardNumber(circulation.returnsThisWeek),
     },
     charges: {
-      pendingCount: toNumberValue(charges.pendingCount),
+      pendingCount: dashboardNumber(charges.pendingCount),
       pendingAmount: toNumberValue(charges.pendingAmount),
-      paidCount: toNumberValue(charges.paidCount),
+      paidCount: dashboardNumber(charges.paidCount),
       paidAmount: toNumberValue(charges.paidAmount),
-      waivedCount: toNumberValue(charges.waivedCount),
+      waivedCount: dashboardNumber(charges.waivedCount),
       waivedAmount: toNumberValue(charges.waivedAmount),
     },
     reservations: {
-      activeReservations: toNumberValue(reservations.activeReservations),
-      expiringToday: toNumberValue(reservations.expiringToday),
-      expiredReservations: toNumberValue(reservations.expiredReservations),
+      activeReservations: dashboardNumber(reservations.activeReservations),
+      expiringToday: dashboardNumber(reservations.expiringToday),
+      expiredReservations: dashboardNumber(reservations.expiredReservations),
     },
     utilization: {
-      availabilityRate: toNumberValue(utilization.availabilityRate),
-      circulationRate: toNumberValue(utilization.circulationRate),
-      overdueRate: toNumberValue(utilization.overdueRate),
+      availabilityRate: dashboardNumber(utilization.availabilityRate),
+      circulationRate: dashboardNumber(utilization.circulationRate),
+      overdueRate: dashboardNumber(utilization.overdueRate),
       chargeCollectionRate: toNumberValue(utilization.chargeCollectionRate),
     },
     weeklyCirculation: toArrayValue(dto?.weeklyCirculation).map((item: any) => ({
       date: item?.date ?? '',
       label: item?.label ?? '',
-      issued: toNumberValue(item?.issued),
-      returned: toNumberValue(item?.returned),
+      issued: dashboardNumber(item?.issued),
+      returned: dashboardNumber(item?.returned),
     })),
     categoryDistribution: toArrayValue(dto?.categoryDistribution).map((item: any) => ({
       categoryId: item?.categoryId ?? null,
       categoryName: item?.categoryName || 'Uncategorised',
-      bookCount: toNumberValue(item?.bookCount),
-      copyCount: toNumberValue(item?.copyCount),
+      bookCount: dashboardNumber(item?.bookCount),
+      copyCount: dashboardNumber(item?.copyCount),
     })),
     sectionInventory: toArrayValue(dto?.sectionInventory).map((item: any) => ({
       sectionId: item?.sectionId ?? null,
       sectionName: item?.sectionName || 'Unassigned',
-      copyCount: toNumberValue(item?.copyCount),
-      availableCopies: toNumberValue(item?.availableCopies),
-      issuedCopies: toNumberValue(item?.issuedCopies),
-      lostDamagedCopies: toNumberValue(item?.lostDamagedCopies),
-      utilizationRate: toNumberValue(item?.utilizationRate),
+      copyCount: dashboardNumber(item?.copyCount),
+      availableCopies: dashboardNumber(item?.availableCopies),
+      issuedCopies: dashboardNumber(item?.issuedCopies),
+      lostDamagedCopies: dashboardNumber(item?.lostDamagedCopies),
+      utilizationRate: dashboardNumber(item?.utilizationRate),
     })),
     popularBooks: toArrayValue(dto?.popularBooks).map((item: any) => ({
       bookId: toStringValue(item?.bookId),
       title: item?.title || 'Untitled book',
       author: item?.author || '',
       categoryName: item?.categoryName || '',
-      issueCount: toNumberValue(item?.issueCount),
-      activeIssues: toNumberValue(item?.activeIssues),
-      reservationCount: toNumberValue(item?.reservationCount),
+      issueCount: dashboardNumber(item?.issueCount),
+      activeIssues: dashboardNumber(item?.activeIssues),
+      reservationCount: dashboardNumber(item?.reservationCount),
     })),
     alerts: toArrayValue(dto?.alerts).map((item: any) => ({
       type: item?.type || '',
       severity: item?.severity || 'info',
       title: item?.title || '',
       message: item?.message || '',
-      count: toNumberValue(item?.count),
+      count: dashboardNumber(item?.count),
       link: item?.link || '',
     })),
   };
