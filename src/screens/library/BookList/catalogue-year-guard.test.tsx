@@ -34,7 +34,7 @@ it('keeps the actual catalogue draft/year when its existing context guard declin
   );
   const store = catalogueTestStore(['Library.AllBooks.View', 'Library.AllBooks.Add']);
   render(<BookList />, { wrapper: catalogueTestWrapper(store) });
-  fireEvent.click(screen.getByRole('button', { name: 'Book' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Book' }));
   const title = await screen.findByRole('combobox', { name: /^Title/ });
   await waitFor(() => expect(title).toBeEnabled());
   fireEvent.change(title, { target: { value: 'Retained title draft' } });

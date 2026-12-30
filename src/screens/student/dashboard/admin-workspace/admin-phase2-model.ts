@@ -82,6 +82,13 @@ export function sectionsForTab(
   module: AdminDashboardModule
 ) {
   if (tab === 'tasks') return [];
+  // Analytics reads the class distribution and attendance trends from their own endpoints.
+  if (tab === 'analytics')
+    return sections.filter(
+      (section) =>
+        section === 'admissions' &&
+        (module === 'all' || module === 'admissions' || module === 'onboarding')
+    );
   return sections.filter(
     (section) =>
       module === 'all' ||

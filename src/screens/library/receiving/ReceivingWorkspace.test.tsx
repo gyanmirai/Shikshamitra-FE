@@ -17,6 +17,9 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 beforeEach(() => {
   clearCachedAuthSession();
   mswServer.use(
+    http.get('http://library.test/api/library/books', () =>
+      HttpResponse.json({ items: [], totalCount: 0, currentPage: 1, pageSize: 20 })
+    ),
     http.get('http://library.test/api/library/receiving/options', () =>
       HttpResponse.json({
         sections: [

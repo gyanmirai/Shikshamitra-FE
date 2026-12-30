@@ -19,7 +19,6 @@ import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
 import { Chart, useChart } from 'src/components/chart';
 import CustomSelect from 'src/components/custom-select';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Box, Card, Grid, Stack, Button, Typography, LinearProgress } from '@mui/material';
@@ -360,17 +359,20 @@ export function ActivityCard({
               )
               .map((item) => (
                 <Grid key={item.id} size={{ xs: 6, md: 3 }}>
-                  <Card variant="outlined" sx={{ p: 1, borderRadius: 1.5, height: 1, minWidth: 0 }}>
-                    <CustomTooltip title={activityLabels[item.id] ?? item.label} describeChild>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        tabIndex={0}
-                        sx={{ minWidth: 0, maxWidth: 1 }}
-                      >
-                        {activityLabels[item.id] ?? item.label}
-                      </Typography>
-                    </CustomTooltip>
+                  <Card
+                    variant="outlined"
+                    sx={{
+                      p: 1,
+                      borderRadius: 1.5,
+                      height: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <Typography variant="body2" sx={{ flexGrow: 1, overflowWrap: 'anywhere' }}>
+                      {activityLabels[item.id] ?? item.label}
+                    </Typography>
                     <Stack direction="row" alignItems="center" justifyContent="space-between">
                       <Typography variant="h5">{fNumber(item.value)}</Typography>
                       <DashboardActionButton
@@ -848,7 +850,7 @@ export function AdminPhase2Today({
         id: 'setup-attention',
         module: 'onboarding',
         priority: 'pending',
-        label: 'Setup blockers',
+        label: 'Setup needing attention',
         count: setupMetric.value,
         href: setupMetric.href,
       }

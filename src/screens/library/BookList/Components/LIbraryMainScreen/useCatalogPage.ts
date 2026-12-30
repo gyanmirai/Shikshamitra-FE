@@ -3,37 +3,39 @@ import type { LibraryPaginatedList } from 'src/redux/library/library-adapters';
 import type { IBook } from 'src/screens/library/BookManagement/Components/type';
 
 import { useSelector } from 'react-redux';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useGetAllBooksQuery } from 'src/redux/library/bookList/bookList-api';
 
+import { useSettledText } from '../../../circulation/useSettledText';
 import { readCatalogQuery, changeCatalogQuery } from './catalog-query';
+import { useLibraryListLocation } from '../../../useLibraryListLocation';
 
 export function useCatalogPage() {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const academicYearId = (currentYear as { id?: string })?.id;
-  const location = useSearchParams();
-  const pathname = usePathname();
-  const router = useRouter();
-  const params = new URLSearchParams(location.toString());
+  const { params, replace } = useLibraryListLocation();
   const criteria = readCatalogQuery(params, academicYearId);
+  const search = useSettledText(criteria.search);
+  const settling = criteria.search.trim() !== search;
+  const shortSearch = criteria.search.trim().length === 1;
   const query = useGetAllBooksQuery(
     {
       academicYearId,
       page: criteria.page,
       pageSize: criteria.pageSize,
-      ...(criteria.search.trim() && { search: criteria.search.trim() }),
+      ...(search && { search }),
       ...(criteria.alphabet !== 'ALL' && { alphabet: criteria.alphabet }),
     },
-    { skip: !academicYearId, refetchOnMountOrArgChange: true }
+    { skip: !academicYearId || settling || shortSearch, refetchOnMountOrArgChange: true }
   );
 
   const update = (changes: Record<string, string | number>) => {
-    const next = changeCatalogQuery(params, academicYearId, changes);
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    replace(changeCatalogQuery(params, academicYearId, changes));
   };
 
   return {
     ...query,
+    isFetching: settling || query.isFetching,
+    shortSearch,
     currentData: query.currentData as LibraryPaginatedList<IBook> | undefined,
     academicYearId,
     criteria,

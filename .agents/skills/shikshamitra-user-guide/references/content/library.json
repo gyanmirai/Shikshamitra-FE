@@ -1,0 +1,90 @@
+{
+  "id": "library",
+  "title": "Library",
+  "description": "Find titles, check the copies your school holds and review a member’s borrowing record.",
+  "areas": [
+    {
+      "id": "all-books",
+      "title": "All Books",
+      "description": "Search the school catalogue and check individual copies."
+    },
+    {
+      "id": "members",
+      "title": "Library Members",
+      "description": "Find students and staff and check their library records."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "library-books",
+      "area": "all-books",
+      "title": "Find a book",
+      "actions": [
+        {
+          "id": "find-copies",
+          "title": "Check the copies of a title",
+          "location": "Library > All Books",
+          "access": "You need permission to view All Books and access to the selected academic year.",
+          "steps": [
+            "Check the academic year in the header.",
+            "Search by title, author, or ISBN. Enter at least two characters or leave the search blank to browse.",
+            "To narrow the titles, choose the first letter of the title. On a small screen, use First letter.",
+            "Choose List, Cover or Summary. Summary shows publication details when the school has recorded them.",
+            "Open the title and review Book Copies for the status and location of each copy."
+          ],
+          "result": "The copy count is the total number of copies the school holds. Check each copy’s status before promising it to a reader.",
+          "help": "Choose All in the letter filter and clear the search to see the full catalogue. If the list fails to load, choose Retry.",
+          "fieldGuide": {
+            "title": "Catalogue filters",
+            "entries": [
+              {
+                "label": "Search by title, author, or ISBN",
+                "purpose": "Finds matching text within each of these fields.",
+                "requirement": "Optional.",
+                "details": "A partial title works even if the book has no ISBN."
+              },
+              {
+                "label": "First letter",
+                "purpose": "Limits the results to titles starting with the selected letter.",
+                "requirement": "Optional.",
+                "details": "This filter also applies when searching by author or ISBN."
+              }
+            ]
+          },
+          "sources": [
+            "src/screens/library/BookList/index.tsx",
+            "src/screens/library/BookList/Components/LIbraryMainScreen/",
+            "src/screens/library/BookList/Components/BookView/BookViewDetail.tsx",
+            "src/screens/library/useLibraryListLocation.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library-members",
+      "area": "members",
+      "title": "Find a library member",
+      "actions": [
+        {
+          "id": "review-record",
+          "title": "Review a member’s loans and reservations",
+          "location": "Library > Library Members",
+          "access": "You need permission to view Library Members. Your school assignments determine which records you can see.",
+          "steps": [
+            "Search by first name, last name or contact number.",
+            "Check the name and Member ID to distinguish people with similar names. Use Columns to show other identifying details when available.",
+            "Choose View beside the matching person.",
+            "In Member Details, open Borrowed Books for current loans or Reserved Books for reservations. Use Borrow History to review earlier loans."
+          ],
+          "result": "The member record opens with the information you are allowed to see. The Charges tab shows charge records for that person.",
+          "help": "Clear the search to return to the first page. If a request fails, choose Retry. When overdue information is incomplete, review the due dates before following up with the member.",
+          "sources": [
+            "src/screens/library/MemberManagement/",
+            "src/screens/library/useLibraryListLocation.ts",
+            "src/redux/library/libraryMembers/"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -214,7 +214,10 @@ export const studentAdminDashboardApi = api.injectEndpoints({
       providesTags: taskTags,
       keepUnusedDataFor: dashboardTabCacheSeconds,
     }),
-    getAdminDashboardActivity: builder.query<AdminActivity, AdminDashboardPeriod>({
+    getAdminDashboardActivity: builder.query<
+      AdminActivity,
+      AdminDashboardPeriod & { includeConversion?: boolean }
+    >({
       query: ({ identityKey: _identityKey, workspace, ...params }) => ({
         url: `/students/dashboard/${workspace ?? 'admin'}/activity`,
         params,

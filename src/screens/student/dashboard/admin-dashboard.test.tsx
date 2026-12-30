@@ -82,7 +82,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       'Setup pending: 12. View details',
       'Active students: 111. View details',
     ]);
-    expect(await screen.findByRole('button', { name: 'View Setup blockers' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: 'View Setup needing attention' })
+    ).toBeVisible();
     expect(await screen.findByRole('link', { name: 'Open registers' })).toHaveAttribute('href');
     expect(screen.getByRole('heading', { name: "Today's birthdays" })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Class-wise strength' })).not.toBeInTheDocument();
@@ -209,7 +211,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     expect(screen.queryByRole('button', { name: /^Active students: 0/ })).not.toBeInTheDocument();
     act(() => release?.());
     await ready();
-    await screen.findByRole('button', { name: 'View Setup blockers' });
+    await screen.findByRole('button', { name: 'View Setup needing attention' });
   });
 
   it('keeps successful sections usable and recovers through the existing dashboard refresh', async () => {
@@ -300,7 +302,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       removeListener: () => {},
     }));
     try {
-      mountAdmin(adminPermissions, scopedQuery + '&date=2026-10-14');
+      mountAdmin(adminPermissions, `${scopedQuery}&date=2026-10-14`);
       await screen.findByRole('link', { name: 'Open registers' });
       fireEvent.click(screen.getByRole('button', { name: /Choose date/ }));
       fireEvent.click(await screen.findByRole('button', { name: 'Previous month' }));
@@ -493,6 +495,21 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     expect(sectionRequests()).toHaveLength(3);
   });
 
+  it('keeps authorized summaries usable when the unfiltered hierarchy fails', async () => {
+    mswServer.use(
+      http.get('*/api/students/dashboard/filters', () => HttpResponse.json({}, { status: 500 }))
+    );
+    mountAdmin();
+    await screen.findByText(/Academic filter choices could not be loaded/);
+    expect(
+      await screen.findByRole('button', { name: 'Active students: 111. View details' })
+    ).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Board' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
+
   it('does not request guessed summaries when filter scope cannot be confirmed and retries the filter read', async () => {
     let attempts = 0;
     mswServer.use(
@@ -501,7 +518,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
         return HttpResponse.json({}, { status: 500 });
       })
     );
-    mountAdmin();
+    mountAdmin(adminPermissions, 'board=board-1');
     await screen.findByText(/Academic filter choices could not be loaded/);
     expect(sectionRequests()).toEqual([]);
     expect(adminRequests.filter(({ path }) => ['activity', 'tasks'].includes(path))).toEqual([]);
@@ -590,8 +607,8 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     mountAdmin();
     await ready();
     const setupRow = () =>
-      screen.getByRole('button', { name: 'View Setup blockers' }).parentElement;
-    await screen.findByRole('button', { name: 'View Setup blockers' });
+      screen.getByRole('button', { name: 'View Setup needing attention' }).parentElement;
+    await screen.findByRole('button', { name: 'View Setup needing attention' });
     expect(setupRow()).toHaveTextContent('21');
     const store = getAdminStore();
     await act(async () => {
@@ -709,7 +726,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     );
     await ready();
     expect(screen.queryByText('Aarav Shah')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View Setup blockers' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'View Setup needing attention' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View Student setup' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Setup pending:/ })).not.toBeInTheDocument();
   });
@@ -737,7 +756,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       adminPermissions.filter(({ name }) => name !== 'Students.Admissions.Applications.Add')
     );
     await ready();
-    await screen.findByRole('button', { name: 'View Setup blockers' });
+    await screen.findByRole('button', { name: 'View Setup needing attention' });
     expect(
       screen.queryByRole('button', { name: 'View Admission decisions' })
     ).not.toBeInTheDocument();
@@ -803,7 +822,7 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     let release: (() => void) | undefined;
     mountAdmin();
     await ready();
-    await screen.findByRole('button', { name: 'View Setup blockers' });
+    await screen.findByRole('button', { name: 'View Setup needing attention' });
     mswServer.use(
       http.get('*/api/students/dashboard/context', async () => {
         const pending = deferAdminResponse();
@@ -838,7 +857,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
       );
     });
     await waitFor(() => expect(release).toBeDefined());
-    expect(screen.queryByRole('button', { name: 'View Setup blockers' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'View Setup needing attention' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Active students:/ })).not.toBeInTheDocument();
     act(() => release?.());
     await waitFor(() =>

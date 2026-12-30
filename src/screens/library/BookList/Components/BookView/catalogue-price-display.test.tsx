@@ -34,5 +34,7 @@ it.each([
   });
   fireEvent.click(screen.getByRole('button', { name: /Book Details/ }));
   expect(screen.getByText(price.label)).toBeVisible();
+  expect(screen.getAllByText('Added On')).toHaveLength(1);
+  expect(screen.queryByText('Description')).not.toBeInTheDocument();
   expect(screen.queryByText(/₹/)).not.toBeInTheDocument();
 });

@@ -163,7 +163,8 @@ export default function AdminPhase2Workspace({
     scope,
     ready,
     tab === 'today' || (principal && tab === 'tasks') ? day : undefined,
-    true
+    true,
+    tab === 'today'
   );
   const period: AdminDashboardPeriod = {
     ...input,
@@ -177,10 +178,10 @@ export default function AdminPhase2Workspace({
     (!yearEnd || period.to <= yearEnd);
   const activityEnabled =
     ready && periodValid && selectedSections.includes('admissions') && tab !== 'tasks';
-  const activity = useGetAdminDashboardActivityQuery(period, {
-    ...liveDashboardOptions,
-    skip: !activityEnabled,
-  });
+  const activity = useGetAdminDashboardActivityQuery(
+    { ...period, includeConversion: tab === 'analytics' },
+    { ...liveDashboardOptions, skip: !activityEnabled }
+  );
   const canViewInquiryActivity = links.some((link) => link.id === 'inquiries');
   const canViewApplicationActivity = links.some((link) => link.id === 'applications');
   const canViewSetupActivity = links.some((link) => link.id === 'onboarding');
@@ -263,7 +264,11 @@ export default function AdminPhase2Workspace({
   });
   const tasksEnabled =
     ready && (tab !== 'analytics' || (!principal && includesModule(module, 'records')));
-  const taskInput = { ...input, ...(tab === 'today' || principal ? { date: day } : {}) };
+  // Both tabs use the server's school date by default. Keep explicit and past-year dates.
+  const taskInput = {
+    ...input,
+    ...(principal || (tab === 'today' && (requestedDay || day !== schoolDay)) ? { date: day } : {}),
+  };
   const tasks = useGetAdminDashboardTasksQuery(taskInput, {
     ...liveDashboardOptions,
     skip: !tasksEnabled,
@@ -337,7 +342,7 @@ export default function AdminPhase2Workspace({
     .filter((value): value is string => Boolean(value))
     .sort();
   const hasFilters = Object.values(filters).some(Boolean);
-  const showScope = context.sections.length > 0 && (Boolean(options) || filterQuery.isError);
+  const showScope = context.sections.length > 0;
 
   return (
     <Box
@@ -402,7 +407,7 @@ export default function AdminPhase2Workspace({
                     }
                   : undefined
               }
-              isLoading={false}
+              isLoading={filterQuery.isFetching && !options}
               disabled={!options || filterQuery.isError}
               requireParentSelection
               requireClassForDivision
@@ -607,6 +612,13 @@ export default function AdminPhase2Workspace({
           aria-labelledby={`admin-dashboard-tab-${tab}`}
           sx={{ pb: 2, minWidth: 0 }}
         >
+          {filterQuery.isError && (
+            <StudentFeedback notificationKey="STU-0719" presentation="toast" severity="error">
+              {valid
+                ? 'Academic filter choices could not be loaded. Refresh to try again.'
+                : 'Academic filter choices could not be loaded. Refresh to confirm the selected scope.'}
+            </StudentFeedback>
+          )}
           {!context.sections.length ? (
             <StudentFeedback notificationKey="STU-0717" presentation="inline" severity="info">
               No summaries are available with your current academic scope and permissions.
@@ -615,20 +627,7 @@ export default function AdminPhase2Workspace({
             <StudentFeedback notificationKey="STU-0718" presentation="inline" severity="info">
               Select an academic year to see your dashboard.
             </StudentFeedback>
-          ) : filterQuery.isError ? (
-            <StudentFeedback
-              notificationKey="STU-0719"
-              presentation="toast"
-              severity="error"
-              action={
-                <Button size="small" onClick={() => filterQuery.refetch()}>
-                  Retry filters
-                </Button>
-              }
-            >
-              Academic filter choices could not be loaded.
-            </StudentFeedback>
-          ) : !options ? (
+          ) : !valid && filterQuery.isError ? null : !valid && !options ? (
             <StudentDashboardSkeleton showHeading={false} />
           ) : !valid ? (
             <StudentFeedback

@@ -134,7 +134,9 @@ function serveStaff(
           priority: 'pending',
           label: leave ? 'Leave requests' : 'Registers not submitted',
           count,
-          href: leave ? href : '/student/attendance/take-attendance?workspace=staff&status=not-submitted',
+          href: leave
+            ? href
+            : '/student/attendance/take-attendance?workspace=staff&status=not-submitted',
         },
       });
     }),
@@ -250,9 +252,7 @@ it('matches the assigned divisions and pending registers to the same filtered cl
   );
   expect(await screen.findByRole('button', { name: 'View Leave requests' })).toBeVisible();
   const activeStudents = within(screen.getByRole('group', { name: 'Active students' }));
-  // The accessible value is immediate. Its visual copy animates to the same count.
-  const count = activeStudents.getByRole('heading', { name: '25' });
-  expect(await within(count).findByText('25', { selector: '[aria-hidden="true"]' })).toBeVisible();
+  expect(activeStudents.getByRole('heading', { name: '25' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'View pending registers (1)' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Pending registers' }));
   expect(dialog.getAllByRole('row')).toHaveLength(2);
@@ -287,6 +287,43 @@ it('keeps the attendance picker mounted while a new date loads without showing o
     await act(async () => finishDateRequest());
   }
   expect(await screen.findByText('1 / 2')).toBeVisible();
+});
+
+it('keeps independently authorized Activity and Tasks available on a failed staff summary', async () => {
+  // The local clock is already on the 9th in India, the school API still reports the 8th.
+  vi.setSystemTime(new Date('2026-12-08T19:15:00Z'));
+  try {
+    serveStaff(
+      [],
+      [...adminContext.links.filter(({ id }) => id === 'inquiries'), ...attendanceLinks]
+    );
+    const activityDates: (string | null)[] = [];
+    mswServer.use(
+      http.get('*/api/students/dashboard/staff', () => HttpResponse.json({}, { status: 503 })),
+      http.get('*/api/students/dashboard/staff/activity', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        activityDates.push(params.get('from'), params.get('to'));
+        return HttpResponse.json({
+          generatedAt: '2026-12-07T19:15:00Z',
+          from: date,
+          to: date,
+          groupBy: 'day',
+          milestones: [{ id: 'newInquiries', label: 'New inquiries', value: 2 }],
+          buckets: [],
+          recent: [],
+          conversion: null,
+          workflows: [],
+        });
+      })
+    );
+    mountAdmin();
+    expect(await screen.findByText('The student summary could not be loaded.')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'View New inquiries' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'View Leave requests' })).toBeVisible();
+    expect(activityDates).toEqual([date, date]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('omits cards, columns, and activity links without the existing effective access', async () => {
@@ -354,13 +391,12 @@ it('keeps the selected scope on Analytics and Tasks and opens the assigned regis
   expect(await screen.findByRole('heading', { name: 'Class-wise strength' })).toBeVisible();
   expect(requests.at(-1)?.get('divisionId')).toBe('division-a');
   fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
-  expect(
-    await screen.findByRole('heading', { name: 'Registers not submitted' })
-  ).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Registers not submitted' })).toBeVisible();
   expect(await screen.findByText('Class 5 A')).toBeVisible();
-  expect(
-    screen.getByRole('link', { name: 'View all Registers not submitted' })
-  ).toHaveAttribute('href', expect.stringContaining('workspace=staff'));
+  expect(screen.getByRole('link', { name: 'View all Registers not submitted' })).toHaveAttribute(
+    'href',
+    expect.stringContaining('workspace=staff')
+  );
 });
 
 it('reuses recent scoped results when reopening all three tabs', async () => {
@@ -386,9 +422,11 @@ it('reuses recent scoped results when reopening all three tabs', async () => {
 
   // An owning change must discard inactive cached results and refresh the active tab.
   act(() => {
-    getAdminStore().dispatch(studentModuleDashboardApi.util.invalidateTags([
-      { type: studentType.student, id: 'MODULE-DASHBOARD' },
-    ]));
+    getAdminStore().dispatch(
+      studentModuleDashboardApi.util.invalidateTags([
+        { type: studentType.student, id: 'MODULE-DASHBOARD' },
+      ])
+    );
   });
   await waitFor(() => expect(tabRequests.tasks).toBeGreaterThan(firstVisit.tasks));
   fireEvent.click(screen.getByRole('tab', { name: 'Today' }));

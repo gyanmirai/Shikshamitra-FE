@@ -51,6 +51,7 @@ const criticalIcons = [
   "eva:arrow-ios-downward-fill",
   "eva:arrow-ios-forward-fill",
   "eva:more-vertical-fill",
+  "eva:search-fill",
   "fluent:filter-12-filled"
 ];
 

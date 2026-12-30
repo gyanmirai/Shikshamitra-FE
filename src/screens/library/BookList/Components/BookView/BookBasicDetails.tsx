@@ -1,8 +1,8 @@
 import type { IBook } from 'src/screens/library/BookManagement/Components/type';
 
 import Image from 'next/image';
+import React, { useState } from 'react';
 import { alpha } from '@mui/material/styles';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { ExpandMore } from '@mui/icons-material';
 import { cataloguePriceLabel } from 'src/redux/library/catalogue-price';
@@ -29,60 +29,40 @@ interface BookViewDetailProps {
 const BookViewBasicDetail: React.FC<BookViewDetailProps> = ({ book }) => {
   const [expandedBook, setExpandedBook] = useState(false);
 
-  const details = useMemo(
-    () => [
-      { label: 'Title', icon: 'mdi:book-outline', value: book?.title || '—' },
-      { label: 'Author', icon: 'mdi:account', value: book?.author || '—' },
-      { label: 'Publisher', icon: 'mdi:office-building', value: book?.publisher || '—' },
-      { label: 'Subject', icon: 'mdi:book-open-variant', value: book?.subject || '—' },
-      { label: 'ISBN', icon: 'mdi:barcode', value: book?.isbn || '—' },
-      {
-        label: 'Added On',
-        icon: 'mdi:calendar-month',
-        value: (book as any)?.addedOn
-          ? new Date((book as any).addedOn).toLocaleDateString()
-          : book?.createdOn
-            ? new Date(book.createdOn).toLocaleDateString()
-            : '—',
-      },
-      { label: 'Language', icon: 'mdi:translate', value: catalogueLanguageLabel(book || {}) },
-      { label: 'Material', icon: 'mdi:bookshelf', value: catalogueMaterialLabel(book || {}) },
-      { label: 'Edition', icon: 'mdi:book-edit-outline', value: book?.edition || '—' },
-      {
-        label: 'Category',
-        icon: 'mdi:tag-multiple',
-        value: (book?.category as any)?.name || book?.category || '—',
-      },
-      {
-        label: 'No. of Pages',
-        icon: 'mdi:file-document-multiple-outline',
-        value:
-          typeof (book as any)?.pages === 'number'
-            ? (book as any).pages
-            : typeof book?.numberOfPages === 'number'
-              ? book.numberOfPages
-              : '—',
-      },
-      {
-        label: 'Price',
-        icon: 'mdi:tag-outline',
-        value: cataloguePriceLabel(book),
-      },
-      {
-        label: 'Added On',
-        icon: 'mdi:calendar-check',
-        value: book?.addedOn ? new Date(book.addedOn).toLocaleDateString() : '—',
-      },
-      {
-        label: 'Description',
-        icon: 'mdi:file-document-outline',
-        value:
-          book?.discription ||
-          'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent vitae eros eget tellus tristique bibendum.',
-      },
-    ],
-    [book]
-  );
+  const addedOn = book?.addedOn || book?.createdOn;
+  const details = [
+    { label: 'Title', icon: 'mdi:book-outline', value: book?.title || 'Unavailable' },
+    { label: 'Author', icon: 'mdi:account', value: book?.author || 'Unavailable' },
+    { label: 'Publisher', icon: 'mdi:office-building', value: book?.publisher || 'Unavailable' },
+    { label: 'Subject', icon: 'mdi:book-open-variant', value: book?.subject || 'Unavailable' },
+    { label: 'ISBN', icon: 'mdi:barcode', value: book?.isbn || 'Unavailable' },
+    {
+      label: 'Added On',
+      icon: 'mdi:calendar-month',
+      value: addedOn ? new Date(addedOn).toLocaleDateString() : 'Unavailable',
+    },
+    { label: 'Language', icon: 'mdi:translate', value: catalogueLanguageLabel(book || {}) },
+    { label: 'Material', icon: 'mdi:bookshelf', value: catalogueMaterialLabel(book || {}) },
+    { label: 'Edition', icon: 'mdi:book-edit-outline', value: book?.edition || 'Unavailable' },
+    {
+      label: 'Category',
+      icon: 'mdi:tag-multiple',
+      value: book?.category || 'Unavailable',
+    },
+    {
+      label: 'No. of Pages',
+      icon: 'mdi:file-document-multiple-outline',
+      value: book?.numberOfPages ?? 'Unavailable',
+    },
+    {
+      label: 'Price',
+      icon: 'mdi:tag-outline',
+      value: cataloguePriceLabel(book),
+    },
+    ...(book?.discription?.trim()
+      ? [{ label: 'Description', icon: 'mdi:file-document-outline', value: book.discription }]
+      : []),
+  ];
 
   return (
     <Accordion
@@ -167,7 +147,7 @@ const BookViewBasicDetail: React.FC<BookViewDetailProps> = ({ book }) => {
                     Title
                   </Typography>
                   <Typography variant="body2" fontWeight={500} color="text.primary" noWrap>
-                    {book?.title || '—'}
+                    {book?.title || 'Unavailable'}
                   </Typography>
                 </Box>
               </Stack>
@@ -197,7 +177,7 @@ const BookViewBasicDetail: React.FC<BookViewDetailProps> = ({ book }) => {
                     Author
                   </Typography>
                   <Typography variant="body2" fontWeight={500} color="text.primary" noWrap>
-                    {book?.author || '—'}
+                    {book?.author || 'Unavailable'}
                   </Typography>
                 </Box>
               </Stack>
@@ -227,7 +207,7 @@ const BookViewBasicDetail: React.FC<BookViewDetailProps> = ({ book }) => {
                     ISBN
                   </Typography>
                   <Typography variant="body2" fontWeight={500} color="text.primary" noWrap>
-                    {book?.isbn || '—'}
+                    {book?.isbn || 'Unavailable'}
                   </Typography>
                 </Box>
               </Stack>

@@ -302,7 +302,7 @@ it('reapplies all four filters and withholds attendance insights and decisions w
   expect(screen.queryByText('Admission decisions')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Repeated absences' })).not.toBeInTheDocument();
 }, 60000);
-it('shows one startup skeleton while Principal filters load', async () => {
+it('shows Principal summaries while unfiltered choices load', async () => {
   servePrincipal();
   const filters = deferAdminResponse();
   const requestFilters = vi.fn();
@@ -313,10 +313,22 @@ it('shows one startup skeleton while Principal filters load', async () => {
       return HttpResponse.json({ data: adminOptions });
     })
   );
-  mountAdmin();
+  mountAdmin(principalPermissions);
   await waitFor(() => expect(requestFilters).toHaveBeenCalledOnce());
-  expect(screen.getAllByRole('status', { name: 'Loading student dashboard' })).toHaveLength(1);
-  expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
-  act(() => filters.release());
-  expect(await screen.findByRole('combobox', { name: 'Board' })).toBeVisible();
+  try {
+    expect(
+      await screen.findByRole('heading', { name: 'Classes with low attendance' })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('status', { name: 'Loading student dashboard' })
+    ).not.toBeInTheDocument();
+  } finally {
+    act(() => filters.release());
+  }
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Board' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+  );
 }, 30000);

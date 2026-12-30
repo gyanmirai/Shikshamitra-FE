@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { afterEach } from 'vitest';
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { ThemeProvider } from '@mui/material/styles';
@@ -7,6 +8,9 @@ import { createTheme } from 'src/theme/create-theme';
 import confirmReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { createSlice, configureStore, type PayloadAction } from '@reduxjs/toolkit';
+import { primeTenantSession, clearCachedAuthSession } from 'src/redux/session-cache';
+
+afterEach(clearCachedAuthSession);
 
 const theme = createTheme(defaultSettings);
 
@@ -67,6 +71,23 @@ export function notificationWrapper(actions = ['View', 'Add']) {
     },
     middleware: (defaults) => defaults().concat(api.middleware),
   });
+  // The API rejects an authenticated Redux viewer without a matching live session.
+  let viewer: string | undefined;
+  const syncViewer = () => {
+    const { user, sessionContext } = store.getState().auth;
+    const next = sessionContext.accountMode === 'tenant' ? user.sub : undefined;
+    if (viewer === next) return;
+    viewer = next;
+    clearCachedAuthSession();
+    if (viewer) {
+      primeTenantSession({
+        accessToken: `library-test-${viewer}`,
+        profile: { sub: viewer, tenantid: sessionContext.tenantId, exp: Date.now() / 1000 + 3600 },
+      });
+    }
+  };
+  syncViewer();
+  store.subscribe(syncViewer);
   return {
     store,
     actions: auth.actions,
