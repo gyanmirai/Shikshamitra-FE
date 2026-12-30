@@ -18,6 +18,7 @@ const render = (ui: ReactElement) =>
 const state = vi.hoisted(() => ({
   user: { sub: 'operator', tenantid: 'first-school' },
   preview: vi.fn(),
+  staff: vi.fn(),
   layouts: {} as any,
   saveLayout: vi.fn(),
   exportHook: vi.fn(),
@@ -46,8 +47,7 @@ vi.mock('src/redux/hr/payslip-api', () => ({
   useGetPayrollRegisterLayoutsQuery: () => state.layouts,
   useSavePayrollRegisterLayoutMutation: () => [state.saveLayout],
 }));
-vi.mock('src/redux/hr/employeeApi', () => ({ useLazyGetEmployeeOptionsQuery: () => [vi.fn()] }));
-vi.mock('src/components/paginated-search-select', () => ({ PaginatedSearchSelect: () => null }));
+vi.mock('src/redux/hr/employeeApi', () => ({ useLazyGetEmployeeOptionsQuery: () => [state.staff] }));
 vi.mock('@mui/x-date-pickers', async () => {
   const { default: dayjs } = await import('dayjs');
   return {
@@ -139,6 +139,7 @@ describe('salary document previews', () => {
     vi.useFakeTimers();
     state.user = { sub: 'operator', tenantid: 'first-school' };
     state.preview.mockReset();
+    state.staff.mockReset();
     state.layouts = {};
     state.saveLayout.mockReset();
     state.export.mockReset();
@@ -153,6 +154,52 @@ describe('salary document previews', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it('keeps the highlighted staff result after retry while the statement workspace updates', async () => {
+    const staff = [
+      { id: 'first', fullName: 'Sam A' },
+      { id: 'second', fullName: 'Sam B' },
+    ];
+    state.staff
+      .mockReturnValueOnce({ unwrap: async () => ({ items: [], hasMore: false }) })
+      .mockReturnValueOnce({ unwrap: async () => Promise.reject(new Error('Unavailable')) })
+      .mockReturnValue({ unwrap: async () => ({ items: staff, hasMore: false }) });
+    state.preview.mockReturnValue({
+      abort: vi.fn(),
+      unwrap: async () => ({ reportType: 'Employee salary statement' }),
+    });
+    const view = render(<SalaryDocumentsWorkspace kind="statement" />);
+    await settlePreview();
+    const input = screen.getByRole('combobox', { name: 'Staff member' });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Sam' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await settlePreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry results' }));
+    await settlePreview();
+    const option = screen.getByRole('option', { name: 'Sam A' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input).toHaveAttribute('aria-activedescendant', option.id);
+    view.rerender(<SalaryDocumentsWorkspace kind="statement" />);
+    expect(input).toHaveAttribute('aria-activedescendant', option.id);
+    expect(state.preview).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await settlePreview();
+    expect(state.preview).toHaveBeenCalledTimes(1);
+    expect(state.preview.mock.calls[0][0].filters.employeeIds).toEqual(['first']);
+
+    fireEvent.change(input, { target: { value: 'Sam' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await settlePreview();
+    const second = screen.getByRole('option', { name: 'Sam B' });
+    fireEvent.keyDown(input, { key: 'End' });
+    expect(input).toHaveAttribute('aria-activedescendant', second.id);
+    view.rerender(<SalaryDocumentsWorkspace kind="statement" />);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await settlePreview();
+    expect(state.preview).toHaveBeenCalledTimes(2);
+    expect(state.preview.mock.calls[1][0].filters.employeeIds).toEqual(['second']);
   });
 
   it('applies the saved layout, reorders optional columns and saves the same order', async () => {

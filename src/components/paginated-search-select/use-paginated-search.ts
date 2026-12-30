@@ -30,6 +30,7 @@ export function usePaginatedSearch<T>({
   const pageRef = useRef(1);
   const hasMoreRef = useRef(true);
   const failedRequestRef = useRef<SearchRequest | null>(null);
+  const pendingTyping = useRef(false);
 
   useEffect(() => {
     fetchOptionsRef.current = fetchOptions;
@@ -76,7 +77,8 @@ export function usePaginatedSearch<T>({
   const debouncedLoadOptions = useMemo(
     () =>
       debounce((request: SearchRequest) => {
-          loadOptions(request);
+        pendingTyping.current = false;
+        loadOptions(request);
       }, debounceMs),
     [loadOptions, debounceMs]
   );
@@ -84,7 +86,7 @@ export function usePaginatedSearch<T>({
   useEffect(() => () => debouncedLoadOptions.cancel(), [debouncedLoadOptions]);
 
   const handleInputChange = useCallback(
-    (newInputValue: string, searchQuery?: string) => {
+    (newInputValue: string, searchQuery?: string, typed = false) => {
       setInputValue(newInputValue);
       if (searchQuery !== undefined && searchQuery === queryRef.current) return;
       const query = searchQuery ?? newInputValue;
@@ -95,6 +97,7 @@ export function usePaginatedSearch<T>({
       activeRequestRef.current = null;
       loadedQueryRef.current = null;
       failedRequestRef.current = null;
+      pendingTyping.current = false;
       debouncedLoadOptions.cancel();
       setOptions([]);
       pageRef.current = 1;
@@ -105,6 +108,7 @@ export function usePaginatedSearch<T>({
       if (!query) {
         loadOptions(request);
       } else if (query.length >= minChars) {
+        pendingTyping.current = typed;
         setLoading(true);
         debouncedLoadOptions(request);
       } else {
@@ -142,5 +146,21 @@ export function usePaginatedSearch<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { options, loading, inputValue, handleInputChange, loadMore, hasMore, error, retry };
+  const submitTyping = () => {
+    if (!pendingTyping.current) return false;
+    debouncedLoadOptions.flush();
+    return true;
+  };
+
+  return {
+    options,
+    loading,
+    inputValue,
+    handleInputChange,
+    submitTyping,
+    loadMore,
+    hasMore,
+    error,
+    retry,
+  };
 }

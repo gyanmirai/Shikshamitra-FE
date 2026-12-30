@@ -23,6 +23,7 @@ export type PaginatedSearchSelectProps<
   fetchOptions: (query: string, page: number) => Promise<FetchOptionsResponse<T>>;
   minChars?: number;
   debounceMs?: number;
+  submitOnEnter?: boolean;
   helperText?: React.ReactNode;
   error?: boolean;
   isLoading?: boolean;
