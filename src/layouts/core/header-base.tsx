@@ -14,7 +14,10 @@ import { Skeleton, Typography } from '@mui/material';
 import { styled, useTheme } from '@mui/material/styles';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
-import { useWorkspaceReadsDeferred } from 'src/components/auth-route-layout/initial-workspace-reads';
+import {
+  useAcademicPickerDeferred,
+  useWorkspaceReadsDeferred,
+} from 'src/components/auth-route-layout/initial-workspace-reads';
 
 import { HeaderSection } from './header-section';
 // import { Searchbar } from '../components/searchbar';
@@ -118,6 +121,7 @@ export function HeaderBase({
   const session: any = useSession();
   const { data: user } = session;
   const deferred = useWorkspaceReadsDeferred();
+  const deferPicker = useAcademicPickerDeferred();
   const isHost = useSelector(
     (state: RootState) => state.auth.sessionContext?.accountMode === 'host'
   );
@@ -127,7 +131,7 @@ export function HeaderBase({
     currentQueryAndMutation: useGetTenantByIdQuery,
     params: user?.profile?.tenantid,
     options: {
-      skip: !user?.profile?.tenantid,
+      skip: deferred || !user?.profile?.tenantid,
     },
   });
   const schoolName = isHost ? 'Platform administrator' : tenantData?.extraProperties?.InstituteName;
@@ -165,7 +169,7 @@ export function HeaderBase({
 
             {/* -- Workspace popover -- */}
             {/* {workspaces && <WorkspacesPopover data-slot="workspaces" data={data?.workspaces} />} */}
-            {isLoading ? (
+            {deferred || isLoading ? (
               <Box sx={{ width: 200, display: { xs: 'none', sm: 'block' } }}>
                 <Skeleton animation="wave" />
               </Box>
@@ -215,7 +219,7 @@ export function HeaderBase({
               {workspaces && !isHost && (
                 <>
                   <GlobalPeopleSearch />
-                  {deferred ? (
+                  {deferPicker ? (
                     <Skeleton variant="rounded" height={56} sx={{ width: { xs: 136, md: 200 } }} />
                   ) : (
                     <GlobalAcademicSearch />

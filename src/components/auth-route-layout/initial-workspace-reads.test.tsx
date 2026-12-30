@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { vi, it, expect, afterEach } from 'vitest';
+import { studentPaths } from 'src/constants/student-menu';
+import { libraryPaths } from 'src/constants/library-menus';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { act, render, screen, cleanup } from '@testing-library/react';
 
@@ -10,6 +12,7 @@ import StudentPermissionGuard from '../student-permission-guard';
 import {
   InitialWorkspaceReads,
   useReleaseWorkspaceReads,
+  useAcademicPickerDeferred,
   useWorkspaceReadsDeferred,
 } from './initial-workspace-reads';
 
@@ -22,7 +25,14 @@ const register = hrPaths.attendance.attendanceTracking;
 const approval = hrPaths.payroll.settings.approvalWorkflow;
 
 function Header() {
-  return useWorkspaceReadsDeferred() ? null : <div>Year picker</div>;
+  const deferPicker = useAcademicPickerDeferred();
+  const deferred = useWorkspaceReadsDeferred();
+  return (
+    <>
+      {!deferPicker && <div>Year picker</div>}
+      {!deferred && <div>Branding</div>}
+    </>
+  );
 }
 
 function Page({ onMount, ready }: { onMount: () => void; ready: boolean }) {
@@ -34,6 +44,7 @@ function Page({ onMount, ready }: { onMount: () => void; ready: boolean }) {
 function mount(path: string, granted = true) {
   pathname = path;
   const onMount = vi.fn(() => ({
+    branding: Boolean(screen.queryByText('Branding')),
     yearPicker: Boolean(screen.queryByText('Year picker')),
     navigation: Boolean(screen.queryByText('Navigation')),
     footer: Boolean(screen.queryByText('Settings')),
@@ -83,7 +94,12 @@ afterEach(() => {
 
 it.each([register, `${register}/`])('mounts %s once before secondary reads', (path) => {
   const { onMount, navigate } = mount(path);
-  expect(onMount).toHaveReturnedWith({ yearPicker: false, navigation: false, footer: true });
+  expect(onMount).toHaveReturnedWith({
+    branding: false,
+    yearPicker: false,
+    navigation: false,
+    footer: true,
+  });
   const picker = screen.getByText('Year picker');
   const nav = screen.getByText('Navigation');
   navigate(path);
@@ -92,12 +108,42 @@ it.each([register, `${register}/`])('mounts %s once before secondary reads', (pa
   expect(screen.getByText('Navigation')).toBe(nav);
 });
 
+it.each([
+  libraryPaths.dashboard,
+  libraryPaths.allBooks,
+  libraryPaths.members,
+  studentPaths.dashboard,
+  hrPaths.employee.list,
+])(
+  'keeps year selection live while the guarded page mounts before branding and menus at %s',
+  (path) => {
+    const { onMount, navigate } = mount(`${path}/`);
+    expect(onMount).toHaveReturnedWith({
+      branding: false,
+      yearPicker: true,
+      navigation: false,
+      footer: true,
+    });
+    const picker = screen.getByText('Year picker');
+    const branding = screen.getByText('Branding');
+    expect(screen.getByText('Navigation')).toBeVisible();
+    navigate(register);
+    expect(screen.getByText('Year picker')).toBe(picker);
+    expect(screen.getByText('Branding')).toBe(branding);
+  }
+);
+
 it('preserves the header and navigation across client visits', () => {
   const { navigate, onMount } = mount(hrPaths.dashboard);
   const picker = screen.getByText('Year picker');
   const nav = screen.getByText('Navigation');
   navigate(register);
-  expect(onMount).toHaveLastReturnedWith({ yearPicker: true, navigation: true, footer: true });
+  expect(onMount).toHaveLastReturnedWith({
+    branding: true,
+    yearPicker: true,
+    navigation: true,
+    footer: true,
+  });
   expect(screen.getByText('Year picker')).toBe(picker);
   expect(screen.getByText('Navigation')).toBe(nav);
 });

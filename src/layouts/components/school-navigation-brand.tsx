@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { RouterLink } from 'src/routes/components';
 import { Logo, LogoWithText } from 'src/components/logo';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
+import { useWorkspaceReadsDeferred } from 'src/components/auth-route-layout/initial-workspace-reads';
 
 import { SchoolBrandingLogo } from './school-branding-logo';
 
@@ -18,7 +19,8 @@ export function SchoolNavigationBrand({
 }) {
   const context = useSelector((state: RootState) => state.auth.sessionContext);
   const tenantId = context?.accountMode === 'tenant' ? (context.tenantId ?? undefined) : undefined;
-  const tenant = useGetTenantByIdQuery(tenantId, { skip: !tenantId });
+  const deferred = useWorkspaceReadsDeferred();
+  const tenant = useGetTenantByIdQuery(tenantId, { skip: deferred || !tenantId });
   const schoolCode = tenant.currentData?.name;
   if (!tenantId) return compact ? <Logo href={href} /> : <LogoWithText href={href} />;
   return (

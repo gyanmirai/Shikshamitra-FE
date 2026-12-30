@@ -124,6 +124,11 @@ export const TableBody = ({
     );
   }
 
+  const detailColumns = columns.filter((column) => column.children);
+  const visibleColumns = columns.filter((column) => columnVisibility[column.id]);
+  const feedbackColumn = visibleColumns.find((column) => column.rowHeader) ?? visibleColumns[0];
+  const colSpan = visibleColumns.length + Number(detailColumns.length > 0);
+
   return (
     <MuiTableBody>
       {data.map((row, index) => {
@@ -133,9 +138,6 @@ export const TableBody = ({
         const action = getRowAction?.(row, index);
         const clickable = Boolean(action && !action.disabled && !action.pending);
         const props = rowProps(row, index);
-        const feedbackColumn =
-          columns.find((column) => columnVisibility[column.id] && column.rowHeader) ??
-          columns.find((column) => columnVisibility[column.id]);
         return (
           <React.Fragment key={rowKey ?? row.id ?? index}>
             <TableRow
@@ -197,7 +199,7 @@ export const TableBody = ({
                 }),
               }}
             >
-              {columns.some((column) => column.children) && (
+              {detailColumns.length > 0 && (
                 <TableCell>
                   <IconButton
                     size="small"
@@ -267,26 +269,13 @@ export const TableBody = ({
               })}
             </TableRow>
             {renderExpandedRow && (
-              <ExpandedRow
-                content={renderExpandedRow(row, index)}
-                colSpan={
-                  columns.filter((column) => columnVisibility[column.id]).length +
-                  Number(columns.some((column) => column.children))
-                }
-              />
+              <ExpandedRow content={renderExpandedRow(row, index)} colSpan={colSpan} />
             )}
-            {columns.some((column) => column.children) && (
+            {detailColumns.length > 0 && (
               <TableRow>
-                <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={columns.length + 1}>
+                <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={colSpan}>
                   <Collapse in={expanded} timeout="auto" unmountOnExit>
-                    <Box sx={{ margin: 1 }}>
-                      {columns.map(
-                        (column) =>
-                          column.children && (
-                            <React.Fragment key={column.id}>{column.children(row)}</React.Fragment>
-                          )
-                      )}
-                    </Box>
+                    <RowDetails columns={detailColumns} row={row} />
                   </Collapse>
                 </TableCell>
               </TableRow>
@@ -297,6 +286,17 @@ export const TableBody = ({
     </MuiTableBody>
   );
 };
+
+// Collapse mounts its children on expansion. Calling renderers above it builds every hidden row.
+function RowDetails({ columns, row }: { columns: IColumn[]; row: IData }) {
+  return (
+    <Box sx={{ margin: 1 }}>
+      {columns.map((column) => (
+        <React.Fragment key={column.id}>{column.children?.(row)}</React.Fragment>
+      ))}
+    </Box>
+  );
+}
 
 function ExpandedRow({ content, colSpan }: { content: React.ReactNode; colSpan: number }) {
   return content ? (
