@@ -151,7 +151,7 @@ export default function FinanceSetupWorkspace({
   const next = (defer = false) => {
     if (disabled) return;
     if (position.stage === 'review') {
-      progress.persist(position, progress.deferred, true);
+      progress.persist(position, progress.deferred, true, returnTo);
       return;
     }
     const currentIndex = stageSettings.findIndex((item) => item.key === position.setting);

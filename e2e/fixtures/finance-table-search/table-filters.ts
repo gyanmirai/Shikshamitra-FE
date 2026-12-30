@@ -5,11 +5,11 @@ import { matchesTableRowFilters } from 'src/components/customizabaleTable/hooks/
 type Row = Record<string, any>;
 type FieldType = 'string' | 'number' | 'date' | 'enum';
 const receiptFields: Record<string, FieldType> = {
-  receiptNumber: 'string', studentName: 'string', receiptKind: 'string', paymentMethodLabel: 'string',
+  receiptNumber: 'string', studentName: 'string', studentNameOnly: 'string', grNumber: 'string', receiptKind: 'string', paymentMethodLabel: 'string',
   verificationStatus: 'string', rollNo: 'string', totalPaidAmount: 'number', receiptDate: 'date',
 };
 const reconciliationFields: Record<string, FieldType> = {
-  studentName: 'string', board: 'string', standardName: 'string', class: 'string', amount: 'number', status: 'enum', remarks: 'string',
+  studentName: 'string', studentNameOnly: 'string', grNumber: 'string', rollNumber: 'number', board: 'string', standardName: 'string', class: 'string', amount: 'number', status: 'enum', remarks: 'string',
   receiptNumber: 'string', chequeNo: 'string', bankName: 'string', receivedChequeDate: 'date', ddNumber: 'string',
   ddIssueDate: 'date', paymentDate: 'date', transactionId: 'string', transferDate: 'date', accountHolderName: 'string',
   bankLabel: 'string', cardHolderName: 'string', last4Digits: 'string', upiId: 'string', upiTransactionId: 'string', receiptDate: 'date',
@@ -17,14 +17,14 @@ const reconciliationFields: Record<string, FieldType> = {
 const combined = (value: string, suffix?: string) => (value || '-') + (suffix ? ` - (${suffix})` : '');
 function displayRow(row: Row, receipt: boolean): Row {
   if (receipt) return {
-    ...row, studentName: row.grNo ? `${row.studentName} (${row.grNo})` : row.studentName,
+    ...row, studentNameOnly: row.studentName, grNumber: row.grNumber ?? String(row.grNo ?? ''), studentName: row.grNo ? `${row.studentName} (${row.grNo})` : row.studentName,
     receiptKind: row.receiptKindLabel, paymentMethodLabel: row.paymentMethodLabel || 'Not recorded', rollNo: row.rollNo ?? '—',
     verificationStatus: row.linkedFinalReceiptNumber ? `Receipt: ${row.linkedFinalReceiptNumber}` : ['Not required', 'Pending', 'Verified', 'Rejected'][row.verificationStatus],
   };
   const detail = row.instrumentDetails ?? {};
   const method = row.paymentMethodLabel;
   return { ...row,
-    studentName: (row.studentName || '-') + (row.grNumber ? ` (${row.grNumber})` : ''),
+    studentNameOnly: row.studentName || '-', grNumber: String(row.grNumber ?? ''), studentName: (row.studentName || '-') + (row.grNumber ? ` (${row.grNumber})` : ''),
     board: combined(row.board, row.medium), standardName: combined(row.class, row.division), class: combined(row.class, row.division),
     chequeNo: detail.chequeNumber, receivedChequeDate: detail.chequeDate,
     ddNumber: detail.ddNumber, ddIssueDate: detail.ddDate,

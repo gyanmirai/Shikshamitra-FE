@@ -34,6 +34,16 @@ const BankStatements = ({
   const columns: IColumn[] = useMemo(
     () => [
       {
+        id: 'rollNumber',
+        label: 'Roll No.',
+        minWidth: '120px',
+        align: 'left',
+        isFilter: true,
+        filterType: 'number',
+        sticky: true,
+        stickyPosition: 'left',
+      },
+      {
         stickyPosition: 'left',
         id: 'studentName',
         label: 'Student Name',
@@ -42,6 +52,14 @@ const BankStatements = ({
         isFilter: true,
         filterType: 'string',
         sticky: true,
+      },
+      {
+        id: 'grNumber',
+        label: 'GR No.',
+        minWidth: '120px',
+        align: 'left',
+        isFilter: true,
+        filterType: 'string',
       },
       {
         id: 'class',
@@ -66,22 +84,6 @@ const BankStatements = ({
         align: 'left',
         isFilter: true,
         filterType: 'string',
-      },
-      {
-        id: 'grNumber',
-        label: 'GR No.',
-        minWidth: '120px',
-        align: 'left',
-        isFilter: true,
-        filterType: 'number',
-      },
-      {
-        id: 'rollNumber',
-        label: 'Roll No.',
-        minWidth: '120px',
-        align: 'left',
-        isFilter: true,
-        filterType: 'number',
       },
       {
         id: 'chequeNo',

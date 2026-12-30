@@ -81,9 +81,23 @@ const StudentChargeReviewTable: React.FC<IStudentChargeReviewTableProps> = ({
           />
         ),
       },
-      { id: 'studentName', label: 'Student Name', align: 'left' },
-      { id: 'grNumber', label: 'GR Number', align: 'left', filterType: 'number' },
-      { id: 'rollNumber', label: 'Roll No.', align: 'left', filterType: 'number' },
+      {
+        id: 'rollNumber',
+        label: 'Roll No.',
+        align: 'left',
+        filterType: 'number',
+      },
+      {
+        id: 'studentName',
+        label: 'Student Name',
+        align: 'left',
+      },
+      {
+        id: 'grNumber',
+        label: 'GR No.',
+        align: 'left',
+        filterType: 'string',
+      },
       { id: 'standardName', label: 'Class', align: 'left' },
       { id: 'divisionName', label: 'Division', align: 'left' },
     ];

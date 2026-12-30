@@ -46,8 +46,11 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
     )),
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data, getRowAction, isLoading }: any) => (
+  default: ({ columns, data, getRowAction, isLoading, onServerPagination }: any) => (
     <table aria-busy={isLoading}>
+      <caption>
+        <button type="button" onClick={() => onServerPagination(2, 20)}>Next page</button>
+      </caption>
       <thead>
         <tr>
           {columns.map((column: any) => (
@@ -176,6 +179,7 @@ describe('refund worklist editing', () => {
 
   it('shows status totals from the current page response', () => {
     render(<Worklist />);
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ summaryOnly: true }));
     expect(screen.getByRole('tab', { name: /Completed.*12/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Pending.*2/ })).toBeInTheDocument();
   });
@@ -199,6 +203,18 @@ describe('refund worklist editing', () => {
       />
     );
     expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ boardId: 'board-1' }));
+  });
+
+  it('requests only the first page when the academic board changes on a later page', () => {
+    const { rerender } = render(<Worklist board="board-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ skipCount: 20 }));
+
+    mocks.list.mockClear();
+    rerender(<Worklist board="board-2" />);
+
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ boardId: 'board-2', skipCount: 0 }));
+    expect(mocks.list).not.toHaveBeenCalledWith(expect.objectContaining({ boardId: 'board-2', skipCount: 20 }));
   });
 
   it('opens the selected saved refund through the server-authorized Edit action', () => {

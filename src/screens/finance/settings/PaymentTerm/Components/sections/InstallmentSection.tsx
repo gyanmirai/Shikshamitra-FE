@@ -245,7 +245,7 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                     getIn(formik.touched, `${prefix}.${field}`)
                   )) &&
                 (usesSpecificDate || invoiceDate)
-                  ? errObj?.demandDate || getInvoiceDateError(formik.values, inst, board?.startDate)
+                  ? errObj?.demandDate || getInvoiceDateError(formik.values, inst, board?.startDate, board?.endDate)
                   : undefined;
 
               return (
@@ -369,6 +369,8 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                         <DatePicker
                           label={usesSpecificDate ? 'Invoice Date *' : 'Invoice Date'}
                           format="DD/MM/YYYY"
+                          views={['year', 'month', 'day']}
+                          openTo="day"
                           referenceDate={
                             parseDateOnly(inst.startDate) ??
                             parseDateOnly(board?.startDate) ??
@@ -376,7 +378,7 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                           }
                           value={invoiceDate}
                           minDate={getInvoiceStart(inst, board?.startDate) ?? undefined}
-                          maxDate={parseDateOnly(inst.dueDate) ?? undefined}
+                          maxDate={parseDateOnly(inst.dueDate) ?? parseDateOnly(board?.endDate) ?? undefined}
                           onChange={(date) =>
                             formik.setFieldValue(`${prefix}.demandDate`, toDateOnly(date) || null)
                           }
@@ -396,20 +398,23 @@ export function InstallmentSection({ formik, onAdd, onRemove, board }: Installme
                     )}
                     <ShakingTextField error={Boolean(errObj.dueDate)}>
                       <DatePicker
-                        label="Payment Due Date *"
+                        label={formik.values.installments.length > 1 ? 'Payment Due Date *' : 'Payment Due Date'}
                         format="DD/MM/YYYY"
+                        views={['year', 'month', 'day']}
+                        openTo="day"
                         referenceDate={
                           parseDateOnly(inst.startDate) ??
                           parseDateOnly(board?.startDate) ??
                           undefined
                         }
                         value={parseDateOnly(inst.dueDate)}
-                        minDate={parseDateOnly(board?.startDate) ?? undefined}
+                        minDate={getInvoiceStart(inst, board?.startDate) ?? undefined}
                         maxDate={parseDateOnly(board?.endDate) ?? undefined}
                         onChange={(date) =>
                           formik.setFieldValue(`${prefix}.dueDate`, toDateOnly(date) || null)
                         }
                         slotProps={{
+                          field: { clearable: formik.values.installments.length === 1 },
                           textField: {
                             fullWidth: true,
                             size: 'small',

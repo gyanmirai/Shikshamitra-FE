@@ -28,6 +28,7 @@ export interface FinanceAcademicFilterPayload {
 }
 
 export interface UseFinanceAcademicFiltersResult {
+  academicYearId?: string;
   canViewAllTenant: boolean;
   scopeOptions: FinanceScopeOption[];
   requestCapabilities: FinanceWorkContext['requestCapabilities'] | null;
@@ -56,10 +57,14 @@ export interface UseFinanceAcademicFiltersResult {
 }
 
 export function useFinanceAcademicFilters({
+  enabled = true,
   includeWorkContext = true,
+  reuseAcademicHierarchy = false,
   initialScope,
 }: {
+  enabled?: boolean;
   includeWorkContext?: boolean;
+  reuseAcademicHierarchy?: boolean;
   initialScope?: { boardId: string; mediumId: string; classId?: string; divisionId?: string };
 } = {}): UseFinanceAcademicFiltersResult {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -75,7 +80,7 @@ export function useFinanceAcademicFilters({
     isError: contextError,
   } = useGetFinanceWorkContextQuery(
     { academicYearId: currentYear?.id ?? '' },
-    { skip: !currentYear?.id || !includeWorkContext }
+    { skip: !enabled || !currentYear?.id || !includeWorkContext }
   );
   const currentWorkContext =
     !contextError && workContext?.academicYearId === currentYear?.id ? workContext : null;
@@ -128,6 +133,7 @@ export function useFinanceAcademicFilters({
   }, [boards, selectedBoard]);
 
   const isReady = Boolean(
+    enabled &&
     currentYear?.id &&
     initializedYearId.current === currentYear.id &&
     boards.some(
@@ -140,16 +146,39 @@ export function useFinanceAcademicFilters({
   const initializingScope =
     initializedYearId.current !== currentYear?.id && Boolean(boards[0]?.educationMediums?.length);
 
+  // The board response already includes server-scoped standards and divisions, in academic order.
+  // Reuse that projection for adjustment filters, which only need their identifiers and labels.
+  const hierarchyBoards = useSelector((state: RootState) =>
+    reuseAcademicHierarchy
+      ? (selectAcademicBoards(state).data?.items as Board[] | undefined)
+      : undefined
+  );
+  const hierarchyClasses = useMemo(() => {
+    if (!isReady || !hierarchyBoards) return undefined;
+    const medium = hierarchyBoards
+      .find((board) => board.id === selectedBoard && board.academicYearId === currentYear?.id)
+      ?.educationMediums?.find((item) => item.id === selectedMedium);
+    const stages = medium?.educationMediumStages;
+    if (
+      !Array.isArray(stages) ||
+      !stages.every((stage) =>
+        Array.isArray(stage.standards) &&
+        stage.standards.every((standard) => Array.isArray(standard.divisions))
+      )
+    ) return undefined;
+    return stages.flatMap((stage) => stage.standards);
+  }, [isReady, hierarchyBoards, selectedBoard, selectedMedium, currentYear?.id]);
+
   // Subscribe by medium so class/division changes and table remounts reuse the
   // same reference data. currentData excludes options belonging to a previous medium.
   const { currentData: mediumClasses, isFetching: classesFetching } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetClassByMediumQuery,
     params: selectedMedium,
-    options: { skip: !isReady, refetchOnMountOrArgChange: false },
+    options: { skip: !isReady || hierarchyClasses !== undefined, refetchOnMountOrArgChange: false },
   });
   const classes = useMemo(() => {
-    const available = mediumClasses ?? [];
+    const available = hierarchyClasses ?? mediumClasses ?? [];
     if (!restrictToScope) return available;
     return available
       .filter((standard: { id: string }) =>
@@ -163,7 +192,7 @@ export function useFinanceAcademicFilters({
           )
         ),
       }));
-  }, [mediumClasses, mediumScope, restrictToScope]);
+  }, [hierarchyClasses, mediumClasses, mediumScope, restrictToScope]);
 
   const divisions = useMemo(() => {
     if (!selectedStandardId || selectedStandardId === 'All Classes') return [];
@@ -213,7 +242,7 @@ export function useFinanceAcademicFilters({
   }, []);
 
   useEffect(() => {
-    if (!currentYear?.id || !boards.length) return;
+    if (!enabled || !currentYear?.id || !boards.length) return;
     const yearChanged = initializedYearId.current !== currentYear.id;
     initializedYearId.current = currentYear.id;
     const board = boards.find((item) => item.id === selectedBoard);
@@ -236,7 +265,7 @@ export function useFinanceAcademicFilters({
       setSelectedMediumState(board.educationMediums?.[0]?.id ?? '');
       resetClassAndDivision();
     }
-  }, [currentYear?.id, boards, selectedBoard, selectedMedium, initialScope, resetClassAndDivision]);
+  }, [enabled, currentYear?.id, boards, selectedBoard, selectedMedium, initialScope, resetClassAndDivision]);
 
   const filterPayload = useMemo<FinanceAcademicFilterPayload | null>(() => {
     if (!isReady) return null;
@@ -261,6 +290,7 @@ export function useFinanceAcademicFilters({
   }, [isReady, currentYear, selectedBoard, selectedMedium, selectedStandardId, selectedDivisionId]);
 
   return {
+    academicYearId: currentYear?.id,
     canViewAllTenant,
     scopeOptions,
     requestCapabilities: currentWorkContext?.requestCapabilities ?? null,

@@ -20,6 +20,11 @@ async function getDirectApiAccessToken(page: Page) {
     return directApiAccessToken;
   }
 
+  const clientSecret = process.env.CLIENT_SECRET;
+  if (!clientSecret) {
+    throw new Error('Set CLIENT_SECRET for direct API authentication.');
+  }
+
   const response = await page.request.post(`${apiBaseUrl()}/connect/token`, {
     form: {
       grant_type: 'password',
@@ -29,7 +34,7 @@ async function getDirectApiAccessToken(page: Page) {
         (process.env.E2E_HR_ATTENDANCE_SYNC === '1' ? 'admin-ddvs' : 'hr-manager@ddvs.com'),
       password: process.env.E2E_LIBRARY_PASSWORD || process.env.E2E_HR_PASSWORD || 'Temp@123',
       client_id: process.env.NEXT_PUBLIC_CLIENT_ID || 'shikshamitra-nextjs',
-      client_secret: process.env.NEXT_PUBLIC_CLIENT_SECRET || 'frontend-secret',
+      client_secret: clientSecret,
       scope:
         process.env.NEXT_PUBLIC_SCOPE || 'openid profile email roles offline_access ShikshaMitra',
     },

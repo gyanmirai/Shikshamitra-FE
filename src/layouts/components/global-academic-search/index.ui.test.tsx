@@ -104,8 +104,10 @@ describe('Global academic context confirmation', () => {
     mocks.isLoading = false;
   });
 
-  it('requests year scope without boards in HR and restores full requests outside HR', () => {
-    mocks.pathname = '/hr/leave-balance';
+  it.each(['/hr/leave-balance', '/finance/proration-policy', '/finance/refund-policy',
+    '/finance/concession-policy', '/finance/collection-policy'])(
+    'requests year scope without boards at %s and restores full requests outside it', (path) => {
+    mocks.pathname = path;
     const view = render(<GlobalAcademicSearch />);
     expect(mocks.boardOptions).toHaveBeenLastCalledWith(expect.objectContaining({ skip: true }));
     expect(mocks.scopeArgs).toHaveBeenLastCalledWith({

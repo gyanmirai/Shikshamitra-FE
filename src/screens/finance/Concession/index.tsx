@@ -5,6 +5,7 @@ import type { RootState } from 'src/redux/store';
 import type { ConcessionApplication } from 'src/redux/finance/ConcessionManagement/types';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Add } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
 import { Box, Card, Button } from '@mui/material';
@@ -18,12 +19,20 @@ import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 
-import ConcessionRequestForm from './Components/ConcessionRequestForm';
-import ReasonApprovalForm from './Components/ConcessionRequestApprove';
 import StudentConcessionTable from './Components/StudentConcessionTable';
-import ViewConcessionRequest from '../ConcessionAdmin/ConcessionAdminViewForm';
+import { FinanceListSkeleton, FinancePageSkeleton } from '../components/FinanceContentSkeletons';
 
 import type { IStudentInfo } from './type';
+
+const ConcessionRequestForm = dynamic(() => import('./Components/ConcessionRequestForm'), {
+  loading: () => <FinancePageSkeleton label="Loading concession request" />,
+});
+const ViewConcessionRequest = dynamic(() => import('../ConcessionAdmin/ConcessionAdminViewForm'), {
+  loading: () => <FinancePageSkeleton label="Loading concession details" />,
+});
+const ReasonApprovalForm = dynamic(() => import('./Components/ConcessionRequestApprove'), {
+  loading: () => <FinanceListSkeleton label="Loading concession decision" rows={2} />,
+});
 
 const Concession = () => {
   // Redux state and dispatch

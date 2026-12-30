@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Grid, Chip, Divider, Typography } from '@mui/material';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 
 import type { INotificationTemplateFormValues } from '../types';
@@ -32,7 +33,7 @@ const NotificationTemplatePreview: React.FC<NotificationTemplatePreviewProps> = 
               <Typography
                 component="div"
                 variant="body2"
-                dangerouslySetInnerHTML={{ __html: values.message || '' }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(values.message) }}
               />
             </Box>
             {/* Hashtags */}

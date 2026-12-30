@@ -135,7 +135,7 @@ $WebAppName = Resolve-Setting $WebAppName $envValues @("AZURE_WEBAPP_NAME", "WEB
 $AppUrl = Resolve-Setting $AppUrl $envValues @("NEXT_PUBLIC_APP_URL", "APP_URL") -Required
 $ApiUrl = Resolve-Setting $ApiUrl $envValues @("NEXT_PUBLIC_API_URL", "API_URL") -Required
 $ClientId = Resolve-Setting $ClientId $envValues @("NEXT_PUBLIC_CLIENT_ID", "CLIENT_ID") -Required
-$ClientSecret = Resolve-Setting $ClientSecret $envValues @("NEXT_PUBLIC_CLIENT_SECRET", "CLIENT_SECRET") -Required
+$ClientSecret = Resolve-Setting $ClientSecret $envValues @("CLIENT_SECRET") -Required
 $Scope = Resolve-Setting $Scope $envValues @("NEXT_PUBLIC_SCOPE", "SCOPE") -Required
 $AuthSecret = Resolve-Setting $AuthSecret $envValues @("AUTH_SECRET", "NEXTAUTH_SECRET") -Required
 $ServerUrl = Resolve-Setting $ServerUrl $envValues @("NEXT_PUBLIC_SERVER_URL", "SERVER_URL") -DefaultValue $ApiUrl
@@ -180,7 +180,7 @@ Invoke-Az webapp config appsettings set `
         NEXT_PUBLIC_CLIENT_ID="$ClientId" `
         NEXT_PUBLIC_APP_URL="$AppUrl" `
         NEXT_PUBLIC_SCOPE="$Scope" `
-        NEXT_PUBLIC_CLIENT_SECRET="$ClientSecret" `
+        CLIENT_SECRET="$ClientSecret" `
         AUTH_SECRET="$AuthSecret" `
         NEXTAUTH_SECRET="$AuthSecret" `
         AUTH_URL="$AuthUrl" `
@@ -201,7 +201,7 @@ if (-not $SkipBuild) {
     $env:NEXT_PUBLIC_CLIENT_ID = $ClientId
     $env:NEXT_PUBLIC_APP_URL = $AppUrl
     $env:NEXT_PUBLIC_SCOPE = $Scope
-    $env:NEXT_PUBLIC_CLIENT_SECRET = $ClientSecret
+    $env:CLIENT_SECRET = $ClientSecret
     $env:AUTH_SECRET = $AuthSecret
     $env:NEXTAUTH_SECRET = $AuthSecret
     $env:AUTH_URL = $AuthUrl

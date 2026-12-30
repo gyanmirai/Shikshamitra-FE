@@ -66,7 +66,7 @@ const TermsToCollect: React.FC<ITermsToCollectDetailedProps> = ({
                   {term.name ?? term.termName}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Due: {term.dueDate}
+                  Due: {term.dueDate || '—'}
                 </Typography>
               </Box>
             </Box>

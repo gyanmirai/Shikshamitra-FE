@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { yearApi } from 'src/redux/year/yearApi';
 import { boardApi } from 'src/redux/board/boardApi';
 import { isHrWorkspace } from 'src/constants/hr-menus';
+import { isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { hostTenantPath } from 'src/constants/host-tenant-menu';
 import { userScopeApi } from 'src/redux/userScope/userScopeApi';
 import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
@@ -47,6 +48,7 @@ export function AcademicWorkspaceReads() {
     !active ||
     isSessionRecoveryInProgress() ||
     isHrWorkspace(pathname) ||
+    isFinancePolicyWorkspace(pathname) ||
     pathname.replace(/\/+$/, '') === hostTenantPath ||
     hidesAcademicContext(pathname)
   )

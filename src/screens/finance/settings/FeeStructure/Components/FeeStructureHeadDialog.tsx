@@ -272,10 +272,8 @@ export default function FeeStructureHeadDialog({
           label: duplicateName ? `${head.name} · ${categoryName}` : head.name,
         };
       })
-      .sort(
-        (left, right) =>
-          left.categoryName.localeCompare(right.categoryName) || left.name.localeCompare(right.name)
-      );
+      // Keep category groups together while preserving the API's fee head order within each group.
+      .sort((left, right) => left.categoryName.localeCompare(right.categoryName));
   }, [settings.heads, lines, line]);
   const terms = settings.terms.map((term) => ({
     value: term.versionId,

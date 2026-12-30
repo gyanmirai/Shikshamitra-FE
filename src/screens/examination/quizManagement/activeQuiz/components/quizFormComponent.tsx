@@ -6,6 +6,7 @@ import { isNaN } from 'lodash';
 import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -460,7 +461,7 @@ const QuestionList = ({ questions, onDragEnd, onDeleteQuestion, onEditQuestion }
                           <TableCell>
                             <Typography
                               variant="body2"
-                              dangerouslySetInnerHTML={{ __html: question.question }}
+                              dangerouslySetInnerHTML={{ __html: sanitizeHtml(question.question) }}
                             />
                           </TableCell>
                           <TableCell>{question.questionType}</TableCell>

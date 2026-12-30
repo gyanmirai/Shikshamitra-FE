@@ -1,6 +1,6 @@
 import React from 'react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
 
 import Concession from './index';
@@ -49,21 +49,21 @@ describe('concession creation class scope', () => {
     state.tenantWide = true;
     state.formProps = {};
   });
-  it('uses the complete class catalogue when the server confirms tenant-wide access', () => {
+  it('uses the complete class catalogue when the server confirms tenant-wide access', async () => {
     render(<Concession />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
-    expect(state.formProps.scopeOptions).toBeNull();
+    await waitFor(() => expect(state.formProps.scopeOptions).toBeNull());
   });
-  it('retains the exact server creation scope for a restricted user', () => {
+  it('retains the exact server creation scope for a restricted user', async () => {
     state.tenantWide = false;
     render(<Concession />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
-    expect(state.formProps.scopeOptions).toEqual(restrictedScope);
+    await waitFor(() => expect(state.formProps.scopeOptions).toEqual(restrictedScope));
   });
-  it('opens Approved after saving an approved concession', () => {
+  it('opens Approved after saving an approved concession', async () => {
     render(<Concession />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save approved request' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save approved request' }));
     expect(screen.getByText('approved')).toBeVisible();
   });
 });

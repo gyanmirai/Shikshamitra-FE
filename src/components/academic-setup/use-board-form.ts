@@ -1,9 +1,9 @@
-import dayjs from 'dayjs';
 import { useFormik } from 'formik';
 import { BoardEnum } from 'src/enums/board';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { parseDateOnly } from 'src/utils/date-only';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
+import { normalizeEducationBoardDate, serializeEducationBoardDate } from 'src/utils/education-board-date';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useAddBoardMutation, useUpdateBoardMutation } from 'src/redux/board/boardApi';
 
@@ -35,8 +35,8 @@ export const useBoardForm = (props: BoardFormProps, onBoardInUse: () => void) =>
     initialValues: {
       board: editData?.type?.toString() ?? '',
       customName: editData?.customName ?? '',
-      startDate: editData?.startDate ? dayjs(editData.startDate) : null,
-      endDate: editData?.endDate ? dayjs(editData.endDate) : null,
+      startDate: parseDateOnly(normalizeEducationBoardDate(editData?.startDate)),
+      endDate: parseDateOnly(normalizeEducationBoardDate(editData?.endDate)),
     },
     validationSchema: getBoardValidationSchema(props, yearStart, yearEnd),
     onSubmit: () => confirm.onTrue(),
@@ -49,8 +49,8 @@ export const useBoardForm = (props: BoardFormProps, onBoardInUse: () => void) =>
         Number(formik.values.board) === BoardEnum.Custom
           ? formik.values.customName.trim()
           : undefined,
-      startDate: dateConvertor(formik.values.startDate?.format(dateFormat) || '') || '',
-      endDate: dateConvertor(formik.values.endDate?.format(dateFormat) || '') || '',
+      startDate: serializeEducationBoardDate(formik.values.startDate),
+      endDate: serializeEducationBoardDate(formik.values.endDate),
     };
     try {
       if (editData) await updateBoard({ id: editData.id, body }).unwrap();

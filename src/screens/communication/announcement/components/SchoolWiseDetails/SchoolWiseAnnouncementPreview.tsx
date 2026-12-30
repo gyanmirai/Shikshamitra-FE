@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import React, { memo } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { Box, Card, Divider, Typography } from '@mui/material';
 
 import type { ISchoolWiseAnnouncement } from '../../type';
@@ -120,7 +121,7 @@ const SchoolWiseAnnouncementCard = ({ formikValues }: Props) => {
           typography: 'body2',
           color: 'text.secondary',
         }}
-        dangerouslySetInnerHTML={{ __html: description }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(description) }}
       />
 
       <Divider sx={{ borderStyle: 'dashed' }} />

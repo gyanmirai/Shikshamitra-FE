@@ -3,7 +3,7 @@
 import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Button, Stack } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,9 +14,11 @@ import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { FinanceSetupManagerHeader } from 'src/screens/finance/setup/embedding/FinanceSetupManagerHeader';
 
 import FinancePolicyTable from '../components/FinancePolicyTable';
-import ConcessionPolicyDrawer from '../components/ConcessionPolicyDrawer';
+import FinancePolicyPanelLoading from '../components/FinancePolicyPanelLoading';
 
 import type { IFinancePolicyRow } from '../types/finance-policy.types';
+
+const ConcessionPolicyDrawer = lazy(() => import('../components/ConcessionPolicyDrawer'));
 
 export default function ConcessionPolicyWorkspace() {
   const [selectedPolicy, setSelectedPolicy] = useState<IFinancePolicyRow | null>(null);
@@ -76,12 +78,16 @@ export default function ConcessionPolicyWorkspace() {
         <FinancePolicyTable policyType="concession" onAdd={handleAdd} onEdit={handleEdit} />
       </Box>
 
-      <ConcessionPolicyDrawer
-        open={drawerOpen.value}
-        onClose={drawerOpen.onFalse}
-        editData={selectedPolicy}
-        academicYearId={academicYearId}
-      />
+      {drawerOpen.value && (
+        <Suspense fallback={<FinancePolicyPanelLoading onClose={drawerOpen.onFalse} />}>
+          <ConcessionPolicyDrawer
+            open
+            onClose={drawerOpen.onFalse}
+            editData={selectedPolicy}
+            academicYearId={academicYearId}
+          />
+        </Suspense>
+      )}
     </Box>
   );
 }

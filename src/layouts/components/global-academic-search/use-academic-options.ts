@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
 import { isHrWorkspace } from 'src/constants/hr-menus';
+import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -36,10 +37,15 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   const session = data as AcademicSession | null;
   const pathname = usePathname();
   const isHr = isHrWorkspace(pathname);
-  // AcademicWorkspaceReads already started the full refresh for this mount.
-  // HR keeps its separate year-only handoff from LoadSession.
+  const usesYearScopeOnly = isHr || isFinancePolicyWorkspace(pathname);
+  const normalizedPath = pathname.replace(/\/+$/, '');
+  const isFullFinanceEntry =
+    normalizedPath === financePaths.invoiceReceipt ||
+    normalizedPath === financePaths.fees.adjustments ||
+    normalizedPath === financePaths.concession;
   const sharedRefresh = refreshOnMount === 'header' && Boolean(session?.profile?.tenantid);
-  const refetchContext = refreshOnMount && (isHr ? 30 : !sharedRefresh);
+  const refetchContext =
+    refreshOnMount && (usesYearScopeOnly || isFullFinanceEntry ? 30 : !sharedRefresh);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');
@@ -64,7 +70,7 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   const { data: boardData, isLoading: isBoardLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBoardsQuery,
-    options: { skip: isHr || !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
+    options: { skip: usesYearScopeOnly || !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
   }) as { data?: { items: Board[] }; isLoading: boolean };
   const {
     currentData: scopeData,
@@ -73,7 +79,7 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   } = useGetUserScopeHierarchyQuery(
     {
       userId: session?.profile?.sub ?? '',
-      ...(isHr && { yearsOnly: true }),
+      ...(usesYearScopeOnly && { yearsOnly: true }),
       cacheTenantId:
         session?.profile?.tenantId || session?.profile?.tenantid || session?.profile?.tenant,
     },
@@ -100,9 +106,9 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
     () =>
       (years?.items ?? []).map((year) => ({
         ...year,
-        boards: isHr ? [] : boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
+        boards: usesYearScopeOnly ? [] : boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
       })),
-    [boardData?.items, isHr, years?.items]
+    [boardData?.items, usesYearScopeOnly, years?.items]
   );
   // Scope pruning traverses the hierarchy; cache it until the hierarchy or access changes.
   const scopedData = useMemo(
@@ -148,7 +154,7 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
     boardData,
     isLoading:
       isYearLoading ||
-      (!isHr && isBoardLoading) ||
+      (!usesYearScopeOnly && isBoardLoading) ||
       isScopeLoading ||
       (isAttendance && attendanceYearQuery.isFetching && !attendanceYearQuery.currentData),
     isStudentModule,
@@ -161,7 +167,7 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
         : 'No attendance year is available. Check your assignment with the transport office.'
       : undefined,
     isYearOnly,
-    isHr,
+    usesYearScopeOnly,
     scopedYears,
     options,
     yearOptions,

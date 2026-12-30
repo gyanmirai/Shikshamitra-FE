@@ -1,4 +1,6 @@
-import { insightsResponse } from './insights.mjs';
+import {
+  classOverviewResponse, scopedInsightsResponse, attentionResponse, teachingWeekResponse,
+} from './class-overview.mjs';
 
 const responses = {
   '/api/academic/dashboard/context': {
@@ -43,13 +45,27 @@ const responses = {
 };
 
 export function handleDashboard(url, method, send, fixture) {
-  if (method === 'GET' && url.pathname === '/api/academic/dashboard/insights') {
+  const insightsPath = '/api/academic/dashboard/insights';
+  const reads = {
+    [insightsPath]: scopedInsightsResponse,
+    [`${insightsPath}/class-overview`]: classOverviewResponse,
+    [`${insightsPath}/attention`]: attentionResponse,
+    [`${insightsPath}/teaching-week`]: teachingWeekResponse,
+  };
+  const read = reads[url.pathname];
+  if (method === 'GET' && read) {
     fixture.state.requests.push({
       method,
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
     });
-    send(200, insightsResponse(fixture.state.insights, url.searchParams.get('studentId')));
+    const options = fixture.state.insights ?? {};
+    const personal = options.role === 'parent' || options.role === 'student';
+    if (personal && url.pathname !== insightsPath) {
+      send(403, { title: 'Academic staff insights are unavailable for this account.' });
+      return true;
+    }
+    send(200, read(options, url.searchParams));
     return true;
   }
   const data = responses[url.pathname];

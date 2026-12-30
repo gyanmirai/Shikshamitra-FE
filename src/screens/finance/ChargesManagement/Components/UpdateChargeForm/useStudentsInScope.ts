@@ -93,14 +93,15 @@ export function useStudentsInScope(
         rollTo: filters?.rollTo,
         charged: filters?.charged,
         division: filters?.division,
-        assigned: filters?.assigned,
         page: options.page ?? 0,
       }),
     [scopeKey, debouncedSearch, filters, options.page]
   );
   const searchPending = (options.search?.trim() ?? '') !== debouncedSearch;
   const hasFetched = result?.key === queryKey && !searchPending;
-  const students = hasFetched ? result.students : [];
+  // The API returns assigned students only. This filter never changes the server query.
+  const showAssigned = filters?.assigned !== 'no';
+  const students = hasFetched && showAssigned ? result.students : [];
   const ready = !!boardId && !!educationMediumId && standardIds.length > 0 && !!currentYear?.id;
   const isLoading =
     ready && (searchPending || loadingKey === queryKey || (!hasFetched && errorKey !== queryKey));
@@ -152,12 +153,11 @@ export function useStudentsInScope(
           setResult({
             key: queryKey,
             scopeKey,
-            students: filters?.assigned === 'no' ? [] : data.items.map(mapStudent),
+            students: data.items.map(mapStudent),
             candidateStudentIds: data.candidateStudentIds,
-            matchingStudentIds: filters?.assigned === 'no' ? [] : data.matchingStudentIds,
-            matchingStudentNames:
-              filters?.assigned === 'no' ? {} : (data.matchingStudentNames ?? {}),
-            totalCount: filters?.assigned === 'no' ? 0 : (data.totalCount ?? 0),
+            matchingStudentIds: data.matchingStudentIds,
+            matchingStudentNames: data.matchingStudentNames ?? {},
+            totalCount: data.totalCount ?? 0,
           });
       } catch {
         if (!cancelled) setErrorKey(queryKey);
@@ -180,8 +180,8 @@ export function useStudentsInScope(
     isError: errorKey === queryKey && !searchPending,
     retry: () => setRetryCount((count) => count + 1),
     candidateStudentIds: result?.scopeKey === scopeKey ? result.candidateStudentIds : [],
-    matchingStudentIds: hasFetched ? result.matchingStudentIds : [],
-    matchingStudentNames: hasFetched ? result.matchingStudentNames : {},
-    totalCount: hasFetched ? result.totalCount : 0,
+    matchingStudentIds: hasFetched && showAssigned ? result.matchingStudentIds : [],
+    matchingStudentNames: hasFetched && showAssigned ? result.matchingStudentNames : {},
+    totalCount: hasFetched && showAssigned ? result.totalCount : 0,
   };
 }

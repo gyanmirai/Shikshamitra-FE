@@ -9,11 +9,14 @@ export const unassignedFeeStructureFilter = {
   value: 1,
 };
 
-export function serializeFinanceTableFilters(filters: IParams['filters']) {
+export function serializeFinanceTableFilters(
+  filters: IParams['filters'],
+  columnAliases: Record<string, string> = {}
+) {
   if (!filters.length) return undefined;
   return JSON.stringify(
     filters.map(({ column, type, value, valueType }) => ({
-      column,
+      column: columnAliases[column] ?? column,
       type,
       value:
         valueType === 'date'

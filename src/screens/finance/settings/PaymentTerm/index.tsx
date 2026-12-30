@@ -186,14 +186,11 @@ const PaymentTerm = () => {
   const [archivePaymentTerm, archiveState] = useArchivePaymentTermMutation();
   const [restorePaymentTerm, restoreState] = useRestorePaymentTermMutation();
 
-  const handleClose = useCallback(
-    (_event?: React.SyntheticEvent | null, isSubmit?: boolean) => {
-      addPaymentTermDrawer.onFalse();
-      setSelectedPaymentTerm(null);
-      if (isSubmit) paymentTermPage.refetch();
-    },
-    [addPaymentTermDrawer, paymentTermPage]
-  );
+  const handleClose = useCallback(() => {
+    // Successful payment-term mutations invalidate the active list through RTK Query.
+    addPaymentTermDrawer.onFalse();
+    setSelectedPaymentTerm(null);
+  }, [addPaymentTermDrawer]);
 
   const handleCloneSubmit = useCallback(async () => {
     if (!cloneSourceYears.some((year) => year.id === cloneSourceYearId)) {

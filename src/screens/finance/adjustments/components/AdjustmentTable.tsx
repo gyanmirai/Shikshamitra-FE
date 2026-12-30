@@ -111,7 +111,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
       page: page + 1,
       pageSize: tableQuery.pageSize,
       filter: tableQuery.search || undefined,
-      filters: serializeFinanceTableFilters(tableQuery.filters),
+      filters: serializeFinanceTableFilters(tableQuery.filters, { studentName: 'studentNameOnly' }),
     };
 
     if (tabs.value === AdjustmentTabEnum.Pending) {
@@ -171,7 +171,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
   );
 
   const counts = useFinanceStatusCounts(
-    JSON.stringify([scope, tableQuery.search, serializeFinanceTableFilters(tableQuery.filters)]),
+    JSON.stringify([scope, tableQuery.search, serializeFinanceTableFilters(tableQuery.filters, { studentName: 'studentNameOnly' })]),
     responseCounts
   );
 
@@ -383,7 +383,11 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
           onClearCriteria={() =>
             setTableQuery((previous) => ({ ...previous, scope, page: 0, search: '', filters: [] }))
           }
-          isLoading={isLoading || isFetching || filters.contextLoading}
+          isLoading={
+            !applicationsData && (isLoading || isFetching || academicOptionsLoading || filters.contextLoading)
+          }
+          isRefreshing={Boolean(applicationsData && (isFetching || filters.contextLoading))}
+          refreshIndicator="linear"
           error={isError ? { message: 'Could not load adjustments. Please try again.' } : undefined}
           onRetry={refetch}
           wrapperProps={{ sx: { flex: 1, minHeight: 0, width: 1 } }}
@@ -395,10 +399,23 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
           }
           columns={[
             {
+              id: 'rollNumber',
+              isSort: false,
+              label: 'Roll No.',
+              align: 'left',
+              isFilter: true,
+              filterType: 'string',
+              width: 100,
+              minWidth: 100,
+              maxWidth: 130,
+              sticky: true,
+              stickyPosition: 'left',
+            },
+            {
               stickyPosition: 'left',
               id: 'studentName',
               isSort: false,
-              label: 'Student (GR No.)',
+              label: 'Student Name',
               isFilter: true,
               filterType: 'string',
               align: 'left',
@@ -406,16 +423,14 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
               minWidth: 150,
               maxWidth: 220,
               sticky: true,
-              render: (value, row) => (
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {value || '—'}{' '}
-                  {row.studentGrNo && (
-                    <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>
-                      ({row.studentGrNo})
-                    </Box>
-                  )}
-                </Typography>
-              ),
+            },
+            {
+              id: 'studentGrNo',
+              label: 'GR No.',
+              filterType: 'string',
+              minWidth: 130,
+              isFilter: true,
+              isSort: false,
             },
             {
               id: 'className',
@@ -431,17 +446,6 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
                 row.className && row.divisionName
                   ? `${row.className} / ${row.divisionName}`
                   : row.className || '-',
-            },
-            {
-              id: 'rollNumber',
-              isSort: false,
-              label: 'Roll no.',
-              align: 'left',
-              isFilter: true,
-              filterType: 'string',
-              width: 100,
-              minWidth: 100,
-              maxWidth: 130,
             },
             {
               cellSx: { textAlign: 'right' as const },
@@ -534,7 +538,7 @@ const AdjustmentTableContent: React.FC<IAdjustmentTableProps> = ({
 };
 
 function AdjustmentTableWithLocalFilters(props: IAdjustmentTableProps) {
-  const academicFilters = useFinanceAcademicFilters();
+  const academicFilters = useFinanceAcademicFilters({ reuseAcademicHierarchy: true });
   return <AdjustmentTableContent {...props} academicFilters={academicFilters} />;
 }
 

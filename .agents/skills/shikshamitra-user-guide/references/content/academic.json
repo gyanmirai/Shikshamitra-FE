@@ -82,14 +82,16 @@
           "access": "You need Academic Dashboard access. The account, role, year and academic scope determine which sections you can see.",
           "steps": [
             "Select the academic year, Board and Medium in the shared academic selector.",
-            "Open Dashboard and read Academic overview. Use the information control beside a section heading to understand the displayed metrics.",
-            "Review the available sections for your role. Open a section’s workflow link when you need to act on the data."
+            "Open Dashboard. Staff can choose All Classes or a permitted class and then All Divisions or a permitted division within that class.",
+            "Read Overview for counts and status, Analytics for charts and Checklist for open actions. Use the information icon beside a card heading to understand its metrics.",
+            "Open a workflow action to review the selected scope. Student and parent dashboards use their verified personal context."
           ],
           "result": "The dashboard shows the current academic scope and the workflows available to your account.",
           "sources": [
             "docs/academic/workflows.md",
             "docs/academic/routes.md",
             "src/screens/academic/academic-image-dashboard.tsx",
+            "src/screens/academic/dashboard-balanced/academic-balanced-dashboard.tsx",
             "src/screens/academic/dashboard-design/academic-design-screen.tsx",
             "e2e/academic/academic-insights.spec.ts"
           ],
@@ -107,6 +109,18 @@
                 "purpose": "Limit Academic data to your selected context.",
                 "requirement": "As available.",
                 "details": "Choose the school’s relevant Board and Medium. The dashboard keeps your other access limits."
+              },
+              {
+                "label": "Class",
+                "purpose": "Filters all three staff dashboard tabs by a permitted class.",
+                "requirement": "Optional.",
+                "details": "Select All Classes to view all permitted divisions. Switching classes clears the division."
+              },
+              {
+                "label": "Division",
+                "purpose": "Narrows the staff dashboard to one of the selected class’s permitted divisions.",
+                "requirement": "Optional after selecting a class.",
+                "details": "Division is disabled when All Classes is selected."
               },
               {
                 "label": "Section information",

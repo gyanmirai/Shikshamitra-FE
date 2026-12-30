@@ -48,6 +48,16 @@ const StudentChargeListTable: React.FC<ICombinedProps> = ({
       noDataText="No student charge data found"
       columns={[
         {
+          id: 'rollNumber',
+          label: 'Roll No.',
+          align: 'left',
+          isFilter: true,
+          filterType: 'number',
+          minWidth: 90,
+          sticky: true,
+          stickyPosition: 'left',
+        },
+        {
           stickyPosition: 'left',
           id: 'studentName',
           label: 'Student Name',
@@ -63,14 +73,13 @@ const StudentChargeListTable: React.FC<ICombinedProps> = ({
             </Box>
           ),
         },
-        { id: 'grNumber', label: 'GR No.', align: 'left', isFilter: true, minWidth: 80 },
         {
-          id: 'rollNumber',
-          label: 'Roll No.',
+          id: 'grNumber',
+          label: 'GR No.',
           align: 'left',
           isFilter: true,
-          filterType: 'number',
-          minWidth: 90,
+          minWidth: 80,
+          filterType: 'string',
         },
         {
           id: 'classDivision',

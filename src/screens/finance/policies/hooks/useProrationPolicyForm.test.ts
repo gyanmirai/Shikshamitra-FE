@@ -37,6 +37,16 @@ const dailyRule = (overrides: Partial<IProrationFeeHeadRule> = {}): IProrationFe
 });
 
 describe('proration validation and checklist consistency', () => {
+  it('accepts and preserves a policy name with special characters', async () => {
+    const policyName = 'Mid-year admission/withdrawal @ 50% (2026)';
+    const form = values({ policyName, feeHeadRules: [dailyRule()] });
+    await expect(buildProrationValidationSchema(false).validate(form)).resolves.toMatchObject({
+      policyName,
+    });
+    expect(getProrationFormChecks(form).generalValid).toBe(true);
+    expect(toProrationPolicyPayload(form).policyName).toBe(policyName);
+  });
+
   it('ignores retired daily floors and omits them from saved rules', async () => {
     const form = values({
       feeHeadRules: [

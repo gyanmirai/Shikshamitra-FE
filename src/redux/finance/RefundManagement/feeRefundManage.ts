@@ -233,6 +233,7 @@ export interface ResolveRefundPayoutInput {
 
 export interface GetFeeRefundsInput {
   awaitingMyReview?: boolean;
+  summaryOnly?: boolean;
   academicYearId?: string;
   studentId?: string;
   financeExternalSourceLinkId?: string;

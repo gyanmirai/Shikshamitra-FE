@@ -2,7 +2,7 @@ import type { LabelColor } from 'src/components/label';
 
 import React from 'react';
 import { Label } from 'src/components/label';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 
 import CustomizableTable from 'src/components/customizabaleTable';
 import { InvoiceStatusColors, InvoiceStatusOptions } from 'src/enums/finance-invoice-status';
@@ -29,6 +29,34 @@ const InvoiceTable = ({
       noDataText={<>No Invoice Data Found</>}
       columns={[
         {
+          id: 'rollNumber',
+          label: 'Roll No.',
+          align: 'left',
+          width: 96,
+          minWidth: 80,
+          maxWidth: 120,
+          sticky: true,
+          stickyPosition: 'left',
+        },
+        {
+          stickyPosition: 'left',
+          id: 'student',
+          label: 'Student Name',
+          align: 'left',
+          width: 220,
+          minWidth: 180,
+          maxWidth: 260,
+          sticky: true,
+        },
+        {
+          id: 'grNumber',
+          label: 'GR No.',
+          filterType: 'string',
+          minWidth: 130,
+          isFilter: true,
+          isSort: true,
+        },
+        {
           stickyPosition: 'left',
           id: 'invoiceNumber',
           label: 'Invoice #',
@@ -37,29 +65,6 @@ const InvoiceTable = ({
           minWidth: 120,
           maxWidth: 160,
           sticky: true,
-        },
-        {
-          stickyPosition: 'left',
-          id: 'student',
-          label: 'Name(Gr No.)',
-          align: 'left',
-          width: 220,
-          minWidth: 180,
-          maxWidth: 260,
-          sticky: true,
-          render: (value, row) => (
-            <Typography variant="caption" fontSize="13px">
-              {value || '-'} {row.grNumber && `(${row.grNumber})`}
-            </Typography>
-          ),
-        },
-        {
-          id: 'rollNumber',
-          label: 'Roll No.',
-          align: 'left',
-          width: 96,
-          minWidth: 80,
-          maxWidth: 120,
         },
         {
           id: 'billingCycle',

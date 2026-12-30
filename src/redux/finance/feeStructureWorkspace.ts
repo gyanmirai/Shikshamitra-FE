@@ -124,7 +124,7 @@ export interface StructurePreview {
       coverageStartDate: string;
       coverageEndDate: string;
       demandDate: string;
-      dueDate: string;
+      dueDate: string | null;
       allocationPercentage: number;
       calculatedAmount: number | null;
     }[];

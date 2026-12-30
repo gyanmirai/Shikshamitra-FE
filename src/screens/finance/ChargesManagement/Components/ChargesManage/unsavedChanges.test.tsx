@@ -61,7 +61,7 @@ vi.mock('../UpdateChargeForm', () => ({
 }));
 
 describe('charge unsaved navigation guard', () => {
-  function setup() {
+  async function setup() {
     const store = configureStore({ reducer: { confirmPopup } });
     render(
       <Provider store={store}>
@@ -69,13 +69,13 @@ describe('charge unsaved navigation guard', () => {
       </Provider>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add Charge' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Enter data' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter data' }));
     return store;
   }
   it.each(['Cancel form', 'Back'])(
     'asks before leaving through %s and preserves the form on Cancel',
-    (action) => {
-      setup();
+    async (action) => {
+      await setup();
       fireEvent.click(screen.getByRole('button', { name: action }));
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText('Discard unsaved changes?')).toBeVisible();
@@ -83,8 +83,8 @@ describe('charge unsaved navigation guard', () => {
       expect(screen.getByText('Charge form')).toBeVisible();
     }
   );
-  it('discards only after confirmation and clears dirty state', () => {
-    const store = setup();
+  it('discards only after confirmation and clears dirty state', async () => {
+    const store = await setup();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel form' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard changes' })
@@ -92,8 +92,8 @@ describe('charge unsaved navigation guard', () => {
     expect(screen.getByText('Charges list')).toBeVisible();
     expect(store.getState().confirmPopup.isChanges).toBe(false);
   });
-  it('successful submission bypasses the unsaved prompt', () => {
-    setup();
+  it('successful submission bypasses the unsaved prompt', async () => {
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: 'Save successfully' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Charges list')).toBeVisible();

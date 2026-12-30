@@ -4,8 +4,11 @@ import DOMPurify from 'dompurify';
  * Sanitizes an HTML string to prevent XSS attacks.
  * Only allows safe formatting tags; strips all scripts, event handlers, and unknown tags.
  */
-export const sanitizeHtml = (html: string | undefined | null): string =>
-  DOMPurify.sanitize(html ?? '', {
+export const sanitizeHtml = (html: string | undefined | null): string => {
+  // Unsupported DOM environments cannot safely process untrusted markup.
+  if (!DOMPurify.isSupported) return '';
+
+  return DOMPurify.sanitize(html ?? '', {
     ALLOWED_TAGS: [
       'b',
       'i',
@@ -24,3 +27,4 @@ export const sanitizeHtml = (html: string | undefined | null): string =>
     ],
     ALLOWED_ATTR: ['class', 'style'],
   });
+};

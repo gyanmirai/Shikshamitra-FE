@@ -80,3 +80,23 @@ it('refreshes the list when the server rejects a save because new usage appeared
   expect(screen.getByText('Payment terms')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
 });
+
+it('saves legacy board dates as their original calendar dates at UTC midnight', async () => {
+  useImpact.mockReturnValue({ currentData: [] });
+  updateBoard.mockReturnValue({ unwrap: async () => ({}) });
+  const handleClose = vi.fn();
+  render(<BoardForm
+    editData={{ ...editData, startDate: '2029-05-31T18:30:00Z', endDate: '2030-05-28T18:30:00Z' }}
+    academicYearId="year-1"
+    handleClose={handleClose}
+  />);
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+  await waitFor(() => expect(updateBoard).toHaveBeenCalledWith({
+    id: editData.id,
+    body: expect.objectContaining({
+      startDate: '2029-06-01T00:00:00.000Z',
+      endDate: '2030-05-29T00:00:00.000Z',
+    }),
+  }));
+});

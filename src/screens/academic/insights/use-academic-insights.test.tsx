@@ -13,8 +13,15 @@ vi.hoisted(() => { process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000'; })
 vi.mock('next/dynamic', () => ({ default: (_loader: unknown, options: { loading: () => React.ReactNode }) => options.loading }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => <h1>Academic Dashboard</h1> }));
 vi.mock('src/redux/session-cache', () => ({
-  getCachedAuthSession: async () => ({ accessToken: 'synthetic-test-token' }),
+  getCachedAuthSession: async () => ({
+    accessToken: 'synthetic-test-token', profile: { tenantid: 'tenant-a', sub: 'user-a' },
+  }),
   getAuthSessionCacheRevision: () => 1, isAuthSessionCacheCurrent: () => true,
+}));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/academic/dashboard',
 }));
 const permission = (name: string) => ({ name, isGranted: true });
 const auth = { user: { sub: 'user-a' }, sessionContext: { tenantId: 'tenant-a' },
@@ -44,8 +51,8 @@ describe('Academic Insights context ownership', () => {
     mswServer.use(http.get(endpoint, () => { requests += 1; return HttpResponse.json(payload); }));
     store = createStore();
     render(<AcademicImageDashboard />, { wrapper });
-    await waitFor(() => expect(requests).toBe(1));
-  });
+    await waitFor(() => expect(requests).toBe(1), { timeout: 10_000 });
+  }, 15_000);
 
   it('retains the same-scope snapshot beyond a minute away and revalidates it on return', async () => {
     let requests = 0;

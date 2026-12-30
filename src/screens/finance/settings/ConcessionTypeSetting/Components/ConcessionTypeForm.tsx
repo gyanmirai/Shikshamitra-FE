@@ -412,7 +412,7 @@ const ConcessionTypeForm: React.FC<IConcessionTypeFormProps> = ({
                                         const docs = [...(formik.values.documents ?? [])];
                                         docs[idx] = {
                                           ...docs[idx],
-                                          documentName: sanitizeFinanceName(e.target.value),
+                                          documentName: e.target.value,
                                         };
                                         formik.setFieldValue('documents', docs);
                                       }}

@@ -79,7 +79,7 @@ describe('useCollectionPolicyForm submission validation', () => {
         academicYearId: 'year',
         editData: {
           id: 'legacy-policy',
-          policyName: 'Common late fees',
+          policyName: 'Common late fees @ 5% (2026/27)',
           status: 'Draft',
           enableLateFee: true,
           flatAmount: 100,
@@ -105,6 +105,7 @@ describe('useCollectionPolicyForm submission validation', () => {
     expect(mocks.updatePolicy).toHaveBeenCalledWith({
       id: 'legacy-policy',
       body: expect.objectContaining({
+        policyName: 'Common late fees @ 5% (2026/27)',
         enableLateFee: true,
         flatAmount: 100,
         lateFeeApplyOnFeeHeads: [],
@@ -115,7 +116,7 @@ describe('useCollectionPolicyForm submission validation', () => {
     });
   });
 
-  it('rejects a loaded policy name with special characters before saving', async () => {
+  it('accepts a loaded policy name with special characters', async () => {
     const { result } = renderHook(() =>
       useCollectionPolicyForm({
         open: true,
@@ -124,14 +125,11 @@ describe('useCollectionPolicyForm submission validation', () => {
         editData: { id: 'policy', policyName: 'Old@Policy', status: 'Draft' } as never,
       })
     );
-    expect(result.current.checks.nameValid).toBe(false);
+    expect(result.current.checks.nameValid).toBe(true);
     await act(async () => {
-      await result.current.handleCustomSubmit('Draft');
+      await result.current.formik.validateForm();
     });
-    expect(result.current.formik.errors.policyName).toBe(
-      'Collection Policy Name can only contain letters, numbers, and spaces'
-    );
-    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+    expect(result.current.formik.errors.policyName).toBeUndefined();
   });
 
   it.each(['Combined', 'Separate'] as const)(

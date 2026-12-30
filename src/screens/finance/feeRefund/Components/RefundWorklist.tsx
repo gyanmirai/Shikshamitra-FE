@@ -10,8 +10,8 @@ import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
 import { useSearchParams } from 'next/navigation';
 import { formatNumber } from 'src/utils/formate_number';
-import { Box, Tab, Tabs, Typography } from '@mui/material';
-import React, { useMemo, useState, useEffect } from 'react';
+import { Box, Tab, Tabs } from '@mui/material';
+import React, { useMemo, useState } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -131,7 +131,6 @@ export default function RefundWorklist({
   const linkedStatus = linkedStatuses.get(searchParams?.get('status') ?? '') ?? FeeRefundStatusType.Pending;
   const [selection, setSelection] = useState({ linkedStatus, status: savedStatus ?? linkedStatus });
   const status = selection.linkedStatus === linkedStatus ? selection.status : linkedStatus;
-  const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
   const [columnFilters, setColumnFilters] = useState<IParams['filters']>([]);
@@ -145,16 +144,22 @@ export default function RefundWorklist({
   const can = (permission: string) => hasGrantedPermission(permissions, permission);
   const canReview = can(refundActions.approve) || can(refundActions.reject);
   const awaitingMyReview = useFinanceReviewFilter(canReview && status === FeeRefundStatusType.Pending);
-  useEffect(() => {
-    setPage(0);
-  }, [
+  const scopeKey = JSON.stringify([
     currentYear?.id,
     awaitingMyReview,
     status,
+    filters.filterPayload?.boardId,
     filters.filterPayload?.educationMediumId,
     filters.filterPayload?.standardId,
     filters.filterPayload?.divisionId,
+    search,
+    serializedFilters,
   ]);
+  const [pagination, setPagination] = useState({ scopeKey, page: 0 });
+  const page = pagination.scopeKey === scopeKey ? pagination.page : 0;
+  // Reset before the query subscribes to the new scope, so an old page is never requested.
+  if (pagination.scopeKey !== scopeKey) setPagination({ scopeKey, page: 0 });
+  const setPage = (nextPage: number) => setPagination({ scopeKey, page: nextPage });
   const {
     currentData: data,
     isLoading,
@@ -170,6 +175,7 @@ export default function RefundWorklist({
       divisionId: filters.filterPayload?.divisionId,
       status,
       awaitingMyReview: awaitingMyReview || undefined,
+      summaryOnly: true,
       legacyHistory: false,
       workflowVersion: 1,
       search,
@@ -271,24 +277,32 @@ export default function RefundWorklist({
           columns={(
             [
               {
+                id: 'rollNo',
+                label: 'Roll No.',
+                minWidth: 100,
+                filterType: 'string',
+                isFilter: true,
+                isSort: false,
+                sticky: true,
+                stickyPosition: 'left',
+              },
+              {
                 id: 'name',
-                label: 'Student (GR No.)',
+                label: 'Student Name',
                 minWidth: 180,
                 sticky: true,
                 stickyPosition: 'left',
                 filterType: 'string',
                 isFilter: true,
                 isSort: false,
-                render: (value, row) => (
-                  <Typography variant="body2">
-                    {value}
-                    {row.grNo && (
-                      <Box component="span" sx={{ display: 'block' }}>
-                        ({row.grNo})
-                      </Box>
-                    )}
-                  </Typography>
-                ),
+              },
+              {
+                id: 'grNo',
+                label: 'GR No.',
+                filterType: 'string',
+                minWidth: 130,
+                isFilter: true,
+                isSort: false,
               },
               {
                 id: '_voucherNumber',

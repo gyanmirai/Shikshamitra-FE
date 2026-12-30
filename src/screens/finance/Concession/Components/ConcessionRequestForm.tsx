@@ -833,7 +833,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       academicYearId: currentYear?.id || '',
       studentFeeStructureId:
         concessionData?.data?.studentFeeStructureId || selectedAssignmentId || undefined,
-      concessionTypeId: values.concessionTypeId || undefined,
       concessionPolicyId: values.concessionPolicyId || undefined,
       concessionPolicyVersionId: values.concessionPolicyVersionId || undefined,
     },
@@ -855,7 +854,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       setDisplayContextSnapshot({ scope: contextScope, context: requestContext });
     }
   }, [contextScope, requestContext]);
-  // Policy/type changes temporarily clear RTK Query's currentData. Keep the
+  // Context includes every concession type and its benefit blocker, so type
+  // selection can use the current response. Policy changes may temporarily
+  // clear RTK Query's currentData. Keep the
   // same student's labels and document rules visible, without authorizing a
   // preview or command using the preceding eligibility response.
   const displayContext =
