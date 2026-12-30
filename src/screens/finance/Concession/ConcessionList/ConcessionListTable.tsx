@@ -27,27 +27,36 @@ const StudentConcessionListTable: React.FC<ICombinedProps> = ({ data, onViewAllC
     noDataText="No student data found"
     columns={[
       {
-        stickyPosition: 'left',
-        id: 'studentName',
-        label: 'Name(Gr No.)',
-        align: 'left',
-        sticky: true,
-        minWidth: 150,
-        render: (value, row) => (
-          <Box display="flex" alignItems="center" gap={1}>
-            <Avatar src={row.avatarUrl} sx={{ width: 32, height: 32 }} />
-            {row.studentName} ({row.grNo})
-          </Box>
-        ),
-      },
-      { id: 'grNo', label: 'GR No.', align: 'left', isFilter: true, minWidth: 80 },
-      {
         id: 'rollNo',
         label: 'Roll No.',
         align: 'left',
         isFilter: true,
         filterType: 'number',
         minWidth: 90,
+        sticky: true,
+        stickyPosition: 'left',
+      },
+      {
+        stickyPosition: 'left',
+        id: 'studentName',
+        label: 'Student Name',
+        align: 'left',
+        sticky: true,
+        minWidth: 150,
+        render: (value, row) => (
+          <Box display="flex" alignItems="center" gap={1}>
+            <Avatar src={row.avatarUrl} sx={{ width: 32, height: 32 }} />
+            {row.studentName}
+          </Box>
+        ),
+      },
+      {
+        id: 'grNo',
+        label: 'GR No.',
+        align: 'left',
+        isFilter: true,
+        minWidth: 80,
+        filterType: 'string',
       },
       {
         id: 'classDivision',

@@ -38,7 +38,6 @@ interface Props {
   onMoveFee: (from: number, to: number) => void;
   onMoveCharge: (from: number, to: number) => void;
   fixedFeeOrder?: boolean;
-  emptyText?: string;
   expandedGroups: Record<'fees' | 'charges', boolean>;
   onToggleGroup: (group: 'fees' | 'charges') => void;
 }
@@ -164,7 +163,6 @@ export default function SelectedCollectionItems({
   onMoveFee,
   onMoveCharge,
   fixedFeeOrder = false,
-  emptyText,
   expandedGroups,
   onToggleGroup,
 }: Props) {
@@ -289,11 +287,6 @@ export default function SelectedCollectionItems({
             }
           />
         </Paper>
-      )}
-      {fees.length === 0 && charges.length === 0 && emptyText && (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-          {emptyText}
-        </Typography>
       )}
     </Box>
   );

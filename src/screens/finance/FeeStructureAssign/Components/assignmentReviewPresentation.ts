@@ -70,7 +70,7 @@ export function groupAssignmentInstallments(lines: AssignmentLine[]) {
       id: string;
       label: string;
       demandDate?: string;
-      dueDate: string;
+      dueDate: string | null;
       lines: AssignmentLine[];
       obligation: number;
       paid: number;

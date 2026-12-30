@@ -1,6 +1,5 @@
 'use client';
 
-import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
 import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
 import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
@@ -82,7 +81,7 @@ const getInitialValues = (
 // ─── Validation Schema ────────────────────────────────────────────────────────
 
 const validationSchema = Yup.object().shape({
-  policyName: financeSettingNameSchema('Policy name')
+  policyName: Yup.string()
     .trim()
     .required('Policy name is required')
     .min(3, 'Must be at least 3 characters')
@@ -329,7 +328,6 @@ export function useConcessionPolicyForm({
     const generalValid =
       !!values.policyName &&
       values.policyName.trim().length >= 3 &&
-      financeSettingNameSchema('Policy name').isValidSync(values.policyName) &&
       !errors.policyName &&
       !errors.status &&
       !errors.description;

@@ -9,7 +9,9 @@ import { getAcademicInsightsRoleLabel } from '../insights/academic-insights-mode
 
 import type { useAcademicInsights } from '../insights/use-academic-insights';
 
-export function AcademicDesignHeader({ query, refresh }: { query: ReturnType<typeof useAcademicInsights>; refresh: () => void }) {
+export function AcademicDesignHeader({ query, refresh, showScope = true }: {
+  query: ReturnType<typeof useAcademicInsights>; refresh: () => void; showScope?: boolean;
+}) {
   const { data } = query;
   return <Stack spacing={0.5}>
     <CustomBreadcrumbs heading="Academic Dashboard" layout="inline"
@@ -21,12 +23,12 @@ export function AcademicDesignHeader({ query, refresh }: { query: ReturnType<typ
         disabled={!query.hasContext || !query.authorized || query.isFetching} onClick={refresh}>
         {query.isFetching ? 'Refreshing' : 'Refresh'}
       </Button></Stack>} />
-    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={0.5} sx={{ px: 1 }}>
-      <Typography variant="caption" color="text.secondary">{data ? `${getAcademicInsightsRoleLabel(data.role)} · ${data.scopeLabel}` : query.contextLabel}</Typography>
+    {(showScope || data) && <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent={showScope ? 'space-between' : 'flex-end'} gap={0.5} sx={{ px: 1 }}>
+      {showScope && <Typography variant="caption" color="text.secondary">{data ? `${getAcademicInsightsRoleLabel(data.role)} · ${data.scopeLabel}` : query.contextLabel}</Typography>}
       {data && <Typography variant="caption" color="text.secondary">Updated {new Intl.DateTimeFormat('en-IN', {
         dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
       }).format(new Date(data.generatedAt))} IST</Typography>}
-    </Stack>
+    </Stack>}
     {data && (data.students?.length ?? 0) > 1 && <Box sx={{ maxWidth: 360 }}>
       <CustomSelect label="Student" size="small" value={query.studentId} options={data.students ?? []}
         labelKey="label" valueKey="id" onChange={(value) => query.selectStudent(String(value))} />

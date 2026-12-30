@@ -184,7 +184,7 @@ export function SummaryPanel({ values, boards, checks, demandLabel }: SummaryPan
             <ValidationCheck label="Term name (3+ characters)" valid={checks.nameValid} />
             <ValidationCheck label="At least 1 installment" valid={checks.hasInstallments} />
             <ValidationCheck label="All installment names set" valid={checks.allNames} />
-            <ValidationCheck label="All due dates configured" valid={checks.allDueDates} />
+            <ValidationCheck label="Required installment dates configured" valid={checks.allDueDates} />
             <ValidationCheck label="Unique installment names" valid={checks.uniqueNames} />
             <ValidationCheck label="Allocation totals 100%" valid={checks.allocationValid} />
             <ValidationCheck

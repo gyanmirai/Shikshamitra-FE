@@ -41,6 +41,10 @@ const nextConfig = {
 
   experimental: {
     workerThreads: false,
+    // On Windows, persistent dev-cache compaction can compete with the local API
+    // for disk and CPU during navigation. Allow opting back in for faster restarts.
+    turbopackFileSystemCacheForDev:
+      process.platform !== 'win32' || process.env.NEXT_TURBOPACK_DEV_FS_CACHE === '1',
   },
 };
 

@@ -185,20 +185,14 @@ function RegisterContent({
   );
   const columns: IColumn[] = (
     [
+      { id: 'rollNumber', label: 'Roll No.', filterType: 'number', minWidth: 110, sticky: true, stickyPosition: 'left', render: (value) => value ?? '—' },
+      { id: 'studentName', label: 'Student Name', filterType: 'string', minWidth: 200, sticky: true, stickyPosition: 'left', render: (value, row) => row.studentId || row.financeFeeAccountId ? value || '—' : '—' },
+      { id: 'grNumber', label: 'GR No.', filterType: 'string', minWidth: 130, render: (value) => value || '—' },
       {
         id: 'reference',
         label: income ? 'Income Reference' : 'Expense Reference',
         minWidth: 230,
         filterType: 'string',
-        sticky: true,
-        stickyPosition: 'left',
-      },
-      {
-        id: 'studentIdentity',
-        label: 'Student (GR No.)',
-        filterType: 'string',
-        render: (value: string) => value || '—',
-        minWidth: 220,
       },
       {
         id: 'classDivision',
@@ -272,7 +266,9 @@ function RegisterContent({
     isFilter: column.id !== 'actions',
     isSort: [
       'reference',
-      'studentIdentity',
+      'rollNumber',
+      'studentName',
+      'grNumber',
       'classDivision',
       'categoryName',
       'bankLabel',

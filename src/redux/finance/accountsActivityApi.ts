@@ -12,6 +12,7 @@ export type AccountsActivityRow = {
   studentId: string | null;
   studentName: string;
   grNumber?: string;
+  rollNumber?: number | null;
   classDivision?: string;
   counterparty?: string;
   categoryId?: string;

@@ -13,6 +13,9 @@ const metrics = {
   tasks: [{ key: 'published-schedules', label: 'Published task schedules', value: 23 }],
   evaluation: [{ key: 'submissions', label: 'Received submissions', value: 30 }],
   exams: [{ key: 'exams', label: 'Exams', value: 7 }],
+  calendar: [{ key: 'upcoming', label: 'Upcoming events', value: 2 }],
+  reports: [{ key: 'completed-exports', label: 'Completed exports in preview window', value: 16 }],
+  audits: [{ key: 'events', label: 'Academic audit events', value: 2 }],
 };
 const make = (key, data = [], items = []) => ({
   key,
@@ -103,7 +106,7 @@ export function populatedSections() {
       ]),
     ]),
     make('evaluation', [
-      series('review', [point('reviewed', 'Reviewed', 23), point('pending', 'Pending', 7)]),
+      series('review', [point('reviewed', 'Reviewed', 23), point('no-recorded-review', 'No recorded review', 7)]),
     ]),
     make('exams', [
       series('stages', [point('scheduled', 'Scheduled', 5), point('published', 'Published', 2)]),

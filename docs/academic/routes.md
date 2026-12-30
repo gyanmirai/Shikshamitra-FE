@@ -15,8 +15,8 @@ Use `academicPaths` and `academicPermissions` from `src/constants/academic-menu.
 
 ## Guide and shell
 
-`/academic/dashboard` mounts `src/screens/academic/academic-image-dashboard.tsx`, which loads the separate approved-image presentation under `src/screens/academic/dashboard-design/`.
-The prior `src/screens/academic/academic-dashboard.tsx` and all `src/screens/academic/insights/` files remain preserved in code. The new screen reuses their scoped query hook and permission-filtered catalogue without mounting the prior presentation.
+`/academic/dashboard` mounts `src/screens/academic/academic-image-dashboard.tsx`, which loads the Balanced staff dashboard under `src/screens/academic/dashboard-balanced/` or the verified personal dashboard under `src/screens/academic/dashboard-design/`.
+Staff navigate between Overview, Analytics and Checklist using the optional `tab` query parameter. The optional `standardId` and `divisionId` filters are validated against server-returned authorized choices. Division is available only after a class is selected. The dashboard reuses the existing permission-filtered section catalogue.
 The dashboard requires `ShikshaMitra.Module.Academics` and `Academics.Dashboard.View`.
 Its section catalogue reuses existing route constants and checks each destination's exact View grant and module-navigation visibility.
 Role ordering does not grant access.

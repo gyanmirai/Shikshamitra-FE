@@ -121,7 +121,7 @@ export interface PaymentTermInstallmentResponse {
   coverageStartDate: string;
   coverageEndDate: string;
   demandDate: string;
-  dueDate: string;
+  dueDate: string | null;
   allocationPercentage: number;
   demandEnabled: boolean;
   reminderEnabled: boolean;
@@ -150,7 +150,7 @@ export interface CreateInstallmentRequest {
   coverageStartDate: string;
   coverageEndDate: string;
   demandDate?: string;
-  dueDate: string;
+  dueDate: string | null;
   allocationPercentage: number;
   demandEnabled: boolean;
   reminderEnabled: boolean;

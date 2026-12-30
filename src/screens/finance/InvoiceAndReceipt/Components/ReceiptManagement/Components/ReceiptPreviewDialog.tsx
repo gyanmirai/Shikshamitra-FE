@@ -84,10 +84,11 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({
     if (!receiptId) return undefined;
     let isActive = true;
     let objectUrl: string | null = null;
+    const request = downloadFeeReceiptPdf({ receiptId });
 
     const loadPdf = async () => {
       try {
-        const blob = await downloadFeeReceiptPdf({ receiptId }).unwrap();
+        const blob = await request.unwrap();
         if (!isActive) return;
 
         objectUrl = URL.createObjectURL(blob);
@@ -101,6 +102,7 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({
 
     return () => {
       isActive = false;
+      request.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [downloadFeeReceiptPdf, pdfAttempt, receiptId]);

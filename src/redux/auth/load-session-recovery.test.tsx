@@ -80,17 +80,26 @@ const renderSession = (store = createStore()) => {
 };
 
 it.each([
-  { page: 'Run Payroll', path: ['(Payroll-Management)', 'payroll', 'run-payroll'] },
-  { page: 'Overview', path: ['payroll'] },
-  { page: 'Attendance', path: ['attendance-tracking'] },
-  { page: 'Assignments', path: ['(Policies)', 'assignments'] },
-])('starts the $page academic context while account verification is pending', async ({ path }) => {
+  { page: 'Run Payroll', module: 'hr', path: ['(Payroll-Management)', 'payroll', 'run-payroll'] },
+  { page: 'Overview', module: 'hr', path: ['payroll'] },
+  { page: 'Attendance', module: 'hr', path: ['attendance-tracking'] },
+  { page: 'Assignments', module: 'hr', path: ['(Policies)', 'assignments'] },
+  { page: 'Concessions', module: 'finance', path: ['concession'] },
+  ...['collection', 'refund', 'concession', 'proration'].map((kind) => ({
+    page: `${kind} policy`, module: 'finance', path: ['(Policies)', `${kind}-policy`],
+  })),
+  { page: 'Receipts', module: 'finance', path: ['invoice-receipt'] },
+  { page: 'Adjustments', module: 'finance', path: ['adjustments'] },
+  { page: 'Refunds', module: 'finance', path: ['fee-refund'] },
+  { page: 'Collections', module: 'finance', path: ['fee-collection'] },
+])('starts the $page academic context while account verification is pending', async ({ path, module }) => {
   auth.session = staffSession();
   auth.status = 'authenticated';
-  auth.segments = ['(auth-route)', 'hr', ...path];
+  auth.segments = ['(auth-route)', module, ...path];
   let finishContext!: (response: Response) => void;
   const context = new Promise<Response>((resolve) => { finishContext = resolve; });
   const contextReads: string[] = [];
+  const fullFinanceEntry = path.includes('invoice-receipt') || path.includes('adjustments') || path.includes('concession');
   vi.stubGlobal('fetch', vi.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const { pathname } = new URL(request.url);
@@ -98,20 +107,28 @@ it.each([
 
     expect(request.headers.get('Authorization')).toBe('Bearer current-token');
     if (pathname.endsWith('/user-scope-hierarchy')) {
-      expect(new URL(request.url).searchParams.get('yearsOnly')).toBe('true');
+      expect(new URL(request.url).searchParams.get('yearsOnly')).toBe(fullFinanceEntry ? null : 'true');
     }
     contextReads.push(pathname);
     return jsonResponse({ items: [], userId: 'user-1' });
   }));
 
-  const { store } = renderSession();
+  const { store, redraw } = renderSession();
   try {
     await waitFor(() => expect(contextReads).toEqual(expect.arrayContaining([
       expect.stringMatching(/\/api\/app\/academic-year$/),
       expect.stringMatching(/\/api\/app\/user-scope\/user-scope-hierarchy$/),
+      ...(fullFinanceEntry ? [expect.stringMatching(/\/api\/app\/education-board$/)] : []),
     ])));
-    expect(contextReads).toHaveLength(2);
+    expect(contextReads).toHaveLength(fullFinanceEntry ? 3 : 2);
     expect(store.getState().auth.permissionsInitialized).toBe(false);
+    if (module === 'finance' && !fullFinanceEntry) {
+      const nextPolicy = path.includes('proration-policy') ? 'refund-policy' : 'proration-policy';
+      auth.segments = ['(auth-route)', 'finance', '(Policies)', nextPolicy];
+      redraw();
+      expect(contextReads).toHaveLength(2);
+      expect(store.getState().auth.permissionsInitialized).toBe(false);
+    }
   } finally {
     finishContext(jsonResponse(verifiedSchool));
   }

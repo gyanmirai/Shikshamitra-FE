@@ -7,7 +7,7 @@ import { displayValue, isFiniteValue } from '../insights/components/visualizatio
 
 import type { AcademicDesignMetric } from './academic-design-model';
 
-export function AcademicDesignOverview({ metrics }: { metrics: AcademicDesignMetric[] }) {
+export function AcademicDesignOverview({ metrics, compact = false }: { metrics: AcademicDesignMetric[]; compact?: boolean }) {
   if (!metrics.length) return null;
   return <Box role="group" aria-label="Academic overview" sx={{ display: 'grid', gap: 1,
     gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: `repeat(${metrics.length}, minmax(0, 1fr))` } }}>
@@ -18,15 +18,16 @@ export function AcademicDesignOverview({ metrics }: { metrics: AcademicDesignMet
       <Stack spacing={0.25} sx={{ minWidth: 0 }}>
         <Box component="dl" sx={{ m: 0 }}>
           <Stack component="dt" direction="row" alignItems="center" gap={0.5}>
-            <Typography component="span" variant="caption" color="text.secondary">{metric.label}</Typography>
-            <InfoTooltipIcon title={metric.caption} label={`${metric.label} details`} />
+            <Typography component="span" variant={compact ? 'subtitle2' : 'caption'} color={compact ? 'text.primary' : 'text.secondary'}>{metric.label}</Typography>
+            <InfoTooltipIcon title={metric.caption} label={`${metric.label} details`} compact={compact} nearIcon={compact} />
           </Stack>
-          <Typography component="dd" variant="h3" sx={{ m: 0, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
+          <Typography component="dd" variant="h3" sx={(theme) => ({ m: 0, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere',
+            ...(compact && { fontFamily: theme.typography.fontFamily }) })}>
             {displayValue(metric.value, metric.unit ?? undefined)}
             {isFiniteValue(metric.value) && isFiniteValue(metric.denominator) ? ` / ${displayValue(metric.denominator)}` : ''}
           </Typography>
         </Box>
-        <Typography variant="caption" color="text.secondary">{metric.caption}</Typography>
+        {!compact && <Typography variant="caption" color="text.secondary">{metric.caption}</Typography>}
       </Stack>
     </Card>)}
   </Box>;

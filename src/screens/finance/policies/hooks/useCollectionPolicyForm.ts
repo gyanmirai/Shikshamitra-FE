@@ -11,7 +11,6 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useFormik, setNestedObjectValues } from 'formik';
-import { financeSettingNameSchema } from 'src/utils/finance-name';
 import { roundUpWithinAmount } from 'src/utils/whole-rupee-amount';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { financePermissions } from 'src/constants/finance-menu';
@@ -128,7 +127,7 @@ const validationSchema = Yup.object().shape({
   allocationBasis: Yup.string()
     .oneOf(['Legacy', 'Installment', 'FeeHead'])
     .required('Choose an allocation basis'),
-  policyName: financeSettingNameSchema('Collection Policy Name')
+  policyName: Yup.string()
     .trim()
     .required('Collection Policy Name is required')
     .min(3, 'Must be at least 3 characters')
@@ -310,8 +309,7 @@ export function useCollectionPolicyForm({
     const v = formik.values;
     const nameValid =
       v.policyName.trim().length >= 3 &&
-      v.policyName.trim().length <= 100 &&
-      financeSettingNameSchema('Collection Policy Name').isValidSync(v.policyName);
+      v.policyName.trim().length <= 100;
     const graceValid = !v.enableLateFee || validCollectionNumber(v.gracePeriodDays, 'days');
 
     let lateFeeValid = true;

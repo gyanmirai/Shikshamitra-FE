@@ -79,6 +79,10 @@ export default function StructureScheduleDialog({
     );
   };
   const save = () => {
+    const requiresDueDate =
+      rows.length > 1 ||
+      term.demandGenerationRule === 'OnDueDate' ||
+      term.demandGenerationRule === 'XDaysBeforeDue';
     if (line.monthlyRate != null && !monthlyInstallmentCount(rows)) {
       setError('Monthly pricing requires one installment per covered calendar month.');
       return;
@@ -88,8 +92,8 @@ export default function StructureScheduleDialog({
         (x) =>
           !x.coverageStartDate ||
           !x.coverageEndDate ||
-          !x.dueDate ||
-          !dayjs(x.dueDate).isValid() ||
+          (requiresDueDate && !x.dueDate) ||
+          (Boolean(x.dueDate) && !dayjs(x.dueDate).isValid()) ||
           !dayjs(x.coverageStartDate).isValid() ||
           !dayjs(x.coverageEndDate).isValid() ||
           !x.allocationPercentage ||
@@ -97,7 +101,7 @@ export default function StructureScheduleDialog({
           x.allocationPercentage > 100 ||
           dayjs(x.coverageStartDate).isAfter(x.coverageEndDate, 'day') ||
           (term.demandGenerationRule === 'SpecificDate' &&
-            (!x.demandDate || dayjs(x.demandDate).isAfter(x.dueDate, 'day')))
+            (!x.demandDate || (Boolean(x.dueDate) && dayjs(x.demandDate).isAfter(x.dueDate, 'day'))))
       )
     ) {
       setError(
@@ -140,7 +144,9 @@ export default function StructureScheduleDialog({
       const selectedDate =
         typeof rawDate === 'string' && dayjs(rawDate).isValid() ? dayjs(rawDate) : null;
       if (readOnly) return selectedDate ? selectedDate.format('DD MMM YYYY') : '—';
-      const showError = Boolean(error && !disabled && !selectedDate);
+      const requiresDate = id !== 'dueDate' || rows.length > 1 ||
+        term.demandGenerationRule === 'OnDueDate' || term.demandGenerationRule === 'XDaysBeforeDue';
+      const showError = Boolean(error && !disabled && requiresDate && !selectedDate);
       return (
         <ShakingTextField error={showError}>
           <DatePicker

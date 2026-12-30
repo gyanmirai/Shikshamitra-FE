@@ -72,6 +72,16 @@ const WalletTable = ({
   const columns: IColumn[] = useMemo(
     () => [
       {
+        id: 'rollNumber',
+        label: 'Roll No.',
+        minWidth: '120px',
+        align: 'left',
+        isFilter: true,
+        filterType: 'number',
+        sticky: true,
+        stickyPosition: 'left',
+      },
+      {
         stickyPosition: 'left',
         id: 'studentName',
         label: 'Student Name',
@@ -80,11 +90,14 @@ const WalletTable = ({
         isFilter: true,
         filterType: 'string',
         sticky: true,
-        render: (value, row) => (
-          <Typography variant="caption" fontSize="13px">
-            {value || '-'} ({row.grNumber})
-          </Typography>
-        ),
+      },
+      {
+        id: 'grNumber',
+        label: 'GR No.',
+        filterType: 'string',
+        minWidth: 130,
+        isFilter: false,
+        isSort: false,
       },
       {
         id: 'board',
@@ -139,14 +152,6 @@ const WalletTable = ({
             {value || '-'}-{row.division}
           </Typography>
         ),
-      },
-      {
-        id: 'rollNumber',
-        label: 'Roll No.',
-        minWidth: '120px',
-        align: 'left',
-        isFilter: true,
-        filterType: 'number',
       },
       {
         id: 'remarks',

@@ -32,7 +32,7 @@ export interface IFeeTerm {
   id: string | number;
   termName: string; // e.g. "January 2025"
   name?: string; // alias for termName used in some components
-  dueDate: string; // ISO string
+  dueDate: string | null; // ISO string when a deadline is configured
   paidAmount: number;
   paid?: number; // alias for paidAmount
   totalAmount: number;
@@ -99,7 +99,7 @@ export interface IFeeCharge {
   chargeName: string;
   amount: number;
   total?: number;
-  dueDate?: string;
+  dueDate?: string | null;
   lateFeeAppliedFromDate?: string;
   lateFeeAppliedThroughDate?: string;
   lateFeeAppliedIntervals?: { fromDate: string; throughDate: string }[];
@@ -186,7 +186,7 @@ export interface MonthWiseFeeItem {
   feeHeadName: string;
   installmentLabel?: string;
   paymentTermName?: string | null;
-  dueDate?: string;
+  dueDate?: string | null;
   coverageStartDate?: string;
   coverageEndDate?: string;
   total: number;
@@ -227,7 +227,7 @@ export interface FeeHeadWiseFeeItem {
   month: FeeMonth;
   year: number;
   installmentLabel?: string;
-  dueDate?: string;
+  dueDate?: string | null;
   total: number;
   scheduledTotal?: number;
   prorationPolicyVersionId?: string | null;

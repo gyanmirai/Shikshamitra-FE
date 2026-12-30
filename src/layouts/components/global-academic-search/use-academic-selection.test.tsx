@@ -54,7 +54,7 @@ function createAcademicOptions(academicYear = year, academicMedium = medium) {
     years: { items: [academicYear] },
     boardData: { items: [board] },
     isLoading: false,
-    isHr: false,
+    usesYearScopeOnly: false,
     isStudentModule: false,
     isCommunicationModule: true,
     isTransportModule: false,
@@ -96,7 +96,7 @@ function setup(withBoardAndMedium: boolean) {
 describe('academic selection normalization on year-only routes', () => {
   it('keeps the previous board on HR entry but clears a year removed from scope', () => {
     const { store, rerender } = setup(true);
-    const picker = { ...createAcademicOptions(), isHr: true, boardData: undefined, options: [] };
+    const picker = { ...createAcademicOptions(), usesYearScopeOnly: true, boardData: undefined, options: [] };
     rerender(picker);
     expect(store.getState().globalState.currentMedium).toEqual(medium);
     rerender({ ...picker, scopedYears: [] });

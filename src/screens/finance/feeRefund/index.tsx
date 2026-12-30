@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
@@ -12,6 +13,7 @@ import { financeModuleType } from 'src/redux/tagTypes';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
+import { FinanceListSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -36,13 +38,19 @@ import {
 
 import RefundWorklist from './Components/RefundWorklist';
 import RefundRemarksForm from './Components/RefundRemarksForm';
-import FeeRefundFormComponent from './NewRefundForm/RefundForm';
+import RefundFormSkeleton from './NewRefundForm/RefundFormSkeleton';
 import RefundPaymentDialog from './Components/RefundPaymentDialog';
 import RefundDialogStudentDetails from './Components/RefundDialogStudentDetails';
 import { buildRefundPayoutPayload } from './Components/refundPaymentPayload';
-import FeeRefundReasonApprovalForm from './Components/FeeRefuncRejectApproveForm';
 
 import type { IStudentFeeData } from './type';
+
+const FeeRefundFormComponent = dynamic(() => import('./NewRefundForm/RefundForm'), {
+  loading: RefundFormSkeleton,
+});
+const FeeRefundReasonApprovalForm = dynamic(() => import('./Components/FeeRefuncRejectApproveForm'), {
+  loading: () => <FinanceListSkeleton label="Loading refund decision" rows={2} />,
+});
 
 const FeeRefund = () => {
   const addRefundRequest = useBoolean();

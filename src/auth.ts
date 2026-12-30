@@ -45,12 +45,17 @@ async function requestPasswordToken({
   password: string;
   organizationName: string;
 }) {
+  const clientSecret = process.env.CLIENT_SECRET;
+  if (!clientSecret) {
+    throw new SchoolSignInError(AUTH_ERROR_CODE.authenticationUnavailable);
+  }
+
   const body = new URLSearchParams();
   body.append('grant_type', 'password');
   body.append('username', email as string);
   body.append('password', password as string);
   body.append('client_id', process.env.NEXT_PUBLIC_CLIENT_ID!);
-  body.append('client_secret', process.env.NEXT_PUBLIC_CLIENT_SECRET!);
+  body.append('client_secret', clientSecret);
   body.append('scope', process.env.NEXT_PUBLIC_SCOPE!);
 
   const resp = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/connect/token`, {
@@ -157,7 +162,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       };
 
       session.accessToken = token.accessToken as string;
-      session.refreshToken = token.refreshToken as string;
       session.tokenType = token.tokenType as string;
       session.error = token.error;
 

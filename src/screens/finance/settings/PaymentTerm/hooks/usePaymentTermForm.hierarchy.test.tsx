@@ -123,3 +123,25 @@ it('never reuses the preceding year board when the selected year changes or is c
   expect(state.hierarchy).toHaveBeenLastCalledWith('', { skip: true });
   expect(result.current.boards).toEqual([]);
 });
+
+it('uses the original school calendar dates for a legacy board saved at IST midnight', async () => {
+  const previous = state.results['late-year'];
+  state.currentYear = { id: 'late-year' };
+  state.results['late-year'] = {
+    ...previous,
+    data: {
+      items: [{
+        ...state.lateBoard,
+        startDate: '2029-05-31T18:30:00Z',
+        endDate: '2030-05-28T18:30:00Z',
+      }],
+    },
+  };
+  try {
+    const { result } = renderHook(() => usePaymentTermForm(null, vi.fn()));
+    await act(async () => {});
+    expect(result.current.boards[0]).toMatchObject({ startDate: '2029-06-01', endDate: '2030-05-29' });
+  } finally {
+    state.results['late-year'] = previous;
+  }
+});

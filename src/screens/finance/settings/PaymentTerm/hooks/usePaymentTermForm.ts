@@ -4,6 +4,7 @@ import type { FormikTouched } from 'formik';
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
+import { normalizeEducationBoardDate } from 'src/utils/education-board-date';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
@@ -178,7 +179,7 @@ const mapUiInstallmentToApi = (
             : inst.demandDate || inst.dueDate || inst.startDate
         )
       : undefined,
-  dueDate: toPaymentTermApiDate(inst.dueDate),
+  dueDate: toPaymentTermApiDate(inst.dueDate) || null,
   allocationPercentage: Number(inst.allocationPercentage) || 0,
   demandEnabled: invoiceCreationEnabled,
   reminderEnabled: inst.reminderEnabled ?? true,
@@ -227,7 +228,13 @@ export function usePaymentTermForm(
    */
   const boards = useMemo<IBoard[]>(() => {
     if (!boardData?.items || !currentYear?.id) return [];
-    return boardData.items.filter((board) => board.academicYearId === currentYear.id);
+    return boardData.items
+      .filter((board) => board.academicYearId === currentYear.id)
+      .map((board) => ({
+        ...board,
+        startDate: normalizeEducationBoardDate(board.startDate),
+        endDate: normalizeEducationBoardDate(board.endDate),
+      }));
   }, [boardData?.items, currentYear?.id]);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
@@ -633,7 +640,9 @@ export function usePaymentTermForm(
     const hasInstallments = v.installments.length >= 1;
     const allDueDates =
       hasInstallments &&
-      v.installments.every((i) => Boolean(i.startDate && i.endDate && i.dueDate));
+      v.installments.every(
+        (i) => Boolean(i.startDate && i.endDate && (v.installments.length === 1 || i.dueDate))
+      );
     const allNames = v.installments.every((i) => i.installmentName.trim().length > 0);
     const nameSet = new Set(v.installments.map((i) => i.installmentName.toLowerCase().trim()));
     const uniqueNames = v.installments.length === nameSet.size;
@@ -643,11 +652,11 @@ export function usePaymentTermForm(
     const periodsValid =
       hasInstallments &&
       v.installments.every((item) => {
-        if (!item.startDate || !item.endDate || !item.dueDate) return false;
+        if (!item.startDate || !item.endDate) return false;
         const start = dayjs(item.startDate as string);
         const end = dayjs(item.endDate as string);
-        const due = dayjs(item.dueDate as string);
-        return !end.isBefore(start, 'day') && !due.isBefore(start, 'day');
+        return !end.isBefore(start, 'day') &&
+          (!item.dueDate || !dayjs(item.dueDate as string).isBefore(start, 'day'));
       });
     const installmentsBySequence = [...v.installments].sort(
       (a, b) => (a.sequence || 0) - (b.sequence || 0)
@@ -701,7 +710,7 @@ export function usePaymentTermForm(
         v.demandOffsetDays <= 365 &&
         (!offsetLimit || v.demandOffsetDays <= offsetLimit.days));
     const specificDatesValid = v.installments.every(
-      (item) => !getInvoiceDateError(v, item, selectedBoard?.startDate)
+      (item) => !getInvoiceDateError(v, item, selectedBoard?.startDate, selectedBoard?.endDate)
     );
     let validationMessage = '';
     try {

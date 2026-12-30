@@ -15,6 +15,7 @@ const testState = vi.hoisted(() => ({
   },
 }));
 const classQueryCalls = vi.hoisted(() => [] as any[]);
+const boardResponse = vi.hoisted(() => ({ items: [] as any[] }));
 
 vi.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
@@ -42,7 +43,7 @@ vi.mock('src/redux/year/yearApi', () => ({
 }));
 vi.mock('src/redux/board/boardApi', () => ({
   boardApi: {
-    endpoints: { getBoards: { select: () => () => ({ isLoading: testState.boardsLoading }) } },
+    endpoints: { getBoards: { select: () => () => ({ isLoading: testState.boardsLoading, data: boardResponse }) } },
   },
 }));
 vi.mock('src/redux/finance/financeWorkContextApi', () => ({
@@ -78,6 +79,7 @@ describe('finance academic filters', () => {
     testState.contextYearId = null;
     testState.extraScope = [];
     classQueryCalls.length = 0;
+    boardResponse.items = [];
     testState.currentYear = {
       id: 'year-1',
       boards: [{ id: 'board-1', educationMediums: [{ id: 'medium-1' }] }],
@@ -93,6 +95,24 @@ describe('finance academic filters', () => {
   it('does not infer tenant-wide access for a restricted user', () => {
     const { result } = renderHook(() => useFinanceAcademicFilters());
     expect(result.current.canViewAllTenant).toBe(false);
+  });
+
+  it('reuses the scoped board hierarchy for adjustment class and division filters', () => {
+    boardResponse.items = [{
+      id: 'board-1', academicYearId: 'year-1', educationMediums: [{
+        id: 'medium-1', educationMediumStages: [{
+          standards: [
+            { id: 'class-1', name: 'Class 1', divisions: [{ id: 'division-1' }, { id: 'division-2' }] },
+            { id: 'class-2', name: 'Class 2', divisions: [] },
+          ],
+        }],
+      }],
+    }];
+    const { result } = renderHook(() => useFinanceAcademicFilters({ reuseAcademicHierarchy: true }));
+    expect(classQueryCalls.at(-1)?.options.skip).toBe(true);
+    expect(result.current.classes.map((standard) => standard.id)).toEqual(['class-1']);
+    act(() => result.current.setSelectedStandardId('class-1'));
+    expect(result.current.divisions.map((division) => division.id)).toEqual(['division-1']);
   });
 
   it('initializes a dashboard class link within the authorized academic scope', () => {
@@ -167,6 +187,14 @@ describe('finance academic filters', () => {
       { academicYearId: 'year-1' },
       { skip: true }
     );
+  });
+
+  it('does not subscribe to standards when a parent owns the academic filters', () => {
+    const { result } = renderHook(() => useFinanceAcademicFilters({ enabled: false, includeWorkContext: false }));
+
+    expect(result.current.isReady).toBe(false);
+    expect(result.current.filterPayload).toBeNull();
+    expect(classQueryCalls.every((call) => call.options.skip === true)).toBe(true);
   });
 
   it('clears class and division when the academic year changes', () => {

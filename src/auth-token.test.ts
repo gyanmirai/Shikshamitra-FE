@@ -1,4 +1,4 @@
-import { it, vi, expect, describe, afterEach } from 'vitest';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { refreshAccessToken, REFRESH_ACCESS_TOKEN_ERROR } from './auth-token';
 
@@ -11,6 +11,10 @@ const token = {
 };
 
 describe('refreshAccessToken', () => {
+  beforeEach(() => {
+    vi.stubEnv('CLIENT_SECRET', 'synthetic-server-secret');
+  });
+
   it('omits the tenant resolver header when refreshing the host account', async () => {
     const fetchToken = vi.fn().mockResolvedValue({ ok: false });
     await refreshAccessToken(
@@ -21,6 +25,21 @@ describe('refreshAccessToken', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('uses the server-only client secret on refresh', async () => {
+    const fetchToken = vi.fn().mockResolvedValue({ ok: false });
+    await refreshAccessToken(token, fetchToken);
+    expect(fetchToken.mock.calls[0][1].body.get('client_secret')).toBe('synthetic-server-secret');
+  });
+
+  it('fails closed without a server-only client secret', async () => {
+    vi.stubEnv('CLIENT_SECRET', '');
+    const fetchToken = vi.fn();
+    const result = await refreshAccessToken(token, fetchToken);
+    expect(result.error).toBe(REFRESH_ACCESS_TOKEN_ERROR);
+    expect(fetchToken).not.toHaveBeenCalled();
   });
 
   it('clears an expired access token when the refresh endpoint rejects it', async () => {

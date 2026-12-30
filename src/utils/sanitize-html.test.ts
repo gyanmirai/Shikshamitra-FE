@@ -9,6 +9,7 @@ type SanitizeConfig = {
 // vi.mock is hoisted to the top of the file, so the factory cannot reference
 // a const declared below it. vi.hoisted() runs before hoisting and is safe.
 const mockSanitize = vi.hoisted(() => vi.fn((html: string, _config?: SanitizeConfig) => html));
+const support = vi.hoisted(() => ({ isSupported: true }));
 
 const getSanitizeConfig = (): SanitizeConfig => {
   const config = mockSanitize.mock.calls[0]?.[1];
@@ -17,14 +18,21 @@ const getSanitizeConfig = (): SanitizeConfig => {
 };
 
 vi.mock('dompurify', () => ({
-  default: { sanitize: mockSanitize },
+  default: { sanitize: mockSanitize, get isSupported() { return support.isSupported; } },
 }));
 
 describe('sanitizeHtml', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    support.isSupported = true;
     // Default: passthrough – return whatever html was given
     mockSanitize.mockImplementation((html: string) => html);
+  });
+
+  it('returns no HTML when the sanitizer cannot safely process the current DOM', () => {
+    support.isSupported = false;
+    expect(sanitizeHtml('<p>Content</p>')).toBe('');
+    expect(mockSanitize).not.toHaveBeenCalled();
   });
 
   // ── Null / undefined handling ────────────────────────────────────────────────

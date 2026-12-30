@@ -108,9 +108,19 @@ const CreditCardTable = ({
   const columns: IColumn[] = useMemo(
     () => [
       {
+        id: 'rollNumber',
+        label: 'Roll No.',
+        minWidth: 100,
+        filterType: 'number',
+        isFilter: true,
+        isSort: false,
+        sticky: true,
+        stickyPosition: 'left',
+      },
+      {
         stickyPosition: 'left',
         id: 'studentName',
-        label: 'Name(Gr No.)',
+        label: 'Student Name',
         width: 180,
         minWidth: 150,
         maxWidth: 220,
@@ -118,11 +128,14 @@ const CreditCardTable = ({
         isFilter: true,
         filterType: 'string',
         sticky: true,
-        render: (value, row) => (
-          <Typography variant="caption" fontSize="13px">
-            {value || '-'} {row.grNumber && `(${row.grNumber})`}
-          </Typography>
-        ),
+      },
+      {
+        id: 'grNumber',
+        label: 'GR No.',
+        filterType: 'string',
+        minWidth: 130,
+        isFilter: true,
+        isSort: false,
       },
       {
         id: 'board',

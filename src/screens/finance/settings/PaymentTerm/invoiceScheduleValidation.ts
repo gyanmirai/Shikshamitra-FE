@@ -30,7 +30,8 @@ export function getInvoiceDate(values: IPaymentTerm, installment: IInstallment) 
 export function getInvoiceDateError(
   values: IPaymentTerm,
   installment: IInstallment,
-  boardStart?: string
+  boardStart?: string,
+  boardEnd?: string
 ) {
   if (
     !values.invoiceCreationEnabled &&
@@ -41,12 +42,18 @@ export function getInvoiceDateError(
   const date = getInvoiceDate(values, installment);
   const start = getInvoiceStart(installment, boardStart);
   const due = parseDateOnly(installment.dueDate);
+  if (!due && (values.demandGenerationRule === 'OnDueDate' || values.demandGenerationRule === 'XDaysBeforeDue')) {
+    return 'Select an invoice date rule that does not require a due date, or enter a due date';
+  }
   if (!date) return 'Invoice date is required';
   if (start && date.isBefore(start, 'day')) {
     return `Invoice date must be on or after ${start.format('DD/MM/YYYY')}`;
   }
   if (due && date.isAfter(due, 'day'))
     return 'Invoice date must be on or before the payment due date';
+  const academicEnd = parseDateOnly(boardEnd);
+  if (academicEnd && date.isAfter(academicEnd, 'day'))
+    return 'Invoice date must be within the selected board period';
   return undefined;
 }
 

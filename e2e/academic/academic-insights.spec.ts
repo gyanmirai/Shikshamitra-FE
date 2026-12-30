@@ -10,37 +10,54 @@ import {
 } from './academic-module-setup.helpers';
 
 test.describe('Academic Insights', { tag: ['@module-academic', '@submodule-dashboard'] }, () => {
-  test('sparse dashboard keeps the header compact and fills each column without stretched cards', async ({ page, request }) => {
-    await request.post(`${fixtureApi}/fixture/reset`, {
-      data: { visited: true, insights: { populated: true } },
-    });
+  test('staff dashboard class and division filters are shared across three tabs', async ({ page, request }) => {
+    await request.post(`${fixtureApi}/fixture/reset`, { data: { visited: true, insights: { populated: true } } });
     await prepare(page, request);
     await login(page);
-    await page.route('**/api/academic/dashboard/insights*', async (route) => {
-      const response = await route.fetch();
-      const data = await response.json();
-      const curriculum = data.sections.find((entry: { key: string }) => entry.key === 'curriculum');
-      curriculum.series[0].points = curriculum.series[0].points.slice(0, 1);
-      await route.fulfill({ response, json: data });
-    });
     await page.goto('/academic/dashboard');
-    const reminders = page.getByRole('complementary', { name: 'Classroom reminders' });
-    await expect(reminders).toBeVisible();
-    await expect(page.locator('main section[aria-label]')).toHaveCount(13);
-    const title = (await page.getByRole('heading', { name: 'Academic Dashboard', exact: true }).boundingBox())!;
-    const overview = (await page.getByRole('group', { name: 'Academic overview', exact: true }).boundingBox())!;
-    expect((await reminders.boundingBox())!.height).toBeLessThanOrEqual(76);
-    expect(overview.y - title.y).toBeLessThan(115);
-    const curriculum = page.locator('main section[aria-label="Subject Allocation & Syllabus"]');
-    const lesson = page.locator('main section[aria-label="Lesson Plans & Teacher Diary"]');
-    await expect.poll(async () => {
-      const previous = (await curriculum.boundingBox())!;
-      const next = (await lesson.boundingBox())!;
-      return Math.abs(next.y - previous.y - previous.height - 16);
-    }).toBeLessThan(2);
-    expect((await curriculum.boundingBox())!.height).toBeLessThan(280);
-    const settings = (await page.locator('main section[aria-label="Academic Settings & Setup Guide"]').boundingBox())!;
-    expect(settings.width).toBeGreaterThan(overview.width - 2);
+    const classFilter = page.getByRole('combobox', { name: 'Class', exact: true });
+    const divisionFilter = page.getByRole('combobox', { name: 'Division', exact: true });
+    const panel = page.getByRole('tabpanel');
+    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect(classFilter).toContainText('All Classes');
+    await expect(divisionFilter).toContainText('All Divisions');
+    await expect(divisionFilter).toBeDisabled();
+    await expect(panel.getByRole('group', { name: 'Academic overview' })).toBeVisible();
+    await expect(panel.locator('svg.highcharts-root')).toHaveCount(0);
+    await classFilter.click();
+    await page.getByRole('option', { name: 'Class 6', exact: true }).click();
+    await expect(divisionFilter).toBeEnabled();
+    await divisionFilter.click();
+    await expect(page.getByRole('option', { name: 'All Divisions', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'A', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'B', exact: true })).toBeVisible();
+    await page.getByRole('option', { name: 'B', exact: true }).click();
+    await expect(panel.getByRole('group', { name: 'Academic overview' })).toContainText('54%');
+    await expect(page).toHaveURL(/divisionId=6b/);
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Subject Allocation & Syllabus', exact: true })).toBeVisible();
+    await expect(panel.locator('svg.highcharts-root').first()).toBeVisible();
+    await expect(classFilter).toContainText('Class 6');
+    await expect(divisionFilter).toContainText('B');
+    await page.getByRole('tab', { name: 'Checklist', exact: true }).click();
+    const checklist = panel.getByRole('table', { name: 'Checklist by Class' });
+    await expect(checklist).toBeVisible();
+    await expect(panel.locator('svg.highcharts-root')).toHaveCount(0);
+    await expect(divisionFilter).toContainText('B');
+    await classFilter.click();
+    await page.getByRole('option', { name: 'All Classes', exact: true }).click();
+    await expect(divisionFilter).toBeDisabled();
+    await expect(divisionFilter).toContainText('All Divisions');
+    await expect(page.getByRole('tab', { name: 'Checklist', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(checklist).toContainText('Class 7');
+    const calls = (await snapshot(request)).requests;
+    const classReads = calls.filter((entry: { path: string }) => entry.path.endsWith('/insights/class-overview'));
+    expect(classReads).toHaveLength(1);
+    expect(classReads[0].query).not.toHaveProperty('standardId');
+    expect(classReads[0].query).not.toHaveProperty('divisionId');
+    expect(calls.some((entry: { path: string; query?: Record<string, string> }) =>
+      entry.path.endsWith('/insights') && entry.query?.standardId === 'class-6' && entry.query?.divisionId === '6b'
+    )).toBe(true);
     await expectHealthy(page);
   });
 
@@ -49,156 +66,44 @@ test.describe('Academic Insights', { tag: ['@module-academic', '@submodule-dashb
     ['light', 768, 1024],
     ['dark', 390, 844],
   ] as const) {
-    test(`all implemented sections render with distinct graphs at ${width} in ${theme}`, async ({
-      page,
-      request,
+    test(`staff dashboard displays chart-free summaries and distinct analytics at ${width} in ${theme}`, async ({
+      page, request,
     }, testInfo) => {
-      await request.post(`${fixtureApi}/fixture/reset`, {
-        data: { visited: true, insights: { populated: true } },
-      });
+      await request.post(`${fixtureApi}/fixture/reset`, { data: { visited: true, insights: { populated: true } } });
       await page.setViewportSize({ width, height });
       await prepare(page, request, theme);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await login(page);
       await page.goto('/academic/dashboard');
-      await expect(
-        page.getByRole('heading', { name: 'Academic Dashboard', exact: true })
-      ).toBeVisible();
-      await expect(page.locator('main section[aria-label]')).toHaveCount(13);
-      await expect(page.getByTestId('academic-image-dashboard')).toBeVisible();
-      const reminders = page.getByRole('complementary', { name: 'Classroom reminders' });
-      await expect(reminders).toContainText('SAME');
-      await expect(reminders).toContainText('BRIGHTER');
-      await expect(reminders).toContainText('TEACH');
-      await expect(reminders).toContainText('BELONG');
-      await expect(page.getByText('Academic insights and permitted workflows for your assigned responsibilities.', { exact: true })).toHaveCount(0);
-      const overview = page.getByRole('group', { name: 'Academic overview', exact: true });
-      await expect(overview.getByRole('definition')).toHaveCount(4);
-      await expect(overview.getByRole('link')).toHaveCount(0);
-      const sections = page.locator('main section[aria-label]');
-      const sectionNotes = page.getByRole('note', { name: 'Section reminder' });
-      await expect(sectionNotes).toHaveCount(5);
-      const notePlacements = await sectionNotes.evaluateAll((notes) => notes.map((note) => {
-        const card = note.closest('section')!.getBoundingClientRect();
-        const paper = note.getBoundingClientRect();
-        const heading = note.closest('section')!.querySelector('h2')!.getBoundingClientRect();
-        return { rightInset: card.right - paper.right, topInset: paper.top - card.top,
-          rightHalf: paper.left > card.left + card.width / 2,
-          clearOfHeading: heading.right <= paper.left || heading.bottom <= paper.top };
-      }));
-      notePlacements.forEach(({ rightInset, topInset, rightHalf, clearOfHeading }) => {
-        expect(rightInset).toBeGreaterThan(6);
-        expect(topInset).toBeLessThan(80);
-        expect(rightHalf).toBe(true);
-        expect(clearOfHeading).toBe(true);
-      });
-      await expect(page.locator('section[aria-label="Weekly Timetable Overview"]').getByRole('note')).toHaveCount(0);
-      const firstBox = (await sections.nth(0).boundingBox())!;
-      const secondBox = (await sections.nth(1).boundingBox())!;
-      if (width >= 1200) {
-        expect(Math.abs(firstBox.y - secondBox.y)).toBeLessThan(2);
-        expect(secondBox.x).toBeGreaterThan(firstBox.x + firstBox.width);
-      } else {
-        expect(secondBox.y).toBeGreaterThan(firstBox.y + firstBox.height);
-      }
-      await expect(page.getByText('View chart data', { exact: true })).toHaveCount(0);
-      await expect(page.locator('main').getByRole('button', { name: / information$/ })).toHaveCount(
-        13
-      );
-      await expect(page.getByRole('region', { name: 'Weekly timetable entries' })).toBeVisible();
-      await expect(page.getByRole('table', { name: 'Lesson plan states' })).toBeVisible();
-      await expect(page.getByRole('table', { name: 'Notification template catalogue' })).toBeVisible();
-      if (width >= 1200) {
-        expect(firstBox.height).toBeLessThan(360);
-        const names = await sections.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
-        expect(names.slice(0, 8)).toEqual(['Class Teacher Assignments', 'Subject Allocation & Syllabus',
-          'Weekly Timetable Overview', 'Lesson Plans & Teacher Diary', 'Homework & Assignments',
-          'Evaluation & Feedback', 'Student Academic 360', 'Examination']);
-      }
-      await expect(
-        page
-          .getByRole('region', { name: 'Evaluation & Feedback', exact: true })
-          .locator('svg.highcharts-root')
-      ).toBeVisible();
-      const chartDimensions = await page.locator('main svg.highcharts-root').evaluateAll((charts) =>
-        charts.map((chart) => ({
-          plot: chart.getBoundingClientRect().height,
-          frame: chart.closest('[role="region"]')!.getBoundingClientRect().height,
-        }))
-      );
-      expect(chartDimensions).toHaveLength(4);
-      chartDimensions.forEach(({ plot, frame }) => expect(plot).toBeLessThanOrEqual(frame + 1));
-      const evaluation = page.getByRole('region', { name: 'Evaluation & Feedback', exact: true });
-      await expect(evaluation.getByText('23 (76.7%)', { exact: true })).toBeVisible();
-      await expect(evaluation.getByText('7 (23.3%)', { exact: true })).toBeVisible();
-      const students = page.getByRole('region', { name: 'Student Academic 360', exact: true });
-      await expect(students.locator('.highcharts-markers path.highcharts-point')).toHaveCount(3);
-      await expect(students.locator('.highcharts-series-group .highcharts-graph')).toHaveCount(0);
-      await students.locator('.highcharts-markers path.highcharts-point').first().hover();
-      await expect(students.locator('.highcharts-tooltip')).toContainText('Attendance:');
-      await expect(students.locator('.highcharts-tooltip')).toContainText('Published score:');
-      const slice = evaluation.locator('.highcharts-series path.highcharts-point').first();
-      const sliceBox = (await slice.boundingBox())!;
-      await slice.hover({ position: { x: sliceBox.width - 8, y: sliceBox.height / 2 } });
-      await expect(evaluation.locator('.highcharts-tooltip')).toContainText('Submissions:');
-      await page.getByRole('heading', { name: 'Academic Dashboard', exact: true }).hover();
-      await page.keyboard.press('Escape');
-      const curriculum = page.getByRole('region', {
-        name: 'Subject Allocation & Syllabus',
-        exact: true,
-      });
-      await expect(
-        curriculum.getByRole('group', { name: 'Syllabus progress summary' })
-      ).toContainText('66.3%');
-      const timetableChart = page.getByRole('region', { name: 'Weekly timetable entries' });
-      expect((await timetableChart.boundingBox())!.height).toBeLessThanOrEqual(181);
-      await expect(
-        curriculum.getByRole('heading', { name: 'Subject Allocation & Syllabus', level: 2 })
-      ).toHaveCSS('font-weight', '600');
-      await curriculum
-        .getByRole('button', { name: 'Subject Allocation & Syllabus information' })
-        .focus();
-      await expect(page.getByRole('tooltip')).toContainText('academic scope');
-      await page.keyboard.press('Escape');
-      const alternative = curriculum.getByRole('group', { name: 'Chart data', exact: true });
-      await expect(alternative).toContainText('Mathematics');
-      expect((await alternative.boundingBox())?.width).toBe(1);
-      await expect(curriculum.getByRole('paragraph').filter({ hasText: /^68%$/ })).toBeVisible();
-      await expect(
-        page.getByRole('region', { name: 'Notification Templates', exact: true }).getByRole('alert')
-      ).toContainText('read-only');
-      await expect(page.getByRole('link', { name: 'Schedule exam', exact: true })).toHaveAttribute(
-        'href',
-        '/academic/scheduleExam'
-      );
-      await expect(page.locator('main [role="tablist"]')).toHaveCount(0);
-      await expect(page.locator('main .MuiChip-root')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Academic Dashboard', exact: true })).toBeVisible();
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.getByRole('group', { name: 'Academic overview' })).toBeVisible();
+      await expect(panel.locator('svg.highcharts-root')).toHaveCount(0);
+      await expect(panel.getByRole('button', { name: /Mapped divisions details|Mapped divisions information/ })).toBeVisible();
+      await expectHealthy(page);
+      await page.screenshot({ path: testInfo.outputPath(`overview-${theme}-${width}.png`), fullPage: true });
+      await page.getByRole('tab', { name: 'Analytics', exact: true }).click();
+      await expect(panel.getByRole('region', { name: 'Subject Allocation & Syllabus', exact: true })).toBeVisible();
+      await expect(panel.locator('svg.highcharts-root').first()).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Subject Allocation & Syllabus information' })).toBeVisible();
+      await expectHealthy(page);
+      await page.screenshot({ path: testInfo.outputPath(`analytics-${theme}-${width}.png`), fullPage: true });
+      await page.getByRole('tab', { name: 'Checklist', exact: true }).click();
+      await expect(panel.getByRole('table', { name: 'Checklist by Class' })).toBeVisible();
+      await expect(panel.locator('svg.highcharts-root')).toHaveCount(0);
       await expectHealthy(page);
       expect(errors).toEqual([]);
-      await page.screenshot({ path: testInfo.outputPath(`${theme}-${width}.png`), fullPage: true });
-      if (width === 1440) {
-        await page.getByRole('heading', { name: 'Academic Dashboard', exact: true }).click();
-        const designHeight = await page.getByTestId('academic-image-dashboard').evaluate((node) =>
-          Math.ceil(node.getBoundingClientRect().height));
-        await page.setViewportSize({ width, height: Math.max(height, designHeight + 110) });
-        await page.screenshot({ path: testInfo.outputPath('approved-image-full-dashboard.png'), fullPage: true });
-        await page.setViewportSize({ width, height });
-      }
+      await page.screenshot({ path: testInfo.outputPath(`checklist-${theme}-${width}.png`), fullPage: true });
       const calls = (await snapshot(request)).requests.filter(
         (entry: { path: string }) => entry.path === '/api/academic/dashboard/insights'
       );
       expect(calls.length).toBeGreaterThan(0);
-      expect(
-        calls.every((entry: { query: Record<string, string> }) => !('accessKey' in entry.query))
-      ).toBe(true);
+      expect(calls.every((entry: { query: Record<string, string> }) => !('accessKey' in entry.query))).toBe(true);
     });
   }
 
-  test('teacher role never bypasses denied staff workflow permissions', async ({
-    page,
-    request,
-  }) => {
+  test('teacher role never bypasses denied staff workflow permissions', async ({ page, request }) => {
     await request.post(`${fixtureApi}/fixture/reset`, {
       data: { visited: true, insights: { role: 'teacher', populated: true, restricted: true } },
     });
@@ -206,33 +111,13 @@ test.describe('Academic Insights', { tag: ['@module-academic', '@submodule-dashb
     await login(page);
     await page.goto('/academic/dashboard');
     await expect(page.locator('main')).toContainText('Subject Teacher');
-    await expect(page.locator('main section[aria-label]')).toHaveCount(1);
-    await expect(page.locator('main section[aria-label]')).toHaveAttribute(
-      'aria-label',
-      'Student Academic 360'
-    );
+    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Schedule exam', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Subject allocation', exact: true })).toHaveCount(
-      0
-    );
-    await expectHealthy(page);
-  });
-
-  test('teacher role prioritizes lessons, tasks and evaluation', async ({ page, request }) => {
-    await request.post(`${fixtureApi}/fixture/reset`, {
-      data: { visited: true, insights: { role: 'teacher', populated: true } },
-    });
-    await prepare(page, request);
-    await login(page);
-    await page.goto('/academic/dashboard');
-    await expect(page.locator('main section[aria-label]')).toHaveCount(13);
-    expect(
-      await page
-        .locator('main section[aria-label]')
-        .evaluateAll((sections) =>
-          sections.slice(0, 3).map((section) => section.getAttribute('aria-label'))
-        )
-    ).toEqual(['Lesson Plans & Teacher Diary', 'Homework & Assignments', 'Evaluation & Feedback']);
+    await expect(page.getByRole('link', { name: 'Subject allocation', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Subject Allocation & Syllabus', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Checklist', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'View grade entry', exact: true })).toHaveCount(0);
     await expectHealthy(page);
   });
 
@@ -335,9 +220,12 @@ test.describe('Academic Insights', { tag: ['@module-academic', '@submodule-dashb
     await prepare(page, request);
     await login(page);
     await page.goto('/academic/dashboard');
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click();
     await expect(
       page.getByRole('region', { name: 'Subject Allocation & Syllabus', exact: true })
     ).toBeVisible();
+    await page.getByRole('combobox', { name: 'Class', exact: true }).click();
+    await page.getByRole('option', { name: 'Class 6', exact: true }).click();
     await page.getByRole('combobox', { name: 'Academic Year, Board and Medium' }).click();
     await page.getByRole('option', { name: /Gujarati/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'OK', exact: true }).click();
@@ -349,46 +237,36 @@ test.describe('Academic Insights', { tag: ['@module-academic', '@submodule-dashb
     await expect(
       page.getByRole('region', { name: 'Subject Allocation & Syllabus', exact: true })
     ).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Class', exact: true })).toContainText('All Classes');
+    await expect(page.getByRole('combobox', { name: 'Division', exact: true })).toBeDisabled();
     const calls = (await snapshot(request)).requests.filter((entry: { path: string }) =>
       entry.path.endsWith('/insights')
     );
     expect(calls.at(-1).query.educationMediumId).toBe(otherMediumId);
     await expectHealthy(page);
   });
-  test('remaining staff roles and student prioritize their assigned responsibilities', async ({
-    page,
-    request,
-  }) => {
-    await request.post(`${fixtureApi}/fixture/reset`, {
-      data: { visited: true, insights: { populated: true } },
-    });
+  test('staff roles use the three-tab dashboard while student keeps personal insight access', async ({ page, request }) => {
+    await request.post(`${fixtureApi}/fixture/reset`, { data: { visited: true, insights: { populated: true } } });
     await prepare(page, request);
     await login(page);
     await page.goto('/academic/dashboard');
-    await expect(page.locator('main section[aria-label]')).toHaveCount(13);
-    for (const [role, label, first] of [
-      ['director', 'Director', 'Academic Reports'],
-      ['principal', 'Principal', 'Student Academic 360'],
-      ['vice', 'Vice Principal', 'Weekly Timetable Overview'],
-      ['coordinator', 'Academic Coordinator', 'Lesson Plans & Teacher Diary'],
-      ['hod', 'Head of Department', 'Subject Allocation & Syllabus'],
-      ['classTeacher', 'Class Teacher', 'Student Academic 360'],
-      ['exam', 'Examination Coordinator', 'Examination'],
-      ['timetable', 'Timetable Coordinator', 'Weekly Timetable Overview'],
-      ['student', 'Student', 'My Timetable'],
+    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
+    for (const [role, label] of [
+      ['director', 'Director'], ['principal', 'Principal'], ['vice', 'Vice Principal'],
+      ['coordinator', 'Academic Coordinator'], ['hod', 'Head of Department'],
+      ['classTeacher', 'Class Teacher'], ['exam', 'Examination Coordinator'],
+      ['timetable', 'Timetable Coordinator'], ['student', 'Student'],
     ]) {
-      await request.post(`${fixtureApi}/fixture/reset`, {
-        data: { visited: true, insights: { role, populated: true } },
-      });
+      await request.post(`${fixtureApi}/fixture/reset`, { data: { visited: true, insights: { role, populated: true } } });
       await page.getByRole('button', { name: 'Refresh', exact: true }).click();
       await expect(page.locator('main')).toContainText(`${label} ·`);
-      await expect(page.locator('main section[aria-label]').first()).toHaveAttribute(
-        'aria-label',
-        first
-      );
-      await expect(page.locator('main section[aria-label]')).toHaveCount(
-        role === 'student' ? 6 : 13
-      );
+      if (role === 'student') {
+        await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('combobox', { name: 'Division', exact: true })).toHaveCount(0);
+      } else {
+        await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Class', exact: true })).toBeVisible();
+      }
       await expectHealthy(page);
     }
   });

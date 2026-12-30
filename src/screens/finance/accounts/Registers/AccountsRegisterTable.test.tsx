@@ -152,7 +152,7 @@ vi.mock('src/components/customizabaleTable', () => ({
         <button
           type="button"
           onClick={() =>
-            props.onServerSort('studentIdentity', [{ column: 'studentIdentity', direction: 'asc' }])
+            props.onServerSort('studentName', [{ column: 'studentName', direction: 'asc' }])
           }
         >
           Sort students
@@ -307,8 +307,10 @@ describe('Accounts register table', () => {
       state.income = direction === 'income';
       render(<AccountsRegister direction={direction} />);
       expect(state.table.columns.map((column: any) => column.label)).toEqual([
+        'Roll No.',
+        'Student Name',
+        'GR No.',
         state.income ? 'Income Reference' : 'Expense Reference',
-        'Student (GR No.)',
         'Class/Division',
         state.income ? 'Payer' : 'Payee',
         state.income ? 'Income Category' : 'Expense Category',
@@ -370,7 +372,7 @@ describe('Accounts register table', () => {
     fireEvent.click(screen.getByText('Sort students'));
     expect(state.params).toMatchObject({
       page: 1,
-      sortBy: 'studentIdentity',
+      sortBy: 'studentName',
       sortDescending: false,
     });
     fireEvent.click(screen.getByText('Next page'));

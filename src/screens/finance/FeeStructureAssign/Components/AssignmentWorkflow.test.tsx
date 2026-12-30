@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   bulkPreview: vi.fn(),
   bulkCommit: vi.fn(),
   details: vi.fn(),
+  contextQuery: vi.fn(),
   update: vi.fn(),
   previewStop: vi.fn(),
   stop: vi.fn(),
@@ -192,8 +193,8 @@ vi.mock('src/redux/finance/studentFeeAssignment', () => ({
       ...((mocks.candidateState.additional as any[]) ?? []),
     ],
   }),
-  useAssignmentDetailsQuery: () => mocks.details(),
-  useAssignmentContextsQuery: () => mocks.contextState,
+  useAssignmentDetailsQuery: mocks.details,
+  useAssignmentContextsQuery: mocks.contextQuery,
   useAssignmentPreviewMutation: () => [mocks.preview, {}],
   useAssignmentCommitMutation: () => [mocks.commit, {}],
   useAssignmentBulkPreviewMutation: () => [mocks.bulkPreview, {}],
@@ -281,6 +282,7 @@ beforeEach(() => {
   mocks.details.mockReturnValue({});
   mocks.candidateState = {};
   mocks.contextState = { data: [] };
+  mocks.contextQuery.mockImplementation(() => mocks.contextState);
   mocks.preview.mockImplementation(() => ({ unwrap: async () => result() }));
   mocks.commit.mockImplementation(() => ({
     unwrap: async () => ({ assignmentId: 'assignment', outcome: 'Assigned', assignment: result() }),
@@ -295,6 +297,21 @@ it('opens the existing assignment when server context corrects a stale unassigne
   expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
   expect(mocks.preview).not.toHaveBeenCalled();
   expect(mocks.commit).not.toHaveBeenCalled();
+});
+
+it('loads a known saved assignment directly with a fresh authorized detail request', () => {
+  mocks.contextState = { isFetching: true };
+  mocks.details.mockReturnValue({ data: { assignment: result() } });
+  mount([{ studentId: 'one', studentName: 'Aarav', isFeeStructureAssigned: true }]);
+  expect(mocks.contextQuery).toHaveBeenCalledWith(
+    expect.objectContaining({ studentIds: ['one'], academicYearId: 'year' }),
+    expect.objectContaining({ skip: true })
+  );
+  expect(mocks.details).toHaveBeenCalledWith(
+    { studentId: 'one', academicYearId: 'year' },
+    { skip: false, refetchOnMountOrArgChange: true }
+  );
+  expect(screen.getByText('Committed amount 12000')).toBeInTheDocument();
 });
 
 it('keeps the edit drawer actions visible while the context and saved assignment load', () => {

@@ -54,7 +54,7 @@ describe('useConcessionPolicyForm submission validation', () => {
     await act(async () => {
       await result.current.formik.setValues({
         ...result.current.formik.values,
-        policyName: '  Sibling   Tuition\u00a0 Assistance  ',
+        policyName: '  Sibling   Tuition\u00a0 Assistance (50%) & Support  ',
         maximumPercentage: 0.1111257547,
       });
     });
@@ -72,7 +72,7 @@ describe('useConcessionPolicyForm submission validation', () => {
     });
     expect(mocks.createPolicy).toHaveBeenCalledWith(
       expect.objectContaining({
-        policyName: 'Sibling Tuition Assistance',
+        policyName: 'Sibling Tuition Assistance (50%) & Support',
         maximumPercentage: 0.11,
       })
     );
