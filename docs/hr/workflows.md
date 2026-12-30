@@ -1294,8 +1294,9 @@ Table search and column filters apply to the statement results, while the shared
 The table header shows period totals or displayed row totals when table criteria are active.
 School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.
 Use Columns in the table toolbar to apply the school or personal layout, select optional columns and reorder them.
-Moving an included column in an unfiltered, unsorted register keeps the current rows and totals visible and uses the same pending preview if one is loading.
+Moving an included column keeps the current rows and totals visible and uses the same pending preview if one is loading, including during search, filtering and sorting.
 Use Refresh preview to read the latest issued records.
+If a salary document refresh fails, the previous rows, totals and report notes stay hidden until a successful read.
 Changing the field selection still requests a new preview, and saves and exports use the displayed order.
 The chooser lists fixed columns above the scrollable optional fields.
 An authorized school-wide payslip settings manager can save the shared layout.

@@ -262,6 +262,28 @@ describe('salary document previews', () => {
     });
   });
 
+  it('keeps the same sorted query while reordering visible register and export columns', async () => {
+    state.layouts = { currentData: { personal: { columns: ['pf', 'pt'] } } };
+    state.preview.mockReturnValue({ abort: vi.fn(), unwrap: async () => ({}) });
+    state.tableResult = {
+      currentData: { columns: [{ id: 'pf' }, { id: 'pt' }] },
+      isFetching: false,
+    };
+    render(<SalaryDocumentsWorkspace kind="register" />);
+    await settlePreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort net pay' }));
+    const sorted = state.tableRead.mock.calls.at(-1)?.[0];
+    expect(sorted.criteria.sorts).toEqual([{ column: 'netPay', direction: 'desc' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move PT up' }));
+    await settlePreview();
+    expect(state.tableRead.mock.calls.at(-1)?.[0]).toEqual(sorted);
+    expect(screen.getByTestId('preview-columns').textContent).toBe('pt,pf');
+    expect(state.exportHook.mock.calls.at(-1)?.[1].columns.slice(-2)).toEqual(['pt', 'pf']);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'PF' }));
+    expect(state.tableRead.mock.calls.at(-1)?.[0].query.columns).not.toContain('pf');
+  });
+
   it('does not repeat the base preview while a filtered report owns the visible rows', async () => {
     state.preview.mockReturnValue({
       abort: vi.fn(),
@@ -346,6 +368,53 @@ describe('salary document previews', () => {
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
+  it('hides the previous payroll and its totals and notes after a rejected refresh', async () => {
+    state.preview.mockReturnValue({ abort: vi.fn(), unwrap: async () => ({}) });
+    state.tableResult = {
+      currentData: {
+        reportType: 'Previous payroll',
+        queryWarnings: ['1 of 1 staff finalized across the school.'],
+        rows: [{ netPay: 100 }],
+        totals: { netPay: 100 },
+      },
+      isFetching: false,
+      isError: false,
+    };
+    const view = render(<SalaryDocumentsWorkspace kind="register" />);
+    await settlePreview();
+    fireEvent.click(screen.getByText('Sort net pay'));
+    expect(screen.getByText('Included finalized payroll totals')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Report notes (1)' }));
+    expect(screen.getByRole('dialog', { name: 'Report notes' })).toBeVisible();
+    state.tableResult.isFetching = true;
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    expect(screen.queryByText('Included finalized payroll totals')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Report notes' })).not.toBeInTheDocument();
+    state.tableResult = {
+      ...state.tableResult,
+      isFetching: false,
+      isError: true,
+      error: { status: 403 },
+    };
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(screen.queryByText('Previous payroll')).not.toBeInTheDocument();
+    expect(screen.queryByText(/staff finalized/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Included finalized payroll totals')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Report notes/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Report notes' })).not.toBeInTheDocument();
+    state.tableResult = { currentData: state.tableResult.currentData, isFetching: true };
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    expect(screen.queryByText('Previous payroll')).not.toBeInTheDocument();
+    expect(screen.queryByText(/staff finalized/)).not.toBeInTheDocument();
+    state.tableResult.isFetching = false;
+    view.rerender(<SalaryDocumentsWorkspace kind="register" />);
+    expect(screen.getByRole('button', { name: 'Report notes (1)' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
   it('retries and refreshes the active operational request while preserving its sort and filter', async () => {
     state.preview.mockReturnValue({
       abort: vi.fn(),

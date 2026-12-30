@@ -46,14 +46,12 @@ export function useSalaryDocumentPreview({
   resetPage: () => void;
 }) {
   const user = useSelector((state: RootState) => state.auth.user);
-  // A register move changes presentation only. Keep the original order on every actual read.
-  const signature = JSON.stringify([
-    user?.tenantid,
-    user?.sub,
+  // The register table matches a set of fields. Keep the displayed order for preview and export.
+  const tableQuery =
     request.dataSource === 'payroll_register' && request.columns
       ? { ...request, columns: [...request.columns].sort() }
-      : request,
-  ]);
+      : request;
+  const signature = JSON.stringify([user?.tenantid, user?.sub, tableQuery]);
   const [loadPreview] = usePreviewHrReportMutation();
   const requestPreview = useEventCallback(() => loadPreview(request));
   const [basePreview, setPreview] = useState<{ signature: string; data: HrReportPreview }>();
@@ -64,7 +62,7 @@ export function useSalaryDocumentPreview({
   const previewView = useHrTableQuery(
     {
       table: 'hr-salary-documents',
-      query: request,
+      query: tableQuery,
       page: request.page - 1,
       size: request.pageSize,
       resetPage,
@@ -128,5 +126,11 @@ export function useSalaryDocumentPreview({
       : previewView.error
         ? payslipActionError(previewView.error, 'The document preview could not be loaded.')
         : null;
-  return { previewView, hasTableCriteria, error, clearHiddenColumnCriteria };
+  // RTK can retain previous payroll totals after rejection and while revalidating a search.
+  const result = error || previewView.isFetching ? undefined : previewView.data;
+  const hasNotes = Boolean(result?.queryWarnings?.length);
+  useEffect(() => {
+    if (!hasNotes) closeNotes();
+  }, [hasNotes, closeNotes]);
+  return { previewView, result, hasTableCriteria, error, clearHiddenColumnCriteria };
 }

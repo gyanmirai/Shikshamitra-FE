@@ -6,7 +6,7 @@ import type {
 } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Label } from 'src/components/label';
 import { Box, Stack, Typography } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
@@ -94,6 +94,22 @@ export function HrReportPreviewTable({
   );
 
   const { headerContent, ...tableOptions } = operationalProps ?? {};
+  const salaryDocument =
+    pendingLayout?.dataSource === 'payroll_register' ||
+    pendingLayout?.dataSource === 'payroll_statement';
+  // Preserve only geometry while a fresh payroll read replaces the figures and notes.
+  const measureHeader = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node || isLoading || typeof ResizeObserver === 'undefined') return undefined;
+      const observer = new ResizeObserver(([entry]) => {
+        const height = entry.borderBoxSize?.[0]?.blockSize;
+        if (height) node.style.setProperty('--salary-header-height', `${height}px`);
+      });
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [isLoading]
+  );
   const previewHeader = (!headerContent || headerAction || preview) && (
     <Stack
       direction="row"
@@ -164,7 +180,15 @@ export function HrReportPreviewTable({
         rowsPerPage={layout?.pageSize}
         headerContent={
           headerContent && (
-            <Box sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
+            <Box
+              ref={salaryDocument ? measureHeader : undefined}
+              sx={{
+                flexShrink: 0,
+                borderBottom: 1,
+                borderColor: 'divider',
+                minHeight: salaryDocument && isLoading ? 'var(--salary-header-height, 0px)' : undefined,
+              }}
+            >
               <Box sx={{ p: 2 }}>{headerContent}</Box>
               {previewHeader}
             </Box>

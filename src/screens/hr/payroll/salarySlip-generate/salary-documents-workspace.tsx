@@ -120,7 +120,7 @@ export default function SalaryDocumentsWorkspace({
     pageSize: page.size,
   } satisfies SalaryDocumentRequest;
   const exportTable = useHrTableExport('hr-salary-documents', request);
-  const { previewView, hasTableCriteria, error, clearHiddenColumnCriteria } =
+  const { previewView, result, hasTableCriteria, error, clearHiddenColumnCriteria } =
     useSalaryDocumentPreview({
       request,
       active,
@@ -128,7 +128,6 @@ export default function SalaryDocumentsWorkspace({
       closeNotes,
       resetPage: () => setPage((current) => ({ ...current, number: 1 })),
     });
-  const result = previewView.data;
   const registerColumns = !statement && result
     ? new Map((result.columns ?? []).map((column) => [column.id, column]))
     : undefined;
