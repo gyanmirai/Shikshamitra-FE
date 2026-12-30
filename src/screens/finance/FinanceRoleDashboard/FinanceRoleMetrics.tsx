@@ -4,7 +4,7 @@ import type {
   FinanceDashboardAgingBucket,
 } from 'src/redux/finance/financeDashboardApi';
 
-import { fNumber } from 'src/utils/format-number';
+import { fNumber, fPercent } from 'src/utils/format-number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Box, Stack, Alert, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -29,30 +29,56 @@ export type Metric = {
   icon: string;
   href?: string;
   helper?: string;
+  info?: string;
   count?: boolean;
+  percent?: boolean;
 };
 
-export function MetricGrid({ metrics }: { metrics: Metric[] }) {
+export function MetricGrid({
+  metrics,
+  columns,
+  showDetailIcons = true,
+}: {
+  metrics: Metric[];
+  columns?: 3 | 4;
+  showDetailIcons?: boolean;
+}) {
   return (
     <Box
       sx={{
         display: 'grid',
         gap: 1.5,
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 216px), 1fr))',
+        gridTemplateColumns: columns
+          ? {
+              xs: 'minmax(0,1fr)',
+              sm: 'repeat(2,minmax(0,1fr))',
+              lg: `repeat(${columns},minmax(0,1fr))`,
+            }
+          : 'repeat(auto-fit, minmax(min(100%, 216px), 1fr))',
         overflowWrap: 'anywhere',
         ...dashboardNumberSx,
       }}
     >
-      {metrics.map(({ title, amount, icon, href, helper, count }) => (
+      {metrics.map(({ title, amount, icon, href, helper, count, info, percent }) => (
         <DashboardCard
           key={title}
           title={title}
           icon={icon}
-          value={amount == null ? '—' : count ? fNumber(amount) : formatDashboardMoney(amount)}
+          value={
+            amount == null
+              ? '—'
+              : percent
+                ? fPercent(amount)
+                : count
+                  ? fNumber(amount)
+                  : formatDashboardMoney(amount)
+          }
           density="overview"
           color="text.secondary"
           bgColor="background.neutral"
           description={amount == null ? (helper ?? 'Total unavailable') : helper}
+          titleInfo={info}
+          showDetailIcons={showDetailIcons}
           href={href}
         />
       ))}

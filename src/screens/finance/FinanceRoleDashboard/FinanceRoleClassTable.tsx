@@ -96,6 +96,7 @@ export default function FinanceRoleClassTable({
       title="Class fee balances"
       aria-label="Class fee balances"
       icon="mdi:account-group-outline"
+      descriptionTooltip="Current fee balances by class within the selected academic scope. Overdue amounts are part of outstanding fees."
       sx={{ minWidth: 0 }}
     >
       <CustomizableTable

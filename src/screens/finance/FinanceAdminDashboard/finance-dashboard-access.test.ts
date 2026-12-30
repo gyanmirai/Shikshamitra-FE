@@ -2,12 +2,23 @@ import { it, expect } from 'vitest';
 import { financePermissions } from 'src/constants/finance-menu';
 
 import { financeDashboardSections, resolveFinanceDashboardView } from './finance-dashboard-routing';
+import { availableFinanceAnalyticsSections } from './finance-phase2-model';
 
 const role = (name: string) => ({ profile: { role: name } });
 const grants = (...names: string[]) => names.map((name) => ({ name, isGranted: true }));
 const { fees, accounts } = financePermissions;
 const collection = `${fees.collections}.View`;
 const income = `${accounts.income}.View`;
+
+it('groups finance analytics into three authorized sections', () => {
+  const fullAccess = grants(collection, income, financePermissions.reports);
+  expect(availableFinanceAnalyticsSections(fullAccess).map((section) => section.id)).toEqual([
+    'fees', 'accounts', 'setup',
+  ]);
+  expect(availableFinanceAnalyticsSections(grants(income)).map((section) => section.id)).toEqual(['accounts']);
+  expect(availableFinanceAnalyticsSections(grants(financePermissions.reports)).map((section) => section.id)).toEqual(['setup']);
+  expect(availableFinanceAnalyticsSections([])).toEqual([]);
+});
 
 it('uses role preferences for order and falls back to the granted sections', () => {
   const permissions = grants(
