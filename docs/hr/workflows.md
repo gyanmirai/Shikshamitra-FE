@@ -1258,7 +1258,11 @@ ESIC eligibility and contributions use classified earnings automatically; salary
 
 Payroll Management > Payslips & Reports opens a sidebar group with separate pages for Monthly Payslips, Employee Statements and School Payroll Register.
 Monthly Payslips opens with a searchable history of issued payslips, newest pay period first.
-Filter by pay period, search by employee name or code, or open a row to view the issued document.
+Filter by pay period or search by employee name or code.
+Press Enter to search immediately, or pause typing to search automatically.
+Clearing the field immediately removes the staff filter, including when you leave and return to the list.
+View is unavailable on the previous results while the search text is changing.
+Open a matching row to view the issued document.
 Find by employee opens the staff and pay-period selectors to check availability, including for payslips that have yet to be issued.
 Salary payments opens the month's **Unpaid**, **Paid** and **Under review** lists at `?view=payments`.
 The tab counts and net pay total cover the month even when search or filters narrow the table.
