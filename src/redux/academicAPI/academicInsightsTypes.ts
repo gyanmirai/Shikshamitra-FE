@@ -63,3 +63,30 @@ export type AcademicInsightsInput = {
   divisionId?: string;
   studentId?: string;
 };
+
+export type AcademicClassOverviewRow = {
+  standardId: string;
+  standardName: string;
+  divisionId: string;
+  divisionName: string;
+  teacherMapped: boolean | null;
+  enrolledStudents: number | null;
+  recordedProgress: number | null;
+  recordedProgressRecordCount: number | null;
+  savedTimetables: number | null;
+  weeklyEntries: number | null;
+  savedLessonPlans: number | null;
+  publishedTaskSchedules: number | null;
+  submissionsWithoutRecordedReview: number | null;
+  uncoveredPeriods: number | null;
+  missingLessonLogs: number | null;
+  overdueLessonPlans: number | null;
+  marksAwaitingReview: number | null;
+};
+
+export type AcademicClassOverviewResponse = {
+  asOfDate: string;
+  weekStart: string;
+  weekEnd: string;
+  rows: AcademicClassOverviewRow[];
+};

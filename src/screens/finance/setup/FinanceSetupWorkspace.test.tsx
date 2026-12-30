@@ -256,7 +256,7 @@ describe('Finance setup guide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exit setup' }));
     expect(mocks.push).toHaveBeenCalledWith('/finance/dashboard');
   });
-  it('keeps review separate from configuration completion and does not create transactions', async () => {
+  it('saves the review and exits to the same destination as Save & exit', async () => {
     mocks.search = 'stage=review';
     renderGuide(props);
     expect(
@@ -270,5 +270,19 @@ describe('Finance setup guide', () => {
       currentSettingKey: null,
       finishReview: true,
     });
+    expect(mocks.push).toHaveBeenCalledWith(props.returnTo);
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+  it('stays on the review step if finishing fails', async () => {
+    mocks.search = 'stage=review';
+    mocks.save.mockReturnValueOnce({ unwrap: () => Promise.reject(new Error('Save failed')) });
+    renderGuide(props);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Finish review' }));
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByText(/Progress could not be saved/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Finish review' })).toBeEnabled();
   });
 });

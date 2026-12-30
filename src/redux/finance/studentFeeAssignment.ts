@@ -52,7 +52,7 @@ export interface AssignmentLine {
   eligibleDays?: number | null;
   chargedDays?: number | null;
   optionalServicePeriodId?: string | null;
-  dueDate: string;
+  dueDate: string | null;
   demandDate?: string;
   allocationPercentage: number;
   scheduledAmount: number;

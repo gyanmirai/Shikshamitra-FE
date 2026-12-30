@@ -23,7 +23,7 @@ export const concessionTypeValidationSchema = (
     documents: Yup.array()
       .of(
         Yup.object().shape({
-          documentName: financeNameSchema('Document Name')
+          documentName: Yup.string()
             .trim()
             .max(100, 'Document Name cannot exceed 100 characters')
             .required('Document Name is required'),

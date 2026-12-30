@@ -16,7 +16,7 @@ import { CustomTabs } from 'src/components/custom-tabs';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Tab, Chip, Alert, Button, Typography } from '@mui/material';
+import { Box, Tab, Chip, Alert, Button } from '@mui/material';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import { useGetAccountsActivityQuery } from 'src/redux/finance/accountsActivityApi';
 
@@ -61,20 +61,15 @@ export default function AccountsActivity({ embedded = false }: { embedded?: bool
 
   const columns: IColumn[] = useMemo(
     () => [
+      { id: 'rollNumber', label: 'Roll No.', minWidth: 110, isFilter: false, isSort: false },
+      { id: 'studentName', label: 'Student Name', minWidth: 200, isFilter: true, filterType: 'string' },
+      { id: 'grNumber', label: 'GR No.', minWidth: 130, isFilter: false, isSort: false },
       {
         id: 'reference',
         label: 'Receipt / refund no.',
         minWidth: 185,
         isFilter: true,
         filterType: 'string',
-      },
-      {
-        id: 'studentName',
-        isFilter: true,
-        filterType: 'string',
-        label: 'Student',
-        minWidth: 200,
-        render: (value: string) => <Typography variant="body2">{value || 'Student'}</Typography>,
       },
       { id: 'source', label: 'Source', minWidth: 110, isFilter: true, filterType: 'string' },
       {

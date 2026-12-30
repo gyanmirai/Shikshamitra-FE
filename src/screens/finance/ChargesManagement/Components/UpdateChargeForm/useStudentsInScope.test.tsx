@@ -142,7 +142,7 @@ describe('charge scope loading', () => {
         totalCount: 1,
       },
     });
-    const { result } = renderHook(() =>
+    const { result, rerender } = renderHook(({ assigned }) =>
       useStudentsInScope('board', 'medium', ['class'], [], undefined, {
         filters: {
           division: '',
@@ -150,14 +150,18 @@ describe('charge scope loading', () => {
           rollFrom: '',
           rollTo: '',
           charged: '',
-          assigned: 'no',
+          assigned,
         },
-      })
+      }), { initialProps: { assigned: 'no' } }
     );
     await waitFor(() => expect(result.current.hasFetched).toBe(true));
     expect(result.current.students).toEqual([]);
     expect(result.current.matchingStudentIds).toEqual([]);
     expect(result.current.totalCount).toBe(0);
     expect(result.current.candidateStudentIds).toEqual(['assigned']);
+    rerender({ assigned: 'yes' });
+    expect(result.current.students[0]?.id).toBe('assigned');
+    expect(result.current.totalCount).toBe(1);
+    expect(lookup).toHaveBeenCalledTimes(1);
   });
 });

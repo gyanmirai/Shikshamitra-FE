@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
+import dynamic from 'next/dynamic';
 import { Suspense, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Alert, Box, Card, Stack, Button, Typography } from '@mui/material';
@@ -20,19 +21,28 @@ import type { IAdjustmentFullFormValues } from './types/adjustmentFormValues';
 import type { AdjustmentRequest } from './types/adjustment.types';
 
 import { useAdjustment } from './hooks/useAdjustment';
-import AdjustmentForm from './components/AdjustmentForm';
-import AdjustmentView from './components/AdjustmentView';
 import AdjustmentTable from './components/AdjustmentTable';
-import ApplyAdjustmentScreen from './components/ApplyAdjustmentScreen';
 import { useFinancePermissions } from '../hooks/useFinancePermissions';
 import { AdjustmentStatusEnum } from './enums/adjustment.enum';
-import AdjustmentApproveRejectForm from './components/AdjustmentApproveRejectForm';
 import { AdjustmentDialogStudentDetails } from './components/AdjustmentStudentCard';
 import { buildAdjustmentEditValues } from './types/adjustmentFormValues';
 
+const AdjustmentForm = dynamic(() => import('./components/AdjustmentForm'), {
+  loading: () => <FinanceListSkeleton label="Loading adjustment form" columns={2} />,
+});
+const ApplyAdjustmentScreen = dynamic(() => import('./components/ApplyAdjustmentScreen'), {
+  loading: () => <FinanceListSkeleton label="Loading adjustment allocation" columns={4} />,
+});
+const AdjustmentView = dynamic(() => import('./components/AdjustmentView'), {
+  loading: () => <FinanceListSkeleton label="Loading adjustment details" columns={2} />,
+});
+const AdjustmentApproveRejectForm = dynamic(() => import('./components/AdjustmentApproveRejectForm'), {
+  loading: () => <FinanceListSkeleton label="Loading adjustment decision" rows={2} />,
+});
+
 export default function Adjustments() {
   const access = useFinancePermissions(financePermissions.fees.adjustment);
-  const academicFilters = useFinanceAcademicFilters();
+  const academicFilters = useFinanceAcademicFilters({ reuseAcademicHierarchy: true });
   const canCreateAdjustment =
     access.canAdd && academicFilters.requestCapabilities?.adjustment.add === true;
   const user = useSelector((state: RootState) => state.auth.user);

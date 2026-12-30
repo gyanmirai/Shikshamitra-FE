@@ -56,7 +56,6 @@ const installmentSchema = Yup.array(
     demandDate: Yup.string().nullable(),
     dueDate: Yup.string()
       .nullable()
-      .required('Due date is required')
       .test('demand-before-due', 'Demand date must be on or before due date', function (dueDate) {
         const { demandDate } = this.parent;
         if (!demandDate || !dueDate) return true;
@@ -65,6 +64,16 @@ const installmentSchema = Yup.array(
   })
 )
   .min(1, 'At least one installment is required')
+  .test('required-due-dates', function (items) {
+    if (!items || items.length <= 1) return true;
+    const errors = items.flatMap((item, index) =>
+      item?.dueDate
+        ? []
+        : [this.createError({ path: `${this.path}[${index}].dueDate`, message: 'Due date is required' })]
+    );
+    if (!errors.length) return true;
+    return this.options.abortEarly ? errors[0] : new Yup.ValidationError(errors);
+  })
   .test('unique-names', 'Installment names must be unique', (items) => {
     if (!items) return true;
     const names = items.map((i) => (i.installmentName ?? '').trim().toLowerCase()).filter(Boolean);
@@ -617,7 +626,7 @@ const PaymentTermScheduleDrawer: React.FC<PaymentTermScheduleDrawerProps> = ({
                     {/* Due Date */}
                     <Box sx={{ width: COL.due, flexShrink: 0 }}>
                       <DatePicker
-                        label="Due Date *"
+                        label={formik.values.installments.length > 1 ? 'Due Date *' : 'Due Date'}
                         format="DD/MM/YYYY"
                         value={inst.dueDate ? dayjs(inst.dueDate) : null}
                         disabled={isLocked}

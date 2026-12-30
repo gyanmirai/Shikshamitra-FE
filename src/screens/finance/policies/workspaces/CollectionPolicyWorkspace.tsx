@@ -3,7 +3,7 @@
 import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Button, Stack } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,10 +14,12 @@ import { financePermissions } from 'src/constants/finance-menu';
 import { FinanceSetupManagerHeader } from 'src/screens/finance/setup/embedding/FinanceSetupManagerHeader';
 
 import FinancePolicyTable from '../components/FinancePolicyTable';
-import CollectionPolicyDrawer from '../components/CollectionPolicyDrawer';
-import ExceptionWindowsDialog from '../components/ExceptionWindowsDialog';
+import FinancePolicyPanelLoading from '../components/FinancePolicyPanelLoading';
 
 import type { IFinancePolicyRow } from '../types/finance-policy.types';
+
+const CollectionPolicyDrawer = lazy(() => import('../components/CollectionPolicyDrawer'));
+const ExceptionWindowsDialog = lazy(() => import('../components/ExceptionWindowsDialog'));
 
 export default function CollectionPolicyWorkspace() {
   const [selectedPolicy, setSelectedPolicy] = useState<IFinancePolicyRow | null>(null);
@@ -80,17 +82,22 @@ export default function CollectionPolicyWorkspace() {
         <FinancePolicyTable policyType="collection" onAdd={handleAdd} onEdit={handleEdit} />
       </Box>
 
-      <CollectionPolicyDrawer
-        open={drawerOpen.value}
-        onClose={drawerOpen.onFalse}
-        editData={selectedPolicy}
-        academicYearId={academicYearId}
-      />
+      {drawerOpen.value && (
+        <Suspense fallback={<FinancePolicyPanelLoading onClose={drawerOpen.onFalse} />}>
+          <CollectionPolicyDrawer
+            open
+            onClose={drawerOpen.onFalse}
+            editData={selectedPolicy}
+            academicYearId={academicYearId}
+          />
+        </Suspense>
+      )}
 
-      <ExceptionWindowsDialog
-        open={exceptionWindowsOpen.value}
-        onClose={exceptionWindowsOpen.onFalse}
-      />
+      {exceptionWindowsOpen.value && (
+        <Suspense fallback={<FinancePolicyPanelLoading dialog onClose={exceptionWindowsOpen.onFalse} />}>
+          <ExceptionWindowsDialog open onClose={exceptionWindowsOpen.onFalse} />
+        </Suspense>
+      )}
     </Box>
   );
 }

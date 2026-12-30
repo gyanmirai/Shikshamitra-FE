@@ -5,6 +5,7 @@ import Avatar from '@mui/material/Avatar';
 import { CONFIG } from 'src/config-global';
 import { Label } from 'src/components/label';
 import { fToNow } from 'src/utils/format-time';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import Typography from '@mui/material/Typography';
 import ListItemText from '@mui/material/ListItemText';
 import ListItemAvatar from '@mui/material/ListItemAvatar';
@@ -224,7 +225,7 @@ export function NotificationItem({ notification }: { notification: NotificationI
 function reader(data: string) {
   return (
     <Box
-      dangerouslySetInnerHTML={{ __html: data }}
+      dangerouslySetInnerHTML={{ __html: sanitizeHtml(data) }}
       sx={{
         mb: 0.5,
         '& p': { typography: 'body2', m: 0 },

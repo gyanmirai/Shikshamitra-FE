@@ -38,7 +38,7 @@ interface PaymentTermDetailsDrawerProps {
 }
 
 const formatDate = (value?: string) => (value ? formatDateOnly(value, 'DD MMM YYYY') : '—');
-const formatScheduleDate = (value?: string) => (value ? formatDateOnly(value, 'DD/MM/YYYY') : '—');
+const formatScheduleDate = (value?: string | null) => (value ? formatDateOnly(value, 'DD/MM/YYYY') : '—');
 const formatDateTime = (value?: string) => fDateTime(value) ?? '—';
 const formatAction = (value: string) =>
   value

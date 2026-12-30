@@ -316,6 +316,45 @@ export default function FeeStructureAssignTable({
         }}
         onServerSearch={(value) => setSearch(value)}
         columns={[
+          {
+            id: 'rollNumber',
+            label: 'Roll No.',
+            width: 130,
+            minWidth: 120,
+            align: 'left',
+            cellSx: { textAlign: 'left', verticalAlign: 'middle' },
+            isFilter: true,
+            isSort: true,
+            filterType: 'number',
+            render: (value: unknown) => (value == null ? '—' : String(value)),
+            sticky: true,
+            stickyPosition: 'left',
+            stickyOnMobile: false,
+          },
+          {
+            id: 'studentName',
+            label: 'Student Name',
+            width: 220,
+            minWidth: 180,
+            align: 'left',
+            sticky: true,
+            stickyPosition: 'left',
+            stickyOnMobile: false,
+            isSort: true,
+            isFilter: true,
+            filterType: 'string',
+          },
+          {
+            id: 'grNumber',
+            label: 'GR No.',
+            width: 140,
+            minWidth: 130,
+            align: 'left',
+            isFilter: true,
+            isSort: true,
+            filterType: 'string',
+            render: (value: unknown) => (value ? String(value) : '—'),
+          },
           ...(canAssign
             ? [
                 {
@@ -405,41 +444,6 @@ export default function FeeStructureAssignTable({
               ]
             : []),
           {
-            id: 'studentName',
-            label: 'Student (GR No.)',
-            width: 220,
-            minWidth: 180,
-            align: 'left',
-            sticky: true,
-            stickyPosition: 'left',
-            stickyOnMobile: false,
-            isSort: true,
-            isFilter: true,
-            filterType: 'string',
-            render: (value: unknown, rawRow: IData) => (
-              <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {value ? String(value) : '—'}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  GR No.: {rawRow.grNumber ? String(rawRow.grNumber) : '—'}
-                </Typography>
-              </Stack>
-            ),
-          },
-          {
-            id: 'grNumber',
-            label: 'GR No.',
-            defaultHidden: true,
-            width: 140,
-            minWidth: 130,
-            align: 'left',
-            isFilter: true,
-            isSort: true,
-            filterType: 'string',
-            render: (value: unknown) => (value ? String(value) : '—'),
-          },
-          {
             id: 'standardDivision',
             label: 'Class/Division',
             width: 150,
@@ -449,18 +453,6 @@ export default function FeeStructureAssignTable({
             isSort: true,
             filterType: 'string',
             render: (value: unknown) => (value ? String(value) : '—'),
-          },
-          {
-            id: 'rollNumber',
-            label: 'Roll No.',
-            width: 130,
-            minWidth: 120,
-            align: 'left',
-            cellSx: { textAlign: 'left', verticalAlign: 'middle' },
-            isFilter: true,
-            isSort: true,
-            filterType: 'number',
-            render: (value: unknown) => (value == null ? '—' : String(value)),
           },
           ...[
             { id: 'boardName', label: 'Board' },

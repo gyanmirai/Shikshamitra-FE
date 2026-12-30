@@ -411,6 +411,18 @@ it('keeps unknown adjustment counts distinct from a loaded zero', () => {
   expect(state.table.isLoading).toBe(true);
 });
 
+it('keeps current-scope results visible during a background refresh', () => {
+  const view = render(<AdjustmentTable onView={vi.fn()} />);
+  state.fetching = true;
+  view.rerender(<AdjustmentTable onView={vi.fn()} />);
+  expect(state.table.isLoading).toBe(false);
+  expect(state.table.isRefreshing).toBe(true);
+  state.unknown = true;
+  view.rerender(<AdjustmentTable onView={vi.fn()} />);
+  expect(state.table.isLoading).toBe(true);
+  expect(state.table.isRefreshing).toBe(false);
+});
+
 it('retains adjustment counts while another tab loads and clears them on academic scope change', () => {
   const view = render(<AdjustmentTable onView={vi.fn()} />);
   expect(screen.getByRole('tab', { name: 'Approved 3' })).toBeInTheDocument();

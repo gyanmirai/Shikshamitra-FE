@@ -266,7 +266,7 @@ describe('useRefundPolicyForm submission validation', () => {
     await act(async () => {
       await result.current.formik.setValues({
         ...result.current.formik.values,
-        policyName: 'Cash refunds',
+        policyName: 'Cash / UPI refunds (2026-27)',
         allowedPayoutMethods: [],
       });
     });
@@ -284,7 +284,10 @@ describe('useRefundPolicyForm submission validation', () => {
       await result.current.handleCustomSubmit('Draft');
     });
     expect(mocks.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedPayoutMethods: ['Cash', 'Upi'] })
+      expect.objectContaining({
+        policyName: 'Cash / UPI refunds (2026-27)',
+        allowedPayoutMethods: ['Cash', 'Upi'],
+      })
     );
   });
 

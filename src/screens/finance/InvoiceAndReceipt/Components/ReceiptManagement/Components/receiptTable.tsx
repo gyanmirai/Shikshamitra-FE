@@ -2,7 +2,7 @@ import type { LabelColor } from 'src/components/label';
 
 import React from 'react';
 import { Label } from 'src/components/label';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { ReceiptStatusColors, ReceiptStatusOptions } from 'src/enums/finance-receipt-status';
 
@@ -28,19 +28,29 @@ const ReceiptTable = ({
       noDataText={<>No Fees Data Found</>}
       columns={[
         {
+          id: 'rollNo',
+          label: 'Roll No.',
+          align: 'left',
+          minWidth: '6vw',
+          sticky: true,
+          stickyPosition: 'left',
+        },
+        {
           stickyPosition: 'left',
           id: 'student',
           label: 'Student Name',
           align: 'left',
           minWidth: '12vw',
           sticky: true,
-          render: (value, row) => (
-            <Typography variant="caption" fontSize="13px">
-              {value || '-'} {row.grNumber && `(${row.grNumber})`}
-            </Typography>
-          ),
         },
-        { id: 'rollNo', label: 'Roll No.', align: 'left', minWidth: '6vw' },
+        {
+          id: 'grNumber',
+          label: 'GR No.',
+          filterType: 'string',
+          minWidth: 130,
+          isFilter: true,
+          isSort: true,
+        },
         {
           cellSx: { textAlign: 'right' as const },
           id: 'totalPaidFees',

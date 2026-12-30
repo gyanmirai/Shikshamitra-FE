@@ -5,10 +5,12 @@ import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
 import { hrPaths, isHrWorkspace } from 'src/constants/hr-menus';
+import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
 import { api } from '../service';
 import { yearApi } from '../year/yearApi';
+import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
@@ -41,8 +43,15 @@ export default function LoadSession() {
   const isPublicRoute = segments.includes('(public-route)');
   const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`;
   // InitialWorkspaceReads gives approval settings the first request on direct entry.
-  const isAcademicEntry =
+  const isHrAcademicEntry =
     isHrWorkspace(pathname) && pathname !== hrPaths.payroll.settings.approvalWorkflow;
+  const isPolicyEntry = isFinancePolicyWorkspace(pathname);
+  const isFullFinanceEntry =
+    pathname === financePaths.invoiceReceipt ||
+    pathname === financePaths.fees.adjustments ||
+    pathname === financePaths.concession;
+  const isFeeWorklistEntry = pathname === financePaths.feeRefund || pathname === financePaths.feeCollection;
+  const isAcademicEntry = isHrAcademicEntry || isPolicyEntry || isFullFinanceEntry || isFeeWorklistEntry;
   const initializationVersion = useSelector((state: RootState) => state.auth.initializationVersion);
   const academicContext = useSelector((state: RootState) => state.globalState as RecoveryAcademicContext);
   const previousAcademicContext = useRef(academicContext);
@@ -191,15 +200,21 @@ export default function LoadSession() {
 
     // Begin the same academic context reads as the header while session permissions initialize.
     const years = dispatch(yearApi.endpoints.getYear.initiate(undefined));
+    const boards = isFullFinanceEntry ? dispatch(boardApi.endpoints.getBoards.initiate(undefined)) : undefined;
     const scope = dispatch(
-      userScopeApi.endpoints.getUserScopeHierarchy.initiate({ userId, cacheTenantId: tenantId, yearsOnly: true })
+      userScopeApi.endpoints.getUserScopeHierarchy.initiate({
+        userId,
+        cacheTenantId: tenantId,
+        ...(!isFullFinanceEntry && { yearsOnly: true }),
+      })
     );
     return () => {
       years.unsubscribe();
+      boards?.unsubscribe();
       scope.unsubscribe();
     };
   }, [
-    dispatch, isAcademicEntry, isPublicRoute, status, userId, tenantId, accessToken,
+    dispatch, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, userId, tenantId, accessToken,
     sessionError, initializationVersion,
   ]);
   return null;

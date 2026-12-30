@@ -476,8 +476,11 @@ describe('Collect Fees presentation and shared ledger', () => {
       'No outstanding fees or charges to collect. Items with no outstanding balance cannot be selected.'
     );
     expect(
-      screen.getByText('No payment is needed. There is no outstanding amount to collect.')
-    ).toBeVisible();
+      screen.queryByText('No payment is needed. There is no outstanding amount to collect.')
+    ).not.toBeInTheDocument();
+    const amount = screen.getByLabelText(/Amount to collect/);
+    expect(amount).toBeDisabled();
+    fireEvent.blur(amount);
     const feeGroup = screen.getByRole('checkbox', { name: 'Select Class 3 Tuition Fee' });
     expect(feeGroup).toBeDisabled();
     expect(feeGroup).toBeChecked();
@@ -487,6 +490,7 @@ describe('Collect Fees presentation and shared ledger', () => {
         screen.queryByText('Select at least one fee item or charge to collect')
       ).not.toBeInTheDocument()
     );
+    expect(screen.queryByText('Amount is required')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Collect Payment' })).toBeDisabled();
   }, 30_000);
 
@@ -495,8 +499,64 @@ describe('Collect Fees presentation and shared ledger', () => {
     render(<FeeCollectComponentForm student={student} />);
 
     expect(screen.queryByText(/No outstanding fees or charges to collect/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Amount to collect/)).toBeEnabled();
     expect(screen.getByRole('checkbox', { name: 'Select Additional Charges' })).toBeEnabled();
   }, 30_000);
+
+  it('clears and disables an entered amount when refreshed balances are fully settled', async () => {
+    mocks.data = {
+      ...buildForm(false),
+      allocationBasis: 'Installment',
+      allocationDueFeeOrder: ['due-0'],
+    };
+    const view = render(<FeeCollectComponentForm student={student} />);
+    const amount = screen.getByLabelText(/Amount to collect/);
+    fireEvent.change(amount, { target: { value: '200' } });
+    fireEvent.blur(amount);
+    expect(amount).toHaveValue('₹ 200');
+
+    mocks.data = {
+      ...buildForm(true),
+      charges: [],
+      allocationBasis: 'Installment',
+      allocationDueFeeOrder: [],
+    };
+    view.rerender(<FeeCollectComponentForm student={student} />);
+
+    await waitFor(() => expect(amount).toHaveValue(''));
+    expect(amount).toBeDisabled();
+    expect(screen.queryByText('Amount is required')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Total allocated/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collect Payment' })).toBeDisabled();
+  }, 30_000);
+
+  it.each([
+    {
+      allowOnlineCollection: true,
+      methods: [
+        'Cash',
+        'Cheque',
+        'UPI',
+        'Bank Transfer (NEFT/RTGS/IMPS)',
+        'Credit Card',
+        'Debit Card',
+        'Demand Draft (DD)',
+      ],
+    },
+    { allowOnlineCollection: false, methods: ['Cash', 'Cheque', 'Demand Draft (DD)'] },
+  ])(
+    'orders payment methods with online collection allowed: $allowOnlineCollection',
+    async ({ allowOnlineCollection, methods }) => {
+      mocks.data = { ...buildForm(false), allowOnlineCollection };
+      render(<FeeCollectComponentForm student={student} />);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'All Pending' }));
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: /Payment Method/ }));
+
+      const options = within(await screen.findByRole('listbox')).getAllByRole('option');
+      expect(options.map((option) => option.textContent)).toEqual(methods);
+    },
+    30_000
+  );
 
   it('shows student information and outstanding balance above the collection', () => {
     mocks.data.student = {

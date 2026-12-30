@@ -36,10 +36,10 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
 }));
 vi.mock('src/components/label', () => ({ Label: ({ children }: any) => <span>{children}</span> }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
-vi.mock('../components/RefundPolicyDrawer', () => ({ default: () => null }));
-vi.mock('../components/ProrationPolicyDrawer', () => ({ default: () => null }));
-vi.mock('../components/CollectionPolicyDrawer', () => ({ default: () => null }));
-vi.mock('../components/ConcessionPolicyDrawer', () => ({ default: () => null }));
+vi.mock('../components/RefundPolicyDrawer', () => ({ default: () => <div>Refund editor</div> }));
+vi.mock('../components/ProrationPolicyDrawer', () => ({ default: () => <div>Proration editor</div> }));
+vi.mock('../components/CollectionPolicyDrawer', () => ({ default: () => <div>Collection editor</div> }));
+vi.mock('../components/ConcessionPolicyDrawer', () => ({ default: () => <div>Concession editor</div> }));
 vi.mock('../components/ExceptionWindowsDialog', () => ({ default: () => null }));
 vi.mock('../components/FinancePolicyTable', () => ({
   default: ({ policyType }: any) => <div data-testid="policy-table">{policyType}</div>,
@@ -65,10 +65,13 @@ it.each([
   ['proration', ProrationPolicyWorkspace],
   ['concession', ConcessionPolicyWorkspace],
   ['collection', CollectionPolicyWorkspace],
-] as const)('%s shows a single table without archive tabs', (kind, Workspace) => {
+] as const)('%s shows a single table and loads the editor on demand', async (kind, Workspace) => {
   render(<Workspace />);
   expect(screen.getByTestId('policy-table')).toHaveTextContent(kind);
   expect(screen.queryByRole('button', { name: 'Current' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Archived/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Policy/ })).toBeVisible();
+  expect(screen.queryByText(`${kind} editor`, { exact: false })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Add.*Policy/ }));
+  expect(await screen.findByText(new RegExp(`${kind} editor`, 'i'))).toBeVisible();
 });

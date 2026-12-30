@@ -12,7 +12,7 @@ test.describe('Academic calendar preview', { tag: ['@module-academic', '@submodu
       await prepare(page, request, theme);
       await login(page);
       let weekendsOnly = false;
-      await page.route('**/api/academic/dashboard/insights*', async (route) => {
+      await page.route('**/api/academic/dashboard/insights?*', async (route) => {
         const response = await route.fetch();
         const data = await response.json();
         const calendar = data.sections.find((entry: { key: string }) => entry.key === 'calendar');

@@ -308,6 +308,12 @@ it('groups fee heads by non-selectable categories and searches both category and
   expect(within(list).queryByRole('option', { name: 'Academic' })).toBeNull();
   expect(within(list).getByRole('option', { name: 'Tuition · Academic' })).toBeVisible();
   expect(within(list).getByRole('option', { name: 'Tuition · Transport' })).toBeVisible();
+  expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Tuition · Academic',
+    'Laboratory',
+    'Sports',
+    'Tuition · Transport',
+  ]);
   const search = screen.getByRole('combobox', { name: /Fee head/ });
   fireEvent.focus(search);
   fireEvent.change(search, { target: { value: 'academic' } });

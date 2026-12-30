@@ -6,7 +6,7 @@ export function serializeRefundWorklistFilters(filters: IParams['filters']) {
   if (!filters.length) return undefined;
   return JSON.stringify(
     filters.map(({ column, type, value, valueType }) => ({
-      column,
+      column: column === 'name' ? 'studentNameOnly' : column,
       type,
       value:
         valueType === 'date'

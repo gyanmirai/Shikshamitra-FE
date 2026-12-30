@@ -202,6 +202,11 @@ export default function AssignmentWorkflow({
     permissions,
     `${financePermissions.fees.collections}.View`
   );
+  // The saved detail endpoint already verifies the student, year and view permission.
+  const directSavedView =
+    selectedStudents.length === 1 &&
+    !!selectedStudents[0].isFeeStructureAssigned &&
+    !editorProps.editAssignedPolicies;
   const contextQuery = useAssignmentContextsQuery(
     {
       academicYearId,
@@ -211,10 +216,14 @@ export default function AssignmentWorkflow({
         !!editorProps.editAssignedPolicies ||
         !selectedStudents[0]?.isFeeStructureAssigned,
     },
-    { skip: !academicYearId || selectedStudents.length === 0, refetchOnMountOrArgChange: true }
+    {
+      skip: !academicYearId || selectedStudents.length === 0 || directSavedView,
+      refetchOnMountOrArgChange: true,
+    }
   );
-  const contexts =
-    contextQuery.currentData ?? (contextQuery.isFetching ? undefined : contextQuery.data);
+  const contexts = directSavedView
+    ? undefined
+    : contextQuery.currentData ?? (contextQuery.isFetching ? undefined : contextQuery.data);
   const initialBatchContexts = useRef<AssignmentContext[] | undefined>(undefined);
   if (
     selectedStudents.length > 1 &&
@@ -244,7 +253,7 @@ export default function AssignmentWorkflow({
     if (single?.status) onContextResolved?.(single.status);
   }, [single?.status, onContextResolved]);
   if (
-    ((contextQuery.isLoading || contextQuery.isFetching) && !contexts) ||
+    (!directSavedView && (contextQuery.isLoading || contextQuery.isFetching) && !contexts) ||
     (selectedStudents.length > 1 && contextQuery.isFetching && !initialBatchContexts.current)
   ) {
     if (selectedStudents.length === 1 && editorProps.editAssignedPolicies)
@@ -255,7 +264,7 @@ export default function AssignmentWorkflow({
       </Box>
     );
   }
-  if (contextQuery.isError)
+  if (!directSavedView && contextQuery.isError)
     return (
       <Alert
         severity="error"
@@ -527,7 +536,7 @@ function AssignmentEditor({
   useRefreshFinancePrerequisites(refreshPrerequisites, !viewing && canAssign);
   const assigned = useAssignmentDetailsQuery(
     { studentId: students[0]?.studentId, academicYearId },
-    { skip: !academicYearId || !viewing }
+    { skip: !academicYearId || !viewing, refetchOnMountOrArgChange: true }
   );
   const [activeStep, setActiveStep] = useState(0);
   const [reachedStep, setReachedStep] = useState(0);
