@@ -193,6 +193,16 @@ export function reorderFormBuilder(
   if (fieldIndex < 0) return;
   if (sourceFields[fieldIndex].inheritedFrom) return;
   const target = formik.values.sections[targetIndex];
+  if (sourceIndex !== targetIndex) {
+    const destination = getFieldMoveDestinations(formik.values, effective, [
+      sourceFields[fieldIndex],
+    ]).find((option) => option.value === target.id);
+    if (!destination) return;
+    if (destination.reason) {
+      shikshaMitraToast.warning({ message: destination.reason });
+      return;
+    }
+  }
   // Use the original target position so a downward move lands after the target field.
   const targetFieldIndex = formik.values.sections[targetIndex].fields.findIndex(
     (field) => field.id === overFieldId

@@ -169,6 +169,7 @@ function Workspace({
   const compactWorkspace = useMediaQuery(theme.breakpoints.down('xl'));
   const [routeId, setRouteId] = useState(params.get('routeId') ?? '');
   const [tripId, setTripId] = useState(params.get('tripId') ?? '');
+  const requestedDirection = params.get('direction');
   const [date, setDate] = useState(() => {
     const requested = params.get('date');
     const today = dayjs().format('YYYY-MM-DD');
@@ -180,9 +181,11 @@ function Workspace({
           ? endDate
           : today;
   });
-  const [studentId, setStudentId] = useState('');
+  const [studentId, setStudentId] = useState(params.get('assignmentId') ?? '');
   const [selections, setSelections] = useState<SeatSelectionDraft[]>([]);
-  const [scope, setScope] = useState<SeatScope>('Pickup');
+  const [scope, setScope] = useState<SeatScope>(
+    requestedDirection === 'Drop' ? 'Drop' : requestedDirection === 'Both' ? 'Both' : 'Pickup'
+  );
   const [linked, setLinked] = useState(false);
   const [candidate, setCandidate] = useState<SeatCoordinate>();
   const [expanded, setExpanded] = useState(false);
@@ -206,7 +209,9 @@ function Workspace({
   );
   const workspace = query.currentData;
   const primary =
-    workspace?.timings.find((timing) => timing.tripId === tripId) ?? workspace?.timings[0];
+    workspace?.timings.find((timing) => timing.tripId === tripId) ??
+    workspace?.timings.find((timing) => timing.direction === requestedDirection) ??
+    workspace?.timings[0];
   const students =
     workspace?.students.filter(
       (student) => primary && student.eligibleTripIds.includes(primary.tripId)

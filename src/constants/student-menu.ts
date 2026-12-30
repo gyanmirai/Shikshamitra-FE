@@ -67,15 +67,9 @@ export const studentPaths = {
     directory: '/student/records/directory',
     birthdays: '/student/records/birthdays',
     houseManagement: '/student/records/houses',
-    documents: '/student/records/documents',
-    transitions: '/student/records/transitions',
     reportWorkspace: '/student/records/reports',
     settingsWorkspace: '/student/records/settings',
     settingsSections: {
-      changes: '/student/records/settings/changes',
-      documents: '/student/records/settings/documents',
-      transitions: '/student/records/settings/transitions',
-      access: '/student/records/settings/access',
       iCardTemplates: '/student/records/settings/i-card-templates',
       createHouse: '/student/records/settings/create-house',
       certificateSettings: '/student/records/settings/certificate-settings',
@@ -167,9 +161,7 @@ export const studentPermissions = {
     certificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
     manageCertificateTemplates: `${defaultStudentPermissionName}Records.CertificateTemplates.Add`,
     reports: `${defaultStudentPermissionName}Records.Reports.View`,
-    setting: `${defaultStudentPermissionName}Records.Settings.View`,
     settingsWorkspace: [
-      `${defaultStudentPermissionName}Records.Settings.View`,
       `${defaultStudentPermissionName}Records.StudentICard.View`,
       `${defaultStudentPermissionName}Records.HouseManagement.View`,
       `${defaultStudentPermissionName}Records.CertificateTemplates.View`,
@@ -207,14 +199,44 @@ export const studentPermissions = {
   ],
 };
 
+export const studentRecordSettings = [
+  {
+    key: 'i-card-templates',
+    title: 'I-Card Templates',
+    description: 'Create reusable student identity card templates.',
+    path: studentPaths.records.settingsSections.iCardTemplates,
+    permission: studentPermissions.records.studentICard,
+    action: 'student-i-card-templates',
+    icon: 'mdi:card-account-details-outline',
+  },
+  {
+    key: 'houses',
+    title: 'Create House',
+    description: 'Create medium-wise houses if your school uses them. Assign students and leaders later.',
+    path: studentPaths.records.settingsSections.createHouse,
+    permission: studentPermissions.records.houseManagement,
+    action: 'student-create-house',
+    icon: 'mdi:home-plus-outline',
+  },
+  {
+    key: 'certificate-settings',
+    title: 'Certificate Settings',
+    description: 'Design and publish templates for student certificates.',
+    path: studentPaths.records.settingsSections.certificateSettings,
+    permission: studentPermissions.records.certificateTemplates,
+    action: 'student-certificate-settings',
+    icon: 'mdi:certificate-outline',
+  },
+] as const;
+
 export const studentSetupViewPermissions = [
   studentPermissions.enrollment.settings.cycles,
   studentPermissions.enrollment.settings.forms,
   studentPermissions.enrollment.settings.workflows,
   studentPermissions.enrollment.settings.offerings,
+  studentPermissions.enrollment.assessments,
   studentPermissions.onboarding.settings,
-  studentPermissions.records.houseManagement,
-  studentPermissions.records.setting,
+  ...studentRecordSettings.map((setting) => setting.permission),
 ];
 
 // Permission-editor bundle only. Navigation and workflow guards keep their exact IDs.
@@ -421,7 +443,6 @@ const studentModule = () => ({
                 { title: 'Student reports', permissionName: 'Students.Reports.View' },
               ],
             },
-            { title: 'Policy Settings', permissionName: studentPermissions.records.setting },
           ],
           children: [
             {
@@ -482,35 +503,15 @@ const studentModule = () => ({
               title: 'Settings',
               path: studentPaths.records.settingsWorkspace,
               _action: 'student-records-settings',
-              permissionName: [
-                studentPermissions.records.studentICard,
-                studentPermissions.records.houseManagement,
-                studentPermissions.records.certificateTemplates,
-              ],
+              permissionName: studentPermissions.records.settingsWorkspace,
               icon: menuIconView('mdi:cog-outline'),
-              children: [
-                {
-                  title: 'I-Card Templates',
-                  path: studentPaths.records.settingsSections.iCardTemplates,
-                  _action: 'student-i-card-templates',
-                  permissionName: studentPermissions.records.studentICard,
-                  icon: menuIconView('mdi:card-account-details-outline'),
-                },
-                {
-                  title: 'Create House',
-                  path: studentPaths.records.settingsSections.createHouse,
-                  _action: 'student-create-house',
-                  permissionName: studentPermissions.records.houseManagement,
-                  icon: menuIconView('mdi:home-plus-outline'),
-                },
-                {
-                  title: 'Certificate Settings',
-                  path: studentPaths.records.settingsSections.certificateSettings,
-                  _action: 'student-certificate-settings',
-                  permissionName: studentPermissions.records.certificateTemplates,
-                  icon: menuIconView('mdi:certificate-outline'),
-                },
-              ],
+              children: studentRecordSettings.map((setting) => ({
+                title: setting.title,
+                path: setting.path,
+                _action: setting.action,
+                permissionName: setting.permission,
+                icon: menuIconView(setting.icon),
+              })),
             },
           ],
         },

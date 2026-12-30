@@ -3,7 +3,7 @@
 import type { ButtonProps, StepIconProps } from '@mui/material';
 import type { Theme, SxProps } from '@mui/material/styles';
 
-import { useFormik } from 'formik';
+import { useFormik, yupToFormErrors, validateYupSchema } from 'formik';
 import { varAlpha } from 'src/theme/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import React, { useId, useState } from 'react';
@@ -397,6 +397,7 @@ interface CustomStepperWithFormikProps {
     setIsLoading: (val: boolean) => void
   ) => void;
   onSaveValidationError?: () => void;
+  saveValidationSchema?: any;
   validationSchema: any;
   renderItem: ({
     formik,
@@ -607,6 +608,7 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   validateOnChange = false,
   onSave = () => {},
   onSaveValidationError,
+  saveValidationSchema,
   isDisabledLabel = false,
   showSaveButton = true,
   disableSubmit = false,
@@ -691,11 +693,23 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   const saveCurrentStep = async () => {
     if (isBusy) return;
 
-    const validationErrors = await formik.validateForm();
+    let validationErrors;
+    if (saveValidationSchema) {
+      try {
+        await validateYupSchema(formik.values, saveValidationSchema);
+        validationErrors = {};
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== 'ValidationError') throw error;
+        validationErrors = yupToFormErrors(error);
+      }
+      formik.setErrors(validationErrors);
+    } else {
+      validationErrors = await formik.validateForm();
+    }
     if (Object.keys(validationErrors).length <= 0) {
       onSave?.(activeStep === steps.length - 1, formik.values, formik, isSaveLoading.setValue);
     } else {
-      formik.setTouched(markTouchedFromErrors(validationErrors), true);
+      formik.setTouched(markTouchedFromErrors(validationErrors), !saveValidationSchema);
       onSaveValidationError?.();
       focusFirstFormikError(validationErrors);
     }

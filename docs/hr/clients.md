@@ -58,6 +58,9 @@ Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shiksham
 Policy screens request only the current workspace's data and required policy lookups.
 `hr-policy-api.ts` defines RTK Query endpoints and re-exports the types in `hr-policy-contracts.ts`.
 The leave request form uses `/leave-management/my/effective-policy` for self-service, with no employee ID in the request. HR-managed leave retains the policy assignment preview client.
+For HR staff balances, [the leave overview](../../src/screens/hr/leave-request/use-leave-overview.ts) requests the 100-row history fallback only if a bucket lacks pending days.
+[Staff history](../../src/screens/hr/leave-balance/leave-balance.tsx) subscribes to the filtered or sorted table instead of the ordinary page while column criteria are active.
+Self-service keeps its own history reads for access checks.
 `use-policy-assignment-data.ts` owns assignment pagination and employee and group lookups.
 `use-policy-audit.ts` loads history for the selected target.
 `use-policy-impact.ts` owns impact previews and prevents concurrent confirmation submissions within the workspace.
@@ -210,13 +213,30 @@ Dependent write actions stay disabled during a refresh so the next dialog opens 
 It uses the shared authenticated API service and invalidates salary-slip tags after mutations.
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
-`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download and bulk payment recording.
+`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download, bulk payment recording and payment exception commands.
+The payment view skips the separate issued-document list.
+`use-payment-page.ts` requests the active month's selected status with one sort, indexed filters, search, `skipCount` and `maxResultCount` (25 by default, 100 maximum).
+`totalCount` follows the filters while `summary` covers all three statuses for the month.
+The actor and permission key scopes the local cache only.
+`use-payment-selection.ts` keeps selections across pages, requests all matching unpaid rows through `POST /payroll/salary-payments/selection` and checks off-page IDs again before opening either batch dialog.
+An incomplete response, changed eligibility or changed revision prevents applying an unchecked selection.
+The separate HR table export job `hr-salary-payments` receives the active status and complete criteria for a masked Excel or PDF export.
+Each bank sheet sends the reviewed document IDs, their opaque bank revisions and explicit confirmation for changed accounts.
+The dialog rejects newer account revisions and requires another review before a fresh request.
 The bank sheet is passed straight to the browser download, so full account numbers never enter the Redux store.
-Recording invalidates salary-slip and payroll views.
+Recording and payment review invalidate salary-slip and payroll views.
+Unchanged payment requests reuse a dialog-local idempotency key on retry.
+An incomplete receipt or unknown outcome requires verification with the same evidence.
+Unrecognized sheet or review states block the list until a successful refresh.
+Payment references from the API are display-only masks.
+The individual payslip uses `paymentExceptionPending` to prevent editing during a hold, including after refresh in an open dialog.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 Calculate sends `adjustments` only when one-off amounts changed, as the complete list of editable lines.
 Lines posted by other HR features are read-only and are never sent.
+Run Payroll adjustments and correction edits use `isManualSalaryTds: true` only for a reviewed manual amount and `salaryTds` only for calculated withholding.
+The server returns `MANUAL_SALARY_TDS` or `SALARY_TDS` as the adjustment source.
+The editor preserves that distinction across label changes and a full-list correction, and keeps paid TDS read-only.
 For a paid payslip the dialog offers earnings and deduction refunds only, and the API enforces the same limits.
 The client cannot submit statutory amounts, totals or a conflicting calculation basis.
 Current selection data, rather than retained previous query data, determines delivery history.
@@ -277,10 +297,15 @@ The batch picker requests `GET /payroll/run/submissions/page` in groups of 25.
 A notification passes `focusId` directly so links work beyond the first page.
 Review-only and combined progress tables fetch the latest decisions across pages to keep their filters and totals complete.
 The staff table uses `GET /payroll/run/submissions/{id}/staff` with a maximum of 100 rows per read.
-A targeted return verifies every page before enabling staff selection.
+When a combined return needs staff beyond the current table, the picker makes one `GET /payroll/run/submissions/{id}/return-roster?version=N` request.
+It accepts only a current pending batch with the same ID, version and count, permission to return it and a complete list of distinct staff IDs.
+It keeps only staff identity and review section details.
+An unverified roster blocks submission.
+Reopen the confirmation for a fresh read after a failure.
 Handoff still checks the complete history for previous submissions and outstanding corrections.
 The client drops unused counts, lists and batch details so reopening can select a new principal decision after another operator resubmits.
-Only an HTTP 404 on a new read route enables the corresponding older read during rollout.
+Only an HTTP 404 on a supported paging route enables the corresponding older read during rollout.
+The return roster has no fallback to the salary detail pages.
 Review-only access mounts the submissions inbox without loading the register, settings, summary or preview clients.
 Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.

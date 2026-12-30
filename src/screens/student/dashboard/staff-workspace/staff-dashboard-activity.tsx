@@ -32,7 +32,7 @@ type Props = {
   onOpenRegisters: () => void;
 };
 
-function StaffAttendanceSnapshot({
+export function StaffAttendanceSnapshot({
   attendance,
   schoolToday,
   schoolDate,
@@ -40,10 +40,12 @@ function StaffAttendanceSnapshot({
   yearStart,
   yearEnd,
   onDateChange,
+  onOpenRegisters,
 }: Pick<Props, 'date' | 'yearStart' | 'yearEnd' | 'onDateChange'> & {
   attendance?: StaffDashboardAttendance;
   schoolToday: string;
   schoolDate: string;
+  onOpenRegisters?: () => void;
 }) {
   const [invalidDate, setInvalidDate] = useState(false);
   const displayedDate = date ?? schoolDate;
@@ -54,34 +56,49 @@ function StaffAttendanceSnapshot({
       icon="mdi:calendar-check-outline"
       actionFullWidthOnMobile
       action={
-        <DatePicker
-          label="Attendance date"
-          value={parseDateOnly(displayedDate)}
-          minDate={parseDateOnly(yearStart) ?? undefined}
-          maxDate={parseDateOnly(latest) ?? undefined}
-          format={formatStr.split.date}
-          views={['year', 'month', 'day']}
-          openTo="day"
-          slots={{ calendarHeader: DatePickerCalendarHeader }}
-          onChange={(value, { validationError, source }) => {
-            if (!validationError && (source === 'field' || !value)) {
-              onDateChange(toDateOnly(value) || undefined);
-            }
-          }}
-          onAccept={(value, { validationError }) => {
-            if (!validationError && value) onDateChange(toDateOnly(value) || undefined);
-          }}
-          onError={(error) => setInvalidDate(Boolean(error))}
-          slotProps={{
-            field: { clearable: Boolean(date) },
-            textField: {
-              size: 'small',
-              error: invalidDate,
-              helperText: invalidDate ? 'Choose a valid attendance date in the selected year.' : '',
-              sx: { width: { xs: 160, sm: 180 } },
-            },
-          }}
-        />
+        onOpenRegisters ? (
+          <Button
+            size="small"
+            color="inherit"
+            variant="outlined"
+            startIcon={<Iconify icon="mdi:clipboard-text-outline" />}
+            onClick={onOpenRegisters}
+            disabled={!attendance?.expected}
+          >
+            Open registers
+          </Button>
+        ) : (
+          <DatePicker
+            label="Attendance date"
+            value={parseDateOnly(displayedDate)}
+            minDate={parseDateOnly(yearStart) ?? undefined}
+            maxDate={parseDateOnly(latest) ?? undefined}
+            format={formatStr.split.date}
+            views={['year', 'month', 'day']}
+            openTo="day"
+            slots={{ calendarHeader: DatePickerCalendarHeader }}
+            onChange={(value, { validationError, source }) => {
+              if (!validationError && (source === 'field' || !value)) {
+                onDateChange(toDateOnly(value) || undefined);
+              }
+            }}
+            onAccept={(value, { validationError }) => {
+              if (!validationError && value) onDateChange(toDateOnly(value) || undefined);
+            }}
+            onError={(error) => setInvalidDate(Boolean(error))}
+            slotProps={{
+              field: { clearable: Boolean(date) },
+              textField: {
+                size: 'small',
+                error: invalidDate,
+                helperText: invalidDate
+                  ? 'Choose a valid attendance date in the selected year.'
+                  : '',
+                sx: { width: { xs: 160, sm: 180 } },
+              },
+            }}
+          />
+        )
       }
     >
       {!attendance ? (

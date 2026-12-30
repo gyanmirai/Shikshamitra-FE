@@ -5,7 +5,10 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
-import { useGetPayrollAdjustmentEarningOptionsQuery } from 'src/redux/runPayroll/runPayrollApi';
+import {
+  useHasSalaryTdsRulesQuery,
+  useGetPayrollAdjustmentEarningOptionsQuery,
+} from 'src/redux/runPayroll/runPayrollApi';
 import {
   Box,
   Chip,
@@ -19,10 +22,13 @@ import {
   Typography,
 } from '@mui/material';
 
+import { isIncomeTaxLine } from './payslip-correction-lines';
+import { useSalaryTds } from '../run-payroll/use-salary-tds';
 import { SalaryTdsFields } from '../run-payroll/salary-tds-fields';
-import { salaryTds, emptyTdsDraft } from '../run-payroll/salary-tds';
-import { SALARY_TDS, isIncomeTaxLine } from './payslip-correction-lines';
+import { SALARY_TDS, isSalaryTdsName, reservedTdsName, manualTdsReason, MANUAL_SALARY_TDS } from '../run-payroll/salary-tds';
 import {
+  newAdjustment,
+  adjustmentType,
   getAdjustmentAmountError,
   getPayrollAdjustmentSourceLabel,
 } from '../run-payroll/run-payroll-adjustment-utils';
@@ -38,25 +44,8 @@ type Props = {
   onChange: (lines: CorrectionLineDraft[]) => void;
   onPending: (pending: boolean) => void;
 };
-type Editor = {
-  key: string | null;
-  type: 'earning' | 'deduction' | 'tds';
-  name: string;
-  amount: string;
-  earningComponentId: string;
-  reason: string;
-  tds: typeof emptyTdsDraft;
-};
-const emptyEditor: Editor = {
-  key: null,
-  type: 'earning',
-  name: '',
-  amount: '',
-  earningComponentId: '',
-  reason: '',
-  tds: emptyTdsDraft,
-};
-const tdsText = { name: 'TDS', reason: 'Salary TDS under the default new regime' };
+type Editor = ReturnType<typeof newAdjustment> & { key: string | null };
+const emptyEditor: Editor = { key: null, ...newAdjustment() };
 
 export function PayslipCorrectionLines({
   lines,
@@ -77,7 +66,9 @@ export function PayslipCorrectionLines({
   const options = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
     skip: disabled || editor?.type !== 'earning',
   });
-  const tds = editor?.type === 'tds' ? salaryTds(sourceMonth, editor.tds) : null;
+  const rules = useHasSalaryTdsRulesQuery(sourceMonth, { skip: paid || !editor || disabled });
+  const supportsTdsCalculation = rules.currentData === true && !rules.isError;
+  const tds = useSalaryTds(sourceMonth, editor?.type === 'tds' ? editor.tds : undefined);
   const editing = lines.find((line) => line.key === editor?.key);
   const open = (next: Editor | null) => {
     setEditor(next);
@@ -102,12 +93,14 @@ export function PayslipCorrectionLines({
         (paidLimit !== null && Number(editor.amount) > paidLimit
           ? `Enter ${formatPayrollCurrency(paidLimit)} or less. Add increases to the next open payroll.`
           : '');
-  const nameError = !editor?.name.trim() ? 'Enter a name.' : '';
+  const manual = editor?.type === 'manualTds';
+  const nameError = !editor?.name.trim() ? 'Enter a name.' :
+    editor.type === 'deduction' && isSalaryTdsName(editor.name) ? reservedTdsName : '';
   const reasonError = !editor?.reason.trim() ? 'Enter a reason.' : '';
   const duplicateTax =
     !!editor &&
     editor.type !== 'earning' &&
-    isIncomeTaxLine({ name: editor.name, isEarning: false }) &&
+    (manual || !!tds || isSalaryTdsName(editor.name)) &&
     lines.some((line) => line !== editing && isIncomeTaxLine(line));
 
   const save = () => {
@@ -123,7 +116,7 @@ export function PayslipCorrectionLines({
       isEarning: editor.type === 'earning',
       earningComponentId: (editor.type === 'earning' && editor.earningComponentId) || null,
       reason: editor.reason.trim(),
-      sourceType: tds ? SALARY_TDS : null,
+      sourceType: tds ? SALARY_TDS : manual ? MANUAL_SALARY_TDS : null,
       isSystemGenerated: false,
       ...(tds?.input && { salaryTds: tds.input }),
     };
@@ -134,7 +127,7 @@ export function PayslipCorrectionLines({
     open({
       ...emptyEditor,
       key: line.key,
-      type: line.isEarning ? 'earning' : line.sourceType === SALARY_TDS ? 'tds' : 'deduction',
+      type: adjustmentType(line),
       name: line.name,
       amount: String(line.amount),
       earningComponentId: line.earningComponentId ?? '',
@@ -229,18 +222,15 @@ export function PayslipCorrectionLines({
               disabled={disabled || !!editing}
               onChange={(event) => {
                 const type = event.target.value as Editor['type'];
-                update({
-                  ...emptyEditor,
-                  type,
-                  ...(type === 'tds' ? tdsText : { name: '', reason: '' }),
-                });
+                update(newAdjustment(type));
               }}
             >
               <MenuItem value="earning">Earning</MenuItem>
               {(!paid || editor.type === 'deduction') && (
                 <MenuItem value="deduction">Deduction</MenuItem>
               )}
-              {!paid && <MenuItem value="tds">Salary TDS</MenuItem>}
+              {!paid && supportsTdsCalculation && <MenuItem value="tds">Salary TDS</MenuItem>}
+              {!paid && <MenuItem value="manualTds">Manual salary TDS</MenuItem>}
             </TextField>
           </Grid>
           {editor.type === 'earning' && (
@@ -299,7 +289,7 @@ export function PayslipCorrectionLines({
               error={checked && !!(nameError || duplicateTax)}
               helperText={
                 checked &&
-                (nameError || (duplicateTax && 'This payslip already has TDS. Edit that amount instead.'))
+                (duplicateTax ? 'This payslip already has TDS. Edit that amount instead.' : nameError)
               }
               slotProps={{ htmlInput: { maxLength: 100 } }}
               onChange={(event) => update({ name: event.target.value })}
@@ -334,7 +324,7 @@ export function PayslipCorrectionLines({
               value={editor.reason}
               disabled={disabled}
               error={checked && !!reasonError}
-              helperText={checked && reasonError}
+              helperText={(checked && reasonError) || (manual && manualTdsReason)}
               slotProps={{ htmlInput: { maxLength: 500 } }}
               onChange={(event) => update({ reason: event.target.value })}
             />

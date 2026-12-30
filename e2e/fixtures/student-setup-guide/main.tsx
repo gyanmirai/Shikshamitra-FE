@@ -20,7 +20,7 @@ import { years, medium, boards } from './structure';
 const query = new URLSearchParams(window.location.search);
 const viewPermissions = studentSetupSettings.filter((_, index) => !query.has('limited') || index < 5).map((item) => item.permission);
 const permissions = [...new Set([studentPermissions.root, studentPermissions.dashboard, ...viewPermissions,
-  ...(!query.has('readonly') ? ['Students.Admissions.Add', 'Students.Admissions.Forms.Add', 'Students.Admissions.Workflows.Add', 'Students.Admissions.Offerings.Add', 'Students.Onboarding.Add', 'Students.Records.Settings.Add', 'Students.Records.HouseManagement.Add'] : []),
+  ...(!query.has('readonly') ? ['Students.Admissions.Add', 'Students.Admissions.Forms.Add', 'Students.Admissions.Workflows.Add', 'Students.Admissions.Offerings.Add', 'Students.Onboarding.Add', 'Students.Records.StudentICard.Add', 'Students.Records.HouseManagement.Add', 'Students.Records.CertificateTemplates.Add'] : []),
 ])].filter((name) => !query.has('denied') || name === studentPermissions.root).map((name) => ({ name, isGranted: true }));
 const initialGlobalState = { currentYear: { ...years[0], boards: [boards[0]] }, currentMedium: medium, currentBoard: boards[0] };
 function fixtureGlobalState(state: typeof initialGlobalState = initialGlobalState, action: UnknownAction = { type: 'fixture/initial' }): typeof initialGlobalState {

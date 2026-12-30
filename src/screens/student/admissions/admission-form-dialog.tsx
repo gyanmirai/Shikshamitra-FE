@@ -18,8 +18,8 @@ import { useLazyCheckAdmissionFormNameQuery } from 'src/redux/student/admissions
 import { AdmissionDialogTitle } from './admission-dialog-title';
 import { useAdmissionDraftGuard } from './use-admission-draft-guard';
 import { getFormWizardLayout } from './form-dialog/form-wizard-layout';
-import { getAdmissionWizardSteps } from './form-dialog/form-wizard-model';
 import { AdmissionFormPublishDialog } from './admission-form-publish-dialog';
+import { getAdmissionDraftSchema, getAdmissionWizardSteps } from './form-dialog/form-wizard-model';
 import { useAdmissionFormWizard } from './form-dialog/hooks/use-admission-form-wizard';
 import { FormBuilderWizardContent } from './form-dialog/components/form-builder-wizard-content';
 import { FormBuilderDetailsSkeleton } from './form-dialog/components/form-builder-details-skeleton';
@@ -335,6 +335,7 @@ function AdmissionFormEditor({
             activeStep={wizard.activeStep}
             footerPlacement={wizard.activeStep === 1 ? 'content' : 'outside'}
             validationSchema={wizard.validationSchema}
+            saveValidationSchema={getAdmissionDraftSchema()}
             validateOnChange
             scrollbarHeight="auto"
             showSaveButton

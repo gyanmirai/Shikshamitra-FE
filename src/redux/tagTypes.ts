@@ -211,6 +211,7 @@ export const communicationType = {
   notifications: 'Notifications',
   communicationDashboard: 'CommunicationDashboard',
   communicationAppointments: 'CommunicationAppointments',
+  communicationFeedback: 'CommunicationFeedback',
   communicationProviderSettings: 'CommunicationProviderSettings',
   communicationDeliveryAttempts: 'CommunicationDeliveryAttempts',
   communicationReplies: 'CommunicationReplies',

@@ -34,13 +34,13 @@ export type TransportDashboardOverview = {
     endTime: string | null;
     vehicle: string | null;
     driver: string | null;
+    vehicleAssigned?: boolean | null;
+    driverAssigned?: boolean | null;
     status: 'Scheduled' | 'InProgress' | 'Completed' | null;
     unmarkedStudentCount: number | null;
-    flaggedRiderCount: number | null;
     hasAssignmentGap: boolean;
   }[];
   attention: {
-    flaggedRiders: number | null;
     unmarkedStudents: number | null;
     assignmentGaps: number;
     pendingRequests: number;

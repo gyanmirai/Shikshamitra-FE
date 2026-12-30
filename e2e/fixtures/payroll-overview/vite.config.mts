@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
+import { syntheticPayments } from './payments';
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const auth = fileURLToPath(new URL('../staff-policy-access/auth.ts', import.meta.url));
@@ -125,6 +127,14 @@ export default defineConfig({
           const input = body ? JSON.parse(body) : {};
           const actor = req.headers.cookie?.match(/(?:^|; )payrollFixtureActor=([^;]+)/)?.[1] ?? '';
           const json = (value: unknown) => res.end(JSON.stringify(value));
+          if (path === '/api/payroll/salary-payments' || path === '/api/payroll/salary-payments/selection') {
+            if (actor !== 'payments') {
+              res.statusCode = 403;
+              return json({detail:'Payments access required.'});
+            }
+            const params = new URL(req.url!, 'http://127.0.0.1').searchParams;
+            return json(syntheticPayments(params, path.endsWith('/selection') ? input : undefined));
+          }
           if (req.method === 'GET' && /^\/api\/payroll\/run\/(previews|submissions)\/[^/]+\/undecided-leave$/.test(path))
             return json([]);
           if (path === '/api/payroll/run/approval-settings')
@@ -240,6 +250,7 @@ export default defineConfig({
                     submitted: 0,
                     issued: calculated && locked ? 1 : 0,
                     paid: 0,
+                    underReview: 0,
                     blockedCount: calculated ? 1 : 0,
                     missingAttendanceCount: 0,
                     missingSalaryStructureCount: 0,
@@ -258,6 +269,7 @@ export default defineConfig({
                 workingNetPay: canViewCycle && calculated ? 70400 : null,
                 issuedNetPay: calculated && locked ? 38400 : 0,
                 paidNetPay: 0,
+                underReviewNetPay: 0,
               },
               trend: [{ month, staffCount: calculated && locked ? 1 : 0, netPay: calculated && locked ? 38400 : 0 }],
             });

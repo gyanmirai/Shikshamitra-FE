@@ -95,10 +95,8 @@ describe('student navigation', () => {
     ]);
     expect(
       records.permissionChildren?.find((item) => item.title === 'Policy Settings')
-    ).toMatchObject({
-      permissionName: studentPermissions.records.setting,
-    });
-    expect(studentPermissions.records.root).not.toContain(studentPermissions.records.setting);
+    ).toBeUndefined();
+    expect(studentPermissions.records.root).not.toContain('Students.Records.Settings.View');
   });
 
   it('opens the Records Settings menu independently for template and house viewers', () => {
@@ -113,7 +111,7 @@ describe('student navigation', () => {
       ['Certificate Settings', '/student/records/settings/certificate-settings'],
     ]);
 
-    const { studentICard, houseManagement, setting, settingsWorkspace, certificateTemplates } =
+    const { studentICard, houseManagement, settingsWorkspace, certificateTemplates } =
       studentPermissions.records;
     const allowedChildren = (name: string) => {
       const permissions = [{ name, isGranted: true }];
@@ -126,10 +124,8 @@ describe('student navigation', () => {
     expect(allowedChildren(houseManagement)).toEqual(['Create House']);
     expect(allowedChildren(certificateTemplates)).toEqual(['Certificate Settings']);
     expect(allowedChildren(studentPermissions.records.certificates)).toEqual([]);
-    expect(allowedChildren(setting)).toEqual([]);
-    expect(settingsWorkspace).toEqual(
-      expect.arrayContaining([studentICard, houseManagement, setting, certificateTemplates])
-    );
+    expect(allowedChildren('Students.Records.Settings.View')).toEqual([]);
+    expect(settingsWorkspace).toEqual([studentICard, houseManagement, certificateTemplates]);
   });
   it('keeps Dashboard access separate from Dashboard visibility', () => {
     const sections = Object.values(studentModule());

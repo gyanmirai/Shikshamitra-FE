@@ -15,7 +15,11 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.setTimeout(240_000);
 
 async function signIn(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('onboarding_completed', 'true'));
+  await page.addInitScript(() => {
+    localStorage.setItem('onboarding_completed', 'true');
+    // These tests verify real browser downloads. A native save dialog does not emit that event.
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true });
+  });
   expect(['localhost', '127.0.0.1']).toContain(new URL(base).hostname);
   expect(['localhost', '127.0.0.1']).toContain(new URL(api).hostname);
   await page.goto(`${base}/login`);

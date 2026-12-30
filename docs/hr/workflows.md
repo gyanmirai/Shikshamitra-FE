@@ -172,17 +172,26 @@ The previous period stays closed and its personal details and account email are 
 The returning employee’s date of birth, joining date, PAN and Aadhaar are fixed for the new period.
 
 For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+The option appears when the server has published rules for the selected month.
+The preview comes from the server and the saved deduction must match its rule and amount.
 Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
 Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
 Changing either input clears the confirmation.
 Repeat with current totals each month, including the final March reconciliation.
-Use a manual deduction for cases outside the supported tax year or with exceptions.
+Choose **Manual salary TDS** for cases when no rules are available for the selected month or with exceptions.
+Enter the verified amount and explain how it was checked.
+An ordinary deduction with a reserved tax name cannot be used to record withholding.
 A zero calculation needs no posting.
-**TDS review required** blocks locking when estimated salary for the tax year suggests tax is due and the row has no TDS deduction.
+**TDS review required** blocks locking when estimated salary for the tax year suggests tax is due or the estimate exceeds the supported calculation range.
 Open the employee from Run Payroll, then add a TDS adjustment to a reviewed row or enter a reason and select **Record no TDS due**.
 The reason lasts for the tax year and the review returns if the estimated salary rises.
 Recording a reason needs payroll adjustment permission and recalculates payroll.
-For unsupported tax years the row shows a warning that does not block locking.
+**Manual TDS review required** blocks locking when no rules are available for the selected month.
+Check the April to March period shown in the staff drawer.
+A recurring TDS line alone does not complete the review.
+Reconcile it first, then add **Manual salary TDS** to the reviewed row or record why no further TDS is due.
+Use the same manual option under **One-off amounts** when correcting an unpaid payslip.
+Adjust TDS on an already paid payslip in the next open payroll.
 The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
 Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
 Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
@@ -643,6 +652,7 @@ For larger batches, review 25 staff at a time by default or search by name or st
 Staff, payable days and visible net pay sort across the whole batch.
 Search and page changes affect only the display.
 The confirmation shows the full staff count, and a targeted return checks all staff before the picker becomes available.
+If the full list cannot be verified, close the confirmation, check the latest batch and reopen Return to HR.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
@@ -807,7 +817,10 @@ Backend rules remain canonical in [HR API documentation](https://github.com/gyan
 Department and staff names on the attendance dashboard require Attendance Tracking View.
 Payroll Overview requires an academic year and keeps the month inside it.
 Payroll steps are exclusive and add up to the staff count.
-Net pay on issued payslips includes payslips already paid.
+The issued count includes unpaid, paid and under-review payslips.
+Net pay on issued payslips includes all three amounts.
+Payroll Overview excludes **Under review** from both **Paid** and **Left to pay** until Finance verifies the transfer.
+The HR dashboard also counts disputed payments separately.
 Run Payroll View adds the latest calculated total, and Payslip View alone shows issued amounts without progress.
 Amounts use the shared payroll currency format and come from the server without client arithmetic beyond the unpaid remainder.
 Shortened lists say how many records they show out of the total, and day charts have a text list of their counts.
@@ -1247,11 +1260,28 @@ Payroll Management > Payslips & Reports opens a sidebar group with separate page
 Monthly Payslips opens with a searchable history of issued payslips, newest pay period first.
 Filter by pay period, search by employee name or code, or open a row to view the issued document.
 Find by employee opens the staff and pay-period selectors to check availability, including for payslips that have yet to be issued.
-Salary payments opens the month's unpaid and paid payslips at `?view=payments`.
+Salary payments opens the month's **Unpaid**, **Paid** and **Under review** lists at `?view=payments`.
+The tab counts and net pay total cover the month even when search or filters narrow the table.
+Use **Export** for all matching rows in the current status, with masked account and reference details.
 Select staff to download a bank sheet or record one payment date and reference for all of them.
 The button counts show how many of the selected staff each action covers, and the Bank sheet column explains who is left off.
 Select all covers every staff member matching the current search and column filters, across pages.
-Neither action moves money, and a recorded payment cannot be removed.
+Earlier selections stay selected when you change the search or filters.
+Clearing the checked header removes the original matching group and keeps other selections.
+Use **Clear selection** to start over and select at most 1,000 staff at a time.
+When bank details have changed or the issued account cannot be verified, confirm the masked accounts with the listed staff and select the confirmation checkbox before downloading.
+If the selection or accounts change, choose **Refresh list** and review the payment details again.
+Neither action moves money, and the payment reference is masked after saving.
+If a payment receipt is incomplete, retry with the same details to check the original result.
+Start a fresh selection to record a previously skipped payment once its hold is resolved.
+If a transfer is uncertain, use **Report issue** before attempting another payment.
+On paid rows you can also report an incorrect or returned transfer.
+Give a reason without account or personal details and open **Under review** to check the hold.
+An open issue excludes that payslip from bank sheets and ordinary payment recording and pauses correction and document replacement.
+An independent Finance reviewer uses **Resolve** and records a verified reference and resolution note.
+Confirm a completed payment with its actual date and time, including a replacement transfer if needed.
+Only an originally unpaid payslip can return to **Unpaid** through **No payment made** and **Confirm unpaid**.
+If confirmation is interrupted, check the latest status and retry with the same evidence only if the issue still needs action.
 The Settings action opens the shared payslip and statement settings when permitted.
 The centered PDF starts at Fit width in a bounded keyboard-scrollable viewport, with zoom controls outside the PDF scroll area.
 The surrounding workspace scrolls independently to delivery history and document versions.

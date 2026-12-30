@@ -415,8 +415,12 @@ const AttendanceTrackingScreen = () => {
         }
       />
 
-      {renderAdjustmentDialog(false)}
-      {renderAdjustmentDialog(true)}
+      {(queryLocked || (register.canAdjust && register.selectableDayRows.length > 0)) && (
+        <>
+          {renderAdjustmentDialog(false)}
+          {renderAdjustmentDialog(true)}
+        </>
+      )}
     </Box>
   );
 };

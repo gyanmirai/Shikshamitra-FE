@@ -17,14 +17,15 @@ export const studentSetupApi = api.enhanceEndpoints({ addTagTypes: ['StudentSetu
       query: ({ academicYearId, academicMediumId, standardId }) => ({
         url: `/student/setup/${academicYearId}`, params: { academicMediumId, standardId },
       }),
-      providesTags: (_result, _error, { academicYearId }) => ['StudentSetupGuide', studentAdmissionsCrmType.admissionCycle,
+      providesTags: ['StudentSetupGuide', studentAdmissionsCrmType.admissionCycle,
         studentAdmissionsCrmType.admissionOffering, studentAdmissionsCrmType.admissionForm,
         studentAdmissionsCrmType.admissionWorkflow, studentAdmissionsCrmType.configuration,
+        studentAdmissionsCrmType.assessmentSlot,
         studentOnboardingType.onboardingSettings, studentType.student,
         { type: studentType.student, id: 'HOUSE-MANAGEMENT' },
         { type: studentOnboardingType.onboardingSettings, id: 'SCOPES' },
-        { type: studentType.student, id: 'RECORDS-SETTINGS-school' },
-        { type: studentType.student, id: `RECORDS-SETTINGS-${academicYearId}` }],
+        { type: studentType.student, id: 'RECORDS-DOCUMENTS' },
+        { type: studentType.student, id: 'CERTIFICATE-DESIGNS' }],
     }),
     saveStudentSetupProgress: builder.mutation<StudentSetupState, { scope: StudentSetupScope; progress: StudentSetupProgress }>({
       query: ({ scope, progress }) => ({

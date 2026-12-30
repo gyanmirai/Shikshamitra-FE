@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { existsSync } from 'node:fs';
+import { it, vi, expect, describe } from 'vitest';
 import StudentSibling from 'src/app/(auth-route)/student/student-sibling/page';
-import StudentSetting from 'src/app/(auth-route)/student/setting/page';
 
 const { redirect } = vi.hoisted(() => ({ redirect: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect }));
@@ -11,8 +11,15 @@ describe('legacy student route recovery', () => {
     expect(redirect).toHaveBeenCalledWith('/student/profile');
   });
 
-  it('opens the working Records Settings workspace for old settings bookmarks', () => {
-    StudentSetting();
-    expect(redirect).toHaveBeenCalledWith('/student/records/settings');
+  it.each([
+    'setting',
+    'records/settings/changes',
+    'records/settings/documents',
+    'records/settings/transitions',
+    'records/settings/access',
+    'records/documents',
+    'records/transitions',
+  ])('retires the legacy Student route %s', (path) => {
+    expect(existsSync(`src/app/(auth-route)/student/${path}/page.tsx`)).toBe(false);
   });
 });

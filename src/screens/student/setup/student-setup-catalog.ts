@@ -1,10 +1,10 @@
-import { studentPaths, studentPermissions } from 'src/constants/student-menu';
+import { studentPaths, studentPermissions, studentRecordSettings } from 'src/constants/student-menu';
 
 export const studentSetupStages = [
   { key: 'welcome', title: 'Welcome & prerequisites' },
   { key: 'admissions', title: 'Admission Setup' },
   { key: 'numbering', title: 'Student Numbering' },
-  { key: 'records', title: 'Records & Houses' },
+  { key: 'records', title: 'Student Records Settings' },
   { key: 'workflows', title: 'Student Workflows' },
   { key: 'review', title: 'Review & Finish' },
 ] as const;
@@ -25,18 +25,18 @@ export const studentSetupSettings = [
   { key: 'public-inquiry-links', stage: 'admissions', title: 'Public Inquiry Links',
     description: 'Create a link after a published Inquiry form is attached to an active inquiry offering.',
     path: studentPaths.enrollment.settings.publicInquiryLinks, permission: studentPermissions.enrollment.settings.offerings },
+  { key: 'assessment-slots', stage: 'admissions', title: 'Assessment Slots',
+    description: 'Configure reusable assessment times for future bookings.',
+    path: studentPaths.enrollment.settings.assessmentSlots, permission: studentPermissions.enrollment.assessments },
   { key: 'gr-number', stage: 'numbering', title: 'GR Number',
     description: 'Publish the applicable GR series, number format, starting number and optional maximum.',
     path: studentPaths.onboarding.settingsSections.grNumber, permission: studentPermissions.onboarding.settings },
   { key: 'roll-number', stage: 'numbering', title: 'Roll Number',
     description: 'Publish the applicable grouping and ordering rules for Roll assignment.',
     path: studentPaths.onboarding.settingsSections.rollNumber, permission: studentPermissions.onboarding.settings },
-  { key: 'houses', stage: 'records', title: 'Houses',
-    description: 'Create medium-wise houses if your school uses them. Assign students and leaders later.',
-    path: studentPaths.records.settingsSections.createHouse, permission: studentPermissions.records.houseManagement },
-  { key: 'records-policy', stage: 'records', title: 'Records Policies',
-    description: 'Review the effective school defaults or published year override. Custom changes are optional.',
-    path: studentPaths.records.settingsWorkspace, permission: studentPermissions.records.setting },
+  ...studentRecordSettings.map(({ key, title, description, path, permission }) => ({
+    key, stage: 'records' as const, title, description, path, permission,
+  })),
 ] as const;
 
 export type StudentSetupStageKey = typeof studentSetupStages[number]['key'];

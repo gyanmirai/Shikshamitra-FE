@@ -1,12 +1,10 @@
 import { vi, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-import RecordDocumentTemplates from './record-document-templates';
 import CertificateBatchDialog from './components/certificate-batch-dialog';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const mocks = vi.hoisted(() => ({ close: vi.fn(), save: vi.fn() }));
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
     select({
@@ -28,12 +26,6 @@ vi.mock('src/components/customDialog', () => ({
       </section>
     ) : null,
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
-}));
-vi.mock('./components/certificate-identity-assets', () => ({
-  CertificateIdentityAssets: () => null,
-}));
-vi.mock('src/screens/setting/school-identity/components/template-identity-asset', () => ({
-  TemplateIdentityAsset: () => null,
 }));
 vi.mock('./components/certificate-preview-dialog', () => ({ default: () => null }));
 vi.mock('./components/document-history-actions', () => ({
@@ -59,21 +51,6 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 vi.mock('src/redux/student/records/student-record-documents-api', () => ({
-  useGetRecordIdTemplateQuery: () => ({}),
-  useSaveRecordIdTemplateMutation: () => [vi.fn(), {}],
-  useGetRecordCertificateTemplateQuery: () => ({
-    currentData: {
-      certificateType: 1,
-      headerContent: 'School',
-      footerContent: 'Text',
-      schoolAddress: 'Old address',
-      isActive: true,
-    },
-  }),
-  useSaveRecordCertificateTemplateMutation: () => [
-    (input: unknown) => ({ unwrap: () => mocks.save(input) }),
-    {},
-  ],
   useGetRecordCertificateBatchQuery: () => ({
     currentData: {
       certificates: [
@@ -92,23 +69,6 @@ vi.mock('src/redux/student/records/student-record-documents-api', () => ({
   useDuplicateRecordCertificateMutation: () => [vi.fn(), {}],
   downloadRecordPdf: vi.fn(),
 }));
-
-it('protects changed certificate template fields through Cancel and header close', () => {
-  render(
-    <RecordDocumentTemplates open kind="certificates" certificateType={1} onClose={mocks.close} />
-  );
-  fireEvent.change(screen.getByRole('textbox', { name: 'School address' }), {
-    target: { value: 'New address' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(mocks.close).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-  expect(screen.getByRole('textbox', { name: 'School address' })).toHaveValue('New address');
-  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-  expect(mocks.close).toHaveBeenCalledTimes(1);
-  expect(mocks.save).not.toHaveBeenCalled();
-});
 
 it('retains a certificate action reason until the user explicitly discards it', () => {
   render(

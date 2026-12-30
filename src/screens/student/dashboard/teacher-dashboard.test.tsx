@@ -36,6 +36,18 @@ function serveTeacher(reads: URLSearchParams[], canViewTrend = false) {
     http.get('*/api/students/dashboard/context', () =>
       HttpResponse.json({ ...adminContext, mode: 'teacher' })
     ),
+    http.get('*/api/students/dashboard/teacher/follow-ups', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      return HttpResponse.json({
+        schoolDate: params.get('schoolDate'),
+        from: params.get('from') ?? '2026-11-05',
+        to: params.get('schoolDate'),
+        repeatedAbsenceDetailsVisible: true,
+        repeatedAbsenceStudentCount: 0,
+        repeatedAbsences: [],
+        reportHref: '/student/attendance/reports?year=year-1&assignedOnly=1',
+      });
+    }),
     http.get('*/api/students/dashboard/teacher', ({ request }) => {
       const query = new URL(request.url).searchParams;
       reads.push(query);
@@ -84,7 +96,7 @@ it('opens live attendance reports with the exact teacher and date scope from the
     )
   );
 
-  mountAdmin(adminPermissions, 'year=year-1');
+  mountAdmin(adminPermissions, 'year=year-1&tab=analytics');
 
   expect(await screen.findByRole('link', { name: 'View attendance report' })).toHaveAttribute(
     'href',
@@ -92,6 +104,103 @@ it('opens live attendance reports with the exact teacher and date scope from the
   );
   expect(screen.queryByRole('link', { name: /2 students below/ })).not.toBeInTheDocument();
 });
+
+it('scopes Analytics and follow-up task counts to the selected assigned division and range', async () => {
+  const trendReads: URLSearchParams[] = [];
+  const followupReads: URLSearchParams[] = [];
+  const reportHref =
+    '/student/attendance/reports?year=year-1&assignedOnly=1&from=2026-11-28&to=2026-12-04';
+  serveTeacher([], true);
+  mswServer.use(
+    http.get('*/api/students/dashboard/teacher/trend', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      trendReads.push(params);
+      const selected = params.get('divisionId');
+      const classRows = classes
+        .filter((row) => !selected || row.divisionId === selected)
+        .map((row) => ({
+          ...row,
+          activeStudents: 20,
+          expectedRegisters: 5,
+          submittedRegisters: 4,
+          attendanceRate: null,
+          reportHref: `${reportHref}&division=${row.divisionId}`,
+        }));
+      return HttpResponse.json({
+        from: params.get('from'),
+        to: params.get('to'),
+        points: [{ date: '2026-12-04', percentage: null }],
+        threshold: 75,
+        expectedRegisters: classRows.length * 5,
+        submittedRegisters: classRows.length * 4,
+        present: 15,
+        absent: 4,
+        approvedLeave: 1,
+        classes: classRows,
+        belowTargetCount: 0,
+        belowTargetDetailsVisible: true,
+        belowTargetStudents: [],
+        reportHref,
+      });
+    }),
+    http.get('*/api/students/dashboard/teacher/follow-ups', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      followupReads.push(params);
+      const rows =
+        params.get('divisionId') === 'division-b'
+          ? []
+          : [
+              {
+                studentId: 'student-1',
+                enrollmentId: 'enrollment-1',
+                studentName: 'Aarav Example',
+                className: 'Class 5',
+                divisionName: 'A',
+                standardId: 'class-5',
+                divisionId: 'division-a',
+                consecutiveDays: 3,
+                from: '2026-12-02',
+                to: '2026-12-04',
+                href: `${reportHref}&division=division-a`,
+              },
+            ];
+      return HttpResponse.json({
+        schoolDate: params.get('schoolDate'),
+        from: params.get('from'),
+        to: params.get('schoolDate'),
+        repeatedAbsenceDetailsVisible: true,
+        repeatedAbsenceStudentCount: rows.length,
+        repeatedAbsences: rows,
+        reportHref,
+      });
+    })
+  );
+  mountAdmin(adminPermissions, 'year=year-1&tab=analytics');
+  expect(
+    await screen.findByRole('heading', { name: 'Attendance Trend' }, { timeout: 10000 })
+  ).toBeVisible();
+  expect(await screen.findByText('Aarav Example')).toBeVisible();
+  expect(screen.getByText('8/10')).toBeVisible();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'My Classes' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Class 5 · A' }));
+  await waitFor(() => expect(screen.getByRole('heading', { name: '4/5' })).toBeVisible());
+  expect(trendReads.at(-1)?.get('divisionId')).toBe('division-a');
+  expect(followupReads.at(-1)?.get('divisionId')).toBe('division-a');
+  fireEvent.click(screen.getByRole('button', { name: 'View repeated absences' }));
+  expect(await screen.findByRole('tab', { name: 'Tasks' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  expect(await screen.findByText('Aarav Example')).toBeVisible();
+  expect(followupReads.at(-1)?.get('from')).toBe('2026-11-28');
+  expect(followupReads.at(-1)?.get('schoolDate')).toBe('2026-12-04');
+  expect(screen.getByRole('combobox', { name: 'My Classes' })).toHaveTextContent('Class 5 · A');
+  fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'My Classes' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Class 6 · B' }));
+  await waitFor(() => expect(followupReads.at(-1)?.get('divisionId')).toBe('division-b'));
+  expect(screen.queryByText('Aarav Example')).not.toBeInTheDocument();
+}, 30000);
 
 it('loads only assigned class options and opens the dated register with the server-supplied action', async () => {
   const reads: URLSearchParams[] = [];
@@ -121,7 +230,7 @@ it('loads only assigned class options and opens the dated register with the serv
 
   fireEvent.mouseDown(picker);
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'All my classes',
+    'All assigned classes',
     'Class 5 · A',
     'Class 6 · B',
   ]);

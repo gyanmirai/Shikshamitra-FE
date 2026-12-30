@@ -1,3 +1,5 @@
+import type { SalaryTdsEvidence } from 'src/redux/runPayroll/runPayrollApi';
+
 import { api } from 'src/redux/service';
 import { employeeType, instituteSetupType } from 'src/redux/tagTypes';
 
@@ -13,6 +15,7 @@ export type PayslipDocument = {
   replacementReason: string | null;
   recipientEmail: string | null;
   paymentStatus: string;
+  paymentExceptionPending?: boolean;
   paidAt: string | null;
   paymentReference: string | null;
 };
@@ -25,6 +28,7 @@ export type IssuedPayslip = {
   revision: number;
   issuedAt: string;
   isPaid: boolean;
+  paymentExceptionPending?: boolean;
 };
 export type PayslipDelivery = {
   id: string;
@@ -115,7 +119,7 @@ export type PayslipCorrectionLine = {
   sourceType: string | null;
   isSystemGenerated: boolean;
 };
-export type PayslipCorrectionLineEdit = {
+export type PayslipCorrectionLineEdit = SalaryTdsEvidence & {
   id?: string;
   earningComponentId?: string;
   name: string;
@@ -123,7 +127,6 @@ export type PayslipCorrectionLineEdit = {
   isEarning: boolean;
   reason: string;
   description?: string;
-  salaryTds?: { annualSalary: number; priorWithholding: number; confirmedResidentSalaryOnly: boolean };
 };
 export type PayslipCorrection = {
   id: string;
@@ -150,7 +153,7 @@ export type PayslipCorrection = {
     payableDays: number;
     issueCodes: string[];
     earningComponents: { name: string; amount: number }[];
-    deductionComponents: { name: string; amount: number }[];
+    deductionComponents: { name: string; amount: number; semanticType?: string }[];
     employerContributions: { name: string; amount: number }[];
   };
   reviewedBy: string | null;

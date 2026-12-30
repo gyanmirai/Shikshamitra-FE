@@ -181,27 +181,23 @@ export function StaffClassAttendance({
 export function StaffPendingRegistersDialog({
   rows,
   onClose,
+  title = 'Pending registers',
 }: {
   rows: StaffDashboardDivision[];
   onClose: () => void;
+  title?: string;
 }) {
   return (
     <CustomDialog
       open
-      title="Pending registers"
+      title={title}
       maxWidth="sm"
       hasForm={false}
       guardUnsavedChanges={false}
       handleClose={onClose}
     >
       <DialogScrollContent>
-        <StaffRegisterTable
-          title="Pending registers"
-          rows={rows}
-          showAttendance
-          showStudents={false}
-          dialog
-        />
+        <StaffRegisterTable title={title} rows={rows} showAttendance showStudents={false} dialog />
       </DialogScrollContent>
     </CustomDialog>
   );

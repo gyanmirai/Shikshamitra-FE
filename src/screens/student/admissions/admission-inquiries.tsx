@@ -154,9 +154,16 @@ export default function AdmissionInquiriesScreen() {
   const { canView, canManage } = getAdmissionInquiryAccess(permissions);
   const dashboardPreset = searchParams.get('dashboard');
   const dashboardFollowUps = dashboardPreset === 'inquiry-followups';
+  const dashboardFollowUpPriority =
+    dashboardPreset === 'inquiry-followups-overdue'
+      ? 'overdue'
+      : dashboardPreset === 'inquiry-followups-due-today'
+        ? 'dueToday'
+        : undefined;
+  const dashboardActivity = searchParams.get('dashboardActivity') || undefined;
   const dashboardOpen = dashboardPreset === 'open-inquiries';
   const listFilters = buildAdmissionInquiryListFilters(tableFilters, search, currentUserId, {
-    excludePostApplication: !dashboardFollowUps,
+    excludePostApplication: !dashboardFollowUps && !dashboardFollowUpPriority && !dashboardActivity,
   });
   const skipList =
     yearChanging ||
@@ -172,12 +179,17 @@ export default function AdmissionInquiriesScreen() {
   } = useGetAdmissionInquiriesQuery(
     {
       ...listFilters,
-      creationTimeFrom: dates?.creationTimeFrom,
-      creationTimeBefore: dates?.creationTimeBefore,
+      creationTimeFrom: dashboardActivity ? undefined : dates?.creationTimeFrom,
+      creationTimeBefore: dashboardActivity ? undefined : dates?.creationTimeBefore,
       dashboardFollowUpsDue: dashboardFollowUps || undefined,
+      dashboardFollowUpPriority,
       dashboardOpenOnly: dashboardOpen || undefined,
+      dashboardActivity,
+      activityFrom: dashboardActivity ? searchParams.get('activityFrom') || undefined : undefined,
+      activityTo: dashboardActivity ? searchParams.get('activityTo') || undefined : undefined,
       divisionId: academic.dashboardScope ? searchParams.get('division') || undefined : undefined,
-      isTransferred: dashboardFollowUps ? undefined : false,
+      isTransferred:
+        dashboardFollowUps || dashboardFollowUpPriority || dashboardActivity ? undefined : false,
       academicYearId: academic.academicYearId,
       boardId: academic.boardId || undefined,
       mediumId: academic.mediumId || undefined,

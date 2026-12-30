@@ -22,6 +22,8 @@ vi.mock('next-auth/react', () => ({
   signOut: (...args: unknown[]) => signOut(...args),
 }));
 vi.mock('../loading-screen', () => ({ SplashScreen: () => <div data-testid="splash-screen" /> }));
+// The retry icon's asynchronous loader can outlive the test DOM.
+vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 const caps = {
   canViewTenants: true,
@@ -77,18 +79,23 @@ describe('AuthRouteLayout workspace boundary', () => {
     expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
-  it('shows only the HR access check while verifying the school session', () => {
-    pathname = '/hr/payroll/run-payroll';
-    renderProtected(null, false);
-    expect(screen.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
-    expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
-    expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
-  });
+  it.each(['/hr/payroll/run-payroll', '/hr/attendance-tracking/'])(
+    'shows only the HR access check while verifying the school session on %s',
+    (route) => {
+      pathname = route;
+      renderProtected(null, false);
+      expect(screen.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
+      expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
+      expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
+    }
+  );
   it('uses one dashboard-shaped skeleton while verifying a Student Dashboard session', () => {
     pathname = '/student/dashboard/';
     renderProtected(null, false);
-    expect(screen.getByRole('status', { name: 'Loading student dashboard' })).toBeInTheDocument();
-    expect(screen.queryByTestId('splash-screen')).not.toBeInTheDocument();
+    expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Loading student dashboard' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
   });
   it('renders school content with a verified school context', () => {

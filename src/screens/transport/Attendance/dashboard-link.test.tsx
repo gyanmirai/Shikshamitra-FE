@@ -94,7 +94,6 @@ const rider: AttendanceRider = {
   boardedAt: null,
   droppedAt: null,
   didNotRideReason: null,
-  flagReason: null,
   lastMarkedAt: null,
 };
 const boardingStop = { id: 'stop-1', name: 'Stop 1', time: '07:00', isBoarding: true };
@@ -167,6 +166,32 @@ describe('Dashboard attendance links', () => {
     );
   });
 
+  it('opens the exact boarding stop selected by an unmarked attendance task', () => {
+    const first = boardingStop;
+    const second = { ...boardingStop, id: 'stop-3', name: 'Second stop' };
+    const secondRider = {
+      ...rider,
+      memberId: 'student-2',
+      name: 'Student Two',
+      boardingStopId: second.id,
+    };
+    tripQuery.mockReturnValue({
+      currentData: {
+        trip: { ...trip('pickup', 'Pickup'), status: 'InProgress' },
+        version: 'saved',
+        stops: [first, second],
+        riders: [rider, secondRider],
+      },
+    });
+    renderLink(
+      'direction=Pickup&tripId=pickup&date=2026-12-17&attention=unmarked&stopId=stop-3',
+      true
+    );
+    expect(roster).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stop: expect.objectContaining({ id: 'stop-3' }) })
+    );
+  });
+
   it('keeps the actions column on completed attendance without allowing edits', () => {
     const completed = { ...trip('pickup', 'Pickup'), status: 'Completed' };
     tripQuery.mockReturnValue({
@@ -193,7 +218,11 @@ describe('Dashboard attendance links', () => {
     renderLink('tripId=pickup');
     expect(dayQuery).not.toHaveBeenCalled();
     expect(tripQuery).not.toHaveBeenCalled();
-    expect(screen.getByText('No attendance year is available. Check your assignment with the transport office.')).toBeVisible();
+    expect(
+      screen.getByText(
+        'No attendance year is available. Check your assignment with the transport office.'
+      )
+    ).toBeVisible();
   });
 
   it('opens the assigned drop-off trip when there are no pickup trips', () => {
@@ -208,7 +237,9 @@ describe('Dashboard attendance links', () => {
       ...refreshAttendance,
       skip: false,
     });
-    expect(roster).toHaveBeenCalledWith(expect.objectContaining({ canMark: false, showActions: false }));
+    expect(roster).toHaveBeenCalledWith(
+      expect.objectContaining({ canMark: false, showActions: false })
+    );
     expect(screen.queryByRole('button', { name: 'Complete' })).not.toBeInTheDocument();
   });
 

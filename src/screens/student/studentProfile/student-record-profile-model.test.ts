@@ -75,6 +75,43 @@ describe('frozen Student profile field values', () => {
     });
   });
 
+  it('retains the saved profile layout numeric-condition behavior for a blank answer', () => {
+    const section = customSection([
+      customField('count', 2),
+      customField('details', 0, {
+        visibilityRuleJson: JSON.stringify({ field: 'count', operator: 'LessThan', value: 18 }),
+      }),
+    ]);
+    const source = customSource([section], { count: '', details: 'Captured details' });
+
+    expect(visibleRegistrationSections(source)[0].fields.map(({ field }) => field.code)).toEqual([
+      'count',
+      'details',
+    ]);
+    expect(
+      visibleRegistrationSections({
+        ...source,
+        currentValues: { count: 18, details: 'Captured details' },
+      })[0].fields.map(({ field }) => field.code)
+    ).toEqual(['count']);
+  });
+
+  it('validates newly visible required fields with retained profile conditions', () => {
+    const section = customSection([
+      customField('count', 2),
+      customField('details', 0, {
+        required: true,
+        visibilityRuleJson: JSON.stringify({ field: 'count', operator: 'LessThan', value: 18 }),
+      }),
+    ]);
+    const initial = { count: 18, details: '' };
+    const source = customSource([section], initial);
+
+    const errors = customProfileValidationErrors(source, initial, { ...initial, count: '' });
+
+    expect(errors.details).toMatch(/required/i);
+  });
+
   it('uses the actual MultiSelect 7 and Radio 8 wire types', () => {
     const multi = customField('languages', 7, { optionsJson: choices });
     expect(serializeProfileField(multi, '["en","hi"]')).toEqual(['en', 'hi']);

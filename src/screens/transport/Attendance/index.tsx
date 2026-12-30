@@ -45,8 +45,8 @@ import {
 import {
   attendanceApi,
   useGetAttendanceDayQuery,
-  useGetAttendanceYearsQuery,
   useGetAttendanceTripQuery,
+  useGetAttendanceYearsQuery,
   useUpdateAttendanceTripMutation,
 } from 'src/redux/transport/attendance-api';
 
@@ -129,13 +129,8 @@ function Screen() {
       initialDate={initialDate}
       initialTripId={initialTripId}
       initialDirection={initialDirection}
-      initialAttention={
-        params.get('attention') === 'flagged' || params.get('review') === '1'
-          ? 'flagged'
-          : params.get('attention') === 'unmarked'
-            ? 'unmarked'
-            : undefined
-      }
+      initialAttention={params.get('attention') === 'unmarked' ? 'unmarked' : undefined}
+      initialStopId={params.get('stopId') ?? undefined}
     />
   ) : (
     <Stack spacing={1}>
@@ -171,13 +166,15 @@ function AttendanceWorkspace({
   initialTripId,
   initialDirection,
   initialAttention,
+  initialStopId,
 }: {
   scope: AttendanceScope;
   writable: boolean;
   initialDate?: string;
   initialTripId: string;
   initialDirection?: 'Pickup' | 'Drop';
-  initialAttention?: 'unmarked' | 'flagged';
+  initialAttention?: 'unmarked';
+  initialStopId?: string;
 }) {
   const [date, setDate] = useState(initialDate);
   const [dateInput, setDateInput] = useState<Dayjs | null>();
@@ -218,20 +215,23 @@ function AttendanceWorkspace({
   const [stopChoice, setStopChoice] = useState<{ tripId: string; id: string; focus: boolean }>();
   const [completionOpen, setCompletionOpen] = useState(false);
   const [exception, setException] = useState<{ memberId: string; action: AttendanceMark }>();
+  const linkedTrip = tripId === initialTripId && (!initialDate || dayData?.date === initialDate);
+  const linkedStop =
+    linkedTrip && initialStopId
+      ? detail?.stops.find((item) => item.id === initialStopId)
+      : undefined;
   const firstAttentionStop =
-    initialAttention && tripId === initialTripId && (!initialDate || dayData?.date === initialDate)
+    linkedStop ??
+    (initialAttention && linkedTrip
       ? detail?.stops.find(
           (item) =>
             item.isBoarding &&
             detail.riders.some(
               (rider) =>
-                rider.boardingStopId === item.id &&
-                (initialAttention === 'flagged'
-                  ? Boolean(rider.flagReason)
-                  : !rider.boardedAt && !rider.didNotRideReason)
+                rider.boardingStopId === item.id && !rider.boardedAt && !rider.didNotRideReason
             )
         )
-      : undefined;
+      : undefined);
   useEffect(() => {
     if (tripId && firstAttentionStop && stopChoice?.tripId !== tripId) {
       setStopChoice({ tripId, id: firstAttentionStop.id, focus: false });
@@ -258,7 +258,7 @@ function AttendanceWorkspace({
     !invalidDate &&
     (activeTrip?.status === 'Scheduled' || activeTrip?.status === 'InProgress');
   const counts = detail ? attendanceCounts(detail.riders) : undefined;
-  const completionBlocked = Boolean(!counts || counts.unmarked || counts.onBoard || counts.flagged);
+  const completionBlocked = Boolean(!counts || counts.unmarked || counts.onBoard);
   const canComplete = Boolean(canMark && !completionBlocked);
   const readOnlyReason =
     detail?.trip.status === 'Completed'
@@ -344,7 +344,6 @@ function AttendanceWorkspace({
     : [
         counts.unmarked > 0 && `${counts.unmarked} unmarked`,
         counts.onBoard > 0 && `${counts.onBoard} still on board`,
-        counts.flagged > 0 && `${counts.flagged} flagged for review`,
       ]
         .filter(Boolean)
         .join(' · ');

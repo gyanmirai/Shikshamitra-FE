@@ -13,7 +13,6 @@ const features = [
   'Records.Certificates',
   'Records.CertificateTemplates',
   'Records.Reports',
-  'Records.Settings',
   'Records.Changes',
   'Records.Transitions',
   'Records.Overrides',
@@ -67,7 +66,7 @@ const records = studentModule()[studentPath][0].items.find(
 )!;
 
 describe('Student Records menu-aligned permission matrix', () => {
-  it('keeps actual menu entries and policy permissions in the Records permission matrix', () => {
+  it('keeps actual menu entries in the Records permission matrix', () => {
     const rows = actionMatrixRows(records, {
       catalogue,
       provider,
@@ -83,7 +82,6 @@ describe('Student Records menu-aligned permission matrix', () => {
       'Certificate Settings',
       'Records reports',
       'Student reports',
-      'Policy Settings',
     ]);
   });
 

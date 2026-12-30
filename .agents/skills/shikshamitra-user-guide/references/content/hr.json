@@ -604,7 +604,8 @@
           "steps": [
             "Confirm the academic year and select the payroll month.",
             "Read Payroll Progress to see how many payslips are issued and which step the rest are in. In What’s Blocking Payslips, use the button beside a cause to fix it, or choose an issue to open the affected staff in Run Payroll.",
-            "Check Net Pay for paid and unpaid amounts and Net Pay by Month for the last six months. Refresh after work in another payroll screen."
+            "Check Net Pay for Paid, Under review and Left to pay. Keep disputed transfers on hold until Finance checks them in Salary payments. Refresh after work in another payroll screen.",
+            "Use Net Pay by Month to compare the last six months."
           ],
           "result": "You can see the saved status and choose the next workspace for the selected month.",
           "sources": [
@@ -708,7 +709,10 @@
           "location": "HR › Payroll Management › Run Payroll",
           "access": "HR needs the action grants to submit or lock payroll. Only eligible reviewers or approvers can decide assigned batches.",
           "steps": [
-            "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately. Run Payroll does not calculate TDS.",
+            "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately.",
+            "Open any staff row marked TDS review required or Manual TDS review required. Check the April to March tax year and any deductions already taken. A recurring deduction alone may leave a review open.",
+            "With adjustment access, use Salary TDS for supported cases on reviewed rows from April 2026 to March 2027. For other cases, choose Manual salary TDS and enter the verified amount and reason. Check recurring deductions first to avoid deducting the same amount twice.",
+            "If no further TDS is due, enter a reason and select Record no TDS due. Check the recalculated row before locking.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
             "For Section Review + Principal Approval, select the reviewed staff and choose Send for section review. Choose one section for any staff with several matches, then choose Confirm and send.",
@@ -963,21 +967,64 @@
           "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
           "access": "You need permission to issue payslips. The bank sheet shows full account numbers, so it also needs salary structure Add and Staff Edit access.",
           "steps": [
-            "Open Salary payments and choose the pay period. Payslips must already be issued.",
-            "Select the staff to pay. Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
-            "Choose Download bank sheet, check the total, then download the file. Read the Check before paying sheet and confirm any changed account with the staff member.",
+            "Open Salary payments and choose the pay period. The tab counts and total cover the entire month. Use Export for a masked report of all matching rows.",
+            "Select up to 1,000 staff to pay. Select all includes matches on every page. Earlier selections stay selected across filters, so use Clear selection to start over.",
+            "Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
+            "Choose Download bank sheet and check the total. Verify changed or unconfirmed accounts with the named staff members and tick the confirmation before downloading. If asked, use Refresh list and review the accounts again.",
+            "Keep the downloaded file private. Read the Check before paying sheet before sending any payment.",
             "Pay through your bank. ShikshaMitra does not send money.",
             "After the bank completes the payments, select the same staff and choose Record payments. Enter the payment date and the bank reference, then submit.",
             "If some payments are not recorded, read the reason shown for each person and handle them separately."
           ],
-          "result": "Each recorded payslip shows as paid with the same date and reference. The issued PDF does not change.",
+          "result": "Each recorded payslip shows as paid with the same date and a masked reference. The issued PDF does not change.",
           "sources": [
             "src/screens/hr/payroll/salary-payments/index.tsx",
             "src/screens/hr/payroll/salary-payments/bank-sheet-dialog.tsx",
             "src/screens/hr/payroll/salary-payments/record-payments-dialog.tsx",
             "docs/hr/workflows.md"
           ],
-          "help": "A recorded payment cannot be removed, so check the bank result first. Another person must record your own salary payment. Staff paid by cash or cheque can be recorded without bank details."
+          "help": "A recorded payment cannot be removed, so check the bank result first. If the outcome is uncertain, choose Report issue before trying another transfer. Another person must record your own salary payment. Staff paid by cash or cheque can be recorded without bank details."
+        },
+        {
+          "id": "review-salary-payment",
+          "title": "Review a returned, incorrect or uncertain salary transfer",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
+          "access": "Payslip operators with Add access can report issues. Resolution requires payslip viewing access and both View and Add access to Finance reconciliation. The reviewer must be independent of the recipient, original recorder and reporter.",
+          "steps": [
+            "Check the pay period and staff member. Choose Report issue on the Unpaid or Paid tab. Only uncertain transfers can be reported for an unpaid payslip.",
+            "For a paid row, choose the payment issue. Explain the problem and select Report issue. Leave account numbers and personal details out of notes and references.",
+            "Open Under review to find the held payment. Do not repeat an uncertain transfer.",
+            "An independent reviewer checks the bank evidence, chooses Resolve and enters a reference and resolution note.",
+            "If payment was completed, enter the actual date and time of the verified transfer or replacement and choose Confirm payment.",
+            "For an originally unpaid row with evidence that no payment occurred, choose No payment made and Confirm unpaid."
+          ],
+          "result": "The staff member returns to the appropriate payment list. Review keeps the original payment history and does not move money.",
+          "help": "If the result is unclear, check the current month again before retrying with the same evidence. If another person is reviewing the transfer, wait for their decision.",
+          "statusGuide": {
+            "title": "Follow a payment review",
+            "entries": [
+              {
+                "label": "Under review",
+                "meaning": "The payment is on hold.",
+                "next": "Ask an independent reviewer to verify the transfer before recording a payment, changing the payslip or including it in a bank sheet."
+              },
+              {
+                "label": "Payment confirmed",
+                "meaning": "A reviewer verified a completed payment.",
+                "next": "Check the Paid tab and avoid making another payment."
+              },
+              {
+                "label": "Confirmed unpaid",
+                "meaning": "The reviewer found no completed transfer for the originally unpaid row.",
+                "next": "Check the Unpaid tab and verify the amount and account before paying."
+              }
+            ]
+          },
+          "sources": [
+            "src/screens/hr/payroll/salary-payments/",
+            "src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate.tsx",
+            "docs/hr/workflows.md"
+          ]
         },
         {
           "id": "correct-issued-payroll",
@@ -986,6 +1033,7 @@
           "access": "You need access to the current payslip and the applicable payroll correction, review or lock permissions.",
           "steps": [
             "Open the current document and choose Correct payroll. Enter the reason and review the recorded attendance and times.",
+            "For an unpaid payslip, choose Manual salary TDS in One-off amounts to enter a verified amount and reason. For a paid payslip, adjust TDS in the next open payroll.",
             "Make the permitted correction and use Recalculate to compare issued and proposed amounts. Review the result again after any further edit.",
             "For unpaid payroll, use the permitted review and Reissue payslip actions when the calculation is ready.",
             "For paid payroll, select a later unlocked settlement month and calculate its payroll. Apply the reviewed settlement where permitted, then recalculate, review and lock the target payroll."
@@ -993,6 +1041,7 @@
           "result": "An unpaid reissue creates a new revision and retains prior evidence. A paid correction preserves the original document and applies eligible differences through the later payroll.",
           "sources": [
             "src/screens/hr/payroll/salarySlip-generate/payslip-correction-dialog.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-correction-line-fields.tsx",
             "src/screens/hr/payroll/salarySlip-generate/payslip-settlement-controls.tsx",
             "docs/hr/workflows.md"
           ],

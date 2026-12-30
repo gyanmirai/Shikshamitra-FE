@@ -10,12 +10,12 @@ import type {
 
 import { fDate } from 'src/utils/format-time';
 import { recordDiffValue, recordFieldLabel } from 'src/screens/student/records/record-diff';
-import { isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 import { parseFieldConfiguration } from 'src/screens/student/admissions/form-dialog/form-field-presets';
 import { isAdmissionSiblingField } from 'src/screens/student/admissions/admission-sibling-runtime-field';
 import { getDynamicAdmissionValidationErrors } from 'src/screens/student/admissions/admission-form-validation';
 import { parseEditableAdmissionChoices } from 'src/screens/student/admissions/form-dialog/field-choice-options';
 import { parseRuntimeOptionsSource } from 'src/screens/student/admissions/application-detail/application-runtime-options';
+import { isRetainedRegistrationRuleVisible as isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 
 export const PROFILE_SECTIONS: { key: ProfileSectionKey; label: string; icon: string }[] = [
   { key: 'general', label: 'General', icon: 'mdi:account-outline' },
@@ -371,7 +371,10 @@ export function customProfileValidationErrors(
       });
       const rowErrors = getDynamicAdmissionValidationErrors(
         { sections: [{ fields: relevant.map(({ field }) => field) }] },
-        validationValues
+        validationValues,
+        undefined,
+        'complete',
+        isAdmissionRuleVisible
       );
       Object.entries(rowErrors).forEach(([code, message]) => {
         if (typeof message === 'string')

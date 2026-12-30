@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   rows: [] as any[],
   details: [] as any[],
   deferExpansion: false,
+  renderDialog: vi.fn(),
   adjust: vi.fn(),
   bulk: vi.fn(),
   refetch: vi.fn(),
@@ -53,15 +54,17 @@ vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: state.success, error: state.error },
 }));
 vi.mock('src/components/customDialog', () => ({
-  default: ({ open, children, handleClose }: any) =>
-    open ? (
+  default: ({ open, children, handleClose }: any) => {
+    state.renderDialog(open);
+    return open ? (
       <div role="dialog">
         <button type="button" aria-label="Close dialog" onClick={handleClose}>
           Close
         </button>
         {children}
       </div>
-    ) : null,
+    ) : null;
+  },
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('src/screens/hr/utils/table-values', () => ({ durationHours: () => 0 }));
@@ -688,6 +691,7 @@ it('requests only summaries until an employee row expands, then loads that emplo
   try {
     render(<AttendanceTrackingScreen />);
     expect(state.registerQuery.mock.calls.every(([params]) => params.includeDays === false)).toBe(true);
+    expect(state.renderDialog).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Expand staff' }));
     await waitFor(() => expect(state.registerQuery).toHaveBeenCalledWith(
@@ -695,6 +699,9 @@ it('requests only summaries until an employee row expands, then loads that emplo
       expect.objectContaining({ skip: false })
     ));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(state.renderDialog).toHaveBeenCalledWith(true);
   } finally {
     state.deferExpansion = false;
   }

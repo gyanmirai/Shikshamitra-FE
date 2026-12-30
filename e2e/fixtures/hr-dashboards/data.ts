@@ -75,6 +75,7 @@ const cycle: PayrollCycle = {
   submitted: 24,
   issued: 12,
   paid: 6,
+  underReview: 0,
   blockedCount: 17,
   missingAttendanceCount: 11,
   missingSalaryStructureCount: 4,
@@ -98,6 +99,7 @@ const untouched: PayrollCycle = {
   submitted: 0,
   issued: 0,
   paid: 0,
+  underReview: 0,
   blockedCount: 0,
   missingAttendanceCount: 0,
   missingSalaryStructureCount: 0,
@@ -240,10 +242,10 @@ export const payroll = (scenario: Scenario, month: string): PayrollOverview => (
   cycle: scenario === 'quiet' ? allPaid : scenario === 'empty' ? untouched : cycle,
   amounts:
     scenario === 'empty'
-      ? { workingNetPay: null, issuedNetPay: 0, paidNetPay: 0 }
+      ? { workingNetPay: null, issuedNetPay: 0, paidNetPay: 0, underReviewNetPay: 0 }
       : scenario === 'quiet'
-        ? { workingNetPay: 7245600.5, issuedNetPay: 7245600.5, paidNetPay: 7245600.5 }
-        : { workingNetPay: 7245600.5, issuedNetPay: 812450.75, paidNetPay: 264300 },
+        ? { workingNetPay: 7245600.5, issuedNetPay: 7245600.5, paidNetPay: 7245600.5, underReviewNetPay: 0 }
+        : { workingNetPay: 7245600.5, issuedNetPay: 812450.75, paidNetPay: 264300, underReviewNetPay: 0 },
   trend: ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((key, index) => ({
     month: key,
     staffCount: scenario === 'empty' || index === 0 ? 0 : index === 5 ? 18 : 155 + index,

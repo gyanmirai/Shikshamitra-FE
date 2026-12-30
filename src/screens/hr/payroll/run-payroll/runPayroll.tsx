@@ -202,7 +202,7 @@ function PayrollWorkbench() {
           sx={{ fontVariantNumeric: 'tabular-nums' }}
         >
           {workbench.table.calculationProgress?.label ??
-            'Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.'}
+            'Use Salary TDS for eligible resident salary-only cases. Review exceptions and months without rules manually.'}
         </Typography>
         <Stack
           direction="row"

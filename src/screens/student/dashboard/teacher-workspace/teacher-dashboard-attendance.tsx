@@ -101,6 +101,7 @@ export function TeacherDashboardAttendance({
   fetching,
   onDateChange,
   onClearPending,
+  phase2 = false,
 }: {
   data?: TeacherStudentDashboard;
   classLabels: ReadonlyMap<string, string>;
@@ -112,6 +113,7 @@ export function TeacherDashboardAttendance({
   fetching: boolean;
   onDateChange: (date: string | undefined) => void;
   onClearPending: () => void;
+  phase2?: boolean;
 }) {
   const [dateError, setDateError] = useState('');
   const viewedDate = date ?? data?.schoolDate ?? schoolToday;
@@ -138,13 +140,14 @@ export function TeacherDashboardAttendance({
 
   return (
     <AdminDashboardPanel
-      title={isToday ? 'Today’s Attendance' : 'Attendance'}
+      title={phase2 ? 'Class attendance registers' : isToday ? 'Today’s Attendance' : 'Attendance'}
       icon="mdi:calendar-check-outline"
       description={
         data?.provisional ? 'Some classes do not have a confirmed attendance schedule.' : undefined
       }
       actionFullWidthOnMobile
       action={
+        !phase2 &&
         (!data || data.registers != null) && (
           <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
             {todayAllowed && (
@@ -204,7 +207,7 @@ export function TeacherDashboardAttendance({
           </Typography>
         ) : (
           <>
-            {expected > 0 && (
+            {!phase2 && expected > 0 && (
               <Stack spacing={0.75}>
                 <Typography variant="subtitle2">{progressLabel}</Typography>
                 <LinearProgress

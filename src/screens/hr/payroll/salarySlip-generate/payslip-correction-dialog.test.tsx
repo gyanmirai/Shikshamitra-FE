@@ -24,7 +24,16 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 const store = configureStore({ reducer: { confirmPopup: () => ({ isChanges: false }) } });
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 20000, remainingMonths: 6 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({
     data: [{ id: 'component-a', name: 'Overtime' }],
     isFetching: false,

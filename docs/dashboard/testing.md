@@ -3,7 +3,7 @@ module: dashboard
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-10-29
+updated_on: 2026-12-29
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -33,6 +33,16 @@ Use these commands as the first validation set.
 | Dashboard lint | `npm run lint:dashboard` |
 | Browser smoke | `npx playwright test e2e/dashboard/dashboard-smoke.spec.ts` |
 | TypeScript impact | `npm run ts` |
+
+## Verify the widget contract
+
+The registry suite always checks widget IDs, reader references, permissions, zones, drilldowns and owners against [the v1 fixture](../../src/screens/mainDashboard/dashboard-contract.v1.json). The fixture contains only widget metadata and never supplies the application with runtime data.
+
+With the backend at `../Shikshamitra-BE` or `DASHBOARD_BACKEND_REPO_ROOT`, the suite also compares the fixture to the local C# catalog and reader references. This source comparison checks supported declaration patterns. It cannot verify runtime authorization or response serialization.
+
+1. Before merging a dashboard contract change, run `npm run dashboard:contract:check`. This requires a backend checkout and fails on drift. Confirm its branch and revision correspond to the intended API.
+2. Review any differences in the backend catalog, permission declarations and readers. For an intentional change, run `npm run dashboard:contract:refresh` and inspect the JSON diff. Do not refresh to silence a failure.
+3. Update the web registry as needed, run the strict check again and run `npm run test:dashboard`. Include the reviewed fixture with the frontend change.
 
 ## Add coverage when needed
 

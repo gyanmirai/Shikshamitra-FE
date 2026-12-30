@@ -1,16 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { it, expect, describe } from 'vitest';
-import { hrPermissions } from 'src/constants/hr-menus';
+import { hrPermissions, runPayrollEntryPermissions } from 'src/constants/hr-menus';
 import { studentPermissions } from 'src/constants/student-menu';
 import { financePermissions } from 'src/constants/finance-menu';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { calendarPermissions } from 'src/constants/calendar-menu';
-import { transportPermissions } from 'src/constants/transport-menu';
+import { transportPermissions, transportDashboardAccessPermissions } from 'src/constants/transport-menu';
 import { instituteSetupPermissions } from 'src/constants/institute-setup';
 import { communicationPermissions } from 'src/constants/comminication-menu';
 import { securityGuardPermissions } from 'src/constants/security-gaurd-menu';
 
+import { backendRepoRoot, readDashboardContract, BACKEND_PERMISSION_ROOT } from 'src/test/dashboard-contract';
+
+import fixture from './dashboard-contract.v1.json';
 import { dashboardMockDataByTemplate } from './dashboard-mock-data';
 import {
   dashboardWidgetRegistry,
@@ -18,57 +21,7 @@ import {
   buildMissingDashboardRegistryCoverage,
 } from './dashboard-widget-registry';
 
-type BackendDashboardWidgetDefinition = {
-  id: string;
-  zone: string;
-  drilldownUrl?: string;
-  requiredPermissions: string[];
-  owner?: string;
-};
-
-const BACKEND_PERMISSION_ROOT = 'ShikshaMitra.Module';
-const backendZoneAliases: Record<string, string> = {
-  Kpis: 'kpis',
-  Actions: 'actions',
-  Risks: 'risks',
-  Modules: 'modules',
-  Calendar: 'calendar',
-  Announcements: 'announcements',
-};
-const backendRepoRoot =
-  process.env.DASHBOARD_BACKEND_REPO_ROOT ?? path.resolve(process.cwd(), '..', 'Shikshamitra-BE');
-const backendDashboardWidgetCatalogPath = path.resolve(
-  backendRepoRoot,
-  'src',
-  'ShikshaMitra.Application',
-  'Dashboard',
-  'DashboardWidgetCatalog.cs'
-);
-const backendContractIt = fs.existsSync(backendDashboardWidgetCatalogPath) ? it : it.skip;
-
-const collectPageRoutes = (directory: string, routeSegments: string[] = []): string[] => {
-  if (!fs.existsSync(directory)) {
-    return [];
-  }
-
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const entryPath = path.join(directory, entry.name);
-
-    if (entry.isDirectory()) {
-      const isRouteGroup = entry.name.startsWith('(') && entry.name.endsWith(')');
-      return collectPageRoutes(
-        entryPath,
-        isRouteGroup ? routeSegments : [...routeSegments, entry.name]
-      );
-    }
-
-    if (entry.isFile() && entry.name === 'page.tsx') {
-      return [`/${routeSegments.join('/')}`.replace(/\/$/, '') || '/'];
-    }
-
-    return [];
-  });
-};
+const contract: ReturnType<typeof readDashboardContract> = fixture;
 
 const collectPageRouteGuardSources = (
   directory: string,
@@ -122,6 +75,8 @@ const collectPageRouteGuardSources = (
 };
 
 const permissionSourceRoots = {
+  runPayrollEntryPermissions,
+  transportDashboardAccessPermissions,
   academicPermissions,
   calendarPermissions,
   communicationPermissions,
@@ -164,117 +119,6 @@ const resolveRoutePermissionSource = (source: string): string[] => {
   const resolvedValue = resolveObjectPath(trimmedSource);
 
   return Array.isArray(resolvedValue) ? resolvedValue : resolvedValue ? [resolvedValue] : [];
-};
-
-const readBackendFile = (...segments: string[]) =>
-  fs.readFileSync(path.resolve(backendRepoRoot, ...segments), 'utf8');
-
-const resolveLegacySubModulePermission = (expression: string) => {
-  const constantName = expression.replace('ShikshaMitraSubModulePermissions.', '');
-  const legacySource = readBackendFile(
-    'src',
-    'ShikshaMitra.Domain.Shared',
-    'Constants',
-    'Permissions',
-    'ShikshaMitraSubModulePermissions.cs'
-  );
-  const constantPattern = new RegExp(
-    `public const string ${constantName}\\s*=\\s*\\$"\\{ShikshaMitraModulePermissions\\.([^}]+)\\}([^"]*)"`,
-    'm'
-  );
-  const match = legacySource.match(constantPattern);
-
-  if (!match) {
-    throw new Error(`Unable to resolve backend dashboard permission: ${expression}`);
-  }
-
-  return `${BACKEND_PERMISSION_ROOT}.${match[1]}${match[2]}`;
-};
-
-const resolveBackendPermissionExpression = (expression: string) => {
-  if (expression.startsWith('ShikshaMitraModulePermissions.')) {
-    return `${BACKEND_PERMISSION_ROOT}.${expression.replace('ShikshaMitraModulePermissions.', '')}`;
-  }
-
-  if (expression.startsWith('ShikshaMitraSubModulePermissions.')) {
-    return resolveLegacySubModulePermission(expression);
-  }
-
-  const nestedPermissionMatch = expression.match(
-    /^ShikshaMitraSubmodulePermissions\.([^.]+)\.(.+)\.([^.]+)$/
-  );
-
-  if (nestedPermissionMatch) {
-    const [, moduleName, submodulePath, action] = nestedPermissionMatch;
-    if (moduleName === 'Students' && submodulePath === 'AdmissionApplications') {
-      const source = readBackendFile('src', 'ShikshaMitra.Domain.Shared', 'Constants', 'Permissions',
-        'SubmodulePermissions', 'Students', 'ShikshaMitraSubmodulePermissions.Students.Admissions.cs');
-      const suffix = source.match(/class AdmissionApplications\s*\{\s*private const string SubmoduleName = \$"\{ModuleName\}([^"]+)"/);
-      if (!suffix) throw new Error(`Unable to resolve backend dashboard permission: ${expression}`);
-      return `${moduleName}${suffix[1]}.${action}`;
-    }
-    return `${BACKEND_PERMISSION_ROOT}.${moduleName}.${submodulePath.replaceAll('_', '.')}.${action}`;
-  }
-
-  throw new Error(`Unable to resolve backend dashboard permission: ${expression}`);
-};
-
-const resolveBackendPermissionExpressions = (source: string) => {
-  const permissionExpressionMatches = source.matchAll(
-    /ShikshaMitra(?:ModulePermissions|SubModulePermissions|SubmodulePermissions)(?:\.[A-Za-z0-9_]+)+/g
-  );
-
-  return [
-    ...new Set(
-      [...permissionExpressionMatches].map(([expression]) =>
-        resolveBackendPermissionExpression(expression)
-      )
-    ),
-  ];
-};
-
-const parseBackendPermissionAliases = (backendReaderSource: string) => {
-  const aliasMatches = backendReaderSource.matchAll(
-    /(?:private|public|internal) static readonly string\[\]\s+([A-Za-z0-9_]+)\s*=\s*\[([\s\S]*?)\];/gm
-  );
-
-  return new Map(
-    [...aliasMatches].map(([, name, source]) => [name, resolveBackendPermissionExpressions(source)])
-  );
-};
-
-const parseBackendDashboardWidgetDefinitions = (): BackendDashboardWidgetDefinition[] => {
-  const backendReaderSource = readBackendFile(
-    'src',
-    'ShikshaMitra.Application',
-    'Dashboard',
-    'DashboardWidgetCatalog.cs'
-  );
-  const permissionAliases = parseBackendPermissionAliases(backendReaderSource);
-  const widgetDefinitionMatches = backendReaderSource.matchAll(
-    /^\s*\["([^"]+)"\]\s*=\s*new\(\s*([A-Za-z0-9_]+),\s*("[^"]*"|string\.Empty),\s*(\[[\s\S]*?\]|[A-Za-z0-9_]+)(?:,\s*"([^"]+)")?\s*\),?/gm
-  );
-
-  return [...widgetDefinitionMatches].map(
-    ([, id, zoneAlias, pathLiteral, permissionsSource, owner]) => {
-      const drilldownUrl = pathLiteral === 'string.Empty' ? undefined : pathLiteral.slice(1, -1) || undefined;
-      const zone = backendZoneAliases[zoneAlias];
-      if (!zone) {
-        throw new Error(`Unable to resolve backend dashboard widget zone: ${id}`);
-      }
-
-      const requiredPermissions = permissionsSource.startsWith('[')
-        ? resolveBackendPermissionExpressions(permissionsSource)
-        : permissionAliases.get(permissionsSource);
-
-      const personal = ['student-learning-tasks', 'student-upcoming-exam', 'student-upcoming-exams', 'student-latest-result'].includes(id);
-      if (!requiredPermissions || (!requiredPermissions.length && !personal)) {
-        throw new Error(`Unable to resolve backend dashboard widget permissions: ${id}`);
-      }
-
-      return { id, zone, drilldownUrl, requiredPermissions, owner };
-    }
-  );
 };
 
 const normalizeViewPermission = (permission: string) => {
@@ -339,18 +183,21 @@ const mustHaveWidgetIdsByTemplate = {
 };
 
 describe('dashboard widget registry', () => {
-  backendContractIt('registers every widget referenced by production summary and focus readers', () => {
-    const directory = path.dirname(backendDashboardWidgetCatalogPath);
-    const source = fs.readdirSync(directory).filter((name) => name.endsWith('.cs'))
-      .map((name) => fs.readFileSync(path.join(directory, name), 'utf8')).join('\n');
-    const referenced = [...source.matchAll(/(?:Widget\(|WidgetDefinitions\[)\s*"([^"]+)"/g)]
-      .map((match) => match[1]);
-    const focusSource = fs.readFileSync(path.join(directory, 'DashboardFocusReader.cs'), 'utf8');
-    const anchors = [...focusSource.matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map((match) => match[1]);
-    const requiredIds = [...new Set([...referenced, ...anchors])];
-    const backendIds = new Set(parseBackendDashboardWidgetDefinitions().map((definition) => definition.id));
+  const routeGuardSources = collectPageRouteGuardSources(path.resolve(process.cwd(), 'src', 'app'));
+  const backendDefinitions = new Map(contract.widgets.map((definition) => [definition.id, definition]));
+
+  if (fs.existsSync(backendRepoRoot)) {
+    it('matches the checked-in contract against the local backend', () => {
+      expect(readDashboardContract()).toEqual(contract);
+    });
+  }
+
+  it('registers every widget referenced by production summary and focus readers', () => {
+    const { requiredIds } = contract;
+    expect(contract.version).toBe(1);
+    expect(requiredIds.length).toBeGreaterThan(0);
     expect(requiredIds.filter((id) => !dashboardWidgetRegistry[id])).toEqual([]);
-    expect(requiredIds.filter((id) => !backendIds.has(id))).toEqual([]);
+    expect(requiredIds.filter((id) => !backendDefinitions.has(id))).toEqual([]);
   });
 
   it('registers every mock dashboard widget id in the expected zone', () => {
@@ -407,21 +254,18 @@ describe('dashboard widget registry', () => {
     });
   });
 
-  backendContractIt('stays in sync with backend dashboard widget definitions', () => {
+  it('stays in sync with backend dashboard widget definitions', () => {
     const frontendWidgetIds = Object.keys(dashboardWidgetRegistry).sort();
-    const backendWidgetIds = parseBackendDashboardWidgetDefinitions()
+    const backendWidgetIds = contract.widgets
       .map((definition) => definition.id)
       .sort();
 
     expect(frontendWidgetIds).toEqual(backendWidgetIds);
   });
 
-  backendContractIt(
+  it(
     'keeps frontend widget permissions aligned with backend widget permissions',
     () => {
-      const backendDefinitions = new Map(
-        parseBackendDashboardWidgetDefinitions().map((definition) => [definition.id, definition])
-      );
       const permissionDrift = Object.values(dashboardWidgetRegistry).flatMap((entry) => {
         const backendDefinition = backendDefinitions.get(entry.id);
         const frontendPermissions = toPermissionArray(entry.requiredPermissions);
@@ -455,12 +299,9 @@ describe('dashboard widget registry', () => {
     }
   );
 
-  backendContractIt(
+  it(
     'keeps frontend widget zones, drilldowns, and owners aligned with backend metadata',
     () => {
-      const backendDefinitions = new Map(
-        parseBackendDashboardWidgetDefinitions().map((definition) => [definition.id, definition])
-      );
       const metadataDrift = Object.values(dashboardWidgetRegistry).flatMap((entry) => {
         const backendDefinition = backendDefinitions.get(entry.id);
 
@@ -497,19 +338,15 @@ describe('dashboard widget registry', () => {
   );
 
   it('points dashboard drilldowns at existing Next.js routes', () => {
-    const pageRoutes = new Set(collectPageRoutes(path.resolve(process.cwd(), 'src', 'app')));
     const missingRoutes = Object.values(dashboardWidgetRegistry)
       .map((entry) => entry.drilldownUrl)
       .filter((drilldownUrl): drilldownUrl is string => Boolean(drilldownUrl))
-      .filter((drilldownUrl) => !pageRoutes.has(drilldownUrl));
+      .filter((drilldownUrl) => !routeGuardSources.has(drilldownUrl));
 
     expect([...new Set(missingRoutes)].sort()).toEqual([]);
   });
 
   it('aligns dashboard drilldown permissions with target route leaf guards', () => {
-    const routeGuardSources = collectPageRouteGuardSources(
-      path.resolve(process.cwd(), 'src', 'app')
-    );
     const routePermissionDrift = Object.values(dashboardWidgetRegistry).flatMap((entry) => {
       if (!entry.drilldownUrl) {
         return [];

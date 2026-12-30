@@ -11,10 +11,6 @@ import { HRSessionLoading } from 'src/screens/hr/hr-workspace-loading';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
 import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
-import {
-  isStudentDashboardPath,
-  StudentDashboardSkeleton,
-} from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
 
 import { SplashScreen } from '../loading-screen';
 import SessionInitializationError from './session-initialization-error';
@@ -115,7 +111,7 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
         wrongWorkspace))
   ) {
     if (pathname?.startsWith('/hr/')) return <HRSessionLoading />;
-    return isStudentDashboardPath(pathname) ? <StudentDashboardSkeleton /> : <SplashScreen />;
+    return <SplashScreen />;
   }
 
   if (hasUsableSession && verifiedIdentity) {

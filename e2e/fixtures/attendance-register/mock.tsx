@@ -19,10 +19,11 @@ const staff = Array.from({ length: 65 }, (_, index) => ({
 let revision = 0;
 const listeners = new Set<() => void>();
 const edits = new Map<string, any>();
-const fixture = { query: {} as any, export: null as any, adjustments: [] as any[] };
+const fixture = { query: {} as any, details: [] as string[], export: null as any, adjustments: [] as any[] };
+const responses = new Map<string, ReturnType<typeof buildRegister>>();
 (window as any).attendanceFixture = fixture;
 export const useSearchParams = () => new URLSearchParams(window.location.search);
-export const usePathname = () => '/hr/attendanceTracking';
+export const usePathname = () => '/hr/attendance-tracking';
 export const useRouter = () => ({ push() {}, replace() {}, prefetch() {} });
 export default function queryOrLink(props: any) {
   if (props.currentQueryAndMutation)
@@ -70,7 +71,33 @@ export function useGetGroupedAttendanceRegisterQuery(query: any, options?: { ski
       error: { status: 'TIMEOUT_ERROR' },
       refetch: () => setLoadState('ready'),
     };
-  fixture.query = structuredClone(query);
+  if (!query.includeDays) fixture.query = structuredClone(query);
+  const currentData = readRegister(query);
+  return {
+    currentData,
+    data: currentData,
+    isLoading: false,
+    isFetching: false,
+    fulfilledTimeStamp: revision,
+    refetch: () => ({ unwrap: async () => readRegister(query) }),
+  };
+}
+
+export const useLazyGetGroupedAttendanceRegisterQuery = () => [
+  (query: any) => ({ unwrap: async () => readRegister(query) }),
+];
+
+function readRegister(query: any) {
+  const key = JSON.stringify(query);
+  const cached = responses.get(key);
+  if (cached) return cached;
+  if (query.includeDays) fixture.details.push(query.employeeId);
+  const response = buildRegister(query);
+  responses.set(key, response);
+  return response;
+}
+
+function buildRegister(query: any) {
   let rows = staff
     .filter(
       (row) =>
@@ -144,11 +171,11 @@ export function useGetGroupedAttendanceRegisterQuery(query: any, options?: { ski
         String(a[key]).localeCompare(String(b[key])) * (direction === 'desc' ? -1 : 1)
     );
   }
-  const currentData = {
+  return {
     totalCount: rows.length,
-    items: rows.slice(query.skipCount, query.skipCount + query.maxResultCount),
+    items: rows.slice(query.skipCount, query.skipCount + query.maxResultCount)
+      .map((row) => (query.includeDays === false ? { ...row, days: [] } : row)),
   };
-  return { currentData, data: currentData, isLoading: false, isFetching: false, refetch() {} };
 }
 const mutate = (body: any) => ({
   unwrap: async () => {
@@ -161,6 +188,7 @@ const mutate = (body: any) => ({
           remarks: body.remarks,
         });
     });
+    responses.clear();
     revision += 1;
     listeners.forEach((listener) => listener());
     return {

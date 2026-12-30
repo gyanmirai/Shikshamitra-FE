@@ -7,6 +7,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 import { useGetStudentModuleDashboardClassStrengthQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
 import { AdminDashboardPanel, DashboardWorkspaceLink } from './admin-dashboard-panel';
@@ -59,6 +60,7 @@ export function AdminDashboardClasses({
   scope,
   directoryHref,
   principal = false,
+  compact = false,
   activeStudents,
 }: {
   identityKey: string;
@@ -66,11 +68,12 @@ export function AdminDashboardClasses({
   scope: StudentDashboardScope;
   directoryHref: string;
   principal?: boolean;
+  compact?: boolean;
   activeStudents?: number;
 }) {
   const query = useGetStudentModuleDashboardClassStrengthQuery(
     { identityKey, academicYearId, ...scope },
-    { refetchOnMountOrArgChange: true, refetchOnFocus: true, refetchOnReconnect: true }
+    dashboardLiveQueryOptions
   );
   const data = query.isError ? undefined : query.currentData;
   const columns = useMemo<IColumn[]>(
@@ -154,7 +157,7 @@ export function AdminDashboardClasses({
       }
     >
       <CustomizableTable
-        variant="embedded"
+        variant={compact ? 'compact' : 'embedded'}
         tableId="student-dashboard-class-strength"
         tableTitle="Class-wise strength"
         columns={columns}
@@ -180,7 +183,18 @@ export function AdminDashboardClasses({
           ) : undefined
         }
         wrapperProps={{ sx: { boxShadow: 'none' } }}
-        tableContainerProps={{ sx: { overflowX: 'auto' } }}
+        tableContainerProps={{
+          sx: {
+            overflowX: 'auto',
+            ...(compact && data?.items.length
+              ? {
+                  flex: '0 0 auto',
+                  height: 'auto',
+                  maxHeight: Math.min(320, (data.items.length + 1) * 48),
+                }
+              : {}),
+          },
+        }}
       />
     </AdminDashboardPanel>
   );

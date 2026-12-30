@@ -57,36 +57,110 @@
         {
           "id": "review-transport-operations",
           "title": "Review transport operations and attention items",
-          "location": "Transport › Dashboard",
+          "location": "Transport › Dashboard › Today",
           "access": "Select the academic year in the global selector. Dashboard access, attendance data and available review actions depend on your permissions and academic scope.",
           "steps": [
-            "Review Total Members, Total Staff, Total Vehicles and Total Routes across the boards and mediums you can access in the selected academic year. Select the available arrow to open the related workspace.",
-            "In Today's Operations, choose Both, Pickup or Drop. Open an available route link to inspect that service's attendance.",
-            "Review Needs Attention and choose an available arrow action to open the corresponding transport screen. Check Upcoming Reminders for service and document dates.",
-            "Choose Refresh to request the latest data. The dashboard also refreshes automatically every minute while the screen is active."
+            "Select Today, then choose Date, Route and Direction. The date selects daily operations and effective transport memberships. Staff, vehicle and route totals use the saved setup for the selected route and direction.",
+            "Review Total Members, Total Staff, Total Vehicles and Total Routes for the selected academic context. Select a summary card to preview its scoped records when you have the relevant view permission. Related workspaces remain available to permitted users.",
+            "In Today's Operations, compare the number of scheduled services with Not started, In progress and Completed. Choose View all when shown to expand the service preview, or open a service's arrow to view its recorded attendance.",
+            "Under Needs Attention, choose a task to see its records in Tasks, or choose View all tasks. Upcoming Reminders shows service and document dates for the selected date and next 30 days. Recent Activity shows saved activity on the selected date.",
+            "Use a permitted Quick Actions button to open attendance, requests, seating, vehicles, routes or maintenance. Choose Refresh to request updated dashboard records. The active dashboard view also refreshes automatically every minute."
           ],
-          "result": "The dashboard shows the latest available records, highlights action items and links to the existing transport workflows.",
+          "result": "You can review the daily service workload, current transport setup, recent activity and pending tasks, then open the relevant transport workflow.",
+          "statusGuide": {
+            "title": "Daily service statuses",
+            "entries": [
+              {
+                "label": "Not started",
+                "meaning": "The service is scheduled and attendance has not been started.",
+                "next": "Open the service to take attendance when it is due and you have permission."
+              },
+              {
+                "label": "In progress",
+                "meaning": "Attendance has started and the service has not been completed.",
+                "next": "Open the service to review unmarked riders and complete its attendance."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The service attendance has been completed.",
+                "next": "No further attendance action is required. Open the service to review its saved attendance."
+              },
+              {
+                "label": "Unavailable",
+                "meaning": "Recorded attendance information is unavailable in your scope.",
+                "next": "Check your attendance permissions or use Refresh if a request failed."
+              }
+            ]
+          },
+          "help": "If a dashboard section cannot be loaded, choose its available Retry action or Refresh. Check the date, route, direction and selected academic year before interpreting an empty result.",
           "sources": [
             "src/screens/transport/AdminDashboard/index.tsx",
             "src/screens/transport/AdminDashboard/Components/TransportDashboardPanels.tsx",
-            "src/redux/transport/vehicle-management/dashboard-report-api.ts"
+            "src/screens/transport/AdminDashboard/dashboard-phase2-model.ts",
+            "src/redux/transport/dashboard-phase2-api.ts"
           ]
         },
         {
           "id": "review-transport-trends",
           "title": "Review route capacity, attendance and student demand",
-          "location": "Transport › Dashboard",
+          "location": "Transport › Dashboard › Analytics",
           "access": "View the dashboard in your permitted academic context. Attendance and full-route capacity require the appropriate scope.",
           "steps": [
-            "Review Route Capacity percentages and Pickup / Drop Utilization member counts (assigned students and staff) to identify routes close to their configured limits. Open the information icon next to each chart for help.",
-            "In Recorded Attendance, choose Daily, Weekly or Monthly to review Started and Completed services over the corresponding period. Started includes services that have since completed.",
-            "Review Most Used Stops for distinct student counts at the five busiest stops. In Zone-wise Transport Demand, choose Pickup, Drop or Both. Both counts each student once per zone."
+            "Open Analytics. Choose Period or a custom Date range in the selected academic year, Route and Direction. The date range controls recorded attendance and membership growth. Other charts use the applicable saved setup and membership snapshot; check their As of date.",
+            "Review Route Capacity percentages and Pickup / Drop Utilization member counts (assigned students and staff) to identify routes close to their configured limits. Amber capacity bars indicate at least 90% utilization. Select the information icon next to a chart for help.",
+            "In Recorded Attendance, choose Daily, Weekly or Monthly to group Started and Completed services within the selected date range. Started includes services that have since completed. The chart measures recorded services as counts.",
+            "Review Most Used Stops for distinct student counts at the five busiest stops and Zone-wise Transport Demand for student counts in each zone. Both counts each student once per zone.",
+            "Review Seat Allocation for assigned and unassigned eligible student journey seats. Review Vehicle Availability for active and maintenance vehicles by type, and Transport Membership Growth for distinct members with effective assignments at the end of each historical period."
           ],
-          "result": "You can identify capacity pressure, attendance recording activity and student demand within the selected academic context.",
+          "result": "You can identify capacity pressure, attendance recording activity, transport demand, seat allocation and membership trends in the selected context.",
+          "help": "A chart may show no matching records or unavailable information based on the selected filters and your permissions. Use the chart help and the As of caption to interpret the applicable date.",
           "sources": [
+            "src/screens/transport/AdminDashboard/index.tsx",
             "src/screens/transport/AdminDashboard/Components/TransportDashboardCharts.tsx",
+            "src/screens/transport/AdminDashboard/Components/TransportDashboardInsightCharts.tsx",
             "src/screens/transport/AdminDashboard/Components/TransportDashboardPanel.tsx",
-            "src/redux/transport/vehicle-management/dashboard-report-api.ts"
+            "src/redux/transport/dashboard-phase2-api.ts"
+          ]
+        },
+        {
+          "id": "review-transport-tasks",
+          "title": "Review and resolve transport dashboard tasks",
+          "location": "Transport › Dashboard › Tasks",
+          "access": "Select the academic year. You can view and open the task categories and records permitted by your transport roles and academic scope. Changes continue to use the permissions of their owning workspace.",
+          "steps": [
+            "Choose Tasks or select an item in Needs Attention on the Today tab. If a date, route or direction was carried over from Today, review the filter indicator or remove it to return to the default task scope.",
+            "Choose Category or Priority, or enter a task name in Search tasks to find the relevant queue. Select the queue on the left to see the matching records and count on the right.",
+            "Use Search records and the pagination controls to locate individual records in the selected queue. Use Columns to choose displayed fields and Export page to export the loaded page, when available.",
+            "Open the row action to view or resolve the item in its existing transport workflow. For example, review a pending transport request, open a service's attendance, open a student seat allocation or view a vehicle that needs servicing.",
+            "Complete the permitted action in its owning workspace, then return to Tasks and choose Refresh if updated records are not yet shown."
+          ],
+          "result": "You can prioritize pending transport work and open the matching records directly from the dashboard.",
+          "statusGuide": {
+            "title": "Task groups",
+            "entries": [
+              {
+                "label": "Overdue",
+                "meaning": "A vehicle document or driving licence has expired, a vehicle service is overdue, or an earlier selected date has incomplete attendance.",
+                "next": "Open the affected record to review the issue and complete the available action."
+              },
+              {
+                "label": "Due today",
+                "meaning": "Attendance is unmarked or incomplete today, including scheduled services that have passed their end time without attendance, or a vehicle service is due today.",
+                "next": "Open the relevant attendance or maintenance record. Previous dates and completed trips are read-only."
+              },
+              {
+                "label": "Other pending",
+                "meaning": "A request, seat, route assignment, fare setup, required document or vehicle service needs attention.",
+                "next": "Open the affected record and complete the available action."
+              }
+            ]
+          },
+          "help": "Only queues with pending records appear. If no tasks match, clear Search tasks, Category or Priority, or remove the carried-over operations filter. An unavailable action may require an additional permission.",
+          "sources": [
+            "src/screens/transport/AdminDashboard/index.tsx",
+            "src/screens/transport/AdminDashboard/Components/TransportDashboardTasks.tsx",
+            "src/screens/transport/AdminDashboard/dashboard-phase2-model.ts",
+            "src/redux/transport/dashboard-phase2-api.ts"
           ]
         }
       ]
@@ -187,9 +261,9 @@
           "steps": [
             "Choose today’s Date, Pickup or Drop-off, and a Route.",
             "Select a stop and use Board or Drop off as each student gets on or off the bus. Recording the first student automatically starts the route attendance.",
-            "Use Mark absent at the boarding stop if a student does not ride. Use Flag for review to record an issue. Enter a reason and choose Submit. Use Clear flag after resolving an issue.",
+            "Use Mark absent at the boarding stop if a student does not ride. Enter a reason and choose Submit.",
             "Use the undo action at the relevant stop to correct boarding, drop-off, or absence while the trip is open. Enter a reason and choose Submit.",
-            "Resolve unmarked students, missing drop-offs, and open flags. Choose Complete, confirm that everyone has left the bus, and complete attendance.",
+            "Resolve unmarked students and missing drop-offs. Choose Complete, confirm that everyone has left the bus, and complete attendance.",
             "Choose a previous Date, Direction and Route in the same card to review saved attendance. Previous dates and completed trips are read-only."
           ],
           "result": "Attendance is saved for the selected route and date. The route overview shows Expected, On board, Dropped off and Absent. Completed attendance remains available in the roster.",
@@ -209,7 +283,7 @@
               {
                 "label": "In progress",
                 "meaning": "The trip is open for attendance.",
-                "next": "Record each student's trip outcome and review any flags."
+                "next": "Record each student's boarding or absence and drop-off outcome."
               },
               {
                 "label": "Completed",

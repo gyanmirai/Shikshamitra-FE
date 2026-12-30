@@ -3,11 +3,54 @@ import type { ReactNode } from 'react';
 import Link, { useLinkStatus } from 'next/link';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { EmptyContent } from 'src/components/empty-content';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Button, Skeleton, IconButton, CircularProgress } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Button,
+  Skeleton,
+  IconButton,
+  Typography,
+  CircularProgress,
+} from '@mui/material';
 
 import type { StudentSectionQuery } from '../hooks/use-student-dashboard-sections';
+
+export type DashboardReadState<T> = {
+  currentData?: T;
+  isFetching: boolean;
+  isError: boolean;
+  refetch: () => unknown;
+};
+
+export function AdminReadState<T>({
+  query,
+  children,
+}: {
+  query: DashboardReadState<T>;
+  children: (data: T) => ReactNode;
+}) {
+  if (query.isError)
+    return (
+      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+        <Typography variant="body2" color="text.secondary">
+          Data could not be loaded.
+        </Typography>
+        <Button size="small" onClick={() => query.refetch()}>
+          Retry
+        </Button>
+      </Stack>
+    );
+  if (!query.currentData)
+    return query.isFetching ? (
+      <Skeleton variant="rounded" height={110} aria-label="Loading dashboard information" />
+    ) : (
+      <EmptyContent title="No information available in this scope" sx={{ py: 2 }} />
+    );
+  return children(query.currentData);
+}
 
 export function AdminDashboardPanel({
   title,
@@ -99,6 +142,30 @@ export function DashboardActionLink({
       </IconButton>
     </CustomTooltip>
   ) : null;
+}
+
+export function DashboardActionButton({
+  label,
+  onClick,
+  icon = 'mdi:arrow-right',
+}: {
+  label: string;
+  onClick: () => void;
+  icon?: string;
+}) {
+  return (
+    <CustomTooltip title={label}>
+      <IconButton
+        type="button"
+        size="small"
+        aria-label={label}
+        onClick={onClick}
+        sx={dashboardIconActionSx}
+      >
+        <Iconify icon={icon} width={20} aria-hidden />
+      </IconButton>
+    </CustomTooltip>
+  );
 }
 
 export function DashboardRetryButton({ label, onClick }: { label: string; onClick: () => void }) {

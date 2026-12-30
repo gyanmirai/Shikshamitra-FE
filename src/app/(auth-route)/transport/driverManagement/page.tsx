@@ -6,11 +6,15 @@ const DriverManagement = async ({
 }: {
   searchParams: Promise<{
     staffId?: string | string[];
+    action?: string | string[];
   }>;
 }) => {
-  const { staffId } = await searchParams;
+  const { staffId, action } = await searchParams;
   return (
-    <DriverManagementScreen linkedStaffId={typeof staffId === 'string' ? staffId : undefined} />
+    <DriverManagementScreen
+      linkedStaffId={typeof staffId === 'string' ? staffId : undefined}
+      linkedAction={typeof action === 'string' ? action : undefined}
+    />
   );
 };
 export default DriverManagement;

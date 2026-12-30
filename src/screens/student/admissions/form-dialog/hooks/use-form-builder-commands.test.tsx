@@ -60,6 +60,20 @@ function Commands({
       <button
         type="button"
         onClick={() =>
+          formik.setFieldValue(
+            'sections',
+            formik.values.sections.map((section) => ({
+              ...section,
+              fields: section.fields.filter((field) => field.code !== 'FIELD_1'),
+            }))
+          )
+        }
+      >
+        Delete first custom question
+      </button>
+      <button
+        type="button"
+        onClick={() =>
           commands.addField(0, undefined, {
             label: 'Interested Class',
             fieldType: 0,
@@ -73,6 +87,20 @@ function Commands({
       </button>
       <button type="button" onClick={() => commands.addField(5, 'Applicant.DateOfBirth')}>
         Add birth date
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          formik.setFieldValue(
+            'sections',
+            formik.values.sections.map((section) => ({
+              ...section,
+              fields: section.fields.filter((field) => !field.bindingKey?.startsWith('Address.')),
+            }))
+          )
+        }
+      >
+        Delete current address group
       </button>
       <button type="button" onClick={() => commands.addField(1, 'Applicant.DisabilityDetails')}>
         Add disability details
@@ -190,6 +218,43 @@ function renderCommands(empty = false) {
 }
 
 describe('useFormBuilderCommands', () => {
+  it('allocates a fresh code and identity when replacing a persisted question in one edit', async () => {
+    const form = getBlankAdmissionFormInitialValues(0);
+    const section = form.sections[0];
+    const original = newField(section.id, 0);
+    section.fields.push(original);
+    render(
+      <Formik initialValues={form} onSubmit={() => undefined}>
+        {(formik) => <Commands formik={formik} selectedSectionId={section.id} />}
+      </Formik>
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Delete first custom question' }));
+    await user.click(screen.getByRole('button', { name: 'Add custom field' }));
+    const fields = JSON.parse(
+      screen.getByTestId('fields').textContent || '[]'
+    ) as AdmissionFormField[];
+    expect(fields.some((field) => field.code === original.code)).toBe(false);
+    expect(fields.find((field) => field.code === 'FIELD_2')?.fieldIdentity).not.toBe(
+      original.fieldIdentity
+    );
+  });
+
+  it('retains canonical Student field codes after deleting and re-adding an address group', async () => {
+    const user = userEvent.setup();
+    renderCommands(true);
+    await user.click(screen.getByRole('button', { name: 'Add Address.City' }));
+    const previous = (
+      JSON.parse(screen.getByTestId('fields').textContent || '[]') as AdmissionFormField[]
+    ).map(({ code }) => code);
+    expect(previous).toEqual(['ADDRESS_COUNTRY', 'ADDRESS_STATE', 'ADDRESS_CITY']);
+    await user.click(screen.getByRole('button', { name: 'Delete current address group' }));
+    await user.click(screen.getByRole('button', { name: 'Add Address.City' }));
+    const next = (
+      JSON.parse(screen.getByTestId('fields').textContent || '[]') as AdmissionFormField[]
+    ).map(({ code }) => code);
+    expect(next).toEqual(previous);
+  });
   it('adds a Student field to the selected reused section without copying the source question', async () => {
     const initial = getBlankAdmissionFormInitialValues(1);
     const registrationSection = initial.sections[0];

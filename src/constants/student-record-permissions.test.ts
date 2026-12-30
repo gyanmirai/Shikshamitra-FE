@@ -31,7 +31,6 @@ const catalogue = [
   ...actions('Certificates'),
   ...actions('CertificateTemplates', ['View', 'Add']),
   ...actions('Reports'),
-  ...actions('Settings'),
   ...actions('Overrides', ['View', 'Add']),
   ...actions('GuardianAccess', ['View', 'Add']),
   ...actions('Changes'),
@@ -68,7 +67,7 @@ describe('Student Records security navigation', () => {
     ]);
     expect(
       records.permissionChildren?.find((node) => node.title === 'Policy Settings')?.permissionName
-    ).toBe('Students.Records.Settings.View');
+    ).toBeUndefined();
   });
 
   it.each([
@@ -92,13 +91,13 @@ describe('Student Records security navigation', () => {
     );
   });
 
-  it('keeps policy Settings permissions manageable without exposing the legacy house menu', () => {
+  it('removes retired policy Settings from permission management', () => {
     const settings = recordsNavigation().permissionChildren?.find(
       (child) => child.title === 'Policy Settings'
     );
-    expect(settings).toBeDefined();
-    expect(getNodeActionPermissionNames(settings!, catalogue).sort()).toEqual(
-      actions('Settings').sort()
+    expect(settings).toBeUndefined();
+    expect(getNodeActionPermissionNames(recordsNavigation(), catalogue)).not.toContain(
+      'Students.Records.Settings.View'
     );
   });
 

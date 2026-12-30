@@ -18,7 +18,16 @@ vi.mock('src/components/customDialog', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
   DialogScrollContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 20000, remainingMonths: 6 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({
     data: state.optionsFailed ? undefined : [{ id: 'overtime', name: 'Overtime' }],
     isFetching: false,
@@ -36,7 +45,7 @@ vi.mock('src/redux/hr/payslip-api', () => ({
 
 const line = (id: string, name: string, amount: number, isEarning: boolean, sourceType: string | null = null) => ({
   id, name, amount, isEarning, sourceType, reason: `${name} reason`, description: null,
-  earningComponentId: null, isSystemGenerated: !!sourceType && sourceType !== 'SALARY_TDS',
+  earningComponentId: null, isSystemGenerated: !!sourceType && !['SALARY_TDS','MANUAL_SALARY_TDS'].includes(sourceType),
 });
 const lines = [
   line('bonus', 'Festival bonus', 1000, true),
@@ -126,6 +135,36 @@ it('checks required fields, amounts and duplicate TDS before saving', async () =
   expect(screen.getByRole('button', { name: 'Recalculate' })).toBeEnabled();
 });
 
+it('uses explicit manual TDS outside the calculator year and allows a reviewed name',async()=>{
+  state.records=[{...draft,sourceMonth:'2027-09',adjustments:[],originalAdjustments:[]}];
+  await openAmounts();
+  click('Add amount');
+  fireEvent.mouseDown(amounts().getByRole('combobox', { name: 'Type' }));
+  expect(screen.queryByRole('option',{name:'Salary TDS'})).toBeNull();
+  fireEvent.click(await screen.findByRole('option', { name: 'Manual salary TDS' }));
+  expect(amounts().getByRole('textbox',{name:/Name/})).toHaveValue('TDS');
+  change(/Name/, 'Verified withholding');
+  change(/Amount/, '500');
+  change(/Reason/, 'Year reviewed');
+  click('Save amount');
+  click('Recalculate');
+  await waitFor(()=>expect(state.calculate.mock.calls[0][0].adjustments).toEqual([
+    {name:'Verified withholding',amount:500,reason:'Year reviewed',isManualSalaryTds:true,isEarning:false},
+  ]));
+});
+
+it('keeps manual tax evidence on untouched renamed lines and locks them when paid',async()=>{
+ const saved=[line('tax','Verified withholding',450,false,'MANUAL_SALARY_TDS'),lines[0]];
+ const drafts=correctionLineDrafts(saved);
+ expect(correctionLinesPayload(drafts,saved)).toEqual({});
+ drafts[1].amount+=20;
+ expect(correctionLinesPayload(drafts,saved).adjustments?.[0]).toMatchObject({id:'tax',isManualSalaryTds:true});
+ state.records=[{...draft,adjustments:saved,originalAdjustments:saved}];
+ await openAmounts('Paid');
+ expect(screen.getByRole('button',{name:'Edit Verified withholding'})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Remove Verified withholding'})).toBeDisabled();
+});
+
 it('needs annual inputs again to change calculated TDS', async () => {
   await openAmounts();
   click('Edit TDS');
@@ -133,13 +172,14 @@ it('needs annual inputs again to change calculated TDS', async () => {
   expect(screen.getByRole('button', { name: 'Save amount' })).toBeDisabled();
   change(/Projected annual salary/, '1675000');
   change(/Prior TDS/, '4800');
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled());
   fireEvent.click(screen.getByRole('checkbox'));
   click('Save amount');
   click('Recalculate');
   // Annual tax 124800 less 4800, across October through March.
   await waitFor(() => expect(state.calculate.mock.calls[0][0].adjustments).toContainEqual({
     id: 'tds', name: 'TDS', amount: 20000, isEarning: false, reason: 'TDS reason',
-    salaryTds: { annualSalary: 1675000, priorWithholding: 4800, confirmedResidentSalaryOnly: true },
+    salaryTds: { annualSalary: 1675000, priorWithholding: 4800, confirmedResidentSalaryOnly: true, ruleId: 'rule-1' },
   }));
 });
 

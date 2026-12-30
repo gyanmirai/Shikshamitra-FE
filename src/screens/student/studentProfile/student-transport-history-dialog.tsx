@@ -18,7 +18,7 @@ const titles: Record<TransportHistoryKind, string> = {
 const statusColor = (status: string) => {
   if (['Applied', 'Approved', 'Active', 'Dropped off', 'Boarded'].includes(status))
     return 'success' as const;
-  if (['Pending', 'On hold', 'Flagged', 'Scheduled', 'End scheduled'].includes(status))
+  if (['Pending', 'On hold', 'Scheduled', 'End scheduled'].includes(status))
     return 'warning' as const;
   if (['Rejected', 'Did not ride'].includes(status)) return 'error' as const;
   return 'default' as const;

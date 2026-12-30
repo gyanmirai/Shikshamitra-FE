@@ -2,14 +2,14 @@ import type { PayslipCorrectionLine, PayslipCorrectionLineEdit } from 'src/redux
 
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 
+import { SALARY_TDS, isSalaryTdsName, MANUAL_SALARY_TDS } from '../run-payroll/salary-tds';
+
 export type CorrectionLineDraft = Omit<PayslipCorrectionLine, 'id'> & {
   key: string;
   id?: string;
   salaryTds?: PayslipCorrectionLineEdit['salaryTds'];
 };
 type Component = { name: string; amount: number };
-
-export const SALARY_TDS = 'SALARY_TDS';
 
 export const correctionLineDrafts = (lines: PayslipCorrectionLine[]): CorrectionLineDraft[] =>
   lines.map((line) => ({ ...line, key: line.id }));
@@ -23,6 +23,7 @@ const toEdit = (line: CorrectionLineDraft): PayslipCorrectionLineEdit => ({
   reason: line.reason,
   ...(line.description && { description: line.description }),
   ...(line.salaryTds && { salaryTds: line.salaryTds }),
+  ...(line.sourceType === MANUAL_SALARY_TDS && { isManualSalaryTds: true }),
 });
 
 /** Sends the full editable list only when it changed. Omitting it keeps the saved lines. */
@@ -35,12 +36,9 @@ export function correctionLinesPayload(drafts: CorrectionLineDraft[], saved: Pay
     : { adjustments };
 }
 
-// Keep these names in step with SalaryTdsCalculator.IsIncomeTax in the API.
-export const isIncomeTaxLine = (line: { name: string; isEarning: boolean }) =>
+export const isIncomeTaxLine = (line: CorrectionLineDraft) =>
   !line.isEarning &&
-  ['TDS', 'TAXDEDUCTEDATSOURCE', 'INCOMETAX', 'INCOMETAX(TDS)', 'INCOMETAXTDS'].includes(
-    line.name.replace(/[ .]/g, '').toUpperCase()
-  );
+  (line.sourceType === SALARY_TDS || line.sourceType === MANUAL_SALARY_TDS || isSalaryTdsName(line.name));
 
 /** Shows what changed for each component, including components the correction adds or removes. */
 export function compareComponents(before: Component[] | null, after: Component[]) {

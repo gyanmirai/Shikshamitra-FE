@@ -100,6 +100,7 @@ type Props = {
   schoolName?: string;
   editVehicle?: IVehicleData;
   canCreateSeatLayout?: boolean;
+  initialStep?: 0 | 1 | 2;
   onClose: () => void;
   onFinish?: () => void;
 };
@@ -109,11 +110,12 @@ export function RegisterVehicleDrawer({
   schoolName,
   editVehicle,
   canCreateSeatLayout = false,
+  initialStep = 0,
   onClose,
   onFinish = onClose,
 }: Props) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<number>(editVehicle ? initialStep : 0);
   const [vehicle, setVehicle] = useState(editVehicle);
   const [completed, setCompleted] = useState<number[]>(editVehicle ? [0] : []);
   const [busy, setBusy] = useState(false);
@@ -123,7 +125,7 @@ export function RegisterVehicleDrawer({
   const [detailsErrors, setDetailsErrors] = useState<FormikErrors<VehicleRegistrationValues>>({});
   const [initialValues] = useState(() => initialWizard(editVehicle));
   const saving = useRef(false);
-  const activeStep = useRef(0);
+  const activeStep = useRef<number>(editVehicle ? initialStep : 0);
   const savedDetails = useRef(
     editVehicle ? JSON.stringify(buildVehicleRegistration(initialValues)) : undefined
   );

@@ -14,9 +14,13 @@ try {
   await page.goto(process.env.REGISTER_FIXTURE_URL || 'http://localhost:5189/');
   await expect(page.getByRole('status')).toHaveText('65 staff found');
   await expect(page.getByRole('button', { name: /^Expand row / })).toHaveCount(50);
+  expect((await state()).query.includeDays).toBe(false);
+  expect((await state()).details).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Adjust attendance for Synthetic Staff 01' })).toBeDisabled();
   await expect(page.getByRole('region', { name: 'Attendance register filters' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Expand row 1', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Collapse row 1', exact: true })).toBeVisible();
+  await expect.poll(async () => (await state()).details).toEqual(['staff-1']);
   await page.getByRole('button', { name: 'Go to next page' }).last().click();
   await expect.poll(async () => (await state()).query.skipCount).toBe(50);
   await expect(page.getByText('Synthetic Staff 51', { exact: true })).toBeVisible();
@@ -93,6 +97,8 @@ try {
   await expect(page.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
   expect((await state()).query.startDate).toBe(original);
   checks.push('month navigation preserves criteria');
+  await expect(page.getByRole('button', { name: 'Collapse row 1', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Expand row 2', exact: true }).click();
   await page
     .getByRole('checkbox', {
       name: 'Select editable attendance for Synthetic Staff 01',

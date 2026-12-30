@@ -18,7 +18,6 @@ const rider: AttendanceRider = {
   boardedAt: '2026-12-18T07:05:00+05:30',
   droppedAt: '2026-12-18T08:00:00+05:30',
   didNotRideReason: null,
-  flagReason: null,
   lastMarkedAt: null,
 };
 
@@ -61,26 +60,25 @@ describe('Transport attendance completion', () => {
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    { boardedAt: null, droppedAt: null },
-    { droppedAt: null },
-    { flagReason: 'Needs review' },
-  ])('blocks completion while attendance needs resolution', (change) => {
-    const onComplete = vi.fn();
-    renderWithProviders(
-      <AttendanceCompletionDialog
-        detail={{ ...detail, riders: [{ ...rider, ...change }] }}
-        busy={false}
-        onClose={vi.fn()}
-        onComplete={onComplete}
-      />
-    );
+  it.each([{ boardedAt: null, droppedAt: null }, { droppedAt: null }])(
+    'blocks completion while attendance needs resolution',
+    (change) => {
+      const onComplete = vi.fn();
+      renderWithProviders(
+        <AttendanceCompletionDialog
+          detail={{ ...detail, riders: [{ ...rider, ...change }] }}
+          busy={false}
+          onClose={vi.fn()}
+          onComplete={onComplete}
+        />
+      );
 
-    expect(screen.getByText('Resolve pending attendance')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: /everyone has left the bus/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Complete trip' })).toBeDisabled();
-    expect(onComplete).not.toHaveBeenCalled();
-  });
+      expect(screen.getByText('Resolve pending attendance')).toBeVisible();
+      expect(screen.getByRole('checkbox', { name: /everyone has left the bus/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Complete trip' })).toBeDisabled();
+      expect(onComplete).not.toHaveBeenCalled();
+    }
+  );
 
   it('blocks duplicate completion while saving', () => {
     const onClose = vi.fn();
@@ -94,5 +92,22 @@ describe('Transport attendance completion', () => {
     rerender(<AttendanceCompletionDialog {...props} busy />);
     expect(screen.getByRole('button', { name: 'Complete trip' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  it('allows completing recorded attendance even if a legacy flag is returned', () => {
+    const onComplete = vi.fn();
+    const legacyRider = { ...rider, flagReason: 'Previous review' };
+    renderWithProviders(
+      <AttendanceCompletionDialog
+        detail={{ ...detail, riders: [legacyRider] }}
+        busy={false}
+        onClose={vi.fn()}
+        onComplete={onComplete}
+      />
+    );
+    expect(screen.queryByText('Resolve pending attendance')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /everyone has left the bus/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete trip' }));
+    expect(onComplete).toHaveBeenCalledOnce();
   });
 });
