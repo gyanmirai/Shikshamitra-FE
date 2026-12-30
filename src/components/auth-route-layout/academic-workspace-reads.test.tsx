@@ -13,7 +13,7 @@ import { useAcademicOptions } from 'src/layouts/components/global-academic-searc
 import { AcademicWorkspaceReads } from './academic-workspace-reads';
 
 const state = vi.hoisted(() => ({
-  pathname: '/library/book-list',
+  pathname: '/library/issued-books',
   session: { accessToken: 'school', profile: { sub: 'reader', tenantid: 'school', role: 'admin' } },
 }));
 
@@ -33,6 +33,7 @@ const paths = [
   '/api/app/user-scope/user-scope-hierarchy',
 ];
 const calls: string[] = [];
+const yearScopes: (string | null)[] = [];
 let verify: (response: Response) => void;
 const school = () =>
   Response.json({
@@ -48,7 +49,8 @@ const school = () =>
 
 beforeEach(() => {
   calls.length = 0;
-  state.pathname = '/library/book-list';
+  yearScopes.length = 0;
+  state.pathname = '/library/issued-books';
   state.session = {
     accessToken: 'school',
     profile: { sub: 'reader', tenantid: 'school', role: 'admin' },
@@ -65,6 +67,7 @@ beforeEach(() => {
       }
       calls.push(url.pathname);
       if (url.pathname.endsWith('/user-scope-hierarchy')) {
+        yearScopes.push(url.searchParams.get('yearsOnly'));
         return Response.json({ userId: url.searchParams.get('userId'), isAdmin: true });
       }
       return Response.json({
@@ -108,6 +111,27 @@ function mount() {
   return { store, redraw: (header = false) => view.rerender(tree(header)), ...view };
 }
 
+it.each(['/library/dashboard/', '/library/book-list', '/library/member-management'])(
+  'loads only the verified year choices for %s and restores full scope for circulation',
+  async (pathname) => {
+    state.pathname = pathname;
+    const view = mount();
+    const yearReads = [paths[0], paths[2]];
+    await waitFor(() => expect(calls.toSorted()).toEqual(yearReads));
+    expect(yearScopes).toEqual(['true']);
+    expect(view.store.getState().auth.permissionsInitialized).toBe(false);
+    await act(async () => verify(school()));
+    view.redraw(true);
+    await view.findByText('Bearer school');
+    expect(calls.toSorted()).toEqual(yearReads);
+
+    state.pathname = '/library/issued-books';
+    view.redraw(true);
+    await waitFor(() => expect(yearScopes).toEqual(['true', null]));
+    expect(calls.filter((path) => path === paths[1])).toHaveLength(1);
+  }
+);
+
 it('starts full academic reads during verification and reuses them on header mount', async () => {
   const view = mount();
   await waitFor(() => expect(calls.toSorted()).toEqual(paths));
@@ -122,7 +146,7 @@ it('starts full academic reads during verification and reuses them on header mou
 
   state.pathname = '/security/role';
   view.redraw();
-  state.pathname = '/library/dashboard';
+  state.pathname = '/library/issued-books';
   view.redraw(true);
   await waitFor(() => expect(calls.slice(3).toSorted()).toEqual(paths));
 });

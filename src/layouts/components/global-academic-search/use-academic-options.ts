@@ -9,6 +9,7 @@ import { isHrWorkspace } from 'src/constants/hr-menus';
 import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
+import { isLibraryYearWorkspace } from 'src/constants/library-menus';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -37,7 +38,8 @@ export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   const session = data as AcademicSession | null;
   const pathname = usePathname();
   const isHr = isHrWorkspace(pathname);
-  const usesYearScopeOnly = isHr || isFinancePolicyWorkspace(pathname);
+  const usesYearScopeOnly =
+    isHr || isFinancePolicyWorkspace(pathname) || isLibraryYearWorkspace(pathname);
   const normalizedPath = pathname.replace(/\/+$/, '');
   const isFullFinanceEntry =
     normalizedPath === financePaths.invoiceReceipt ||

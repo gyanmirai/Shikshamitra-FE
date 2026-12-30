@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { yearApi } from 'src/redux/year/yearApi';
 import { boardApi } from 'src/redux/board/boardApi';
 import { isHrWorkspace } from 'src/constants/hr-menus';
+import { isLibraryYearWorkspace } from 'src/constants/library-menus';
 import { isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { hostTenantPath } from 'src/constants/host-tenant-menu';
 import { userScopeApi } from 'src/redux/userScope/userScopeApi';
@@ -20,7 +21,7 @@ type SchoolSession = {
   profile?: { sub?: string; tenantid?: string };
 };
 
-// Own the full picker's mount refresh above the guard. Only the verified header
+// Own the picker's mount refresh above the guard. Only the verified header
 // consumes these results, applies a selection and handles query errors.
 export function AcademicWorkspaceReads() {
   const pathname = usePathname();
@@ -62,10 +63,11 @@ export function AcademicWorkspaceReads() {
 const refresh = { refetchOnMountOrArgChange: true };
 
 function AcademicSubscriptions({ userId, tenantId }: { userId: string; tenantId: string }) {
+  const yearsOnly = isLibraryYearWorkspace(usePathname());
   yearApi.endpoints.getYear.useQuerySubscription(undefined, refresh);
-  boardApi.endpoints.getBoards.useQuerySubscription(undefined, refresh);
+  boardApi.endpoints.getBoards.useQuerySubscription(undefined, { ...refresh, skip: yearsOnly });
   userScopeApi.endpoints.getUserScopeHierarchy.useQuerySubscription(
-    { userId, cacheTenantId: tenantId },
+    { userId, cacheTenantId: tenantId, ...(yearsOnly && { yearsOnly: true }) },
     refresh
   );
   return null;
