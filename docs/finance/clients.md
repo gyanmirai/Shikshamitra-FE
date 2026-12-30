@@ -10,6 +10,15 @@ audience: humans-and-agents
 
 # Find Finance frontend clients
 
+## Admin dashboard
+
+`src/redux/finance/financeDashboardApi.ts` supplies the overview and activity queries and the
+period checklist query. The initial overview returns authorized academic filter options and
+year-wide work. Scoped fee balances and period activity use the selected academic placement;
+review request counts use the selected date interval and permitted academic-year scope. The
+checklist query runs for Analytics and Period Checklist, and assignment coverage loads in
+Overview. Query keys include the signed-in tenant, user and initialization context.
+
 ## Permission and academic filters
 
 The staff worklists for Collections, Charges, Concession, Adjustment, Refund, Invoice and Receipt,

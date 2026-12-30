@@ -48,3 +48,22 @@ it('selects a permitted board and medium together and clears dependent filters',
   fireEvent.click(screen.getByRole('option', { name: 'All boards and mediums' }));
   expect(setScope).toHaveBeenLastCalledWith({});
 });
+
+it('uses separate searchable academic selectors for the admin dashboard', () => {
+  const setScope = vi.fn();
+  render(
+    <FinanceDashboardScopeFields
+      classes={classes}
+      divisions={[]}
+      scope={{ boardId: 'cbse', mediumId: 'english', classId: 'class-1' }}
+      setScope={setScope}
+      separateBoardMedium
+    />
+  );
+  const board = screen.getByRole('combobox', { name: 'Board' });
+  expect(board).toHaveTextContent('CBSE');
+  expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
+  fireEvent.mouseDown(board);
+  fireEvent.click(screen.getByRole('option', { name: 'GSEB' }));
+  expect(setScope).toHaveBeenLastCalledWith({ boardId: 'gseb' });
+});

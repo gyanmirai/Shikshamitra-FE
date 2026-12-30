@@ -31,6 +31,8 @@ type Props = {
   report: FinanceReportOption;
   options: FinanceReportOptions;
   defaultYear?: string;
+  defaultScope?: Pick<FinanceReportFilter, 'boardId' | 'mediumId' | 'classIds' | 'divisionIds'>;
+  defaultDateRange?: DateRange;
   onQueued: () => void;
 };
 
@@ -54,7 +56,7 @@ function pageGroupHeadings(groups: FinanceReportGroup[], offset: number) {
   return headings;
 }
 
-export function FinanceReportBuilder({ report, options, defaultYear, onQueued }: Props) {
+export function FinanceReportBuilder({ report, options, defaultYear, defaultScope, defaultDateRange, onQueued }: Props) {
   const [format, setFormat] = useState<FinanceReportFormat>('excel');
   const [error, setError] = useState<string>();
   const [preview, previewState] = usePreviewFinanceReportMutation();
@@ -69,7 +71,13 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
   const minDate = hasDateLimits ? MIN_REPORT_DATE : undefined;
   const maxDate = hasDateLimits ? MAX_REPORT_DATE : undefined;
   const form = useFormik<{ filters: FinanceReportFilter; dateRange: DateRange }>({
-    initialValues: { filters: { academicYearIds: initialYear ? [initialYear] : undefined }, dateRange: [null, null] },
+    initialValues: {
+      filters: {
+        academicYearIds: initialYear ? [initialYear] : undefined,
+        ...(initialYear === defaultYear && !report.yearWideOnly ? defaultScope : {}),
+      },
+      dateRange: reportFields(reportType).includes('dateRange') && defaultDateRange ? defaultDateRange : [null, null],
+    },
     validationSchema: object({
       dateRange: mixed<DateRange>().defined().test('report-date-range', ([start, end], context) => {
         if (!start && !end) return true;
@@ -119,7 +127,8 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
     const requestFilters = start && end
       ? { ...values.filters, fromDate: toDateOnly(start), toDate: toDateOnly(end) }
       : values.filters;
-    const version = ++requestVersion.current;
+    requestVersion.current += 1;
+    const version = requestVersion.current;
     setError(undefined);
     try {
       const result = await preview({ reportType, filters: requestFilters, format, page: page + 1, pageSize: PAGE_SIZE }).unwrap();
