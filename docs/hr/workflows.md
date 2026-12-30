@@ -1055,7 +1055,9 @@ The deferred review does not change payroll rules, document immutability, signat
 The owning [payslip specification](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/payslip-design.md) defines issuance, money, corrections, email and acceptance requirements.
 Keep the existing Payslips route, standard breadcrumbs and employee/month controls.
 Use one server-generated document for the screen document preview, Print, Download and email attachment.
-PDF.js renders the stored document with a bundled worker rather than relying on native PDF frames.
+After the authorized PDF arrives, the viewer loads PDF.js and its dedicated worker in parallel.
+Print stays unavailable until every page has rendered.
+If the worker fails, Retry starts a fresh worker for the same document.
 The PDF zoom control offers fit-width and explicit scales with keyboard-accessible scrolling on narrow screens.
 Changing zoom reuses the same rendered pages and keeps the controls outside the A4 print content.
 
@@ -1292,6 +1294,10 @@ Table search and column filters apply to the statement results, while the shared
 The table header shows period totals or displayed row totals when table criteria are active.
 School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.
 Use Columns in the table toolbar to apply the school or personal layout, select optional columns and reorder them.
+Moving an included column keeps the current rows and totals visible and uses the same pending preview if one is loading, including during search, filtering and sorting.
+Use Refresh preview to read the latest issued records.
+If a salary document refresh fails, the previous rows, totals and report notes stay hidden until a successful read.
+Changing the field selection still requests a new preview, and saves and exports use the displayed order.
 The chooser lists fixed columns above the scrollable optional fields.
 An authorized school-wide payslip settings manager can save the shared layout.
 Any authorized register reader can save a personal copy for the same school and reuse it across devices.
@@ -1310,7 +1316,9 @@ The settings workspace places shared section cards beside a live A4 sample PDF o
 The sample starts at Fit page inside a bounded, keyboard-accessible PDF viewport, with Fit width, 25%-200% presets and Zoom in / Zoom out buttons outside the scrolling pages.
 Zooming reuses the rendered pages without requesting another PDF; appearance changes generate a new sample and return it to Fit page.
 The compact preview header holds Download sample PDF, with optional guidance in its information tooltip and one visible sample-data notice.
-Appearance edits debounce a read-only sample request; the viewer and Download sample PDF use the same returned bytes from the backend issuance renderer.
+Appearance edits debounce a read-only sample request.
+The viewer and Download sample PDF use the same returned bytes from the backend issuance renderer.
+Switching a setting back during an update keeps the old download hidden until a fresh sample arrives.
 Samples contain explicitly synthetic staff/payroll data and current Institute Setup branding.
 Statement columns and delivery do not change this payslip preview.
 Reset defaults changes the draft only; Save persists it, and Cancel/navigation use the existing unsaved-change guard.

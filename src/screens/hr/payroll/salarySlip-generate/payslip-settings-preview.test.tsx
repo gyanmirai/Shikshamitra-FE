@@ -96,6 +96,45 @@ it('hides stale bytes immediately and ignores an obsolete response even if abort
   expect(revoke).toHaveBeenCalledWith('blob:synthetic-pdf');
 });
 
+it('never remounts the viewer with a revoked URL when a switch is toggled back', async () => {
+  state.preview.mockReturnValue({ unwrap: () => Promise.resolve(new Blob()), abort: vi.fn() });
+  const original = <PayslipSettingsPreview presentation={defaults} brandingKey="school-1" />;
+  const view = render(original);
+  await screen.findByTestId('pdf-bytes');
+  view.rerender(
+    <PayslipSettingsPreview
+      presentation={{ ...defaults, showBankDetails: false }}
+      brandingKey="school-1"
+    />
+  );
+  expect(revoke).toHaveBeenCalledOnce();
+  view.rerender(original);
+  expect(screen.queryByTestId('pdf-bytes')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Download sample PDF' })).not.toBeInTheDocument();
+  await screen.findByTestId('pdf-bytes');
+  expect(state.preview).toHaveBeenCalledTimes(2);
+  expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+});
+
+it('does not restore a previous error when a switch changes back', async () => {
+  state.preview.mockReturnValue({
+    unwrap: () => Promise.reject(new Error('synthetic failure')),
+    abort: vi.fn(),
+  });
+  const original = <PayslipSettingsPreview presentation={defaults} brandingKey="school-1" />;
+  const view = render(original);
+  await screen.findByRole('alert');
+  view.rerender(
+    <PayslipSettingsPreview
+      presentation={{ ...defaults, showBankDetails: false }}
+      brandingKey="school-1"
+    />
+  );
+  view.rerender(original);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toBeVisible();
+});
+
 it('supports retry after PDF generation failure without changing settings', async () => {
   state.preview
     .mockReturnValueOnce({

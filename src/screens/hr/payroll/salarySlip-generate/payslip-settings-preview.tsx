@@ -29,6 +29,8 @@ export default function PayslipSettingsPreview({
     brandingKey,
   });
   useEffect(() => {
+    // A quick change back to a previous key must not reopen a revoked sample or old error.
+    setResult(undefined);
     let active = true;
     let url: string | undefined;
     let request: ReturnType<typeof preview> | undefined;
@@ -84,10 +86,7 @@ export default function PayslipSettingsPreview({
           action={
             <Button
               size="small"
-              onClick={() => {
-                setResult(undefined);
-                setRetry((value) => value + 1);
-              }}
+              onClick={() => setRetry((value) => value + 1)}
             >
               Retry preview
             </Button>

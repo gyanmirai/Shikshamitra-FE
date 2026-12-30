@@ -1,6 +1,9 @@
+import type { RootState } from 'src/redux/store';
 import type { HrReportPreview, HrReportRequest } from 'src/redux/hr/hrReportsApi';
 
+import { useSelector } from 'react-redux';
 import { useRef, useState, useEffect } from 'react';
+import { useEventCallback } from '@mui/material/utils';
 import { usePreviewHrReportMutation } from 'src/redux/hr/hrReportsApi';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 
@@ -42,8 +45,15 @@ export function useSalaryDocumentPreview({
   closeNotes: () => void;
   resetPage: () => void;
 }) {
-  const signature = JSON.stringify(request);
+  const user = useSelector((state: RootState) => state.auth.user);
+  // The register table matches a set of fields. Keep the displayed order for preview and export.
+  const tableQuery =
+    request.dataSource === 'payroll_register' && request.columns
+      ? { ...request, columns: [...request.columns].sort() }
+      : request;
+  const signature = JSON.stringify([user?.tenantid, user?.sub, tableQuery]);
   const [loadPreview] = usePreviewHrReportMutation();
+  const requestPreview = useEventCallback(() => loadPreview(request));
   const [basePreview, setPreview] = useState<{ signature: string; data: HrReportPreview }>();
   const [baseLoading, setLoading] = useState(false);
   const [baseError, setError] = useState<string | null>(null);
@@ -52,7 +62,7 @@ export function useSalaryDocumentPreview({
   const previewView = useHrTableQuery(
     {
       table: 'hr-salary-documents',
-      query: request,
+      query: tableQuery,
       page: request.page - 1,
       size: request.pageSize,
       resetPage,
@@ -92,7 +102,7 @@ export function useSalaryDocumentPreview({
     setError(null);
     setLoading(active && ready && !hasTableCriteria);
     if (!active || !ready || hasTableCriteria) return undefined;
-    const pendingRequest = loadPreview(JSON.parse(signature));
+    const pendingRequest = requestPreview();
     pendingRequest
       .unwrap()
       .then((data) => {
@@ -109,12 +119,18 @@ export function useSalaryDocumentPreview({
       sequence.current += 1;
       pendingRequest.abort();
     };
-  }, [signature, ready, active, hasTableCriteria, refresh, loadPreview, closeNotes]);
+  }, [signature, ready, active, hasTableCriteria, refresh, requestPreview, closeNotes]);
   const error =
     typeof previewView.error === 'string'
       ? previewView.error
       : previewView.error
         ? payslipActionError(previewView.error, 'The document preview could not be loaded.')
         : null;
-  return { previewView, hasTableCriteria, error, clearHiddenColumnCriteria };
+  // RTK can retain previous payroll totals after rejection and while revalidating a search.
+  const result = error || previewView.isFetching ? undefined : previewView.data;
+  const hasNotes = Boolean(result?.queryWarnings?.length);
+  useEffect(() => {
+    if (!hasNotes) closeNotes();
+  }, [hasNotes, closeNotes]);
+  return { previewView, result, hasTableCriteria, error, clearHiddenColumnCriteria };
 }
