@@ -249,9 +249,10 @@ it('matches the assigned divisions and pending registers to the same filtered cl
     expect.stringContaining('division=division-a')
   );
   expect(await screen.findByRole('button', { name: 'View Leave requests' })).toBeVisible();
-  expect(
-    within(screen.getByRole('group', { name: 'Active students' })).getByText('25')
-  ).toBeVisible();
+  const activeStudents = within(screen.getByRole('group', { name: 'Active students' }));
+  // The accessible value is immediate. Its visual copy animates to the same count.
+  const count = activeStudents.getByRole('heading', { name: '25' });
+  expect(await within(count).findByText('25', { selector: '[aria-hidden="true"]' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'View pending registers (1)' }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Pending registers' }));
   expect(dialog.getAllByRole('row')).toHaveLength(2);
