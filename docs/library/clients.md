@@ -189,6 +189,18 @@ The initial subscriptions and the header share the live year list and the curren
 Entering circulation or reservations restores the full hierarchy and board list.
 The dashboard still waits for an authorized academic year.
 
+## Dashboard entry
+
+`/library/dashboard` renders one client in `src/screens/library/dashboard/index.tsx` behind the existing Dashboard View guard.
+Both layouts read `currentData` from one live `GET /api/library/dashboard/overview` subscription keyed by `academicYearId`.
+The client waits for the selected year and rejects a missing or different returned year.
+A failed read hides retained metrics, including during retry after a denied refresh.
+Missing numeric measurements map to null while recorded zeros remain visible.
+The daily table uses school dates without local time conversion.
+Only **Show chart** loads the shared weekly chart, using the same samples without another request.
+Shortcuts open each workspace once with its own View permission.
+The owning workspaces check Add, Issue and Return before showing those actions.
+
 ## Dashboard Finance summary
 
 The existing `dashboard-api.ts` overview query supplies the selected year and keeps the dashboard cache tag.

@@ -15,6 +15,7 @@ export function DashboardFinancePanel({ overview }: { overview?: LibraryDashboar
   return (
     <FormSectionCard
       title="Finance Position"
+      aria-label="Library finance"
       icon={GlobalIcons.paymentSummary}
       descriptionTooltip="Finance-owned balances for authorized assessment records in the selected year. Evidence counts and currency totals remain separate from retained local payment declarations."
       contentSx={{ containerType: 'inline-size', minWidth: 0 }}

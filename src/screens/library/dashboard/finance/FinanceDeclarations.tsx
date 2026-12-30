@@ -2,9 +2,10 @@ import type { LibraryDashboardOverview } from 'src/redux/library/library-adapter
 
 import { Stack } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
-import { fNumber } from 'src/utils/format-number';
 import { DetailGrid, DetailField } from 'src/components/detail-view';
 import { FormSectionHeader } from 'src/components/form-section-card';
+
+import { metric } from '../dashboard-date-values';
 
 export function FinanceDeclarations({ charges }: { charges: LibraryDashboardOverview['charges'] }) {
   return (
@@ -17,7 +18,7 @@ export function FinanceDeclarations({ charges }: { charges: LibraryDashboardOver
       <DetailGrid>
         <DetailField
           label="Declared Pending"
-          value={fNumber(charges.pendingCount)}
+          value={metric(charges.pendingCount)}
           labelTypographyProps={{
             color: 'text.secondary',
             sx: { fontWeight: 400, letterSpacing: 0, textTransform: 'none' },
@@ -25,7 +26,7 @@ export function FinanceDeclarations({ charges }: { charges: LibraryDashboardOver
         />
         <DetailField
           label="Declared Paid"
-          value={fNumber(charges.paidCount)}
+          value={metric(charges.paidCount)}
           labelTypographyProps={{
             color: 'text.secondary',
             sx: { fontWeight: 400, letterSpacing: 0, textTransform: 'none' },
@@ -33,7 +34,7 @@ export function FinanceDeclarations({ charges }: { charges: LibraryDashboardOver
         />
         <DetailField
           label="Declared Waived"
-          value={fNumber(charges.waivedCount)}
+          value={metric(charges.waivedCount)}
           labelTypographyProps={{
             color: 'text.secondary',
             sx: { fontWeight: 400, letterSpacing: 0, textTransform: 'none' },

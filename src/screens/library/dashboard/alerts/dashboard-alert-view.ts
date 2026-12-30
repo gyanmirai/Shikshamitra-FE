@@ -5,7 +5,7 @@ export type DashboardAlert = {
   severity: string;
   title: string;
   message: string;
-  count: number;
+  count: number | null;
   link?: string | null;
 };
 const financialTypes = new Set([

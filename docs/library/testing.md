@@ -3,7 +3,7 @@ module: library
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-20
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -160,6 +160,16 @@ Keep the adjacent member-record tab, context and state tests when changing this 
 The historical subcent wire fixture tests presentation and does not establish PostgreSQL subcent storage.
 Browser acceptance must inspect long history paging, narrow-table scrolling, keyboard disclosure, read failure/recovery and live permission/member changes.
 Confirm that the tab exposes only its supported read controls and never treats a local Paid/Waived declaration as settlement.
+
+## Dashboard entry
+
+Run `src/screens/library/dashboard/dashboard.test.tsx` for year isolation, unavailable dates, zero days, daily readings, refresh and retry.
+Verify that a missing year, a different year or a denied refresh clears the displayed figures and keeps them hidden during retry.
+Check that the operator sees one shortcut per authorized workspace and that the owning page checks action permissions.
+Exercise the route and the cache tests with `Library.Dashboard.View` and verify that denied actions stay unavailable.
+On a fresh visit, record the heading and the first usable **Circulation Overview** separately.
+Verify one overview GET for the selected year, one more on explicit refresh and no extra request when switching between daily figures and the chart.
+Compare production scripts and chart readiness on the same school data at phone, tablet and desktop widths.
 
 ## Dashboard Finance regressions
 

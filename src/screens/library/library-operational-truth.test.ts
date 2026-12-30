@@ -7,7 +7,9 @@ const read = (relativePath: string) =>
 
 describe('Library operational truth regressions', () => {
   it('never opens sample borrower records from a live dashboard book', () => {
-    expect(read('dashboard/admin/admin-charts.tsx')).not.toContain('mockMemberBorrowingData');
+    const inventory = read('dashboard/inventory.tsx');
+    expect(inventory).toContain('popularBooks');
+    expect(inventory).not.toContain('mockMemberBorrowingData');
   });
 
   it('renders fetched member details without invented identities or counts', () => {
