@@ -35,6 +35,7 @@ export default function MonthlyPayslipsWorkspace() {
   const [search, setSearch] = useState('');
   const [paging, setPaging] = useState({ scope: '', page: 0, size: 25 });
   const querySearch = search.trim();
+  const pendingSearch = searchTerm.trim() !== querySearch;
   const scope = JSON.stringify([monthYear, querySearch]);
   const page = paging.scope === scope ? paging.page : 0;
   const issued = useGetIssuedPayslipsQuery(
@@ -114,6 +115,7 @@ export default function MonthlyPayslipsWorkspace() {
         render: (_, row) => (
           <ThreeDotsActions
             showViewIcon
+            disableViewIcon={pendingSearch}
             showThreeDots={false}
             viewLabel={`View payslip for ${row.employeeName}, ${formatPeriod(row.monthYear)}`}
             handleViewClick={() => setDetail(row as IssuedPayslip)}
@@ -121,7 +123,7 @@ export default function MonthlyPayslipsWorkspace() {
         ),
       },
     ],
-    []
+    [pendingSearch]
   );
   const linked =
     linkedEmployeeId && monthYear
@@ -228,11 +230,34 @@ export default function MonthlyPayslipsWorkspace() {
       showFullScreen={false}
       serverSideSearch
       searchTerm={searchTerm}
-      onSearchInputChange={setSearchTerm}
+      onSearchInputChange={(value) => {
+        setSearchTerm(value);
+        // Leaving the list cancels the table's debounce. A blank field must not keep a filter.
+        if (!value) setSearch('');
+      }}
       onServerSearch={setSearch}
       searchFieldProps={{
         placeholder: 'Search staff name or code',
-        inputProps: { maxLength: 100 },
+        inputProps: {
+          maxLength: 100,
+          enterKeyHint: 'search',
+          onKeyDown: (event) => {
+            if (
+              event.key !== 'Enter' ||
+              event.defaultPrevented ||
+              event.repeat ||
+              event.nativeEvent.isComposing ||
+              event.nativeEvent.keyCode === 229 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            ) return;
+
+            event.preventDefault();
+            setSearch(event.currentTarget.value);
+          },
+        },
       }}
       serverSidePagination
       totalCount={issued.isError ? 0 : (issued.currentData?.totalCount ?? 0)}
