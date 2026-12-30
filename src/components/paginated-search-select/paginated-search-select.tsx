@@ -60,6 +60,8 @@ export function PaginatedSearchSelect<
   fetchOptions,
   minChars = 2,
   debounceMs = 400,
+  submitOnEnter = false,
+  onKeyDown,
   placeholder,
   helperText,
   noOptionsText,
@@ -79,6 +81,7 @@ export function PaginatedSearchSelect<
     loading: internalLoading,
     inputValue,
     handleInputChange,
+    submitTyping,
     loadMore,
     error: searchError,
     retry,
@@ -180,10 +183,34 @@ export function PaginatedSearchSelect<
           </li>
         );
       }}
-      onInputChange={(_, newInputValue, reason) => {
-        if (reason === 'input' || reason === 'reset') {
-          handleInputChange(newInputValue, reason === 'reset' && !searchOnValueReset ? '' : undefined);
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (
+          !submitOnEnter ||
+          !open ||
+          event.key !== 'Enter' ||
+          event.defaultPrevented ||
+          event.defaultMuiPrevented ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey
+        )
+          return;
+        if (event.nativeEvent.isComposing || event.keyCode === 229) {
+          event.defaultMuiPrevented = true;
+          return;
         }
+        // A held Enter must not select a result that just arrived.
+        if (event.repeat || submitTyping()) {
+          event.preventDefault();
+          event.defaultMuiPrevented = true;
+        }
+      }}
+      onInputChange={(_, newInputValue, reason) => {
+        if (reason === 'input') handleInputChange(newInputValue, undefined, submitOnEnter);
+        if (reason === 'reset')
+          handleInputChange(newInputValue, searchOnValueReset ? undefined : '');
         if (reason === 'clear') {
           handleInputChange('');
         }

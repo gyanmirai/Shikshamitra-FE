@@ -1294,6 +1294,8 @@ The surrounding workspace scrolls independently to delivery history and document
 Settings samples retain their Fit page default.
 Monthly issuance retains its existing immutable PDF workflow.
 Employee Statements places staff, pay-period filters, range shortcuts, and document options in the shared table header.
+Press Enter while a staff search is waiting to submit it immediately.
+Use the arrow keys and Enter to select a result.
 Table search and column filters apply to the statement results, while the shared Columns and Export controls manage the preview.
 The table header shows period totals or displayed row totals when table criteria are active.
 School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.

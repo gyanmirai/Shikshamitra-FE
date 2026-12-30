@@ -3,8 +3,8 @@
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
-import { useId, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useId, useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import { hrPermissions } from 'src/constants/hr-menus';
@@ -110,6 +110,29 @@ export default function SalaryDocumentsWorkspace({
     onClose: closeNotes,
   } = usePopover();
   const fetchEmployees = usePayslipEmployeeSearch();
+  // A parent render just after results arrive can reset MUI's keyboard highlight.
+  const staffPicker = useMemo(
+    () => (
+      <PaginatedSearchSelect
+        id="salary-statement-staff"
+        label="Staff member"
+        submitOnEnter
+        value={employee}
+        size="small"
+        minChars={2}
+        debounceMs={400}
+        fetchOptions={fetchEmployees}
+        filterOptions={(options) => options}
+        onChange={(_, value) => {
+          setEmployee(value);
+          setPage((current) => ({ ...current, number: 1 }));
+        }}
+        getOptionLabel={(option: { label: string }) => option.label}
+        isOptionEqualToValue={(option, value) => option.id === value.id}
+      />
+    ),
+    [employee, fetchEmployees]
+  );
   const ready = permissions.canView && !!to && (!statement || (!!employee && !!from && from <= to));
   const request = {
     ...salaryDocumentSource(statement, employee, from, to),
@@ -222,22 +245,7 @@ export default function SalaryDocumentsWorkspace({
           },
         }}
       >
-        <PaginatedSearchSelect
-          id="salary-statement-staff"
-          label="Staff member"
-          value={employee}
-          size="small"
-          minChars={2}
-          debounceMs={400}
-          fetchOptions={fetchEmployees}
-          filterOptions={(options) => options}
-          onChange={(_, value) => {
-            setEmployee(value);
-            setPage({ ...page, number: 1 });
-          }}
-          getOptionLabel={(option: { label: string }) => option.label}
-          isOptionEqualToValue={(option, value) => option.id === value.id}
-        />
+        {staffPicker}
         <TextField
           label="From month"
           type="month"
