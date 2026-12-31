@@ -6,9 +6,9 @@ import type {
 
 import { useMemo, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
-import { fNumber, fPercent } from 'src/utils/format-number';
 import { formatDateOnly } from 'src/utils/date-only';
 import { Chart, useChart } from 'src/components/chart';
+import { fNumber, fPercent } from 'src/utils/format-number';
 import { EmptyContent } from 'src/components/empty-content';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Card, Grid, Stack, Typography, LinearProgress } from '@mui/material';
@@ -18,8 +18,8 @@ import { HodDashboardProgress } from './hod-dashboard-progress';
 import { hodRowKey, hodClasses, hodClassKey } from './hod-dashboard-data';
 import {
   AdminDashboardPanel,
-  DashboardMetricIcon,
   DashboardActionButton,
+  StudentDashboardMetricIcon,
 } from '../admin-workspace/admin-dashboard-panel';
 
 type Queue = 'registers' | 'syllabus' | 'evaluations';
@@ -536,7 +536,7 @@ export function HodPhase2Analytics({
                   gap: 1,
                 }}
               >
-                <DashboardMetricIcon icon={metric.icon} />
+                <StudentDashboardMetricIcon icon={metric.icon} />
                 <Stack sx={{ flex: 1, minWidth: 0 }} spacing={0.25}>
                   <Stack direction="row" alignItems="center" gap={0.75} flexWrap="wrap">
                     <Typography variant="body2">{metric.title}</Typography>

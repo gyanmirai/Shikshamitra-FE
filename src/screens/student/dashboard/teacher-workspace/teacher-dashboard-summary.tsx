@@ -6,7 +6,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { Card, Grid, Stack, Skeleton, Typography, IconButton } from '@mui/material';
 
 import { DashboardCount } from '../admin-workspace/admin-dashboard-overview';
-import { DashboardActionLink, DashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
+import { DashboardActionLink, StudentDashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
 
 export function TeacherDashboardSummary({
   data,
@@ -76,7 +76,7 @@ export function TeacherDashboardSummary({
               gap: 1,
             }}
           >
-            <DashboardMetricIcon icon={card.icon} />
+            <StudentDashboardMetricIcon icon={card.icon} />
             <Stack
               justifyContent="space-between"
               sx={{ alignSelf: 'stretch', minWidth: 0, flex: 1 }}

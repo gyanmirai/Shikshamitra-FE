@@ -5,7 +5,7 @@ import { EmptyContent } from 'src/components/empty-content';
 import { Box, Card, Grid, Stack, Button, Skeleton, Typography, IconButton } from '@mui/material';
 
 import { DashboardCount } from '../admin-workspace/admin-dashboard-overview';
-import { AdminDashboardPanel, DashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
+import { AdminDashboardPanel, StudentDashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
 
 import type { hodDashboardCounts } from './hod-dashboard-data';
 
@@ -87,7 +87,7 @@ export function HodDashboardSummary({
               gap: 1,
             }}
           >
-            <DashboardMetricIcon icon={icon} />
+            <StudentDashboardMetricIcon icon={icon} />
             <Stack sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" fontWeight={600}>
                 {label}
@@ -201,7 +201,7 @@ export function HodDashboardAttention({
                 py: 0.75,
               }}
             >
-              <DashboardMetricIcon icon={icon} />
+              <StudentDashboardMetricIcon icon={icon} />
               <Typography variant="body2">{label}</Typography>
               <Typography variant="subtitle2">{fNumber(value)}</Typography>
               <CustomTooltip title={action} describeChild>

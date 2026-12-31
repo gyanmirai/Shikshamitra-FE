@@ -242,7 +242,11 @@ it('opens Principal Today, Analytics and Tasks with the same selected scope and 
     'aria-selected',
     'true'
   );
-  expect(await screen.findByText('1 matching records')).toBeVisible();
+  expect(await screen.findByText('1–1 of 1')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Search student or class' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
   expect(await screen.findByText('Not started')).toBeVisible();
   expect(
     await screen.findByRole('link', { name: 'View attendance for Arjun Test' })

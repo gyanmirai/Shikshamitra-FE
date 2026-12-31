@@ -551,7 +551,7 @@ it('explains the activation prerequisite once while preserving the blocked send 
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
     'title',
-    'Activate the student in Student Setup before sending login details.'
+    'Activate the student in Student Enrollment before sending login details.'
   );
   expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
   expect(
@@ -583,7 +583,7 @@ it('shows Off for disabled student access instead of implying its saved email is
   ]);
   mocks.query.currentData!.studentAccessEnabled = false;
   panel({ compact: true });
-  expect(screen.getByText('Off', { exact: true })).toBeVisible();
+  expect(screen.getByText('Access disabled', { exact: true })).toBeVisible();
   selectStudent();
   expect(sendButton()).toBeDisabled();
   expect(screen.getByText('Student login is turned off.')).toBeVisible();
@@ -608,7 +608,7 @@ it('links an exact adult with Records App Access Off and blocks selection and re
   setRecipients([studentRecipient, fatherWithAccessOff, motherRecipient]);
   panel({ compact: true });
   const parent = within(screen.getByRole('rowgroup', { name: 'Parent / guardian login' }));
-  expect(parent.getByText('Access Off', { exact: true })).toBeVisible();
+  expect(parent.getByText('Access disabled', { exact: true })).toBeVisible();
   expect(parent.getByRole('link', { name: 'Manage in Student Records' })).toHaveAttribute(
     'href',
     '/student/profile?student=student-1&view=overview#student-app-access-father'
@@ -713,7 +713,7 @@ it('links a verified parent after consent without submitting a credentials reque
   expect(link).toBeDisabled();
   confirm();
   fireEvent.click(link);
-  expect(await screen.findByText('Existing parent login linked')).toBeVisible();
+  expect(await screen.findByText('Account linked')).toBeVisible();
   expect(screen.getByText('The parent can sign in with their current password.')).toBeVisible();
   expect(mocks.link).toHaveBeenCalledOnce();
   expect(mocks.send).not.toHaveBeenCalled();
@@ -846,7 +846,7 @@ it('keeps Add email available in the App Login drawer without repeating missing-
   ].forEach((copy) => expect(screen.queryByText(copy)).not.toBeInTheDocument());
   expect(sendButton()).toBeDisabled();
 });
-it('shows a compact status column and recipient-specific resend in Student Setup', async () => {
+it('shows a compact status column and recipient-specific resend in Student Enrollment', async () => {
   setRecipients([
     { ...studentRecipient, email: null, canEditEmail: true },
     {
@@ -867,7 +867,7 @@ it('shows a compact status column and recipient-specific resend in Student Setup
   expect(table.queryByRole('columnheader', { name: 'Role' })).not.toBeInTheDocument();
   const parent = within(table.getByRole('row', { name: 'Parent / guardian login' }));
   expect(parent.getByRole('rowheader')).toHaveTextContent('Father');
-  expect(parent.getByText('Login sent')).toBeVisible();
+  expect(parent.getByText('Login details sent')).toBeVisible();
   expect(parent.queryByText('Access confirmed')).not.toBeInTheDocument();
   expect(table.getByRole('button', { name: 'Add Student email' })).toHaveTextContent('Add email');
   fireEvent.click(parent.getByRole('button', { name: 'Resend' }));
@@ -910,7 +910,7 @@ it('shows separate recipient roles and explains activation only in the drawer Se
   expect(within(parent).getByRole('cell', { name: fatherRecipient.email! })).toBeVisible();
   expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
     'title',
-    'Activate the student in Student Setup before sending login details.'
+    'Activate the student in Student Enrollment before sending login details.'
   );
   expect(screen.queryByText('Email saved')).not.toBeInTheDocument();
   expect(
@@ -979,7 +979,7 @@ it('names the missing roll number when it is the next setup task', () => {
   });
   expect(screen.getByLabelText('Why sending login details is disabled')).toHaveAttribute(
     'title',
-    'Assign a roll number, then select Save & Activate in Student Setup.'
+    'Assign a roll number, then select Save & Activate in Student Enrollment.'
   );
 });
 it('authorizes the saved parent only through the explicit drawer action', async () => {

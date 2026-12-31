@@ -393,6 +393,11 @@ it('keeps the selected scope on Analytics and Tasks and opens the assigned regis
   fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
   expect(await screen.findByRole('heading', { name: 'Registers not submitted' })).toBeVisible();
   expect(await screen.findByText('Class 5 A')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Task queues' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Search student or reference' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export page' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View all Registers not submitted' })).toHaveAttribute(
     'href',
     expect.stringContaining('workspace=staff')

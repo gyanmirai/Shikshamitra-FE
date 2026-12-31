@@ -33,6 +33,12 @@ import {
   useImperativeHandle,
 } from 'react';
 import {
+  useLinkStudentOnboardingParentMutation,
+  useGetStudentOnboardingCredentialsQuery,
+  useSendStudentOnboardingCredentialsMutation,
+  useRetryStudentOnboardingParentSetupMutation,
+} from 'src/redux/student/onboarding/student-onboarding-api';
+import {
   Box,
   Stack,
   Table,
@@ -50,12 +56,6 @@ import {
   FormHelperText,
   FormControlLabel,
 } from '@mui/material';
-import {
-  useLinkStudentOnboardingParentMutation,
-  useGetStudentOnboardingCredentialsQuery,
-  useSendStudentOnboardingCredentialsMutation,
-  useRetryStudentOnboardingParentSetupMutation,
-} from 'src/redux/student/onboarding/student-onboarding-api';
 
 import { hasAssignedRollNumber } from './student-setup-view';
 import StudentAppAccessDialog from './student-app-access-dialog';
@@ -525,8 +525,8 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
       if (activationBlocked) {
         const nextTask = getStudentPendingTasks(student)[0];
         return nextTask?.view === 'roll-number' && !hasAssignedRollNumber(student)
-          ? 'Assign a roll number, then select Save & Activate in Student Setup.'
-          : 'Activate the student in Student Setup before sending login details.';
+          ? 'Assign a roll number, then select Save & Activate in Student Enrollment.'
+          : 'Activate the student in Student Enrollment before sending login details.';
       }
       if (!selectedCount) return 'Select at least one recipient to send login details.';
 
@@ -1060,19 +1060,19 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
           parentValidationAttempt ||
           (existingParent && !sibling?.isLinked));
       let status: { text: string; color: 'default' | 'warning' | 'info' | 'error' | 'success' };
-      if (recordsAccessOff) status = { text: 'Access Off', color: 'default' };
-      else if (accessOff) status = { text: 'Off', color: 'default' };
-      else if (!validEmail) status = { text: 'Email needed', color: 'warning' };
+      if (accessOff) status = { text: 'Access disabled', color: 'default' };
+      else if (!validEmail) status = { text: 'Email required', color: 'warning' };
       else if (queued(recipient)) status = { text: 'Queued', color: 'info' };
       else if (delivery?.status === 'Sent')
         status = { text: 'Login details sent', color: 'success' };
       else if (failed) status = { text: 'Failed', color: 'error' };
       else if (needsParentReview) status = { text: 'Parent login needs review', color: 'warning' };
       else if (existingLoginLinked)
-        status = { text: 'Existing parent login linked', color: 'success' };
+        status = { text: 'Account linked', color: 'success' };
       else if (existingLoginFound) status = { text: 'Existing parent login found', color: 'info' };
-      else if (compact && eligible(recipient) && !(isAdult && existingParent))
-        status = { text: 'Ready to send', color: 'success' };
+      else if (eligible(recipient) || (combinedActivation && !enrollmentActive && !selectionBlocked[accountType] && !existingParent))
+        status = { text: 'Ready to send', color: 'info' };
+      else if (recipient?.hasLinkedAccount) status = { text: 'Account linked', color: 'success' };
       else status = { text: 'Email saved', color: compact ? 'default' : 'success' };
       const visibleReason = needsParentReview
         ? parentReviewMessage
@@ -1410,7 +1410,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
               overflowWrap: 'anywhere',
             }}
           >
-            {setupLayout && status.text === 'Login details sent' ? 'Login sent' : status.text}
+            {status.text}
           </Label>
         </CustomTooltip>
       );
@@ -1420,7 +1420,7 @@ const StudentOnboardingPortalAccounts = forwardRef<StudentOnboardingPortalAccoun
           : isAdult
             ? 'Parent / guardian'
             : 'Student';
-        const showStatusBadge = status.text !== 'Email saved' && status.text !== 'Email needed';
+        const showStatusBadge = status.text !== 'Email saved';
         const showSetupSelection =
           canManage && recipient && !accepted && !needsResend && !selectionBlocked[accountType];
         const accessConfirmed = isAdult && !accessOff && recipient?.hasLinkedAccount;

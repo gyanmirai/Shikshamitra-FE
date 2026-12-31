@@ -11,7 +11,7 @@ test('selects both recipients and uses each returned case stamp without duplicat
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Student Setup · App Login' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Student Enrollment · App Login' })).toBeVisible();
   await page.getByRole('checkbox', { name: /^Send to student$/i }).check();
   await page.getByRole('checkbox', { name: /^Send to parent \/ guardian$/i }).check();
   await page.getByRole('checkbox', { name: /I confirm.*access/i }).check();

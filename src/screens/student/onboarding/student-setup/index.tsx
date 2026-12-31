@@ -147,10 +147,10 @@ const assignmentViewMeta: Record<StudentSetupAssignmentView, { title: string }> 
 export default function StudentSetupScreen() {
   const drawerExit = useStudentDrawerExit();
   const { reopen: reopenSetupDrawer } = drawerExit;
-  const detailsReturnFocus = useRef<HTMLElement | null>(null);
+  const caseDrawerReturnFocus = useRef<HTMLElement | null>(null);
   const dispatch = useDispatch<AppDispatch>();
   const [drawerTaskView, setDrawerTaskView] = useState<StudentSetupView | null>(null);
-  const [reviewingCaseDetails, setReviewingCaseDetails] = useState(false);
+  const [caseDrawer, setCaseDrawer] = useState<'details' | 'fees' | null>(null);
   const [quickSetupState, setQuickSetupState] = useState<StudentQuickSetupPageState>({
     dirty: false,
     busy: false,
@@ -889,8 +889,8 @@ export default function StudentSetupScreen() {
     reopenSetupDrawer();
     setSelectedStudentIds([]);
     setSelectedStudentId(focusedCaseId);
-    setReviewingCaseDetails(false);
-    detailsReturnFocus.current = null;
+    setCaseDrawer(null);
+    caseDrawerReturnFocus.current = null;
     if (!focusedCaseId) selectedSnapshot.current = null;
   }, [activeView, focusedCaseId, reopenSetupDrawer]);
 
@@ -908,7 +908,7 @@ export default function StudentSetupScreen() {
       setupReturnFocus.current = document.activeElement;
     }
     setDrawerTaskView(section);
-    setReviewingCaseDetails(false);
+    setCaseDrawer(null);
     setSelectedStudentId(id);
     const next = new URLSearchParams(searchParams.toString());
     next.set('case', id);
@@ -920,7 +920,7 @@ export default function StudentSetupScreen() {
 
   const finishCloseStudentSetup = () => {
     setSelectedStudentId(null);
-    setReviewingCaseDetails(false);
+    setCaseDrawer(null);
     selectedSnapshot.current = null;
     const next = new URLSearchParams(searchParams.toString());
     next.delete('case');
@@ -928,15 +928,22 @@ export default function StudentSetupScreen() {
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   const closeStudentSetup = () => navigate(finishCloseStudentSetup);
+  const openCaseDrawer = (view: 'details' | 'fees') => {
+    if (interactionBusy) return;
+    const opener = document.activeElement;
+    caseDrawerReturnFocus.current = opener instanceof HTMLElement ? opener : null;
+    reopenSetupDrawer();
+    setCaseDrawer(view);
+  };
   const closeSetupDrawer = () => {
-    if (!reviewingCaseDetails) {
+    if (!caseDrawer) {
       navigate(() => drawerExit.closeAfterExit(finishCloseStudentSetup));
       return;
     }
     drawerExit.closeAfterExit(() => {
-      setReviewingCaseDetails(false);
-      const target = detailsReturnFocus.current;
-      detailsReturnFocus.current = null;
+      setCaseDrawer(null);
+      const target = caseDrawerReturnFocus.current;
+      caseDrawerReturnFocus.current = null;
       window.requestAnimationFrame(() => {
         if (target?.isConnected && !target.closest('[inert]')) {
           target.focus({ preventScroll: true });
@@ -1100,6 +1107,7 @@ export default function StudentSetupScreen() {
     (drawerTaskView === activeView || searchParams.get('setupTask') === activeView)
       ? activeView
       : undefined;
+  const openedTaskDrawerView = taskDrawerView ?? (caseDrawer === 'fees' ? 'fees' : undefined);
   const singleStudentMode =
     !taskDrawerView &&
     (selectedStudent?.source === 'onboarding-case' ||
@@ -1323,7 +1331,7 @@ export default function StudentSetupScreen() {
         sx={{ border: 0, p: 0, m: 0, minWidth: 0, flexShrink: 0 }}
       >
         <CustomBreadcrumbs
-          heading="Student Setup"
+          heading="Student Enrollment"
           description="Assign class details, confirm fees and prepare app login."
           tooltipProps={
             {
@@ -1338,7 +1346,7 @@ export default function StudentSetupScreen() {
           links={[
             { name: 'Student', href: studentPaths.dashboard },
             { name: 'Onboarding' },
-            { name: 'Student Setup' },
+            { name: 'Student Enrollment' },
           ]}
         />
       </Box>
@@ -1621,7 +1629,7 @@ export default function StudentSetupScreen() {
 
       {selectedStudent?.source === 'onboarding-case' && !taskDrawerView && (
         <Box
-          inert={reviewingCaseDetails}
+          inert={Boolean(caseDrawer)}
           sx={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0 }}
         >
           <StudentQuickSetupPage
@@ -1631,13 +1639,8 @@ export default function StudentSetupScreen() {
             initialSection={drawerTaskView ?? activeView}
             canManage={canManageOnboarding}
             onClose={closeStudentSetup}
-            onShowDetails={() => {
-              if (interactionBusy) return;
-              const opener = document.activeElement;
-              detailsReturnFocus.current = opener instanceof HTMLElement ? opener : null;
-              reopenSetupDrawer();
-              setReviewingCaseDetails(true);
-            }}
+            onShowDetails={() => openCaseDrawer('details')}
+            onShowFees={() => openCaseDrawer('fees')}
             onNext={
               nextSetupStudent
                 ? () => navigate(() => openStudentSetup(nextSetupStudent.id))
@@ -1648,14 +1651,15 @@ export default function StudentSetupScreen() {
         </Box>
       )}
       {(selectedStudent?.source !== 'onboarding-case' ||
-        reviewingCaseDetails ||
+        caseDrawer ||
         taskDrawerView) && (
         <StudentSetupDrawer
-          presentation={taskDrawerView ? 'task' : reviewingCaseDetails ? 'details' : 'workflow'}
+          presentation={openedTaskDrawerView ? 'task' : caseDrawer === 'details' ? 'details' : 'workflow'}
+          feeAssignmentLayout={caseDrawer === 'fees'}
           academicYearId={academicYearId}
-          initialView={reviewingCaseDetails ? 'details' : undefined}
+          initialView={caseDrawer === 'details' ? 'details' : undefined}
           taskView={
-            taskDrawerView ?? (reviewingCaseDetails ? 'readiness' : (drawerTaskView ?? activeView))
+            openedTaskDrawerView ?? (caseDrawer === 'details' ? 'readiness' : (drawerTaskView ?? activeView))
           }
           open={Boolean(selectedStudent) && !drawerExit.closing}
           exiting={drawerExit.closing}

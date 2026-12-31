@@ -283,7 +283,7 @@ it('opens the existing workflow draft after a repeated version request', async (
   expect(shikshaMitraToast.error).not.toHaveBeenCalled();
   await waitFor(() =>
     expect(routerPush.mock.calls[0]?.[0]).toBe(
-      '/student/admissions/settings/workflows/workflow-draft-2'
+      '/student/admissions/settings/workflows/workflow-draft-2?step=details'
     )
   );
 });

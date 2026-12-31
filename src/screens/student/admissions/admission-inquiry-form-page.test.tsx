@@ -8,7 +8,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionInquiryFormPage from './admission-inquiry-form-page';
 import { useAdmissionInquiryDialog } from './use-admission-inquiry-dialog';
@@ -19,8 +19,9 @@ import {
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('./use-admission-inquiry-dialog', () => ({ useAdmissionInquiryDialog: vi.fn() }));
@@ -285,6 +286,36 @@ function useMultilingualController() {
 }
 
 describe('New inquiry form', () => {
+  it.each(['CBSE', 'GSEB'])(
+    'returns to the saved %s scope after the saving guard releases',
+    async (board) => {
+      router.replace.mockClear();
+      const fixture = controller({ busy: true });
+      vi.mocked(useAdmissionInquiryDialog).mockReturnValue(
+        fixture as unknown as ReturnType<typeof useAdmissionInquiryDialog>
+      );
+      const view = render(<AdmissionInquiryFormPage />);
+      const onCreated = vi.mocked(useAdmissionInquiryDialog).mock.lastCall![0];
+      act(() =>
+        onCreated({ boardId: board, mediumId: `${board}-English`, standardId: `${board}-Class2` })
+      );
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Create Inquiry' })).not.toBeInTheDocument();
+      vi.mocked(useAdmissionInquiryDialog).mockReturnValue({
+        ...fixture,
+        busy: false,
+        formik: { ...fixture.formik, dirty: false },
+      } as unknown as ReturnType<typeof useAdmissionInquiryDialog>);
+      view.rerender(<AdmissionInquiryFormPage />);
+      await waitFor(() =>
+        expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+          `/student/admissions/inquiries?board=${board}&medium=${board}-English&class=${board}-Class2`
+        )
+      );
+      expect(screen.getByRole('button', { name: 'Back to Inquiries' })).toBeEnabled();
+    }
+  );
+
   it('collapses Admission Interest without clearing its selected values or hiding student fields', async () => {
     vi.mocked(useAdmissionInquiryDialog).mockReturnValue(
       controller() as unknown as ReturnType<typeof useAdmissionInquiryDialog>

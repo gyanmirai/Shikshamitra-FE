@@ -40,9 +40,9 @@ import {
   AdminReadState,
   AdminDashboardPanel,
   DashboardActionLink,
-  DashboardMetricIcon,
   DashboardActionButton,
   DashboardWorkspaceLink,
+  StudentDashboardMetricIcon,
 } from './admin-dashboard-panel';
 
 import type { AdminPreviewRequest } from './admin-phase2-preview';
@@ -1078,7 +1078,7 @@ export function AdminPhase2Analytics({
                             variant="outlined"
                             sx={{ p: 1, display: 'flex', alignItems: 'center', gap: 1 }}
                           >
-                            <DashboardMetricIcon icon="mdi:file-document-outline" />
+                            <StudentDashboardMetricIcon icon="mdi:file-document-outline" />
                             <Stack flex={1}>
                               <Typography variant="body2">{q.label}</Typography>
                               <Typography variant="h6">{fNumber(q.count)}</Typography>

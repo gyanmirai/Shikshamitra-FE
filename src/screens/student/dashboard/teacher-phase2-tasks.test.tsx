@@ -142,7 +142,11 @@ it('opens exact assigned-class leave lists without a broad request and preserves
     await screen.findByRole('button', { name: 'Pending leave requests, 3' }, { timeout: 10000 })
   ).toBeVisible();
   expect(await screen.findByText('Aarav Shah')).toBeVisible();
-  expect(screen.getByText('1 matching records')).toBeVisible();
+  expect(screen.getByText('1–1 of 1')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Search pending leave requests' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export page' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View requests' })).toHaveAttribute(
     'href',
     classes[0].pendingLeaveHref
@@ -150,13 +154,20 @@ it('opens exact assigned-class leave lists without a broad request and preserves
   expect(reads.at(-1)?.get('divisionId')).toBe('division-a');
   expect(reads.at(-1)?.get('status')).toBe('0');
   expect(reads.at(-1)?.has('identityKey')).toBe(false);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search pending leave requests' }), {
+    target: { value: 'Aarav' },
+  });
+  await waitFor(() => expect(reads.at(-1)?.get('filterText')).toBe('Aarav'));
+  expect(reads.at(-1)?.get('divisionId')).toBe('division-a');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(screen.getByRole('textbox', { name: 'Search pending leave requests' })).toHaveValue('');
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Class' }));
   fireEvent.click(
     within(await screen.findByRole('listbox')).getByRole('option', { name: 'Class 6 · B' })
   );
   expect(await screen.findByText('Meera Patel 1')).toBeVisible();
-  expect(screen.getByText('2 matching records')).toBeVisible();
+  expect(screen.getByText('1–2 of 2')).toBeVisible();
   expect(screen.queryByText('Aarav Shah')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View requests' })).toHaveAttribute(
     'href',
@@ -189,7 +200,9 @@ it('retains assigned follow-up counts and exact attendance report destinations w
     expect(screen.getByRole('button', { name: 'Repeated absences, 1' })).toBeVisible()
   );
   expect(screen.queryByText('Meera Patel')).not.toBeInTheDocument();
-  expect(screen.getByText('1 matching records')).toBeVisible();
+  expect(screen.getByText('1–1 of 1')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Search student or class' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Below school target, 1' }));
   expect(await screen.findByText('60%')).toBeVisible();
   expect(screen.getByRole('link', { name: 'View attendance report' })).toHaveAttribute(

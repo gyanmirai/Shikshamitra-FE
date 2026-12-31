@@ -7,7 +7,6 @@ import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState, useEffect } from 'react';
-import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { studentPaths } from 'src/constants/student-menu';
@@ -20,6 +19,10 @@ import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
 import { Box, Tab, Grid, Paper, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetHodStudentDashboardQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
+import {
+  DashboardTabContent,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 
 import { HodPhase2Tasks } from './hod-phase2-tasks';
 import { HodPhase2Analytics } from './hod-phase2-analytics';
@@ -519,12 +522,12 @@ export default function HodDashboardWorkspace({
           ) : null}
         </Box>
       </Stack>
-      <Scrollbar ariaLabel="Student dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+      <DashboardTabContent tasks={tab === 'tasks'} label="Student dashboard content">
         <Box
           role="tabpanel"
           id={`hod-dashboard-panel-${tab}`}
           aria-labelledby={`hod-dashboard-tab-${tab}`}
-          sx={{ pb: 2, minWidth: 0 }}
+          sx={{ pb: 2, minWidth: 0, ...(tab === 'tasks' ? dashboardTaskPanelSx : {}) }}
         >
           {!academicYearId ? (
             <StudentFeedback notificationKey="STU-0718" presentation="inline" severity="info">
@@ -653,7 +656,7 @@ export default function HodDashboardWorkspace({
             />
           )}
         </Box>
-      </Scrollbar>
+      </DashboardTabContent>
     </Box>
   );
 }

@@ -121,7 +121,7 @@ export default function AdmissionInquiriesScreen() {
   const [sorts, setSorts] = useState<
     Array<{ column: string; direction: 'asc' | 'desc'; originalId?: string }>
   >([]);
-  const handoff = useInquiryHandoff();
+  const handoff = useInquiryHandoff(academic);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams.toString());

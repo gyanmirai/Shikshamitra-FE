@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 import type { AdmissionFormField } from 'src/redux/student/admissions/admission-forms-api';
+import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 
 import { useSelector } from 'react-redux';
 import { useRef, useState, useEffect } from 'react';
@@ -21,9 +22,8 @@ import {
 } from 'src/redux/student/admissions/admission-inquiries-api';
 
 import { useAdmissionPhotoReads } from './use-admission-photo-reads';
-import { isPossibleDuplicateInquiry } from './admission-inquiry-match-review';
 import { useInquiryPrimaryContact } from './use-inquiry-primary-contact';
-import { useAdmissionUnsavedChanges } from './use-admission-unsaved-changes';
+import { isPossibleDuplicateInquiry } from './admission-inquiry-match-review';
 import { getConfiguredInquiryParentRelationship } from './admission-inquiry-field-bindings';
 import { useAdmissionInquiryClassOfferings } from './use-admission-inquiry-class-offerings';
 import {
@@ -42,13 +42,16 @@ import {
 
 const ALL_INQUIRY_SOURCES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-export function useAdmissionInquiryDialog(onClose: () => void) {
+export function useAdmissionInquiryDialog(
+  onCreated: (scope: Pick<AdmissionOfferingListItem, 'boardId' | 'mediumId' | 'standardId'>) => void
+) {
   const { readingPhoto, onPhotoReading } = useAdmissionPhotoReads();
   const previousForm = useRef<{
     fields: AdmissionFormField[];
     values: Record<string, string>;
   } | null>(null);
   const operation = useRef(false);
+  const completed = useRef(false);
   const [operationBusy, setOperationBusy] = useState(false);
   const [matches, setMatches] = useState<DuplicateMatch[]>([]);
   const [matchesKey, setMatchesKey] = useState('');
@@ -72,7 +75,7 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
         offeringChoices.find((offering) => offering.id === values.offeringId)
       ),
     onSubmit: async (values) => {
-      if (operation.current) return;
+      if (operation.current || completed.current) return;
       operation.current = true;
       setOperationBusy(true);
       try {
@@ -83,7 +86,11 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
         setRequestError(null);
         const identity = buildAdmissionInquiryPayload(values, fields, offering);
         if (!identity.applicantFirstName?.trim() && reportIdentityErrors(identity, values)) return;
-        const duplicateInputForSubmit = buildAdmissionInquiryDuplicateInput(values, fields, offering);
+        const duplicateInputForSubmit = buildAdmissionInquiryDuplicateInput(
+          values,
+          fields,
+          offering
+        );
         const key = JSON.stringify([offering.id, duplicateInputForSubmit]);
         try {
           const result = await checkDuplicates(duplicateInputForSubmit).unwrap();
@@ -210,8 +217,6 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
     runtimeLoading,
   ]);
 
-  useAdmissionUnsavedChanges(true, formik.dirty);
-
   useEffect(() => {
     if (offeringsLoading || offeringsError) return;
     const candidates = classOfferings.offerings;
@@ -247,7 +252,7 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
     familySourceApplicantId?: string,
     ownsOperation = false
   ) {
-    if (!ownsOperation && operation.current) return;
+    if (completed.current || (!ownsOperation && operation.current)) return;
     if (!ownsOperation) {
       operation.current = true;
       setOperationBusy(true);
@@ -271,9 +276,17 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
           familySourceApplicantId
         );
         if (reportIdentityErrors(payload, formik.values)) return;
-        await create({ ...payload, expectedInquiryFormId: form?.id }).unwrap();
+        const created = await create({ ...payload, expectedInquiryFormId: form?.id }).unwrap();
+        completed.current = true;
+        formik.resetForm({ values: formik.values });
+        setMatches([]);
+        setMatchesKey('');
         shikshaMitraToast.success({ message: 'Inquiry created' });
-        onClose();
+        onCreated({
+          boardId: created?.boardId ?? offering.boardId,
+          mediumId: created?.mediumId ?? offering.mediumId,
+          standardId: created?.standardId ?? offering.standardId,
+        });
       } catch (error) {
         const message = parseApiProblemDetail(error).detail || 'Unable to create inquiry';
         shikshaMitraToast.error({ message });
@@ -367,6 +380,7 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
       createState.isLoading ||
       duplicateState.isLoading,
     useExistingFamily: async (familyId: string, sourceApplicantId: string) => {
+      if (completed.current) return;
       if (
         !currentMatches.some(
           (match) =>

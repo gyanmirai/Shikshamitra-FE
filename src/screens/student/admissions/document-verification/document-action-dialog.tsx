@@ -17,6 +17,7 @@ import { DocumentActionFields } from './document-action-fields';
 import { useDocumentActionForm } from './use-document-action-form';
 
 import type { DocumentAction } from './document-action-model';
+import type { DocumentActionExecutor } from './use-document-actions';
 
 export function DocumentActionDialog({
   action,
@@ -27,6 +28,7 @@ export function DocumentActionDialog({
   canSubmit = true,
   title = documentActionLabels[action],
   submitLabel = documentActionLabels[action],
+  executeAction,
 }: {
   action: DocumentAction;
   summary: ApplicationDocumentVerification;
@@ -36,6 +38,7 @@ export function DocumentActionDialog({
   canSubmit?: boolean;
   title?: string;
   submitLabel?: string;
+  executeAction?: DocumentActionExecutor;
 }) {
   const { formik, error, snapshot, extensions, maxFileSizeMb } = useDocumentActionForm({
     action,
@@ -43,6 +46,7 @@ export function DocumentActionDialog({
     requirement,
     onSuccess,
     canSubmit,
+    executeAction,
   });
   return (
     <ReviewDialog

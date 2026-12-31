@@ -23,14 +23,15 @@ type Props = {
   issuesByStage?: Record<string, AdmissionWorkflowValidationIssue[]>;
   hasBlockingIssues?: boolean;
   pendingValidation?: boolean;
+  validationFailed?: boolean;
+  onRetryValidation?: () => void;
   workflowIssues?: AdmissionWorkflowValidationIssue[];
   onAddStage: () => void;
   onEditStage: (stage: AdmissionWorkflowStage) => void;
-  onDuplicateStage: (stage: AdmissionWorkflowStage) => void;
+  onFixConnections: () => void;
   onDeleteStage: (stage: AdmissionWorkflowStage) => void;
   onAddTransition: (stage: AdmissionWorkflowStage) => void;
   onEditTransition: (transition: AdmissionWorkflowTransition) => void;
-  onDeleteTransition: (transitionId: string) => void;
 };
 
 export function WorkflowBuilderCanvas({
@@ -47,14 +48,15 @@ export function WorkflowBuilderCanvas({
   issuesByStage = {},
   hasBlockingIssues,
   pendingValidation,
+  validationFailed,
+  onRetryValidation,
   workflowIssues,
   onAddStage,
   onEditStage,
-  onDuplicateStage,
+  onFixConnections,
   onDeleteStage,
   onAddTransition,
   onEditTransition,
-  onDeleteTransition,
 }: Props) {
   return (
     <Card
@@ -81,14 +83,15 @@ export function WorkflowBuilderCanvas({
         issuesByStage={issuesByStage}
         hasBlockingIssues={hasBlockingIssues}
         pendingValidation={pendingValidation}
+        validationFailed={validationFailed}
+        onRetryValidation={onRetryValidation}
         workflowIssues={workflowIssues}
         onAdd={onAddStage}
         onEdit={onEditStage}
-        onDuplicate={onDuplicateStage}
+        onFixConnections={onFixConnections}
         onDelete={onDeleteStage}
         onAddPath={onAddTransition}
         onEditPath={onEditTransition}
-        onDeletePath={onDeleteTransition}
       />
     </Card>
   );

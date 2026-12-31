@@ -1037,7 +1037,7 @@ function NumberingRulesScreen({
           onClose={() => {
             if (!deleteRequest.current) setPendingDelete(null);
           }}
-          content={<>Delete <strong>{rowName(pendingDelete)}</strong> from Onboarding Settings?</>}
+          content={<>Delete <strong>{rowName(pendingDelete)}</strong> from Onboarding → Settings?</>}
           action={
             <LoadingButton
               size="small"

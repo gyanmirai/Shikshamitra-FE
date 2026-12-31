@@ -3,12 +3,19 @@
 import type { ReactNode } from 'react';
 import type { Theme, SxProps } from '@mui/material/styles';
 
-import { useId } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useId, useContext, createContext } from 'react';
 import { Box, Stack, Button, Typography } from '@mui/material';
 
 export type FormPrerequisiteAction = { label: string; href: string };
+/** Hosts may provide an in-place destination for a specific prerequisite. Other links retain their normal behavior. */
+export const FormPrerequisiteNavigationContext = createContext<{
+  href: string;
+  open: () => void;
+  disabled?: boolean;
+  description?: ReactNode;
+} | null>(null);
 
 export interface FormPrerequisiteStateProps {
   title: string;
@@ -29,6 +36,7 @@ export function FormPrerequisiteState({
   sx,
 }: FormPrerequisiteStateProps) {
   const titleId = useId();
+  const navigation = useContext(FormPrerequisiteNavigationContext);
   return (
     <Stack
       role="region"
@@ -69,7 +77,10 @@ export function FormPrerequisiteState({
           color="text.secondary"
           sx={{ overflowWrap: 'anywhere' }}
         >
-          {description}
+          {actions.some((action) => action.href === navigation?.href) &&
+          navigation?.description !== undefined
+            ? navigation.description
+            : description}
         </Typography>
         {actions.length === 0 && (
           <Typography variant="body2" color="text.secondary">
@@ -88,10 +99,14 @@ export function FormPrerequisiteState({
         {actions.map((action) => (
           <Button
             key={`${action.href}:${action.label}`}
-            component="a"
-            href={action.href}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...(navigation?.href === action.href
+              ? { type: 'button' as const, onClick: navigation.open, disabled: navigation.disabled }
+              : {
+                  component: 'a' as const,
+                  href: action.href,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                })}
             variant="contained"
             color="inherit"
             size="small"

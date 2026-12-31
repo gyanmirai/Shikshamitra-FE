@@ -219,6 +219,9 @@ describe('student onboarding API', () => {
         })
       )
       .unwrap();
+    await store.dispatch(studentOnboardingApi.endpoints.recordStudentOnboardingWorkflowPhysicalReceipt.initiate({
+      id: 'case-1', stageId: 'stage-1', code: 'birth-cert', concurrencyStamp: 'application-stamp',
+    })).unwrap();
     expect(requests).toEqual([
       {
         path: '/api/student/onboarding/case-1/workflow-documents/stage-1/birth-cert/original',
@@ -227,6 +230,10 @@ describe('student onboarding API', () => {
       {
         path: '/api/student/onboarding/case-1/workflow-documents/evidence/evidence-1/review',
         body: { concurrencyStamp: 'application-stamp', decision: 'accepted' },
+      },
+      {
+        path: '/api/student/onboarding/case-1/workflow-documents/stage-1/birth-cert/physical-receipt',
+        body: { concurrencyStamp: 'application-stamp' },
       },
     ]);
   });

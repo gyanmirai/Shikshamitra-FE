@@ -1,6 +1,9 @@
 'use client';
 
-import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
+import type {
+  AdmissionWorkflow,
+  AdmissionWorkflowValidationResult,
+} from 'src/redux/student/admissions/admission-workflows-api';
 
 import { useRef, useState } from 'react';
 import { isEqual } from 'src/utils/helper';
@@ -15,6 +18,7 @@ import {
 } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { getWorkflowFinalStageError } from '../workflow-final-stage';
+import { getSequentialWorkflowRepair } from '../workflow-stage-graph';
 import { getWorkflowDetailsJourney } from '../workflow-details-journey';
 import { DUPLICATE_WORKFLOW_NAME_CODE } from '../../workflow-name-error';
 import { normalizeAdmissionWorkflowStages } from '../../workflow-builder-utils';
@@ -23,6 +27,7 @@ import type { WorkflowDetails } from '../../admission-workflow-dialog';
 import type { useWorkflowBuilderDraft } from './use-workflow-builder-draft';
 
 type Draft = ReturnType<typeof useWorkflowBuilderDraft>;
+type Journey = Pick<Draft, 'stages' | 'transitions'>;
 
 export function useWorkflowBuilderCommands(
   workflowId: string,
@@ -47,13 +52,41 @@ export function useWorkflowBuilderCommands(
   const showError = (error: unknown, fallback: string) => {
     shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail || fallback });
   };
+  const requestPreview = (journey: Journey) =>
+    validatePreview({
+      id: workflowId,
+      body: {
+        defaultInquiryFormDefinitionId: draft.defaultInquiryFormDefinitionId,
+        stages: normalizeAdmissionWorkflowStages(journey.stages),
+        transitions: journey.transitions,
+      },
+    });
+  const getJourneyValidation = async (journey: Journey) => {
+    if (
+      draft.validation &&
+      isEqual(journey.stages, draft.stages) &&
+      isEqual(journey.transitions, draft.transitions)
+    ) {
+      return draft.validation;
+    }
+    return requestPreview(journey).unwrap();
+  };
   const saveCurrentGraph = async (
     details = getCurrentDetails(),
-    journey = { stages: draft.stages, transitions: draft.transitions }
+    journey = { stages: draft.stages, transitions: draft.transitions },
+    validation?: AdmissionWorkflowValidationResult
   ) => {
     if (!workflow || !details) throw new Error('Workflow is not loaded.');
     const finalStageError = getWorkflowFinalStageError(journey.stages, journey.transitions);
     if (finalStageError) throw new Error(finalStageError);
+    if (getSequentialWorkflowRepair(journey)) {
+      throw new Error('Fix the stage connections before saving or publishing.');
+    }
+    const checked = validation ?? (await getJourneyValidation(journey));
+    if (!checked.isValid) {
+      draft.setValidation(checked);
+      throw new Error('Complete the journey validation requirements before saving or publishing.');
+    }
     const result = await updateWorkflow({
       id: workflow.id,
       body: {
@@ -102,7 +135,12 @@ export function useWorkflowBuilderCommands(
     try {
       if (!workflow) throw new Error('Workflow is not loaded.');
       const journey = getWorkflowDetailsJourney(details, draft.stages, draft.transitions);
-      if (getWorkflowFinalStageError(journey.stages, journey.transitions)) {
+      // Continue into the builder even if validation is unavailable. Persist only a validated graph.
+      const validation = getWorkflowFinalStageError(journey.stages, journey.transitions) ||
+        getSequentialWorkflowRepair(journey)
+        ? null
+        : await getJourneyValidation(journey).catch(() => null);
+      if (!validation?.isValid) {
         const previous = getCurrentDetails();
         currentDetails.current = {
           workflowId: workflow.id,
@@ -114,16 +152,17 @@ export function useWorkflowBuilderCommands(
           details.name !== previous?.name ||
           details.code !== previous?.code ||
           details.description !== previous?.description ||
-          journey.stages !== draft.stages ||
-          journey.transitions !== draft.transitions
+          !isEqual(journey.stages, draft.stages) ||
+          !isEqual(journey.transitions, draft.transitions)
         ) {
           draft.setStages(journey.stages);
           draft.setTransitions(journey.transitions);
           draft.markDirty();
         }
+        if (validation) draft.setValidation(validation);
         return details;
       }
-      const result = await saveCurrentGraph(details, journey);
+      const result = await saveCurrentGraph(details, journey, validation);
       shikshaMitraToast.success({ message: 'Workflow details and journey saved' });
       return result;
     } catch (error) {
@@ -141,6 +180,9 @@ export function useWorkflowBuilderCommands(
     try {
       const finalStageError = getWorkflowFinalStageError(normalizedStages, draft.transitions);
       if (finalStageError) throw new Error(finalStageError);
+      if (workflow && [0, 3].includes(workflow.status) && getSequentialWorkflowRepair({ stages: normalizedStages, transitions: draft.transitions })) {
+        throw new Error('Fix the stage connections before saving or publishing.');
+      }
       if (draft.dirty || requiresFormStageUpgrade) await saveCurrentGraph();
       const result = await validateWorkflow(workflowId).unwrap();
       draft.setValidation(result);
@@ -166,14 +208,7 @@ export function useWorkflowBuilderCommands(
   const validateDraftPreview = async () => {
     cancelDraftPreview();
     const requestVersion = previewVersionRef.current;
-    const request = validatePreview({
-      id: workflowId,
-      body: {
-        defaultInquiryFormDefinitionId: draft.defaultInquiryFormDefinitionId,
-        stages: normalizeAdmissionWorkflowStages(draft.stages),
-        transitions: draft.transitions,
-      },
-    });
+    const request = requestPreview(draft);
     previewRequestRef.current = request;
     try {
       const result = await request.unwrap();

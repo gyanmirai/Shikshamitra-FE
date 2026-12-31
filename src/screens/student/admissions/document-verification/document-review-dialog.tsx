@@ -17,6 +17,7 @@ import { DocumentPreviewContent } from './document-preview-content';
 import { getDocumentReviewActions, documentReviewActionIcons } from './document-review-model';
 
 import type { DocumentAction } from './document-action-model';
+import type { DocumentActionExecutor } from './use-document-actions';
 import type { useDocumentPermissions } from './use-document-permissions';
 
 export function DocumentReviewDialog({
@@ -26,6 +27,7 @@ export function DocumentReviewDialog({
   disabled,
   readOnly,
   onClose,
+  executeAction,
 }: {
   summary: ApplicationDocumentVerification;
   requirement: AdmissionDocumentRequirement;
@@ -33,6 +35,7 @@ export function DocumentReviewDialog({
   disabled: boolean;
   readOnly: boolean;
   onClose: () => void;
+  executeAction?: DocumentActionExecutor;
 }) {
   const approvalHintId = useId();
   const [action, setAction] = useState<Exclude<DocumentAction, 'accept'> | null>(null);
@@ -52,6 +55,7 @@ export function DocumentReviewDialog({
     action: 'accept',
     onSuccess: onClose,
     canSubmit: canApprove,
+    executeAction,
   });
   const file = getDocumentTableFile(current);
   const latest = current.evidence.at(-1);
@@ -72,6 +76,8 @@ export function DocumentReviewDialog({
     !current.canReview &&
     !showApprove;
   const canPreview = Boolean(file?.canDownload && permissions.view && permissions.download);
+  const showUpload = !file && actions.includes('upload');
+  const showOriginal = !file && actions.includes('original');
   const locked = disabled || formik.isSubmitting || Boolean(action);
   const chooseAction = (next: Exclude<DocumentAction, 'accept'>) => {
     if (!locked && actions.includes(next)) setAction(next);
@@ -149,6 +155,7 @@ export function DocumentReviewDialog({
                   evidence={file}
                   name={current.name}
                   showFileName={false}
+                  showTools
                 />
               ) : (
                 <EmptyContent
@@ -160,15 +167,47 @@ export function DocumentReviewDialog({
                         ? 'The physical original is recorded in the evidence history.'
                         : latest?.kind === 'waiver'
                           ? 'This requirement has a recorded waiver.'
-                          : 'Upload a document or record the required original.'
+                          : current.status === 'notRequired'
+                            ? 'This document is not required for this student.'
+                            : current.collectionMode === 'original'
+                              ? 'Record the physical original to complete this requirement.'
+                              : current.collectionMode === 'both'
+                                ? 'Upload a copy and record the physical original.'
+                                : current.collectionMode === 'upload'
+                                  ? 'Upload a copy of this document to submit it for review.'
+                                  : 'Upload a document or record the required original.'
                   }
                 />
               )}
             </Box>
           </DialogScrollContent>
         </Box>
-        {(showReject || showApprove || independentReviewRequired) && (
+        {(showReject || showApprove || independentReviewRequired || showUpload || showOriginal) && (
           <DialogActions disableSpacing sx={{ px: 2, py: 1, gap: 1, flexWrap: 'wrap' }}>
+            {showUpload && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                disabled={locked}
+                startIcon={<Iconify icon={documentReviewActionIcons.upload} />}
+                onClick={() => chooseAction('upload')}
+              >
+                Upload Document
+              </Button>
+            )}
+            {showOriginal && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                disabled={locked}
+                startIcon={<Iconify icon={documentReviewActionIcons.original} />}
+                onClick={() => chooseAction('original')}
+              >
+                Record Physical Original
+              </Button>
+            )}
             {independentReviewRequired && (
               <Typography id={approvalHintId} variant="body2" color="text.secondary">
                 A different authorized reviewer must approve this document.
@@ -211,6 +250,7 @@ export function DocumentReviewDialog({
           canSubmit={actions.includes(action) && !disabled && permissions.view}
           onClose={() => setAction(null)}
           onSuccess={onClose}
+          executeAction={executeAction}
         />
       )}
     </>

@@ -89,6 +89,17 @@ describe('admission next-step safety and form fields', () => {
     expect(getRouteSaveError(completion, [offer, done], [])).toMatch(/retired stage/);
     expect(simulateWorkflowRoute([offer, done], [completion], {}).status).toBe('blocked');
   });
+  it('rejects a return path only when it would send applicants through the same stages again', () => {
+    const payment = {
+      ...assessment, id: 'payment', code: 'PAYMENT', name: 'Payment', stageType: 4 as const,
+      displayOrder: 2,
+    };
+    const toPayment = { ...completion, toStageId: payment.id };
+    const returnRoute = { ...completion, id: 'back', fromStageId: payment.id, toStageId: assessment.id };
+    expect(getRouteSaveError(returnRoute, [start, assessment, payment, done], [link, toPayment]))
+      .toMatch(/Assessment already leads to Payment/);
+    expect(getRouteSaveError(returnRoute, [start, assessment, payment, done], [link])).toBeUndefined();
+  });
   it('offers fields only from published ancestor forms and excludes display-only fields', () => {
     const fields = getRouteConditionFields(
       [conditionFormDetail],

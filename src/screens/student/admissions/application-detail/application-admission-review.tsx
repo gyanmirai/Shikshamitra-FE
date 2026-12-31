@@ -163,7 +163,7 @@ export function ApplicationAdmissionReview({
   const finalized = application.status === 11 && !submitting && !opening;
   const actions = opening ? (
     <Button size="small" variant="contained" color="inherit" onClick={() => onFinalized?.(opening)}>
-      Open Student Setup
+      Open Student Enrollment
     </Button>
   ) : finalized ? (
     <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
@@ -303,7 +303,7 @@ export function ApplicationAdmissionReview({
           >
             <CircularProgress size={28} />
             <Typography variant="subtitle1">
-              {opening ? 'Opening Student Setup…' : 'Finalizing admission…'}
+              {opening ? 'Opening Student Enrollment…' : 'Finalizing admission…'}
             </Typography>
           </Stack>
           {renderFooter}

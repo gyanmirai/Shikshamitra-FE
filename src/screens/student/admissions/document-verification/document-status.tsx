@@ -10,14 +10,36 @@ export const documentStatusLabels: Record<DocumentStatus, string> = {
   rejected: 'Needs Resubmission',
   waived: 'Waived',
 };
-export function DocumentStatusLabel({ status }: { status: DocumentStatus }) {
+export const enrollmentDocumentStatusLabels: Record<DocumentStatus, string> = {
+  notRequired: 'Not applicable',
+  missing: 'Pending',
+  pendingReview: 'Pending review',
+  accepted: 'Approved',
+  rejected: 'Needs resubmission',
+  waived: 'Approved',
+};
+
+export function DocumentStatusLabel({
+  status,
+  enrollment = false,
+}: {
+  status: DocumentStatus;
+  enrollment?: boolean;
+}) {
   const color =
-    status === 'accepted'
+    status === 'accepted' || (enrollment && status === 'waived')
       ? 'success'
       : status === 'rejected'
         ? 'error'
         : status === 'pendingReview' || status === 'missing'
           ? 'warning'
           : 'default';
-  return <Label color={color}>{documentStatusLabels[status]}</Label>;
+  return (
+    <Label
+      color={color}
+      title={enrollment && status === 'waived' ? 'Requirement waived' : undefined}
+    >
+      {(enrollment ? enrollmentDocumentStatusLabels : documentStatusLabels)[status]}
+    </Label>
+  );
 }

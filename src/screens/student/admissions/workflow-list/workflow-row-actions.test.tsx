@@ -69,3 +69,20 @@ it('lets staff review deletion on a published workflow with Delete permission', 
   fireEvent.click(screen.getByRole('button', { name: 'Delete Regular admission' }));
   expect(actions.onDelete).toHaveBeenCalledOnce();
 });
+
+it('opens both read-only views from the overflow menu without navigating the row', () => {
+  const actions = { ...props(), canView: true, onPreview: vi.fn(), onViewUsage: vi.fn() };
+  const rowClick = vi.fn();
+  render(
+    <div role="button" tabIndex={0} onClick={rowClick} onKeyDown={vi.fn()}>
+      <WorkflowRowActions {...actions} />
+    </div>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Journey Preview' }));
+  expect(actions.onPreview).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'View Usage' }));
+  expect(actions.onViewUsage).toHaveBeenCalledOnce();
+  expect(rowClick).not.toHaveBeenCalled();
+});

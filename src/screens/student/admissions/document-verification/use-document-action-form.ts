@@ -11,6 +11,7 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useDocumentActions } from './use-document-actions';
 import { documentActionSchema } from './document-action-model';
 
+import type { DocumentActionExecutor } from './use-document-actions';
 import type { DocumentAction, DocumentActionValues } from './document-action-model';
 
 /** Keep the evidence and concurrency stamp pinned until the owning dialog closes. */
@@ -20,12 +21,14 @@ export function useDocumentActionForm({
   requirement,
   onSuccess,
   canSubmit = true,
+  executeAction,
 }: {
   action: DocumentAction;
   summary: ApplicationDocumentVerification;
   requirement: AdmissionDocumentRequirement;
   onSuccess: () => void;
   canSubmit?: boolean;
+  executeAction?: DocumentActionExecutor;
 }) {
   const [snapshot] = useState({ summary, requirement });
   const [error, setError] = useState('');
@@ -49,7 +52,8 @@ export function useDocumentActionForm({
       submitting.current = true;
       setError('');
       try {
-        await run(action, values);
+        if (executeAction) await executeAction(snapshot.summary, snapshot.requirement, action, values);
+        else await run(action, values);
         shikshaMitraToast.success({ message: 'Document checklist updated' });
         onSuccess();
       } catch (failure) {

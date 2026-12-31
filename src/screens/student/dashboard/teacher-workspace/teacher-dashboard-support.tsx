@@ -18,9 +18,9 @@ import { teacherClassLabels } from './teacher-dashboard-class-labels';
 import { useBirthdaySchoolDay } from '../../records/use-birthday-school-day';
 import {
   AdminDashboardPanel,
-  DashboardMetricIcon,
   DashboardActionButton,
   DashboardWorkspaceLink,
+  StudentDashboardMetricIcon,
 } from '../admin-workspace/admin-dashboard-panel';
 import {
   parseBirthdayDate,
@@ -148,7 +148,7 @@ export function TeacherAttention({
       <Stack spacing={1.25}>
         {showPending && (
           <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-            <DashboardMetricIcon icon="mdi:clipboard-clock-outline" />
+            <StudentDashboardMetricIcon icon="mdi:clipboard-clock-outline" />
             <Box sx={{ flex: '1 1 112px' }}>
               <Typography variant="body2">Registers to submit</Typography>
               <Typography variant="subtitle1">{fNumber(pendingCount)}</Typography>
@@ -163,7 +163,7 @@ export function TeacherAttention({
         )}
         {hasLeave && (
           <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-            <DashboardMetricIcon icon="mdi:calendar-outline" />
+            <StudentDashboardMetricIcon icon="mdi:calendar-outline" />
             <Box sx={{ flex: '1 1 112px' }}>
               <Typography variant="body2">Pending leave requests</Typography>
               <Typography variant="subtitle1">{fNumber(data.pendingLeaveCount)}</Typography>
@@ -181,7 +181,7 @@ export function TeacherAttention({
         )}
         {(repeatedAbsenceCount != null || followUpLoading || followUpError) && (
           <Stack direction="row" alignItems="center" gap={1}>
-            <DashboardMetricIcon icon="mdi:account-alert-outline" />
+            <StudentDashboardMetricIcon icon="mdi:account-alert-outline" />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2">Repeated absences</Typography>
               {followUpError ? (

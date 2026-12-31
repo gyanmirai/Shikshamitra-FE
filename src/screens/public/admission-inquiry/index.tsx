@@ -12,10 +12,9 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect, useCallback } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { AdmissionSectionFields } from 'src/screens/student/admissions/components/admission-section-fields';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
 import AdmissionRuntimeField from 'src/screens/student/admissions/admission-runtime-field';
@@ -24,6 +23,7 @@ import { isAdmissionRuleVisible } from 'src/screens/student/admissions/admission
 import { normalizeAdmissionEmailValue } from 'src/screens/student/admissions/admission-email-values';
 import { canonicalInquiryBinding } from 'src/screens/student/admissions/admission-inquiry-field-bindings';
 import { buildDynamicAdmissionYupSchema } from 'src/screens/student/admissions/admission-form-validation';
+import { AdmissionSectionFields } from 'src/screens/student/admissions/components/admission-section-fields';
 import { dependentAdmissionFieldValues } from 'src/screens/student/admissions/admission-field-dependencies';
 import { getAdmissionValidationMessage } from 'src/screens/student/admissions/admission-validation-message';
 import {
@@ -37,21 +37,20 @@ import {
   Button,
   Checkbox,
   MenuItem,
+  Skeleton,
   TextField,
   Typography,
-  Skeleton,
   FormHelperText,
   FormControlLabel,
 } from '@mui/material';
 import {
-  admissionInterestTooltip,
   inquirySectionTooltip,
+  admissionInterestTooltip,
   buildAdmissionInquiryPayload,
   preserveCompatibleInquiryAnswers,
   getAdmissionInquiryIdentityErrors,
 } from 'src/screens/student/admissions/admission-inquiry-model';
 
-import { TurnstileChallenge } from './turnstile-challenge';
 import { projectPublicInquirySections } from './public-inquiry-schema';
 import { type SiblingReview, VerifiedSiblingDialog } from './verified-sibling-dialog';
 import {
@@ -105,8 +104,6 @@ type PublicOffering = {
   unavailableReason?: string | null;
 };
 type PublicContext = {
-  captchaRequired?: boolean;
-  captchaSiteKey?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
   offerings: PublicOffering[];
@@ -550,9 +547,6 @@ function InquiryForm({
   const reviewRequested = useRef(false);
   const [requestError, setRequestError] = useState('');
   const [siblingReview, setSiblingReview] = useState<SiblingReview | null>(null);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
-  const captchaRequired = context.captchaRequired === true;
   const submission = useRef<{ payload: string; requestId?: string } | null>(null);
   const inquiryUrl = `${apiBase}/public/admission-inquiries/${encodeURIComponent(token)}`;
   const sections = projectPublicInquirySections(context.form?.sections ?? [])
@@ -674,12 +668,7 @@ function InquiryForm({
           })),
       };
 
-      const sendInquiry = async (
-        challengeToken: string | null,
-        verified?: { studentId: string; accessToken: string }
-      ) => {
-        if (captchaRequired && !challengeToken)
-          throw new Error('Complete the security check before submitting your inquiry.');
+      const sendInquiry = async (verified?: { studentId: string; accessToken: string }) => {
         const body = verified ? { ...payload, siblingStudentId: verified.studentId } : payload;
         const serializedPayload = JSON.stringify(body);
         if (submission.current?.payload !== serializedPayload) {
@@ -695,7 +684,6 @@ function InquiryForm({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(challengeToken && { 'X-Turnstile-Token': challengeToken }),
             ...(verified && { Authorization: `Bearer ${verified.accessToken}` }),
           },
           body: JSON.stringify({ ...body, requestId: submission.current.requestId }),
@@ -708,16 +696,13 @@ function InquiryForm({
           guardianPhone: identity.guardianPhone,
           guardianEmail: identity.guardianEmail,
           parentRelationship: identity.parentRelationship,
-          captchaRequired,
-          captchaSiteKey: context.captchaSiteKey,
-          submit: (studentId, accessToken, challengeToken) =>
-            sendInquiry(challengeToken, { studentId, accessToken }),
+          submit: (studentId, accessToken) => sendInquiry({ studentId, accessToken }),
         });
         return;
       }
 
       try {
-        const response = await sendInquiry(captchaToken);
+        const response = await sendInquiry();
         onSubmitted(
           await readPublicInquirySubmission(
             response,
@@ -730,11 +715,6 @@ function InquiryForm({
             ? failure.message
             : 'We could not receive your inquiry. Check the details and try again.'
         );
-      } finally {
-        if (captchaRequired) {
-          setCaptchaToken(null);
-          setCaptchaReset((value) => value + 1);
-        }
       }
     },
   });
@@ -930,13 +910,6 @@ function InquiryForm({
             </FormHelperText>
           )}
         </ShakingTextField>
-        {captchaRequired && !siblingReview && (
-          <TurnstileChallenge
-            siteKey={context.captchaSiteKey}
-            resetKey={captchaReset}
-            onTokenChange={setCaptchaToken}
-          />
-        )}
         {requestError && (
           <StudentFeedback notificationKey="STU-0682" presentation="persistent" severity="error">
             {requestError}
@@ -973,7 +946,7 @@ function InquiryForm({
             startIcon={<Iconify icon={GlobalIcons.submit} />}
             size="small"
             variant="contained"
-            disabled={readingPhoto || formik.isSubmitting || (captchaRequired && !captchaToken)}
+            disabled={readingPhoto || formik.isSubmitting}
           >
             Submit
           </LoadingButton>

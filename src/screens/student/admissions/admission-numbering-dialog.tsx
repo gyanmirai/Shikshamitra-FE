@@ -5,6 +5,7 @@ import type {
   AdmissionNumbering,
   SaveAdmissionNumbering,
   AdmissionNumberPreview,
+  AdmissionNumberingContext,
   PreviewAdmissionNumbering,
 } from 'src/redux/student/admissions/admission-numbering-api';
 
@@ -42,14 +43,18 @@ import {
   useLazyPreviewAdmissionNumberingQuery,
 } from 'src/redux/student/admissions/admission-numbering-api';
 
-import { AdmissionNumberingCycle } from './admission-numbering-cycle';
 import { AdmissionNumberingPreview } from './admission-numbering-preview';
+import { AdmissionNumberingScopeFields } from './admission-numbering-scope';
 import { AdmissionNumberingHistoryDialog } from './admission-numbering-history-dialog';
+import { AdmissionNumberingYear, AdmissionNumberingCycle } from './admission-numbering-cycle';
 import { type NumberingPreset, AdmissionNumberingPresets } from './admission-numbering-presets';
 import {
   numberingSchema,
   defaultNumbering,
   numberingFormValues,
+  numberingBoardCode,
+  numberingContextMatches,
+  hasNumberingBoardPrefix,
   numberingDefinitionChanged,
 } from './admission-numbering-model';
 
@@ -67,6 +72,8 @@ type Props = {
   onRetry: () => void;
   onSave: (values: SaveAdmissionNumbering) => Promise<AdmissionNumbering>;
   onPreview: (values: PreviewAdmissionNumbering) => Promise<AdmissionNumberPreview>;
+  context?: AdmissionNumberingContext;
+  onContextChange?: (values: AdmissionNumberingContext) => void;
 };
 
 export function AdmissionNumberingFormDrawer({
@@ -81,11 +88,15 @@ export function AdmissionNumberingFormDrawer({
   onRetry,
   onSave,
   onPreview,
+  context,
+  onContextChange,
 }: Props) {
   const titleId = useId();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [discard, setDiscard] = useState(false);
+  const [pendingContext, setPendingContext] = useState<AdmissionNumberingContext>();
+  const [advanced, setAdvanced] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [preset, setPreset] = useState<NumberingPreset>('custom');
   const [review, setReview] = useState<{
@@ -103,7 +114,7 @@ export function AdmissionNumberingFormDrawer({
     initialValues: numberingFormValues(settings ?? defaultNumbering),
     validationSchema: numberingSchema,
     onSubmit: async (values) => {
-      if (!canEdit || !settings || submitting.current || loading) return;
+      if (!canEdit || !settings || submitting.current || loading || loadError) return;
       if (preset === 'school' && !values.prefix.trim()) {
         formik.setFieldTouched('prefix', true, false);
         formik.setFieldError('prefix', 'Enter a school prefix.');
@@ -118,6 +129,7 @@ export function AdmissionNumberingFormDrawer({
           prefix: values.prefix.trim().toUpperCase(),
           suffix: values.suffix.trim().toUpperCase(),
           startingNumber: Number(values.startingNumber),
+          academicYearId: academicYear?.id,
           beginNewSeries: numberingDefinitionChanged(values, formik.initialValues),
         };
         const next = await onPreview({ ...draft, academicYearId: academicYear?.id });
@@ -138,6 +150,7 @@ export function AdmissionNumberingFormDrawer({
     if (settings && !initialized.current) {
       initialized.current = true;
       resetForm({ values: numberingFormValues(settings) });
+      setAdvanced(settings.resetPolicy === 0 && settings.yearFormat !== 0);
     }
   }, [settings, resetForm]);
   useEffect(() => {
@@ -154,15 +167,50 @@ export function AdmissionNumberingFormDrawer({
       ?.focus();
   }, [formik.submitCount, formik.isSubmitting, formik.isValid]);
   const busy = saving || formik.isSubmitting;
+  const selectedContext: AdmissionNumberingContext = {
+    kind: context?.kind ?? settings?.kind ?? 1,
+    scope: context?.scope ?? settings?.scope ?? 0,
+    boardType: context?.boardType ?? settings?.boardType ?? null,
+  };
+  const boardCode =
+    selectedContext.scope === 1 ? numberingBoardCode(selectedContext.boardType) : '';
+  const scopeChanged =
+    settings?.scope !== undefined && settings.scope !== (settings.activeScope ?? settings.scope);
+  const numberName = selectedContext.kind === 0 ? 'inquiry' : 'registration';
   const startsNewSeries = numberingDefinitionChanged(formik.values, formik.initialValues);
-  const disabled = busy || loading || !settings || !canEdit;
-  const close = () => {
-    if (submitting.current) return;
-    const hasInactiveChanges = Object.entries(presetDrafts.current).some(
+  const missingBoard = selectedContext.scope === 1 && selectedContext.boardType == null;
+  const disabled = busy || loading || !settings || !canEdit || missingBoard;
+  const hasUnsavedChanges = () =>
+    formik.dirty ||
+    Object.entries(presetDrafts.current).some(
       ([style, draft]) => style !== preset && draft && !isEqual(draft.initial, draft.values)
     );
-    if (formik.dirty || hasInactiveChanges) setDiscard(true);
+  const close = () => {
+    if (submitting.current) return;
+    if (hasUnsavedChanges()) setDiscard(true);
     else onClose();
+  };
+  const applyContext = (next: AdmissionNumberingContext) => {
+    initialized.current = false;
+    presetDrafts.current = {};
+    setPreset('custom');
+    setAdvanced(false);
+    setError('');
+    setPendingContext(undefined);
+    onContextChange?.(next);
+  };
+  const selectContext = (next: AdmissionNumberingContext) => {
+    if (busy || loading || !onContextChange) return;
+    if (
+      next.kind === selectedContext.kind &&
+      next.scope === selectedContext.scope &&
+      (next.boardType ?? null) === (selectedContext.boardType ?? null)
+    )
+      return;
+    if (hasUnsavedChanges()) {
+      setPendingContext(next);
+      setDiscard(true);
+    } else applyContext(next);
   };
   const fieldError = (name: keyof typeof formik.values) =>
     formik.touched[name] ? formik.errors[name] : undefined;
@@ -175,9 +223,12 @@ export function AdmissionNumberingFormDrawer({
     };
     if (!drafts[choice]) {
       const academic = choice === 'academic';
+      const schoolPrefix = choice === 'school' ? (drafts.custom?.values.prefix ?? '') : '';
+      const prefix =
+        !boardCode || hasNumberingBoardPrefix(schoolPrefix, boardCode) ? schoolPrefix : boardCode;
       const initial: NumberingFormValues = {
         ...formik.initialValues,
-        prefix: choice === 'school' ? drafts.custom?.values.prefix ?? '' : '',
+        prefix,
         suffix: '',
         separator: academic ? '/' : '-',
         yearFormat: academic ? 2 : 0,
@@ -200,7 +251,7 @@ export function AdmissionNumberingFormDrawer({
       const saved = await onSave(review.values);
       formik.resetForm({ values: numberingFormValues(saved) });
       setReview(null);
-      shikshaMitraToast.success({ message: 'Application numbering settings saved' });
+      shikshaMitraToast.success({ message: 'Admission numbering settings saved' });
       onClose();
     } catch (saveError) {
       setReview(null);
@@ -263,18 +314,29 @@ export function AdmissionNumberingFormDrawer({
         alignItems="center"
         justifyContent="space-between"
         gap={1}
-        sx={{ px: { xs: 1.5, sm: 2 }, py: 1.5, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
+        sx={{
+          px: { xs: 1.5, sm: 2 },
+          py: 1.5,
+          flexShrink: 0,
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
       >
         <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75}>
           <Typography id={titleId} component="h2" variant="h6">
-            Application Numbering
+            Admission Numbering
           </Typography>
           <InfoTooltipIcon
-            label="Application Numbering information"
-            title="Choose how future applications are numbered. Existing application numbers stay the same."
+            label="Admission Numbering information"
+            title="Choose how Inquiry and Registration numbers are issued."
           />
         </Stack>
-        <IconButton aria-label="Close Application Numbering" size="small" disabled={busy} onClick={close}>
+        <IconButton
+          aria-label="Close Admission Numbering"
+          size="small"
+          disabled={busy}
+          onClick={close}
+        >
           <Iconify icon={GlobalIcons.cancel} width={20} />
         </IconButton>
       </Stack>
@@ -287,6 +349,12 @@ export function AdmissionNumberingFormDrawer({
       >
         <Scrollbar sx={{ flex: 1, px: { xs: 1.5, sm: 2 }, py: 2, bgcolor: 'background.neutral' }}>
           <Stack spacing={2}>
+            <AdmissionNumberingScopeFields
+              context={selectedContext}
+              boards={settings?.availableBoards ?? []}
+              disabled={busy || loading || (!settings && !loadError)}
+              onChange={selectContext}
+            />
             {loadError && (
               <StudentFeedback notificationKey="STU-0105" presentation="toast" severity="error">
                 <Stack spacing={1}>
@@ -322,36 +390,34 @@ export function AdmissionNumberingFormDrawer({
                   <FormSectionCard
                     icon={GlobalIcons.scheduledReport}
                     title="Choose a Numbering Style"
-                    descriptionTooltip="Choose a preset or configure your own application numbering format."
+                    descriptionTooltip="Choose a predefined format or configure your own numbering. Board-wise formats include the selected board code."
                   >
-                    {!settings.isConfigured && (
-                      <Label color="warning" sx={{ alignSelf: 'flex-start' }}>Not Configured</Label>
-                    )}
                     <AdmissionNumberingPresets
                       value={preset}
                       disabled={disabled}
+                      boardCode={boardCode}
                       onChange={choosePreset}
                     />
                   </FormSectionCard>
-                  {preset === 'custom' && (
-                    <AdmissionNumberingCycle
-                      form={formik}
-                      disabled={disabled}
-                      sequenceLocked={false}
-                    />
-                  )}
                   <FormSectionCard
                     icon={GlobalIcons.doc}
                     title="Number Format"
-                    descriptionTooltip="Choose the Format for Future Applications. Academic Year Comes From the Offering's Admission Period, Not Today's Date."
+                    descriptionTooltip="Choose the format for future numbers. Academic year comes from the offering's admission period."
                   >
+                    {!settings.isConfigured && (
+                      <Label color="warning" sx={{ alignSelf: 'flex-start' }}>
+                        Not Configured
+                      </Label>
+                    )}
                     <Grid container spacing={2}>
-                      {(preset === 'custom' || preset === 'school') && (
+                      {(preset === 'custom' ||
+                        preset === 'school' ||
+                        selectedContext.scope === 1) && (
                         <Grid size={{ xs: 12, sm: 6 }}>
                           <ShakingTextField error={Boolean(fieldError('prefix'))}>
                             <TextField
                               label="Prefix"
-                              required={preset === 'school'}
+                              required={preset === 'school' || selectedContext.scope === 1}
                               fullWidth
                               size="small"
                               disabled={disabled}
@@ -365,38 +431,9 @@ export function AdmissionNumberingFormDrawer({
                       )}
                       {preset === 'custom' && (
                         <Grid size={{ xs: 12, sm: 6 }}>
-                          <TextField
-                            label="Suffix"
-                            placeholder="Optional"
-                            fullWidth
-                            size="small"
-                            disabled={disabled}
-                            {...formik.getFieldProps('suffix')}
-                            error={Boolean(fieldError('suffix'))}
-                            helperText={fieldError('suffix')}
-                            slotProps={{ htmlInput: { maxLength: 20 } }}
-                          />
+                          <AdmissionNumberingCycle form={formik} disabled={disabled} />
                         </Grid>
                       )}
-                      {(preset === 'custom' || preset === 'school' || preset === 'academic') && (
-                        <Grid size={{ xs: 12, sm: 6 }}>
-                          {select('separator', 'Separator', [
-                            { value: '/', label: '/' },
-                            { value: '-', label: '-' },
-                            { value: '', label: 'No Separator' },
-                          ])}
-                        </Grid>
-                      )}
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        {select(
-                          'digits',
-                          'Number Of Digits',
-                          Array.from({ length: 12 }, (_, index) => ({
-                            value: index + 1,
-                            label: String(index + 1),
-                          }))
-                        )}
-                      </Grid>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <ShakingTextField error={Boolean(fieldError('startingNumber'))}>
                           <TextField
@@ -412,19 +449,71 @@ export function AdmissionNumberingFormDrawer({
                           />
                         </ShakingTextField>
                       </Grid>
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        {select(
+                          'digits',
+                          'Number Of Digits',
+                          Array.from({ length: 12 }, (_, index) => ({
+                            value: index + 1,
+                            label: String(index + 1),
+                          }))
+                        )}
+                      </Grid>
                     </Grid>
+                    {preset !== 'simple' && (
+                      <FormSectionCard
+                        collapsible
+                        title="Advanced Settings"
+                        expanded={advanced}
+                        onExpandedChange={setAdvanced}
+                        contentSpacing={1.5}
+                        sx={{ p: 1.5 }}
+                      >
+                        <Grid container spacing={2}>
+                          {preset === 'custom' && (
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <TextField
+                                label="Suffix"
+                                placeholder="Optional"
+                                fullWidth
+                                size="small"
+                                disabled={disabled}
+                                {...formik.getFieldProps('suffix')}
+                                error={Boolean(fieldError('suffix'))}
+                                helperText={fieldError('suffix')}
+                                slotProps={{ htmlInput: { maxLength: 20 } }}
+                              />
+                            </Grid>
+                          )}
+                          <Grid size={{ xs: 12, sm: 6 }}>
+                            {select('separator', 'Separator', [
+                              { value: '/', label: '/' },
+                              { value: '-', label: '-' },
+                              { value: '', label: 'No Separator' },
+                            ])}
+                          </Grid>
+                          {preset === 'custom' && formik.values.resetPolicy === 0 && (
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <AdmissionNumberingYear form={formik} disabled={disabled} />
+                            </Grid>
+                          )}
+                        </Grid>
+                      </FormSectionCard>
+                    )}
                   </FormSectionCard>
                 </Stack>
               </Box>
             )}
           </Stack>
         </Scrollbar>
-        {settings && (
-          <Box sx={{ flexShrink: 0, px: { xs: 1.5, sm: 2 }, pb: 1.5, bgcolor: 'background.neutral' }}>
+        {settings && !missingBoard && (
+          <Box
+            sx={{ flexShrink: 0, px: { xs: 1.5, sm: 2 }, pb: 1.5, bgcolor: 'background.neutral' }}
+          >
             <FormSectionCard
               icon={GlobalIcons.eye}
               title="Number Preview"
-              descriptionTooltip="See the next available application number for these settings."
+              descriptionTooltip={`See the next available ${numberName} number for these settings.`}
               contentSpacing={1}
             >
               <AdmissionNumberingPreview
@@ -443,7 +532,13 @@ export function AdmissionNumberingFormDrawer({
           justifyContent="flex-end"
           flexWrap="wrap"
           gap={1}
-          sx={{ px: { xs: 1.5, sm: 2 }, py: 1.75, flexShrink: 0, borderTop: 1, borderColor: 'divider' }}
+          sx={{
+            px: { xs: 1.5, sm: 2 },
+            py: 1.75,
+            flexShrink: 0,
+            borderTop: 1,
+            borderColor: 'divider',
+          }}
         >
           <Button
             size="small"
@@ -454,6 +549,9 @@ export function AdmissionNumberingFormDrawer({
           >
             History
           </Button>
+          <Button size="small" variant="outlined" type="button" onClick={close} disabled={busy}>
+            Cancel
+          </Button>
           {canEdit && (
             <Button
               size="small"
@@ -463,7 +561,9 @@ export function AdmissionNumberingFormDrawer({
               loading={busy}
               startIcon={<Iconify icon={GlobalIcons.eye} />}
               disabled={
-                disabled || loadError || Boolean(settings?.isConfigured && !startsNewSeries)
+                disabled ||
+                loadError ||
+                Boolean(settings?.isConfigured && !startsNewSeries && !scopeChanged)
               }
             >
               Review Change
@@ -484,12 +584,11 @@ export function AdmissionNumberingFormDrawer({
           content={
             <Stack spacing={1}>
               <Typography variant="body2">
-                New applications will use this numbering. Existing numbers stay the same.
+                {selectedContext.kind === 0 ? 'New inquiries' : 'New registrations'} will use this
+                numbering. Existing numbers stay the same.
               </Typography>
               {review.values.beginNewSeries && review.preview.startingNumberUnavailable && (
-                <Typography variant="body2">
-                  Your starting number is already in use.
-                </Typography>
+                <Typography variant="body2">Your starting number is already in use.</Typography>
               )}
               <Typography variant="subtitle2">
                 Next available number: {review.preview.nextNumber}
@@ -513,13 +612,24 @@ export function AdmissionNumberingFormDrawer({
       )}
       {discard &&
         renderUnsavedConfirmation(
-          () => setDiscard(false),
           () => {
-            if (!busy) onClose();
+            setDiscard(false);
+            setPendingContext(undefined);
           },
-          { busy, description: 'Your application numbering changes have not been saved.' }
+          () => {
+            if (busy) return;
+            setDiscard(false);
+            if (pendingContext) applyContext(pendingContext);
+            else onClose();
+          },
+          { busy, description: 'Your numbering changes have not been saved.' }
         )}
-      {historyOpen && <AdmissionNumberingHistoryDialog onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && (
+        <AdmissionNumberingHistoryDialog
+          kind={selectedContext.kind}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </Drawer>
   );
 }
@@ -529,7 +639,14 @@ export function AdmissionNumberingDrawer({
   ...props
 }: Pick<Props, 'onClose' | 'canEdit' | 'academicYear'>) {
   const { closing, closeAfterExit, onExited } = useStudentDrawerExit();
-  const query = useGetAdmissionNumberingQuery(undefined, { refetchOnMountOrArgChange: true });
+  const [context, setContext] = useState<AdmissionNumberingContext>({ kind: 1 });
+  const query = useGetAdmissionNumberingQuery(
+    { ...context, academicYearId: props.academicYear?.id },
+    { refetchOnMountOrArgChange: true }
+  );
+  const contextMismatch = Boolean(
+    query.currentData && !numberingContextMatches(query.currentData, context)
+  );
   const [save] = useSaveAdmissionNumberingMutation();
   const [preview] = useLazyPreviewAdmissionNumberingQuery();
   const onPreview = useCallback(
@@ -542,9 +659,11 @@ export function AdmissionNumberingDrawer({
       closing={closing}
       onClose={() => closeAfterExit(onClose)}
       onExited={onExited}
-      settings={query.data}
+      context={context}
+      onContextChange={setContext}
+      settings={contextMismatch ? undefined : query.currentData}
       loading={query.isFetching}
-      loadError={query.isError}
+      loadError={query.isError || contextMismatch}
       onRetry={() => {
         query.refetch();
       }}

@@ -13,6 +13,7 @@ import {
   organizationType,
   financeModuleType,
   studentOnboardingType,
+  studentAdmissionsCrmType,
 } from 'src/redux/tagTypes';
 
 import type {
@@ -196,6 +197,21 @@ export const studentOnboardingApi = api.injectEndpoints({
         response: Result<ApplicationDocumentVerification> | ApplicationDocumentVerification
       ) => unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
+    }),
+    recordStudentOnboardingWorkflowPhysicalReceipt: builder.mutation<
+      ApplicationDocumentVerification,
+      { id: string; stageId: string; code: string; concurrencyStamp: string }
+    >({
+      query: ({ id, stageId, code, concurrencyStamp }) => ({
+        url: `/student/onboarding/${id}/workflow-documents/${stageId}/${encodeURIComponent(code)}/physical-receipt`,
+        method: 'POST',
+        body: { concurrencyStamp },
+      }),
+      transformResponse: (response: Result<ApplicationDocumentVerification> | ApplicationDocumentVerification) => unwrap(response),
+      invalidatesTags: (result, error, { id }) => [
+        ...caseTags(id, error),
+        ...(result ? [studentAdmissionsCrmType.admissionApplication] : []),
+      ],
     }),
     checkStudentOnboardingPhysicalOriginal: builder.mutation<
       void,
@@ -1084,6 +1100,7 @@ export const {
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
+  useRecordStudentOnboardingWorkflowPhysicalReceiptMutation,
   useCheckStudentOnboardingPhysicalOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
   useAssignStudentOnboardingGrMutation,

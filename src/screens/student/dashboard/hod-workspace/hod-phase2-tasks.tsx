@@ -7,6 +7,7 @@ import type {
   HodDashboardRegister,
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
@@ -14,6 +15,11 @@ import { formatDateOnly } from 'src/utils/date-only';
 import { EmptyContent } from 'src/components/empty-content';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, List, Paper, Stack, Button, Typography, ListItemButton } from '@mui/material';
+import {
+  DashboardTaskLayout,
+  dashboardTaskPanelSx,
+  dashboardTaskTableSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 
 import { HodRegisterStatus } from './hod-dashboard-attendance';
 import { hodRowKey, hodClasses, hodClassKey } from './hod-dashboard-data';
@@ -178,6 +184,8 @@ function taskColumns(queue: Queue, onOpenClass: (row: HodDashboardRow) => void):
             label: 'Status',
             minWidth: 115,
             render: (value: HodDashboardRegister['status']) => <HodRegisterStatus status={value} />,
+            exportValue: (value) =>
+              registerStatuses[value as HodDashboardRegister['status']]?.label ?? '—',
           },
         ]
       : [
@@ -251,7 +259,12 @@ function taskColumns(queue: Queue, onOpenClass: (row: HodDashboardRow) => void):
         );
       },
     } satisfies IColumn,
-  ].map((column) => ({ ...column, isSort: false, isFilter: false }));
+  ].map((column) => ({
+    ...column,
+    isSort: false,
+    isFilter: false,
+    ...(column.id === 'status' && { sticky: true, stickyPosition: 'right' as const }),
+  }));
 }
 
 function unitLabel(id: QueueId, count: number) {
@@ -279,6 +292,7 @@ export function HodPhase2Tasks({
   onOpenClass: (row: HodDashboardRow) => void;
   onOpenRegisters: () => void;
 }) {
+  const [tableSearch, setTableSearch] = useState<{ queue: QueueId; value: string }>();
   const queues = taskQueues(data).filter(
     (item) => priority === 'all' || item.priority === priority
   );
@@ -310,21 +324,31 @@ export function HodPhase2Tasks({
         .toLowerCase()
         .includes(query)
   );
-  const visibleUnits = queueUnits(selected.id, records);
+  const searchValue = tableSearch?.queue === selected.id ? tableSearch.value : '';
+  const searchableRows = records.map((record) => ({
+    ...record,
+    searchText: [
+      record.title,
+      record.className,
+      record.subject,
+      record.teachers,
+      record.kind,
+      record.status && registerStatuses[record.status].label,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  }));
+  const visibleRecords = searchableRows.filter((record) =>
+    record.searchText.toLowerCase().includes(searchValue.toLowerCase())
+  );
+  const visibleUnits = queueUnits(selected.id, visibleRecords);
   const detailCount = queueUnits(selected.id, selected.records);
   const incomplete = detailCount < selected.count;
 
   return (
-    <Stack
-      direction={{ xs: 'column', md: 'row' }}
-      alignItems="stretch"
-      gap={1.5}
-      sx={{ minWidth: 0 }}
-    >
-      <Paper
-        variant="outlined"
-        sx={{ width: { xs: 1, md: 260, lg: 300 }, flexShrink: 0, borderRadius: 2, p: 1 }}
-      >
+    <DashboardTaskLayout
+      queueLabel="HOD task queues"
+      queues={
         <Box component="nav" aria-label="HOD task queues">
           <Stack spacing={1}>
             {groups.map((group) => {
@@ -343,7 +367,10 @@ export function HodPhase2Tasks({
                         selected={selected.id === item.id}
                         aria-pressed={selected.id === item.id}
                         aria-label={`${item.label}, ${fNumber(item.count)}`}
-                        onClick={() => onQueueChange(item.id)}
+                        onClick={() => {
+                          setTableSearch(undefined);
+                          onQueueChange(item.id);
+                        }}
                         sx={{
                           borderRadius: 0.75,
                           minHeight: 44,
@@ -368,71 +395,78 @@ export function HodPhase2Tasks({
             })}
           </Stack>
         </Box>
-      </Paper>
-      <Paper
-        variant="outlined"
-        sx={{ flex: 1, minWidth: 0, p: 1.5, borderRadius: 2 }}
-        aria-busy={refreshing}
-      >
-        <Stack spacing={1.5}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            justifyContent="space-between"
-            alignItems={{ sm: 'center' }}
-            gap={1}
-          >
-            <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-              <Typography component="h2" variant="h6">
-                {selected.title}
-              </Typography>
-              <Label color="default">
-                {fNumber(selected.count)} {unitLabel(selected.id, selected.count)}
-              </Label>
-            </Stack>
-            {selected.id === 'registers' && (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                onClick={onOpenRegisters}
-                endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
-              >
-                View registers
-              </Button>
-            )}
+      }
+    >
+      <Stack spacing={1.5} sx={{ ...dashboardTaskPanelSx, p: 1.5 }} aria-busy={refreshing}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent="space-between"
+          alignItems={{ sm: 'center' }}
+          gap={1}
+        >
+          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+            <Typography component="h2" variant="h6">
+              {selected.title}
+            </Typography>
+            <Label color="default">
+              {fNumber(selected.count)} {unitLabel(selected.id, selected.count)}
+            </Label>
           </Stack>
-          {incomplete && !selected.records.length ? (
-            <EmptyContent title="Details are unavailable" sx={{ py: 2 }} />
-          ) : (
-            <CustomizableTable
-              key={selected.id}
-              variant="embedded"
-              tableId={`hod-dashboard-tasks-${selected.id}`}
-              tableTitle={selected.title}
-              columns={taskColumns(selected, onOpenClass)}
-              data={records}
-              getRowKey={(row) => row.id}
-              isRefreshing={refreshing}
-              refreshIndicator="none"
-              isSearch={false}
-              isFilter={false}
-              isShowedDense={false}
-              isPagination={records.length > 10}
-              showToolbar={false}
-              showCheckbox={false}
-              noDataText="No matching records."
-              wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
-            />
+          {selected.id === 'registers' && (
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              onClick={onOpenRegisters}
+              endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
+            >
+              View registers
+            </Button>
           )}
-          <Typography variant="body2" color="text.secondary" role="status">
-            {selected.id === 'evaluations'
-              ? `${fNumber(records.length)} ${records.length === 1 ? 'task' : 'tasks'} · ${fNumber(visibleUnits)} pending ${visibleUnits === 1 ? 'evaluation' : 'evaluations'}`
-              : `${fNumber(visibleUnits)} matching ${unitLabel(selected.id, visibleUnits)}`}
-            {incomplete &&
-              ` · Details provided for ${fNumber(detailCount)} of ${fNumber(selected.count)} ${unitLabel(selected.id, selected.count)}`}
-          </Typography>
         </Stack>
-      </Paper>
-    </Stack>
+        {incomplete && !selected.records.length ? (
+          <EmptyContent title="Details are unavailable" sx={{ py: 2 }} />
+        ) : (
+          <CustomizableTable
+            key={selected.id}
+            variant="embedded"
+            tableId={`hod-dashboard-tasks-${selected.id}`}
+            tableTitle={selected.title}
+            columns={taskColumns(selected, onOpenClass)}
+            data={searchableRows}
+            getRowKey={(row) => row.id}
+            isRefreshing={refreshing}
+            refreshIndicator="none"
+            isSearch
+            searchTerm={searchValue}
+            onSearchInputChange={(value) => setTableSearch({ queue: selected.id, value })}
+            searchableFields={['searchText']}
+            searchFieldProps={{
+              placeholder: 'Search task records',
+              inputProps: { 'aria-label': 'Search task records' },
+            }}
+            isFilter={false}
+            isShowedDense={false}
+            isPagination
+            showColumns
+            showExport
+            showFullScreen
+            exportScope="all"
+            exportLabel={incomplete ? 'Export visible records' : 'Export'}
+            showCheckbox={false}
+            noDataText="No matching records."
+            wrapperProps={{ sx: dashboardTaskTableSx }}
+            tableContainerProps={{ sx: { height: 1 } }}
+          />
+        )}
+        <Typography variant="body2" color="text.secondary" role="status">
+          {selected.id === 'evaluations'
+            ? `${fNumber(visibleRecords.length)} ${visibleRecords.length === 1 ? 'task' : 'tasks'} · ${fNumber(visibleUnits)} pending ${visibleUnits === 1 ? 'evaluation' : 'evaluations'}`
+            : `${fNumber(visibleUnits)} matching ${unitLabel(selected.id, visibleUnits)}`}
+          {incomplete &&
+            ` · Details provided for ${fNumber(detailCount)} of ${fNumber(selected.count)} ${unitLabel(selected.id, selected.count)}`}
+        </Typography>
+      </Stack>
+    </DashboardTaskLayout>
   );
 }

@@ -1,3 +1,5 @@
+import type { AdmissionSavedAssignmentDraft } from 'src/redux/student/admissions/admission-fee-selection-types';
+
 import { createRef } from 'react';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -6,13 +8,16 @@ import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import StudentOnboardingFees from './student-onboarding-fees';
 
 import type { StudentOnboardingFeesHandle } from './student-onboarding-fees';
-import type { AdmissionSavedAssignmentDraft } from 'src/redux/student/admissions/admission-fee-selection-types';
 import type { ConfirmedAdmissionAssignmentDraft } from '../../admissions/fee-selection/admission-assignment-editor';
+
+vi.mock('./student-enrollment-payment-status', () => ({ StudentEnrollmentPaymentStatus: () => null }));
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
 
 vi.mock('./onboarding-finance-assignment', () => ({
-  default: ({ variant }: { variant: string }) => <div>Finance assignment {variant}</div>,
+  default: ({ variant, showAssignmentStatus }: { variant: string; showAssignmentStatus?: boolean }) => (
+    <div data-show-assignment-status={showAssignmentStatus}>Finance assignment {variant}</div>
+  ),
 }));
 
 vi.mock('../../admissions/fee-selection/admission-fee-collection-panel', async () => {
@@ -103,8 +108,9 @@ it.each(['loading', 'enrolled'] as const)('does not request fee candidates while
 it('offers the Finance assignment section after activation with fees deferred and no selection', () => {
   mocks.enrolled = true;
   mocks.studentId = 'student-1';
-  render(<StudentOnboardingFees caseId="case-1" canManage compact />);
+  render(<StudentOnboardingFees caseId="case-1" canManage compact onStateChange={vi.fn()} />);
   expect(screen.getByText('Finance assignment section')).toBeVisible();
+  expect(screen.getByText('Finance assignment section')).toHaveAttribute('data-show-assignment-status', 'false');
   expect(screen.queryByText('No fee structure has been saved for this student.')).not.toBeInTheDocument();
   expect(mocks.candidatesQuery).toHaveBeenLastCalledWith('case-1', { skip: true });
 });
@@ -116,7 +122,7 @@ it.each(['view-only', 'enrolled'] as const)(
     mocks.enrolled = state === 'enrolled';
     render(<StudentOnboardingFees caseId="case-1" canManage={state !== 'view-only'} />);
     expect(screen.getByText('No fee structure has been saved for this student.')).toBeVisible();
-    expect(screen.queryByText(/No published fee structure matches/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No fee structure available/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Refresh fee structures' })
     ).not.toBeInTheDocument();
@@ -272,17 +278,20 @@ it('shows shared field skeletons until the current fee candidates are available'
     'aria-busy',
     'true'
   );
-  expect(screen.queryByText(/No published fee structure matches/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No fee structure available/)).not.toBeInTheDocument();
   mocks.candidatesLoading = false;
   mocks.currentCandidatesAvailable = false;
   view.rerender(<StudentOnboardingFees caseId="case-1" canManage />);
-  expect(screen.getByText(/No published fee structure matches/)).toBeVisible();
+  expect(screen.getByText(/No fee structure available/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
 });
 
 it('replaces an empty fee selector with a recoverable configuration state and refreshes eligible structures', async () => {
   mocks.currentCandidatesAvailable = false;
   const view = render(<StudentOnboardingFees caseId="case-1" canManage compact />);
   expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Assign fee structure' }));
+  expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh fee structures' }));
   expect(mocks.candidatesRefetch).toHaveBeenCalledOnce();
   mocks.currentCandidatesAvailable = true;
@@ -290,6 +299,8 @@ it('replaces an empty fee selector with a recoverable configuration state and re
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: 'Fee structure' })).toBeEnabled()
   );
+  expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeDisabled();
+  expect(screen.queryByText('No fee structure available')).not.toBeInTheDocument();
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
 
@@ -536,7 +547,7 @@ it('confirms the historical paid snapshot when the current Finance catalog no lo
   expect(screen.queryByRole('combobox', { name: 'Fee structure' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
   expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent('Tuition');
-  expect(screen.queryByText(/No published fee structure/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No fee structure available/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Confirm fee structure' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm fee structure' }));
   await waitFor(() =>

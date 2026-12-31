@@ -164,7 +164,7 @@ export function DocumentRequirementDialog({
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <FormControlLabel
-                  label="Check original in Student Setup"
+                  label="Check original in Student Enrollment"
                   sx={{ m: 0, width: 1, justifyContent: 'space-between', flexDirection: 'row-reverse' }}
                   control={
                     <Switch

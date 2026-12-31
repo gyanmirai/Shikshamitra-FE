@@ -16,6 +16,8 @@ import {
   CircularProgress,
 } from '@mui/material';
 
+import { StudentDashboardIcon, studentDashboardIconSx } from '../components/student-dashboard-icon';
+
 import type { StudentSectionQuery } from '../hooks/use-student-dashboard-sections';
 
 export type DashboardReadState<T> = {
@@ -74,6 +76,8 @@ export function AdminDashboardPanel({
     <FormSectionCard
       title={title}
       icon={icon}
+      iconSize={26}
+      iconSx={studentDashboardIconSx(icon)}
       descriptionTooltip={description}
       action={action}
       actionFullWidthOnMobile={actionFullWidthOnMobile}
@@ -260,4 +264,8 @@ export function DashboardMetricIcon({ icon }: { icon: string }) {
       <Iconify icon={icon} width={20} />
     </Box>
   );
+}
+
+export function StudentDashboardMetricIcon({ icon }: { icon: string }) {
+  return <StudentDashboardIcon icon={icon} containerSize={36} />;
 }

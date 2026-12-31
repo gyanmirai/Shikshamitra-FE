@@ -47,10 +47,11 @@ const needsAttention = { label: 'Needs attention', color: 'error' } as const;
 
 function getAppLoginStatus(status: OnboardingAccountStatus, failed: boolean) {
   if (status === 'not-required') return { label: 'Not required' } as const;
-  if (failed || status === 'not-connected') return needsAttention;
+  if (failed) return { label: 'Failed', color: 'error' } as const;
+  if (status === 'not-connected') return { label: 'Unavailable' } as const;
   return status === 'ready'
-    ? ({ label: 'Ready', color: 'success' } as const)
-    : ({ label: 'Pending', color: 'warning' } as const);
+    ? ({ label: 'Account linked', color: 'success' } as const)
+    : ({ label: 'Pending setup' } as const);
 }
 
 function NumberLock({ numberType }: { numberType: 'GR number' | 'Roll number' }) {
@@ -199,8 +200,8 @@ export default function StudentSetupTable({
           : feeConfirmationErrors?.[student.id] || failedCheck('fee_structure')
             ? needsAttention
             : student.feeStructureConfirmed
-              ? ({ label: 'Confirmed', color: 'success' } as const)
-              : ({ label: 'Not confirmed', color: 'warning' } as const);
+              ? getFinanceFeeStatus('Assigned')
+              : getFinanceFeeStatus('Unassigned');
         const studentLogin = getAppLoginStatus(
           student.studentAccountStatus,
           failedCheck('student-account')
@@ -483,7 +484,7 @@ export default function StudentSetupTable({
                   <Typography variant="body2" fontWeight={hasCommittedValue ? 700 : 500}>
                     {hasCommittedValue && row.studentEnrollmentId && !row.grNumberLocked ? (
                       <CustomTooltip
-                        title="This GR number was finalized at enrollment and is read-only in Student Setup."
+                        title="This GR number was finalized at enrollment and is read-only in Student Enrollment."
                         describeChild
                       >
                         <Box component="span" tabIndex={0}>

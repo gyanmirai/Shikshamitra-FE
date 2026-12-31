@@ -21,8 +21,8 @@ Applications uses the common searchable table, server paging and sorting, applic
 Finalization preserves workflow rules, permission checks and Finance/Onboarding ownership.
 Finalization creates an Onboarding case; Onboarding owns enrollment activation.
 The finalized decision panel shows the saved admission summary, live Onboarding handover, fee/stage evidence and decision history; guidance is disclosed through its information icon.
-Student Onboarding uses a persisted Student Setup worklist with Readiness, Division, GR Number, Roll Number, Fees, and Credentials tabs.
-Onboarding Settings combines App Login, GR Number and Roll Number in three URL-backed tabs; the existing `portal-access` route key remains compatible.
+Student Onboarding uses a persisted Student Enrollment worklist with Readiness, Division, GR Number, Roll Number, Fees, and Credentials tabs.
+Onboarding → Settings contains GR Number and Roll Number in two URL-backed tabs. Legacy App Login settings links remain compatible.
 App Login offers Not needed, Optional and Required separately for students and parents/guardians. New schools default to Student Not needed, Parent/Guardian Required and staff sending manually; existing saved choices remain intact. Automatic sending exposes its stage selector, and optional accounts never hold onboarding open.
 Pending cases inherit admission requirements automatically; activated and completed cases preserve their saved snapshots.
 Fees optionally selects and confirms an existing published fee structure through Onboarding. An explicit Collect Fees action opens the reused Finance collection form without navigating to Finance; neither fee assignment nor payment is required for activation. Unassigned fees stay separately pending. Admissions Payment also allows Collect later in Onboarding with a mandatory reason and no structure or payment.

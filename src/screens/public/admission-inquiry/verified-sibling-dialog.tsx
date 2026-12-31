@@ -19,7 +19,6 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
-import { TurnstileChallenge } from './turnstile-challenge';
 import {
   type PublicInquiryReceipt,
   readPublicInquirySubmission,
@@ -32,13 +31,7 @@ export type SiblingReview = {
   guardianPhone: string;
   guardianEmail?: string | null;
   parentRelationship?: string | null;
-  captchaRequired: boolean;
-  captchaSiteKey?: string | null;
-  submit: (
-    studentId: string,
-    accessToken: string,
-    captchaToken: string | null
-  ) => Promise<Response>;
+  submit: (studentId: string, accessToken: string) => Promise<Response>;
 };
 
 const sessionMessage = 'Sign in with your parent account for this school to link a sibling.';
@@ -67,8 +60,6 @@ export function VerifiedSiblingDialog({
   const [studentId, setStudentId] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
   const action = useRef(false);
 
   const { admissionOfferingId, guardianPhone, guardianEmail, parentRelationship } = review;
@@ -155,7 +146,7 @@ export function VerifiedSiblingDialog({
   };
 
   const confirm = async () => {
-    if (!studentId || action.current || (review.captchaRequired && !captchaToken)) return;
+    if (!studentId || action.current) return;
     action.current = true;
     setBusy(true);
     setMessage('');
@@ -165,7 +156,7 @@ export function VerifiedSiblingDialog({
         checkAgain();
         return;
       }
-      const response = await review.submit(studentId, accessToken, captchaToken);
+      const response = await review.submit(studentId, accessToken);
       if (response.status === 401 || response.status === 403) {
         checkAgain();
         setMessage('Please review your sibling selection and try again.');
@@ -173,10 +164,6 @@ export function VerifiedSiblingDialog({
     } catch (failure) {
       setMessage(failure instanceof Error ? failure.message : submitMessage);
     } finally {
-      if (review.captchaRequired) {
-        setCaptchaToken(null);
-        setCaptchaReset((value) => value + 1);
-      }
       action.current = false;
       setBusy(false);
     }
@@ -257,13 +244,6 @@ export function VerifiedSiblingDialog({
                 details or send the inquiry without linking a sibling.
               </Typography>
             ))}
-          {step === 'children' && children.length > 0 && review.captchaRequired && (
-            <TurnstileChallenge
-              siteKey={review.captchaSiteKey}
-              resetKey={captchaReset}
-              onTokenChange={setCaptchaToken}
-            />
-          )}
           {message && (
             <StudentFeedback notificationKey="STU-0682" presentation="persistent" severity="error">
               {message}
@@ -291,7 +271,7 @@ export function VerifiedSiblingDialog({
             variant="contained"
             size="small"
             loading={busy}
-            disabled={!studentId || (review.captchaRequired && !captchaToken)}
+            disabled={!studentId}
             onClick={confirm}
           >
             Add as sibling

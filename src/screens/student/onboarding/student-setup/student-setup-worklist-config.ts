@@ -1,6 +1,7 @@
 import type { LabelColor } from 'src/components/label';
 import type { StudentOnboardingStatus } from 'src/redux/student/onboarding/student-onboarding-types';
 
+import { studentSetupStatusMeta } from './student-setup-summary';
 import { onboardingCaseStage, type OnboardingItemStatus } from './student-onboarding-model';
 
 export const studentSetupStatusOptions: Array<{
@@ -12,26 +13,22 @@ export const studentSetupStatusOptions: Array<{
   {
     value: '1',
     statuses: [0, 1, 6],
-    label: 'Setup in progress',
-    color: 'info',
+    ...studentSetupStatusMeta['to-prepare'],
   },
   {
     value: '3',
     statuses: [3],
-    label: 'Needs attention',
-    color: 'error',
+    ...studentSetupStatusMeta['action-required'],
   },
   {
     value: '2',
     statuses: [2],
-    label: 'Ready to activate',
-    color: 'success',
+    ...studentSetupStatusMeta['ready-to-activate'],
   },
   {
     value: '4',
     statuses: [4],
-    label: 'Setup complete',
-    color: 'success',
+    ...studentSetupStatusMeta.completed,
   },
 ];
 

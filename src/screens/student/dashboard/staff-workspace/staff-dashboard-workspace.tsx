@@ -17,7 +17,6 @@ import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { fNumber } from 'src/utils/format-number';
 import { fDateTime } from 'src/utils/format-time';
-import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { EmptyContent } from 'src/components/empty-content';
@@ -28,6 +27,10 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
+import {
+  DashboardTabContent,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 import {
   studentPaths,
   studentVisibilityPermissions,
@@ -70,7 +73,7 @@ import { dashboardSafeHref, AdminRecordsSearch } from '../admin-workspace/admin-
 import {
   AdminReadState,
   DashboardActionLink,
-  DashboardMetricIcon,
+  StudentDashboardMetricIcon,
 } from '../admin-workspace/admin-dashboard-panel';
 import {
   Attention,
@@ -142,7 +145,7 @@ function StaffMetrics({ metrics }: { metrics: StaffMetric[] }) {
                 gap: 1,
               }}
             >
-              <DashboardMetricIcon icon={icon} />
+              <StudentDashboardMetricIcon icon={icon} />
               <Stack sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" fontWeight={600}>
                   {label}
@@ -833,13 +836,13 @@ export default function StaffDashboardWorkspace({
           )}
         </Box>
       </Stack>
-      <Scrollbar ariaLabel="Student dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+      <DashboardTabContent tasks={tab === 'tasks'} label="Student dashboard content">
         <Stack
           role="tabpanel"
           id={`staff-panel-${tab}`}
           aria-labelledby={`staff-tab-${tab}`}
           spacing={1.5}
-          sx={{ pb: 2 }}
+          sx={{ pb: 2, minWidth: 0, ...(tab === 'tasks' ? dashboardTaskPanelSx : {}) }}
         >
           {!links.length && !moduleLinks.notification ? (
             <StudentFeedback notificationKey="STU-0725" presentation="inline" severity="info">
@@ -886,21 +889,6 @@ export default function StaffDashboardWorkspace({
           ) : tab === 'today' ? (
             <>
               <StaffMetrics metrics={metrics} />
-              <Grid container spacing={1.5} alignItems="stretch">
-                {(showAdmissions || showSetup) && (
-                  <Grid size={{ xs: 12, lg: 7 }}>{activityCard}</Grid>
-                )}
-                <Grid size={{ xs: 12, lg: showAdmissions || showSetup ? 5 : 12 }}>
-                  <QuickActions
-                    staff
-                    staffLinks={links}
-                    module={module}
-                    permissions={permissions}
-                    scopeQuery={scopeQuery}
-                    registerHref={registerHref}
-                  />
-                </Grid>
-              </Grid>
               {(tasksEnabled || attendanceContext) && (
                 <Grid container spacing={1.5}>
                   {tasksEnabled && (
@@ -921,6 +909,21 @@ export default function StaffDashboardWorkspace({
                   )}
                 </Grid>
               )}
+              <Grid container spacing={1.5} alignItems="stretch">
+                {(showAdmissions || showSetup) && (
+                  <Grid size={{ xs: 12, lg: 7 }}>{activityCard}</Grid>
+                )}
+                <Grid size={{ xs: 12, lg: showAdmissions || showSetup ? 5 : 12 }}>
+                  <QuickActions
+                    staff
+                    staffLinks={links}
+                    module={module}
+                    permissions={permissions}
+                    scopeQuery={scopeQuery}
+                    registerHref={registerHref}
+                  />
+                </Grid>
+              </Grid>
               <Grid container spacing={1.5}>
                 {(showAdmissions || showSetup) && (
                   <Grid size={{ xs: 12, lg: showRecords || showAttendance ? 7 : 12 }}>
@@ -1034,7 +1037,7 @@ export default function StaffDashboardWorkspace({
             />
           )}
         </Stack>
-      </Scrollbar>
+      </DashboardTabContent>
     </Box>
   );
 }

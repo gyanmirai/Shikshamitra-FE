@@ -47,7 +47,7 @@ The **Student → Notification** workspace at `/student/attendance/notification`
 | Web inbox action | Destination |
 | ---------------- | ----------- |
 | Review Registration | `/student/admissions/applications/<application-id>` opens the exact application in the admissions workspace. |
-| Open Student Setup | `/student/onboarding/setup?case=<case-id>` opens the exact case. |
+| Open Student Enrollment | `/student/onboarding/setup?case=<case-id>` opens the exact case. |
 | Review Login Delivery | `/student/onboarding/setup?case=<case-id>&view=credentials` opens the exact case with App Login expanded. |
 
 ## Attendance settings route
@@ -83,31 +83,31 @@ The settings page contains only student leave types. Former `task`, `view`, and 
 
 | Area                        | Route                                            | Screen                                                                | Frontend permission                            |
 | --------------------------- | ------------------------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------- |
-| Onboarding → Student Setup  | `/student/onboarding/setup`                      | `src/screens/student/onboarding/student-setup/index.tsx`              | `Students.Onboarding.View`; commands use `Add` |
-| Student Setup → Readiness   | `/student/onboarding/setup?view=readiness`       | Student Setup task view                                               | `Students.Onboarding.View`                     |
-| Student Setup → GR Number   | `/student/onboarding/setup?view=gr-number`       | Student Setup task view                                               | `Students.Onboarding.View`                     |
-| Student Setup → Roll Number | `/student/onboarding/setup?view=roll-number`     | Student Setup task view                                               | `Students.Onboarding.View`                     |
-| Student Setup → Division    | `/student/onboarding/setup?view=division`        | Student Setup task view                                               | `Students.Onboarding.View`                     |
-| Student Setup → Fees        | `/student/onboarding/setup?view=fees`            | Student Setup task view                                               | `Students.Onboarding.View`                     |
-| Student Setup → Credentials | `/student/onboarding/setup?view=credentials`     | Student Setup task view                                               | `Students.Onboarding.View`                     |
+| Onboarding → Student Enrollment  | `/student/onboarding/setup`                      | `src/screens/student/onboarding/student-setup/index.tsx`              | `Students.Onboarding.View`; commands use `Add` |
+| Student Enrollment → Readiness   | `/student/onboarding/setup?view=readiness`       | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
+| Student Enrollment → GR Number   | `/student/onboarding/setup?view=gr-number`       | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
+| Student Enrollment → Roll Number | `/student/onboarding/setup?view=roll-number`     | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
+| Student Enrollment → Division    | `/student/onboarding/setup?view=division`        | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
+| Student Enrollment → Fees        | `/student/onboarding/setup?view=fees`            | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
+| Student Enrollment → Credentials | `/student/onboarding/setup?view=credentials`     | Student Enrollment task view                                               | `Students.Onboarding.View`                     |
 | Onboarding → Settings       | `/student/onboarding/settings`                   | `src/screens/student/onboarding/setting/onboarding-settings-page.tsx` | `Students.Onboarding.Add`                      |
 | Settings → GR Number        | `/student/onboarding/settings?tab=gr-number`     | Embedded GR number settings                                           | `Students.Onboarding.Add`                      |
 | Settings → Roll Number      | `/student/onboarding/settings?tab=roll-number`   | Embedded Roll number settings                                         | `Students.Onboarding.Add`                      |
 
-Student Setup reads the durable onboarding worklist, with `view` selecting a tab and `case` opening that case's task drawer.
+Student Enrollment reads the durable onboarding worklist, with `view` selecting a tab and `case` opening that case's task drawer.
 Readiness's `today=true` filter selects cases that entered Onboarding today; a pending-task link keeps academic filters, opens the destination tab and case, and removes readiness-only filters.
 An off-page focused case is fetched with the current academic scope; an already loaded row is reused.
 Placement, separate GR/Roll preparation, identifier locks, fee-structure confirmation, documents, readiness refresh, activation and supported handoff rechecks use live commands.
 Cancellation additionally requires `Students.Onboarding.Delete`; identifier unlock uses the existing Repair capability and server authorization.
-Onboarding Settings persists account choices and numbering through `/api/student/onboarding/settings/configurations`; the selected header year opens its override or inherited school settings.
+Onboarding → Settings persists numbering configuration through `/api/student/onboarding/settings/configurations`; the selected header year opens its override or inherited school settings.
 Legacy readiness-access, accounts-access, operational-policies and rules routes redirect to Portal Access; numbering-placement and gr-number redirect to GR Number, and roll-number redirects to Roll Number.
-The sidebar has one Onboarding Settings destination; division selection remains a Student Setup task.
+The sidebar has one Onboarding → Settings destination; division selection remains a Student Enrollment task.
 Fees stays inside Onboarding and exposes structure selection/confirmation only; Credentials exposes account and email actions.
 Backend services remain authoritative for state changes and permissions.
 
 ## Student Records route map
 
-Student Records links to the following workspaces. Record actions and Student Setup also link to their established Records workflow URLs.
+Student Records links to the following workspaces. Record actions and Student Enrollment also link to their established Records workflow URLs.
 
 | Submodule        | Route                     | Screen                                                                                       | Permission                              |
 | ---------------- | ------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -154,7 +154,7 @@ Student-name and View actions are native profile links, so modifier-click and op
 Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
 Other existing service views remain accessible through the profile's Related menu.
 The permission-gated Transport tab accepts `view=transportation` and the `view=transport` alias. It uses the selected student and the global academic year.
-Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Record requests and decisions can be opened from the student's **History** tab. **Details Pending** opens the student's **Details** with `pendingDetails=1` and retains the list filters.
+Division changes are available from **Onboarding → Student Enrollment → Division** for eligible students. Record requests and decisions can be opened from the student's **History** tab. **Details Pending** opens the student's **Details** with `pendingDetails=1` and retains the list filters.
 The former `/student/records/changes` page returns 404. Student Profile actions use the existing Records requests and permissions.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
 

@@ -66,7 +66,7 @@ export function StudentSetupMoreFilters({ values, disabled, onApply }: Props) {
       >
         <Stack spacing={1} sx={{ p: 1.5 }}>
           <Typography id={`${id}-title`} variant="subtitle2">
-            Student Setup Filters
+            Student Enrollment Filters
           </Typography>
           <Stack>
             {filterOptions.map(({ key, label }, index) => (

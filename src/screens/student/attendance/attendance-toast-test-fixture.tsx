@@ -5,8 +5,8 @@ import { ThemeProvider } from '@mui/material/styles';
 import { shikshaMitraToast } from 'src/components/toast';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
-export function renderAttendanceErrorRecovery() {
-  const delivery = vi.mocked(shikshaMitraToast.error).mock.lastCall?.[0];
+export function renderAttendanceErrorRecovery(severity: 'error' | 'warning' = 'error') {
+  const delivery = vi.mocked(shikshaMitraToast[severity]).mock.lastCall?.[0];
   const alertProps =
     typeof delivery?.alertProps === 'function'
       ? delivery.alertProps('attendance-test-error')

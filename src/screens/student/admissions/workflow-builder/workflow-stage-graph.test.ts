@@ -66,6 +66,25 @@ const paths = (routes: AdmissionWorkflow['transitions']) =>
   routes.map((route) => `${route.fromStageId}->${route.toStageId}`);
 
 describe('workflow stage graph actions', () => {
+  it('repairs a broken ordinary sequence explicitly, preserving route identities and undo', () => {
+    const broken = { ...workflow, transitions: [transitions[0], { ...transitions[1], toStageId: 'a' }] };
+    const { result } = renderHook(() => useWorkflowBuilderDraft(broken, null));
+    act(() => { expect(result.current.fixConnections()).toBe(true); });
+    expect(result.current.stages).toEqual(stages);
+    expect(result.current.transitions).toEqual(transitions);
+    act(() => result.current.undo());
+    expect(result.current.transitions).toEqual(broken.transitions);
+  });
+  it('leaves previously saved conditional paths intact when fixing connections', () => {
+    const historical = { ...workflow, transitions: [
+      { ...transitions[0], isDefault: false, conditionRuleJson: '{"field":"application.status","operator":"Equals","value":"submitted"}' },
+      transitions[1],
+    ] };
+    const { result } = renderHook(() => useWorkflowBuilderDraft(historical, null));
+    act(() => { expect(result.current.fixConnections()).toBe(false); });
+    expect(result.current.transitions).toEqual(historical.transitions);
+    expect(result.current.dirty).toBe(false);
+  });
   it('adds Registration before the first stage and replaces the final decision in one connected journey', () => {
     const original = {
       ...workflow,
@@ -217,12 +236,18 @@ it('promotes the supported successor after deleting the entry stage', () => {
   ]);
   expect(paths(result.current.transitions)).toEqual(['b->c']);
 });
-it('keeps the final decision when its predecessor is not an Admission decision', () => {
+it('removes the final decision and reconnects a replacement after its predecessor', () => {
   const { result } = renderHook(() => useWorkflowBuilderDraft(workflow, null));
   act(() => result.current.deleteStage('c'));
+  expect(result.current.stages.map((stage) => stage.id)).toEqual(['a', 'b']);
+  expect(paths(result.current.transitions)).toEqual(['a->b']);
+  expect(result.current.dirty).toBe(true);
+  act(() => result.current.undo());
   expect(result.current.stages).toEqual(stages);
-  expect(result.current.transitions).toEqual(transitions);
-  expect(result.current.dirty).toBe(false);
+  act(() => result.current.redo());
+  act(() => result.current.saveStage(stages[2], false, 'b'));
+  expect(result.current.stages.at(-1)).toMatchObject({ id: 'c', isTerminalStage: true });
+  expect(paths(result.current.transitions)).toEqual(['a->b', 'b->c']);
 });
 
 it('promotes the directly preceding Admission decision after removing the final decision', () => {
@@ -281,17 +306,17 @@ it('keeps an inserted non-decision stage non-final even when its input carries t
   expect(paths(result.current.transitions)).toEqual(['a->b', 'b->new', 'new->c']);
 });
 
-it('cannot demote or remove the sole final decision', () => {
+it('cannot demote the sole final decision but can temporarily remove it', () => {
   const only = { ...stages[2], displayOrder: 0, isEntryStage: true };
   const { result } = renderHook(() =>
     useWorkflowBuilderDraft({ ...workflow, stages: [only], transitions: [] }, null)
   );
   act(() => {
     expect(result.current.saveStage({ ...only, stageType: 2, isTerminalStage: false })).toBe(false);
-    expect(result.current.deleteStage(only.id)).toBe(false);
+    expect(result.current.deleteStage(only.id)).toBe(true);
   });
-  expect(result.current.stages).toEqual([only]);
-  expect(result.current.canUndo).toBe(false);
+  expect(result.current.stages).toEqual([]);
+  expect(result.current.canUndo).toBe(true);
 });
 it('rejects a missing insertion source on a populated saved journey', () => {
   const { result } = renderHook(() => useWorkflowBuilderDraft(workflow, null));

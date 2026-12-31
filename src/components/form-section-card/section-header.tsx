@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { TypographyProps } from '@mui/material';
+import type { Theme, SxProps } from '@mui/material/styles';
 
 import { useContext } from 'react';
 import { Iconify } from 'src/components/iconify';
@@ -13,6 +14,7 @@ export interface FormSectionHeaderProps {
   icon?: string;
   iconSize?: number;
   iconContainerSize?: number;
+  iconSx?: SxProps<Theme>;
   title: ReactNode;
   titleTypographyProps?: Partial<TypographyProps>;
   description?: string;
@@ -26,6 +28,7 @@ export function FormSectionHeader({
   icon,
   iconSize = 20,
   iconContainerSize = 36,
+  iconSx,
   title,
   titleTypographyProps,
   description,
@@ -40,16 +43,19 @@ export function FormSectionHeader({
     <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
       {icon && (
         <Box
-          sx={{
-            width: iconContainerSize,
-            height: iconContainerSize,
-            borderRadius: 0.75,
-            display: 'grid',
-            placeItems: 'center',
-            bgcolor: 'background.neutral',
-            color: 'text.secondary',
-            flexShrink: 0,
-          }}
+          sx={[
+            {
+              width: iconContainerSize,
+              height: iconContainerSize,
+              borderRadius: 0.75,
+              display: 'grid',
+              placeItems: 'center',
+              bgcolor: 'background.neutral',
+              color: 'text.secondary',
+              flexShrink: 0,
+            },
+            ...(Array.isArray(iconSx) ? iconSx : [iconSx]),
+          ]}
         >
           <Iconify icon={icon} width={iconSize} aria-hidden />
         </Box>

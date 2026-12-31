@@ -11,9 +11,9 @@ import { Box, Card, Grid, Stack, Skeleton, Typography, useMediaQuery } from '@mu
 
 import {
   DashboardActionLink,
-  DashboardMetricIcon,
   DashboardRetryButton,
   DashboardActionButton,
+  StudentDashboardMetricIcon,
 } from './admin-dashboard-panel';
 
 import type { StudentSectionQueries } from '../hooks/use-student-dashboard-sections';
@@ -154,7 +154,7 @@ export function AdminDashboardOverview({
                 gap: 1,
               }}
             >
-              <DashboardMetricIcon icon={item.icon} />
+              <StudentDashboardMetricIcon icon={item.icon} />
               <Stack
                 justifyContent="space-between"
                 sx={{ alignSelf: 'stretch', minWidth: 0, flex: 1 }}

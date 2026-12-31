@@ -11,6 +11,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 
 import { removeWorkflowStage } from '../workflow-stage-graph';
 import { WorkflowStagePosition } from './workflow-stage-position';
+import { getWorkflowFinalStageError } from '../workflow-final-stage';
 import { AdmissionWorkflowStageDrawer } from '../../admission-workflow-stage-drawer';
 import { AdmissionWorkflowTransitionDrawer } from '../../admission-workflow-transition-drawer';
 
@@ -57,15 +58,14 @@ export function WorkflowBuilderEditors({
   onSaveTransition,
   onDeleteStage,
 }: Props) {
-  const connectedTransitions = stageToDelete
-    ? transitions.filter(
-        (transition) =>
-          transition.fromStageId === stageToDelete?.id || transition.toStageId === stageToDelete?.id
-      ).length
-    : 0;
-  const removalError = stageToDelete
-    ? removeWorkflowStage({ stages, transitions }, stageToDelete.id).error
+  const removal = stageToDelete
+    ? removeWorkflowStage({ stages, transitions }, stageToDelete.id)
     : undefined;
+  const removalError = removal?.error;
+  const needsFinalDecision =
+    stageToDelete?.isTerminalStage &&
+    removal &&
+    getWorkflowFinalStageError(removal.stages, removal.transitions);
 
   return (
     <>
@@ -113,7 +113,7 @@ export function WorkflowBuilderEditors({
         content={
           removalError ??
           (stageToDelete
-            ? `Removing ${stageToDelete.name} updates ${connectedTransitions} connected path(s) and reconnects its usual sequence where safe. This change is saved only when you save the draft.`
+            ? `Remove ${stageToDelete.name} from the journey? ${needsFinalDecision ? 'Add a final Admission decision before saving or publishing.' : 'The surrounding stages will be connected automatically.'} You can undo this change before saving.`
             : '')
         }
         action={

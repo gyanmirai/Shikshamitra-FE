@@ -162,21 +162,21 @@ describe('student navigation', () => {
     expect(onboarding?.permissionName).toEqual(['Students.Onboarding.View']);
     expect(onboarding?.visibilityPermissionName).toBe('ShikshaMitra.Module.Students.Onboarding');
     expect(onboarding?.children?.map((item) => item.title)).toEqual([
-      'Student Setup',
-      'Onboarding Settings',
+      'Student Enrollment',
+      'Settings',
     ]);
-    expect(onboarding?.children?.find((item) => item.title === 'Student Setup')).toMatchObject({
+    expect(onboarding?.children?.find((item) => item.title === 'Student Enrollment')).toMatchObject({
       path: '/student/onboarding/setup',
       permissionName: 'Students.Onboarding.View',
     });
     expect(
-      onboarding?.children?.find((item) => item.title === 'Onboarding Settings')
+      onboarding?.children?.find((item) => item.title === 'Settings')
     ).toMatchObject({
       path: '/student/onboarding/settings',
       permissionName: 'Students.Onboarding.View',
     });
     expect(
-      onboarding?.children?.find((item) => item.title === 'Onboarding Settings')?.children
+      onboarding?.children?.find((item) => item.title === 'Settings')?.children
     ).toBeUndefined();
   });
 

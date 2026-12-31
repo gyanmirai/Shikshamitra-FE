@@ -13,7 +13,6 @@ import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { fDateTime } from 'src/utils/format-time';
-import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -23,6 +22,10 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Tab, Paper, Stack, Button, Typography } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
+import {
+  DashboardTabContent,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 import {
   studentPaths,
   studentPermissions,
@@ -606,12 +609,12 @@ export default function AdminPhase2Workspace({
           )}
         </Box>
       </Stack>
-      <Scrollbar ariaLabel="Student dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+      <DashboardTabContent tasks={tab === 'tasks'} label="Student dashboard content">
         <Box
           role="tabpanel"
           id={`admin-dashboard-panel-${tab}`}
           aria-labelledby={`admin-dashboard-tab-${tab}`}
-          sx={{ pb: 2, minWidth: 0 }}
+          sx={{ pb: 2, minWidth: 0, ...(tab === 'tasks' ? dashboardTaskPanelSx : {}) }}
         >
           {filterQuery.isError && (
             <StudentFeedback notificationKey="STU-0719" presentation="toast" severity="error">
@@ -704,7 +707,7 @@ export default function AdminPhase2Workspace({
             />
           )}
         </Box>
-      </Scrollbar>
+      </DashboardTabContent>
       {preview && preview.key === previewKey && (
         <AdminPhase2Preview
           key={`${preview.key}:${preview.request.kind === 'queue' ? preview.request.queue : preview.request.metric}`}

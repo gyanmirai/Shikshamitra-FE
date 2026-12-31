@@ -85,7 +85,7 @@ function ApplicationAdmissionOnboardingNote() {
       title="Next in Student Onboarding"
       aria-label="Next in Student Onboarding"
       icon={GlobalIcons.admissionStudent}
-      descriptionTooltip="Complete these tasks in Student Setup after admission approval."
+      descriptionTooltip="Complete these tasks in Student Enrollment after admission approval."
       sx={{ minWidth: 0 }}
     >
       <List disablePadding>

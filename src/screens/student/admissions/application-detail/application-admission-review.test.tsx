@@ -70,7 +70,7 @@ it('shows direct small decisions and pending setup without a manual verification
     'Set the roll number',
   ]);
   expect(
-    onboarding.queryByText(/complete these|completed in Student Setup/i)
+    onboarding.queryByText(/complete these|completed in Student Enrollment/i)
   ).not.toBeInTheDocument();
   const summary = within(screen.getByRole('region', { name: 'Admission Summary' }));
   expect(summary.getByText('QA Admission')).toBeVisible();
@@ -130,7 +130,7 @@ it('holds the opening state across committed cache updates and never mounts the 
   );
   expect(screen.queryByText('Historical finalized summary')).not.toBeInTheDocument();
   finish({ onboardingCaseId: 'qa-case' });
-  await waitFor(() => expect(screen.getByText('Opening Student Setup…')).toBeVisible());
+  await waitFor(() => expect(screen.getByText('Opening Student Enrollment…')).toBeVisible());
   expect(screen.queryByRole('dialog', { name: 'Approve Admission' })).not.toBeInTheDocument();
   expect(screen.queryByText('Historical finalized summary')).not.toBeInTheDocument();
   expect(mocks.run).toHaveBeenCalledOnce();
@@ -199,9 +199,9 @@ it('places navigation recovery outside the locked content and never repeats fina
   fireEvent.click(button);
   fireEvent.click(screen.getByRole('button', { name: 'Approve Admission' }));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Open Student Setup' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Open Student Enrollment' })).toBeEnabled()
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Student Setup' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Student Enrollment' }));
   expect(onFinalized).toHaveBeenCalledTimes(2);
   expect(mocks.run).toHaveBeenCalledOnce();
   view.unmount();

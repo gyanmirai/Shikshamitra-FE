@@ -189,11 +189,11 @@ const errorMessages: Record<string, string> = {
   'Students.Onboarding.PlacementInvalid':
     'The selected class or division is unavailable. Refresh and select it again.',
   'Students.Onboarding.IdentifierSeriesUnavailable':
-    'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding Settings.',
+    'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding → Settings.',
   'Students.Onboarding.GrNumberFormatInvalid':
     'Enter a GR number in the published format, including its prefix, digits and suffix.',
   'Students.Onboarding.GrSequenceOutOfRange':
-    'Enter a GR number within the range in Onboarding Settings.',
+    'Enter a GR number within the range in Onboarding → Settings.',
   'Students.Onboarding.IdentifierAlreadyAllocated':
     'This GR number is already in use or reserved. Enter a different number.',
   'Students.Onboarding.SeatReservationExpired':
@@ -289,7 +289,7 @@ export function getOnboardingErrorMessage(error: unknown, fallback: string): str
         typeof data.MaximumNumber === 'number' && Number.isFinite(data.MaximumNumber)
           ? ` of ${data.MaximumNumber}`
           : '';
-      return `The GR series limit${maximum} has been reached. Ask your administrator to increase or remove the limit in Onboarding Settings.`;
+      return `The GR series limit${maximum} has been reached. Ask your administrator to increase or remove the limit in Onboarding → Settings.`;
     }
   }
   return (

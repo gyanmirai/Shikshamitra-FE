@@ -29,6 +29,10 @@ import { dashboardIdentityKey } from 'src/screens/student/dashboard/dashboard-ac
 import { useBirthdaySchoolDay } from 'src/screens/student/records/use-birthday-school-day';
 import { AdminRecordsSearch } from 'src/screens/student/dashboard/admin-workspace/admin-phase2-records';
 import {
+  DashboardTabContent,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
+import {
   Box,
   Tab,
   Card,
@@ -536,13 +540,13 @@ function Workspace() {
           </Stack>
         )}
       </Stack>
-      <Scrollbar ariaLabel="Transport dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+      <DashboardTabContent tasks={tab === 'tasks'} label="Transport dashboard content">
         <Stack
           role="tabpanel"
           id={`transport-dashboard-panel-${tab}`}
           aria-labelledby={`transport-dashboard-tab-${tab}`}
           spacing={1.5}
-          sx={{ pb: 2, minWidth: 0 }}
+          sx={{ pb: 2, minWidth: 0, ...(tab === 'tasks' ? dashboardTaskPanelSx : {}) }}
         >
           {!access.dashboard ? (
             <Card sx={{ p: 2 }}>
@@ -629,7 +633,7 @@ function Workspace() {
             </>
           )}
         </Stack>
-      </Scrollbar>
+      </DashboardTabContent>
       {tab === 'today' && previewQueue && (
         <TransportDrawer
           wide

@@ -1,5 +1,6 @@
-import type { RootState } from 'src/redux/store';
+import type { AppDispatch, RootState } from 'src/redux/store';
 import type { AcademicYear } from 'src/types/school';
+import type { TableExportRequest } from 'src/components/customizabaleTable/types';
 import type {
   AttendanceDay,
   AttendanceMark,
@@ -8,7 +9,7 @@ import type {
 } from 'src/redux/student/take-attendance/attendance-types';
 
 import dayjs from 'dayjs';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { toDateOnly } from 'src/utils/date-only';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -17,8 +18,10 @@ import { AttendanceStatus } from 'src/enums/student-attendace-status';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { exportTable } from 'src/components/customizabaleTable/table-export';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
+  StudentTakeAttendanceApi,
   useMarkAttendanceMutation,
   useLockAttendanceMutation,
   useGetAttendanceContextQuery,
@@ -48,6 +51,19 @@ type Selection = {
   standard: string;
   division: string;
 };
+
+const attendanceTableRow = (row: AttendanceStudent, className?: string, divisionName?: string) => ({
+  ...row,
+  id: row.studentId,
+  name: attendanceStudentName(row),
+  grNumber: row.grNumber || String(row.grNo ?? ''),
+  classDivision:
+    [row.standardName || className, row.divisionName || divisionName]
+      .filter(Boolean)
+      .join(' / ') || '—',
+  statusLabel: attendanceStatusLabel(row),
+});
+
 const readSelection = (query: string): Selection => {
   const p = new URLSearchParams(query);
   return {
@@ -91,6 +107,7 @@ function defaultRegisterScope(
 }
 
 export function useDailyAttendance(academicYearOverride?: AcademicYear) {
+  const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const pathname = usePathname();
   const queryString = useSearchParams().toString();
@@ -184,29 +201,27 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       refetchOnReconnect: true,
     }
   );
-  const workspaceQuery = useGetAttendanceWorkspaceQuery(
-    {
-      academicYearId: year?.id || '',
-      date: selection.date,
-      boardId: selection.board || undefined,
-      mediumId: selection.medium || undefined,
-      standardId: selection.standard || undefined,
-      divisionId: selection.division || undefined,
-      search: tableQuery.searchTerm,
-      sorting:
-        tableQuery.sorts[0] && tableQuery.sorts[0].column !== 'rollNo'
-          ? `${tableQuery.sorts[0].column} ${tableQuery.sorts[0].direction}`
-          : undefined,
-      skipCount: tableQuery.page * tableQuery.rowsPerPage,
-      maxResultCount: tableQuery.rowsPerPage,
-    },
-    {
-      skip: initializing || !validSelection || classRegister,
-      refetchOnMountOrArgChange: true,
-      refetchOnFocus: true,
-      refetchOnReconnect: true,
-    }
-  );
+  const workspaceInput = {
+    academicYearId: year?.id || '',
+    date: selection.date,
+    boardId: selection.board || undefined,
+    mediumId: selection.medium || undefined,
+    standardId: selection.standard || undefined,
+    divisionId: selection.division || undefined,
+    search: tableQuery.searchTerm,
+    sorting:
+      tableQuery.sorts[0] && tableQuery.sorts[0].column !== 'rollNo'
+        ? `${tableQuery.sorts[0].column} ${tableQuery.sorts[0].direction}`
+        : undefined,
+    skipCount: tableQuery.page * tableQuery.rowsPerPage,
+    maxResultCount: tableQuery.rowsPerPage,
+  };
+  const workspaceQuery = useGetAttendanceWorkspaceQuery(workspaceInput, {
+    skip: initializing || !validSelection || classRegister,
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const clearDraft = useCallback(() => {
     lastApplied.current = undefined;
     setSnapshot(null);
@@ -245,7 +260,13 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     [clearDraft, updateUrl]
   );
   const changeSelection = (changes: Partial<Selection>) =>
-    requestNavigation(() => replaceSelection({ ...selection, ...changes }));
+    requestNavigation(() => {
+      const next = { ...selection, ...changes };
+      if (context && changes.standard && changes.standard !== selection.standard && !next.division) {
+        next.division = defaultRegisterScope(context, next)?.division ?? '';
+      }
+      replaceSelection(next);
+    });
   useEffect(() => {
     if (seenUrl.current === queryString) return;
     seenUrl.current = queryString;
@@ -447,7 +468,19 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   );
   const submitted = snapshot?.isSubmitted ?? false;
   const allowHalfDay = snapshot?.policy.allowHalfDay;
-  const canBulkMark = editable && rows.some(canBulkMarkAttendanceRow);
+  const bulkCounts = useMemo(
+    () => getAttendanceCounts(rows.filter(canBulkMarkAttendanceRow)),
+    [rows]
+  );
+  const canBulkMark = editable && bulkCounts.expected > 0;
+  const selectedBulkMark = canBulkMark
+    ? ([
+        ['full', bulkCounts.present],
+        ['half', bulkCounts.halfDay],
+        ['pending', bulkCounts.unmarked],
+        ['absent', bulkCounts.absent],
+      ] as const).find(([, count]) => count === bulkCounts.expected)?.[0]
+    : undefined;
   const updateAllMarks = useCallback(
     (choice: AttendanceMarkChoice) => {
       if (!canBulkMark || getAttendanceMarkRestriction(choice, allowHalfDay, submitted)) return;
@@ -554,6 +587,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
         counts,
         editable,
         canBulkMark,
+        selectedBulkMark,
         broad: !classRegister,
         registerNotExpectedReason,
         submitted,
@@ -565,6 +599,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       counts,
       editable,
       canBulkMark,
+      selectedBulkMark,
       classRegister,
       registerNotExpectedReason,
       submitted,
@@ -577,20 +612,13 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
   const divisionName = options?.divisions.find((d) => d.id === selection.division)?.name;
   const tableRows = useMemo(() => {
     if (!validSelection || blockingError) return [];
-    return (classRegister ? rows : workspaceQuery.currentData?.items || []).map((row) => ({
-      ...row,
-      id: row.studentId,
-      name: attendanceStudentName(row),
-      grNumber: row.grNumber || String(row.grNo ?? ''),
-      classDivision:
-        [
-          row.standardName || (classRegister ? className : ''),
-          row.divisionName || (classRegister ? divisionName : ''),
-        ]
-          .filter(Boolean)
-          .join(' / ') || '—',
-      statusLabel: attendanceStatusLabel(row),
-    }));
+    return (classRegister ? rows : workspaceQuery.currentData?.items || []).map((row) =>
+      attendanceTableRow(
+        row,
+        classRegister ? className : undefined,
+        classRegister ? divisionName : undefined
+      )
+    );
   }, [
     validSelection,
     blockingError,
@@ -628,12 +656,96 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
       : filtered;
     return {
       total: sorted.length,
+      allRows: sorted,
       rows: sorted.slice(
         tableQuery.page * tableQuery.rowsPerPage,
         (tableQuery.page + 1) * tableQuery.rowsPerPage
       ),
     };
   }, [tableRows, tableQuery]);
+
+  const exportAttendance = async ({
+    format,
+    columns: selectedColumns,
+    signal,
+  }: TableExportRequest) => {
+    if (!validSelection || blockingError || stale || busy || activeQuery.isFetching) {
+      throw new Error('Refresh the attendance register before exporting.');
+    }
+    const exportColumns = selectedColumns.map((column) => ({
+      ...column,
+      label: column.visibilityLabel ?? column.label,
+    }));
+    if (!exportColumns.length) throw new Error('Show at least one data column before exporting.');
+    const exportRows = classRegister ? [...classTable.allRows] : [];
+    if (!classRegister) {
+      const studentIds = new Set<string>();
+      let expectedCount: number | undefined;
+      do {
+        signal?.throwIfAborted();
+        const query = dispatch(
+          StudentTakeAttendanceApi.endpoints.getAttendanceWorkspace.initiate(
+            { ...workspaceInput, skipCount: exportRows.length, maxResultCount: 100 },
+            { subscribe: false, forceRefetch: true }
+          )
+        );
+        const abortQuery = () => query.abort();
+        signal?.addEventListener('abort', abortQuery, { once: true });
+        let page;
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          page = await query.unwrap();
+        } finally {
+          signal?.removeEventListener('abort', abortQuery);
+          query.unsubscribe();
+        }
+        signal?.throwIfAborted();
+        expectedCount ??= page.totalCount;
+        if (
+          !Number.isInteger(expectedCount) ||
+          expectedCount < 0 ||
+          expectedCount > 500000 ||
+          page.totalCount !== expectedCount ||
+          exportRows.length + page.items.length > expectedCount ||
+          (!page.items.length && exportRows.length < expectedCount)
+        ) {
+          throw new Error('The attendance roster changed or is too large. Refresh and try again.');
+        }
+        if (
+          format === 'pdf' &&
+          (expectedCount > 10000 || expectedCount * exportColumns.length > 200000)
+        ) {
+          throw new Error('Use Excel or narrow the filters to export this roster.');
+        }
+        page.items.forEach((student) => {
+          if (!student.studentId || studentIds.has(student.studentId)) {
+            throw new Error('The attendance roster changed during export. Refresh and try again.');
+          }
+          studentIds.add(student.studentId);
+          exportRows.push(attendanceTableRow(student));
+        });
+      } while (exportRows.length < expectedCount);
+    }
+    signal?.throwIfAborted();
+    await exportTable({
+      format,
+      columns: exportColumns,
+      columnVisibility: Object.fromEntries(exportColumns.map((column) => [column.id, true])),
+      rows: exportRows,
+      tableTitle: 'Daily attendance students',
+      context: [
+        `Date: ${selection.date}`,
+        options?.boards.find((board) => board.id === selection.board)?.name || '',
+        options?.mediums.find((medium) => medium.id === selection.medium)?.name || '',
+        className || '',
+        divisionName || '',
+        tableQuery.searchTerm ? `Search: ${tableQuery.searchTerm}` : '',
+        classRegister && dirty ? 'Includes unsaved attendance marks' : '',
+      ].filter(Boolean),
+      beforeDownload: () => signal?.throwIfAborted(),
+      excelWorkerSignal: signal,
+    });
+  };
   const hasFilters = Boolean(
     selection.board ||
     selection.medium ||
@@ -712,6 +824,7 @@ export function useDailyAttendance(academicYearOverride?: AcademicYear) {
     columns,
     tableRows,
     classTable,
+    exportAttendance,
     hasFilters,
     contextChanged,
     dateError,

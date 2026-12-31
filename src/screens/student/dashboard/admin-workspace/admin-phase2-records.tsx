@@ -10,6 +10,7 @@ import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { dashboardTaskTableSx } from 'src/components/dashboard/dashboard-task-layout';
 import { Box, Stack, Button, TextField, Typography, InputAdornment } from '@mui/material';
 
 import { activityLabels } from './admin-phase2-model';
@@ -23,17 +24,20 @@ export function dashboardSafeHref(href?: string | null) {
     : undefined;
 }
 
-export function useDashboardRecordsSearch() {
+export function useDashboardRecordsSearch(tableSearch = false) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const applySearch = useCallback(() => {
-    setSearch(input.trim());
+  const applyTableSearch = useCallback((value: string) => {
+    setSearch(value.trim());
     setPage(0);
-  }, [input]);
+  }, []);
+  const applySearch = useCallback(() => {
+    if (!tableSearch) applyTableSearch(input);
+  }, [input, tableSearch, applyTableSearch]);
   useDebounceEffect(applySearch, 300);
-  return { input, setInput, search, page, setPage, pageSize, setPageSize };
+  return { input, setInput, search, page, setPage, pageSize, setPageSize, applyTableSearch };
 }
 
 export function AdminRecordsSearch({
@@ -124,7 +128,24 @@ const activityColumns: IColumn[] = [
     id: 'metric',
     label: 'Activity',
     minWidth: 140,
-    render: (value) => activityLabels[String(value)] ?? cell(value),
+    render: (value) => {
+      const metric = String(value);
+      const label = activityLabels[metric];
+      if (!label) return cell(value);
+      return (
+        <Label
+          color={
+            metric === 'newInquiries'
+              ? 'info'
+              : metric === 'applicationsSubmitted'
+                ? 'secondary'
+                : 'success'
+          }
+        >
+          {label}
+        </Label>
+      );
+    },
   },
   {
     id: 'occurredAt',
@@ -147,6 +168,7 @@ export function AdminPhase2Records({
   compact = false,
   registerQueue = false,
   studentSnapshot = false,
+  workspaceTable = false,
 }: {
   rows: (AdminTaskRow | AdminActivityRow)[];
   kind: 'task' | 'activity';
@@ -160,6 +182,7 @@ export function AdminPhase2Records({
   compact?: boolean;
   registerQueue?: boolean;
   studentSnapshot?: boolean;
+  workspaceTable?: boolean;
 }) {
   const columns: IColumn[] = [
     ...(registerQueue ? [{ ...baseColumns[0], label: 'Class and division' }] : baseColumns),
@@ -185,7 +208,15 @@ export function AdminPhase2Records({
         />
       ),
     },
-  ].map((column) => ({ ...column, isFilter: false, isSort: false }) as IColumn);
+  ].map(
+    (column) =>
+      ({
+        ...column,
+        isFilter: false,
+        isSort: false,
+        ...(workspaceTable && column.id === 'status' && { sticky: true, stickyPosition: 'right' }),
+      }) as IColumn
+  );
 
   return (
     <CustomizableTable
@@ -199,12 +230,27 @@ export function AdminPhase2Records({
       isRefreshing={refreshing}
       refreshIndicator="none"
       isFilter={false}
-      isSearch={false}
+      isSearch={workspaceTable}
+      showColumns={workspaceTable}
+      showExport={workspaceTable}
+      showFullScreen={workspaceTable}
+      exportScope="loaded"
+      exportLabel="Export page"
+      serverSideSearch={workspaceTable && Boolean(pagination)}
+      searchTerm={workspaceTable ? pagination?.input : undefined}
+      onSearchInputChange={workspaceTable ? pagination?.setInput : undefined}
+      onServerSearch={workspaceTable ? pagination?.applyTableSearch : undefined}
+      searchFieldProps={{
+        placeholder: 'Search student or reference',
+        inputProps: { 'aria-label': 'Search student or reference' },
+      }}
       isShowedDense={false}
-      showToolbar={false}
+      showToolbar={workspaceTable}
       showCheckbox={false}
       isPagination={Boolean(
-        pagination && !compact && (total > pagination.pageSize || pagination.page > 0)
+        pagination &&
+        !compact &&
+        (workspaceTable || total > pagination.pageSize || pagination.page > 0)
       )}
       serverSidePagination={Boolean(pagination)}
       totalCount={total}
@@ -226,7 +272,10 @@ export function AdminPhase2Records({
           </Stack>
         ) : undefined
       }
-      wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
+      wrapperProps={{
+        sx: workspaceTable ? dashboardTaskTableSx : { minWidth: 0, boxShadow: 'none' },
+      }}
+      tableContainerProps={workspaceTable ? { sx: { height: 1 } } : undefined}
     />
   );
 }

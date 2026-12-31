@@ -225,6 +225,7 @@ vi.mock('./student-setup-drawer', () => ({
     onExited,
     presentation,
     taskView,
+    feeAssignmentLayout,
   }: {
     canCancel: boolean;
     exiting: boolean;
@@ -233,6 +234,7 @@ vi.mock('./student-setup-drawer', () => ({
     onExited?: () => void;
     presentation?: string;
     taskView?: string;
+    feeAssignmentLayout?: boolean;
   }) => (
     <>
       <output data-testid="cancel-onboarding-permission">{String(canCancel)}</output>
@@ -240,6 +242,7 @@ vi.mock('./student-setup-drawer', () => ({
         <section
           role="dialog"
           aria-label={presentation === 'task' ? taskView : 'Details & History'}
+          data-finance-layout={feeAssignmentLayout}
         >
           <button type="button" onClick={onClose}>
             Close history
@@ -261,12 +264,14 @@ vi.mock('./student-quick-setup-page', () => ({
     onClose,
     onStateChange,
     onShowDetails,
+    onShowFees,
   }: {
     student: { id: string };
     initialSection?: string;
     onClose: () => void;
     onStateChange: (state: { dirty: boolean; busy: boolean }) => void;
     onShowDetails: () => void;
+    onShowFees: () => void;
   }) => (
     <section aria-label="Quick student setup">
       <output data-testid="quick-case">{student.id}</output>
@@ -283,6 +288,9 @@ vi.mock('./student-quick-setup-page', () => ({
       </button>
       <button type="button" onClick={onShowDetails}>
         Details & History
+      </button>
+      <button type="button" onClick={onShowFees}>
+        Assign fee structure
       </button>
     </section>
   ),
@@ -363,7 +371,7 @@ vi.mock('./student-setup-table', () => ({
             {
               column: 'statusLabel',
               type: 'equals',
-              value: 'Setup in progress',
+              value: 'Pending',
               valueType: 'enum',
             },
           ])
@@ -687,6 +695,26 @@ describe('Student Setup workspace selection wiring', () => {
     expect(screen.getByTestId('quick-case')).toHaveTextContent('case-1');
   });
 
+  it('opens the Fees task drawer from the case and returns to the same unsaved setup', () => {
+    render(element);
+    fireEvent.click(screen.getByRole('button', { name: 'Open setup case-1' }));
+    const draft = screen.getByRole('textbox', { name: 'Quick setup draft' });
+    fireEvent.change(draft, { target: { value: 'Unsaved division' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit quick setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Assign fee structure' }));
+    expect(screen.getByRole('dialog', { name: 'fees' })).toHaveAttribute('data-finance-layout', 'true');
+    expect(screen.queryByRole('dialog', { name: 'Discard Unsaved Changes?' })).not.toBeInTheDocument();
+    expect(draft.closest('[inert]')).toBeInTheDocument();
+    expect(screen.getByTestId('student-setup-worklist')).not.toBeVisible();
+    expect(mocks.params.get('case')).toBe('case-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Close history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete drawer exit' }));
+    expect(draft.closest('[inert]')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Quick setup draft' })).toBe(draft);
+    expect(draft).toHaveValue('Unsaved division');
+    expect(mocks.params.get('case')).toBe('case-1');
+  });
+
   it('keeps a deep-linked loading case in full-page mode with a usable Back action', () => {
     mocks.params.set('case', 'outside-current-page');
     mocks.focusedCaseFetching = true;
@@ -772,7 +800,7 @@ describe('Student Setup workspace selection wiring', () => {
   );
 
   it.each([
-    ['readiness', 'Setup in progress'],
+    ['readiness', 'Pending'],
     ['division', null],
     ['fees', null],
   ] as const)('only shows lifecycle filter chips within Setup Status (%s)', (view, label) => {

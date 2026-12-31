@@ -16,6 +16,7 @@ type Props = {
   formik: FormikProps<WorkflowTransitionFormValues>;
   stages: AdmissionWorkflowStage[];
   readOnly: boolean;
+  immediateError?: string;
 };
 
 export function WorkflowTransitionStageSelect({
@@ -24,11 +25,12 @@ export function WorkflowTransitionStageSelect({
   label,
   stages,
   readOnly,
+  immediateError,
 }: Props & { field: 'fromStageId' | 'toStageId'; label: string }) {
   const touched = formik.touched[field];
-  const error = formik.errors[field];
+  const error = immediateError || (touched && formik.errors[field]);
   return (
-    <ShakingTextField error={Boolean(touched && error)}>
+    <ShakingTextField error={Boolean(error)}>
       <TextField
         select
         fullWidth
@@ -73,8 +75,8 @@ export function WorkflowTransitionStageSelect({
             formik.setFieldValue(field, stageId);
           }
         }}
-        error={Boolean(touched && error)}
-        helperText={touched && error}
+        error={Boolean(error)}
+        helperText={error}
       >
         {stages
           .filter(

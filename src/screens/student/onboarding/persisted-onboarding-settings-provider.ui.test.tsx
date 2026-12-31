@@ -178,7 +178,7 @@ describe('Persisted onboarding settings year isolation', () => {
       screen.getByRole('status', { name: 'Loading onboarding configuration' })
     ).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Student Setup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Student Enrollment' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Student' })).toHaveAttribute(
       'href',
       '/student/dashboard'
@@ -232,9 +232,9 @@ describe('Persisted onboarding settings year isolation', () => {
   });
 
   it.each([
-    ['/student/onboarding/settings/readiness-access', 'Onboarding Settings'],
-    ['/student/onboarding/settings/numbering-placement', 'Onboarding Settings'],
-    ['/student/onboarding/settings', 'Onboarding Settings'],
+    ['/student/onboarding/settings/readiness-access', 'Settings'],
+    ['/student/onboarding/settings/numbering-placement', 'Settings'],
+    ['/student/onboarding/settings', 'Settings'],
   ])(
     'keeps the %s page context visible during loading and a standard request error toast',
     (pathname, heading) => {

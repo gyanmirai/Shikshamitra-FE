@@ -71,7 +71,7 @@ const getRecordKey = (academicYearId?: string | null) => academicYearId ?? 'scho
 
 function SettingsStateHeader({ pathname }: { pathname: string }) {
   const isSettings = pathname.startsWith(studentPaths.onboarding.settings);
-  const heading = isSettings ? 'Onboarding Settings' : 'Student Setup';
+  const heading = isSettings ? 'Settings' : 'Student Enrollment';
   const description = isSettings
     ? 'Configure GR numbers and roll numbers.'
     : 'Prepare admission students for activation and complete their app access.';

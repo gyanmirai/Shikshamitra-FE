@@ -60,6 +60,21 @@ beforeEach(() => {
   store = makeStore();
 });
 
+it('opens an editable workflow at step one when Update is selected', async () => {
+  store.dispatch(setPermissions([{ name: 'Students.Admissions.Workflows.Add', isGranted: true }]));
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <Provider store={store}>{children}</Provider>
+  );
+  const { result } = renderHook(() => useWorkflowListActions(), { wrapper });
+  await act(async () => {
+    result.current.navigate(staleWorkflow, true);
+  });
+  expect(push).toHaveBeenCalledWith(
+    '/student/admissions/settings/workflows/workflow-1?step=details',
+    undefined
+  );
+});
+
 it('offers permission-aware navigation to active offerings after a blocked archive', async () => {
   store.dispatch(setPermissions([{ name: 'Students.Admissions.Offerings.View', isGranted: true }]));
   const published = { ...staleWorkflow, status: 1 as const };

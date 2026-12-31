@@ -156,7 +156,7 @@ export function admissionReportScope(
   return [
     year,
     ...(request.reportType === 'Documents' && request.documentSection
-      ? [request.documentSection === 'setup' ? 'Student Setup' : 'Admissions']
+      ? [request.documentSection === 'setup' ? 'Student Enrollment' : 'Admissions']
       : []),
     ...groups.flatMap(([label, names]) => (names.length ? [`${label}: ${names.join(', ')}`] : [])),
     ...dates,

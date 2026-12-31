@@ -57,7 +57,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
     getStudentSetupWorkflowReturnUrl(searchParams.get('returnTo')) ??
     studentPaths.enrollment.settings.workflows;
   const standardTemplateDialog = useBoolean();
-  const detailsDialog = useBoolean();
+  const detailsDialog = useBoolean(searchParams.get('step') === 'details');
   const publicationReview = useBoolean();
   const preparingReview = useRef(false);
   const detailsResetRef = useRef<(() => void) | null>(null);
@@ -114,6 +114,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   const commands = useWorkflowBuilderCommands(workflowId, workflow, draft);
   const statusReadOnly = Boolean(workflow && ![0, 3].includes(workflow.status));
   const readOnly = !canEdit || !workflow || statusReadOnly;
+  const detailsOpen = detailsDialog.value && !readOnly;
   const lifecycleBusy =
     commands.updateState.isLoading ||
     commands.validateState.isLoading ||
@@ -136,7 +137,8 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   const cancelPreviewRef = useRef(commands.cancelDraftPreview);
   const publishingRef = useRef(commands.publishState.isLoading);
   publishingRef.current = commands.publishState.isLoading;
-  const canPreview = !readOnly && workflow?.id === workflowId && Boolean(draft.loadedStamp);
+  const canPreview =
+    !readOnly && !detailsOpen && workflow?.id === workflowId && Boolean(draft.loadedStamp);
   const draftGraphKey = JSON.stringify([
     draft.defaultInquiryFormDefinitionId,
     draft.stages,
@@ -161,6 +163,9 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
   }
   if (workflowQuery.isError || !workflow) {
     return <WorkflowBuilderPageState state="error" onRetry={() => workflowQuery.refetch()} />;
+  }
+  if (detailsOpen && !draft.loadedStamp) {
+    return <WorkflowBuilderPageState state="loading" />;
   }
   const canPublishCurrent = canPublish && isAdmissionWorkflowPublishable(workflow.status);
   const finalStageError = getWorkflowFinalStageError(draft.stages, draft.transitions);
@@ -231,21 +236,21 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
     >
       <WorkflowBuilderHeader
         workflow={workflow}
-        detailsOpen={detailsDialog.value}
+        detailsOpen={detailsOpen}
         afterBreadcrumb={
-          !readOnly && !detailsDialog.value ? (
+          !readOnly && !detailsOpen ? (
             <WorkflowSetupProgress onBackToDetails={openDetails} disabled={lifecycleBusy} />
           ) : undefined
         }
         readOnlyReason={statusReadOnly ? 'status' : !canEdit ? 'permission' : undefined}
         backDisabled={navigationBusy}
         onBack={
-          !detailsDialog.value && !readOnly
+          !detailsOpen && !readOnly
             ? openDetails
             : () => leaveGuard.requestNavigation(() => router.push(returnTo))
         }
       >
-        {!detailsDialog.value && (
+        {!detailsOpen && (
           <WorkflowBuilderCanvas
             dirty={draft.dirty}
             canUndo={draft.canUndo}
@@ -273,6 +278,10 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
             loadingStageTypes={stageTypesQuery.isLoading}
             issuesByStage={draft.issuesByStage}
             hasBlockingIssues={draft.validation?.isValid === false}
+            validationFailed={
+              canPreview && !draft.validation && Boolean(commands.validatePreviewState?.isError)
+            }
+            onRetryValidation={commands.validateDraftPreview}
             pendingValidation={
               canPreview && !draft.validation && !commands.validatePreviewState?.isError
             }
@@ -295,21 +304,16 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
               draft.setEditingStage(stage);
               draft.setStageDrawerOpen(true);
             }}
-            onDuplicateStage={(stage) => draft.duplicateStage(stage.id)}
+            onFixConnections={draft.fixConnections}
             onDeleteStage={draft.setStageToDelete}
             onAddTransition={openAddTransition}
             onEditTransition={openEditTransition}
-            onDeleteTransition={(id) => {
-              draft.recordHistory();
-              draft.setTransitions((current) => current.filter((item) => item.id !== id));
-              draft.markDirty();
-            }}
           />
         )}
       </WorkflowBuilderHeader>
       <AdmissionWorkflowDialog
         inline
-        open={detailsDialog.value && !readOnly}
+        open={detailsOpen}
         onClose={closeDetails}
         saving={commands.updateState.isLoading}
         resetFormRef={detailsResetRef}
@@ -318,7 +322,7 @@ export default function AdmissionWorkflowBuilder({ workflowId }: Props) {
         initialRegistrationForm={registrationFormQuery.data}
         fetchRegistrationForms={fetchRegistrationForms}
         title="Edit Workflow Name and Description"
-        continueLabel={finalStageError ? 'Continue' : undefined}
+        continueLabel={finalStageError || draft.validation?.isValid !== true ? 'Continue' : undefined}
         initialValues={
           detailsInitialValues ?? {
             name: workflow.name,

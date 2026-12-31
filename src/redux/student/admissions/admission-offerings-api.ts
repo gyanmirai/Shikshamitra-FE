@@ -27,6 +27,7 @@ export type AdmissionOfferingListItem = {
   code: string;
   effectiveOpenDate: string;
   effectiveCloseDate: string;
+  workflowDefinitionId?: string | null;
   workflowName?: string | null;
   workflowVersion?: number | null;
   coreFieldPolicyVersion?: number | null;
@@ -73,7 +74,6 @@ export type AdmissionOffering = AdmissionOfferingListItem & {
   useCycleDates: boolean;
   openDate?: string | null;
   closeDate?: string | null;
-  workflowDefinitionId?: string | null;
   inquiryFormDefinitionId?: string | null;
   applicationFormDefinitionId?: string | null;
   inquiryIntakeProfileId?: string | null;
@@ -112,6 +112,7 @@ export type AdmissionOfferingWriteInput = {
 };
 
 export type AdmissionOfferingListInput = {
+  workflowDefinitionId?: string;
   forSpecialRegistration?: boolean;
   admissionCycleId?: string;
   track?: AdmissionTrack;

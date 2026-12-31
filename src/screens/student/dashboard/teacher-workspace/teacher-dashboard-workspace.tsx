@@ -6,36 +6,39 @@ import { useRef, useState } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
-import { Scrollbar } from 'src/components/scrollbar';
+import { fDateTime } from 'src/utils/format-time';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { studentPaths } from 'src/constants/student-menu';
-import { fDateTime } from 'src/utils/format-time';
 import { EmptyContent } from 'src/components/empty-content';
-import { StudentFeedback } from 'src/components/student-feedback';
 import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
+import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
 import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 import { Box, Tab, Grid, Card, Paper, Stack, Button, Skeleton, Typography } from '@mui/material';
 import {
+  DashboardTabContent,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
+import {
   useGetTeacherStudentDashboardQuery,
   useGetTeacherStudentDashboardTrendQuery,
   useGetTeacherStudentDashboardFollowUpsQuery,
 } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
+import { TeacherPhase2Tasks } from './teacher-phase2-tasks';
+import { TeacherPhase2Analytics } from './teacher-phase2-analytics';
 import { TeacherDashboardSummary } from './teacher-dashboard-summary';
 import { teacherClassLabels } from './teacher-dashboard-class-labels';
+import { AdminRecordsSearch } from '../admin-workspace/admin-phase2-records';
 import { TeacherAttention, TeacherBirthdays } from './teacher-dashboard-support';
+import { TeacherQuickActions, TeacherDailyAttendance } from './teacher-phase2-today';
 import {
   registerNeedsSubmission,
   TeacherDashboardAttendance,
 } from './teacher-dashboard-attendance';
-import { TeacherDailyAttendance, TeacherQuickActions } from './teacher-phase2-today';
-import { TeacherPhase2Analytics } from './teacher-phase2-analytics';
-import { TeacherPhase2Tasks } from './teacher-phase2-tasks';
-import { AdminRecordsSearch } from '../admin-workspace/admin-phase2-records';
 import {
   adminTabs,
   liveDashboardOptions,
@@ -463,12 +466,12 @@ export default function TeacherDashboardWorkspace({
           ) : null}
         </Box>
       </Stack>
-      <Scrollbar ariaLabel="Student dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
+      <DashboardTabContent tasks={tab === 'tasks'} label="Student dashboard content">
         <Box
           role="tabpanel"
           id={`teacher-dashboard-panel-${tab}`}
           aria-labelledby={`teacher-dashboard-tab-${tab}`}
-          sx={{ pb: 2, minWidth: 0 }}
+          sx={{ pb: 2, minWidth: 0, ...(tab === 'tasks' ? dashboardTaskPanelSx : {}) }}
         >
           {!academicYearId ? (
             <StudentFeedback notificationKey="STU-0718" presentation="inline" severity="info">
@@ -625,7 +628,7 @@ export default function TeacherDashboardWorkspace({
             />
           )}
         </Box>
-      </Scrollbar>
+      </DashboardTabContent>
     </Box>
   );
 }

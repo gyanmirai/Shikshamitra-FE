@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { addIcon } from '@iconify/react';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
-import { vi, it, expect, afterEach } from 'vitest';
+import { vi, it, expect, afterEach, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -84,6 +84,14 @@ const makeStore = () =>
     reducer: { [api.reducerPath]: api.reducer },
     middleware: (defaults) => defaults().concat(api.middleware),
   });
+
+beforeEach(() => {
+  mswServer.use(
+    http.post('*/api/student/enrollment/admissions/workflows/workflow-1/validate-preview', () =>
+      HttpResponse.json({ data: { isValid: true, issues: [] } })
+    )
+  );
+});
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -381,6 +389,50 @@ it('keeps incomplete details local and only sends the save after adding a final 
   expect(requests[0]).toMatchObject({ name: 'Changed name', stages: workflow.stages });
   store.dispatch(api.util.resetApiState());
 });
+
+it.each([true, false])(
+  'keeps details local and blocks draft writes on invalid or unavailable preview (available: %s)',
+  async (available) => {
+    const store = makeStore();
+    const update = vi.fn();
+    const validation = {
+      isValid: false,
+      issues: [{ code: 'MissingRoute', message: 'Add a route', severity: 0 }],
+    };
+    mswServer.use(
+      http.post('*/api/student/enrollment/admissions/workflows/workflow-1/validate-preview', () =>
+        available
+          ? HttpResponse.json({ data: validation })
+          : HttpResponse.json({ message: 'Validation unavailable' }, { status: 503 })
+      ),
+      http.put('*/api/student/enrollment/admissions/workflows/workflow-1', () => {
+        update();
+        return HttpResponse.json({ data: workflow });
+      })
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Provider store={store}>{children}</Provider>
+    );
+    const { result } = renderHook(
+      () => {
+        const draft = useWorkflowBuilderDraft(workflow, null);
+        return { draft, commands: useWorkflowBuilderCommands(workflow.id, workflow, draft) };
+      },
+      { wrapper }
+    );
+    await act(async () => {
+      await result.current.commands.saveDetails({ name: 'Changed name', code: workflow.code });
+    });
+    expect(result.current.draft.dirty).toBe(true);
+    await act(async () => {
+      expect(await result.current.commands.saveDraft()).toBeNull();
+      expect(await result.current.commands.publish()).toBeNull();
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(result.current.draft.validation).toEqual(available ? validation : null);
+    store.dispatch(api.util.resetApiState());
+  }
+);
 
 it('saves a selected template to the same draft while retaining inquiry configuration', async () => {
   const store = makeStore();

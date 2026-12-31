@@ -17,7 +17,7 @@ import { Box, Stack, Drawer, Button, Divider, IconButton, Typography } from '@mu
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 
 import { serializeSimpleCondition } from './workflow-builder-utils';
-import { getRouteSaveError } from './workflow-builder/workflow-route-diagnostics';
+import { getRouteSaveError, getRouteCycleError } from './workflow-builder/workflow-route-diagnostics';
 import { isApplicationStageType } from './workflow-builder/workflow-stage-configuration';
 import { WorkflowTransitionFields } from './workflow-builder/components/workflow-transition-fields';
 import { SavedWorkflowTransitionDetails } from './workflow-builder/components/saved-workflow-transition-details';
@@ -127,6 +127,8 @@ export function AdmissionWorkflowTransitionDrawer({
       ) {
         errors.priority = 'Use a unique priority for each conditional route from this stage';
       }
+      const cycleError = getRouteCycleError(values, stages, transitions);
+      if (cycleError) errors.toStageId = cycleError;
       const field = conditionFields.find((item) => item.value === values.conditionField);
       if (
         values.hasCondition &&
@@ -173,6 +175,7 @@ export function AdmissionWorkflowTransitionDrawer({
       });
     },
   });
+  const cycleError = getRouteCycleError(formik.values, stages, transitions);
 
   useEffect(() => {
     if (!open || closing || !formik.dirty) return undefined;
@@ -276,6 +279,7 @@ export function AdmissionWorkflowTransitionDrawer({
               }
               readOnly={locked}
               simpleNextStep={simpleNextStep}
+              destinationError={cycleError}
               lockFromStage
             />
           )}
@@ -283,6 +287,7 @@ export function AdmissionWorkflowTransitionDrawer({
             <DrawerActions
               onCancel={requestClose}
               disabled={
+                Boolean(cycleError) ||
                 !stages.some(
                   (item) =>
                     item.id === formik.values.fromStageId && isApplicationStageType(item.stageType)

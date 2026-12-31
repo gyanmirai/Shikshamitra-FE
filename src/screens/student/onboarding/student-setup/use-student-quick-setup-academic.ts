@@ -352,10 +352,6 @@ export function useStudentQuickSetupAcademic({
     editingGr,
     editingRoll,
     rollPreview,
-    changeRollMode: (mode: QuickAcademicValues['rollMode']) => {
-      form.setFieldValue('rollMode', mode);
-      if (mode === 'automatic' && form.values.rollMode === 'automatic') rollPreview.refresh();
-    },
     changeDivision: (divisionId: string) => {
       form.setFieldValue('divisionId', divisionId);
       if (form.values.numberSeriesId && divisionId !== targetDivision)
@@ -389,6 +385,17 @@ export function useStudentQuickSetupAcademic({
     changeRoll: () => {
       setEditingRoll(true);
       form.setFieldValue('rollMode', 'manual');
+    },
+    cancelRollEdit: () => {
+      if (!item) return;
+      const { rollMode, rollValue } = quickAcademicInitialValues(item);
+      const defaultMode = rollPlacementChanged
+        ? quickAcademicInitialValues({ ...item, rollNumber: null }).rollMode
+        : rollMode;
+      setEditingRoll(false);
+      form.setValues((values) => ({ ...values, rollMode: defaultMode, rollValue, rollReason: '' }), false);
+      form.setFieldTouched('rollValue', false, false);
+      form.setFieldTouched('rollReason', false, false);
     },
   };
 }

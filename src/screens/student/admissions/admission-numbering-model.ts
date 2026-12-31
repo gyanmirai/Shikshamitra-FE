@@ -1,6 +1,7 @@
 import type {
   AdmissionNumbering,
   SaveAdmissionNumbering,
+  AdmissionNumberingContext,
 } from 'src/redux/student/admissions/admission-numbering-api';
 
 import * as Yup from 'yup';
@@ -18,8 +19,19 @@ export const numberingCycles = [
   },
 ] as const;
 export const numberingYearLabels = ['No year', 'Calendar year', 'Academic year'] as const;
+export const numberingBoardCode = (boardType?: number | null) =>
+  boardType === 0 ? 'CBSE' : boardType === 1 ? 'GSEB' : '';
+
+export const hasNumberingBoardPrefix = (value: string, boardCode: string) => {
+  const prefix = value.trim().toUpperCase();
+  return Boolean(boardCode && (prefix === boardCode || prefix.startsWith(`${boardCode}-`)));
+};
+
 export const defaultNumbering: AdmissionNumbering = {
   expectedVersion: 0,
+  kind: 1,
+  scope: 0,
+  activeScope: 0,
   prefix: 'APP',
   separator: '-',
   suffix: '',
@@ -31,6 +43,9 @@ export const defaultNumbering: AdmissionNumbering = {
   sequenceLocked: false,
 };
 export const numberingFormValues = (settings: AdmissionNumbering): NumberingFormValues => ({
+  kind: settings.kind ?? 1,
+  scope: settings.scope ?? 0,
+  boardType: settings.boardType ?? null,
   expectedVersion: settings.expectedVersion,
   prefix: settings.prefix,
   separator: settings.separator,
@@ -40,6 +55,16 @@ export const numberingFormValues = (settings: AdmissionNumbering): NumberingForm
   digits: settings.digits,
   startingNumber: String(settings.startingNumber),
 });
+export function numberingContextMatches(
+  settings: AdmissionNumbering,
+  context: AdmissionNumberingContext
+): boolean {
+  return (
+    (settings.kind ?? 1) === context.kind &&
+    (context.scope === undefined || (settings.scope ?? 0) === context.scope) &&
+    (context.boardType == null || settings.boardType === context.boardType)
+  );
+}
 export const numberingDefinitionChanged = (
   values: NumberingFormValues,
   initial: NumberingFormValues
@@ -55,7 +80,15 @@ export const numberingSchema = Yup.object({
   prefix: Yup.string()
     .trim()
     .ensure()
-    .matches(/^(?:[A-Za-z0-9][A-Za-z0-9-]{0,19})?$/, 'Use up to 20 letters, numbers or hyphens'),
+    .matches(/^(?:[A-Za-z0-9][A-Za-z0-9-]{0,19})?$/, 'Use up to 20 letters, numbers or hyphens')
+    .test(
+      'board-prefix',
+      'Start the prefix with the selected board code',
+      function validate(value) {
+        if (this.parent.scope !== 1) return true;
+        return hasNumberingBoardPrefix(value ?? '', numberingBoardCode(this.parent.boardType));
+      }
+    ),
   separator: Yup.string().ensure().oneOf(['/', '-', ''], 'Choose a supported separator'),
   suffix: Yup.string()
     .trim()

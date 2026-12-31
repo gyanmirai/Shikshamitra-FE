@@ -58,21 +58,33 @@ vi.mock('./hooks/use-workflow-builder-commands', () => ({
 }));
 vi.mock('./components/workflow-builder-canvas', () => ({
   WorkflowBuilderCanvas: ({
+    stages,
     transitions,
-    onDeleteTransition,
+    onDeleteStage,
   }: {
+    stages: AdmissionWorkflow['stages'];
     transitions: AdmissionWorkflow['transitions'];
-    onDeleteTransition: (id: string) => void;
+    onDeleteStage: (stage: AdmissionWorkflow['stages'][number]) => void;
   }) => (
     <>
       <output>{transitions.length} journey routes</output>
-      <button type="button" onClick={() => onDeleteTransition(transitions[0].id)}>
-        Remove journey route
+      <button type="button" onClick={() => onDeleteStage(stages[1])}>
+        Remove journey stage
       </button>
     </>
   ),
 }));
-vi.mock('./components/workflow-builder-editors', () => ({ WorkflowBuilderEditors: () => null }));
+vi.mock('./components/workflow-builder-editors', () => ({
+  WorkflowBuilderEditors: ({ stageToDelete, onDeleteStage, onCloseDelete }: {
+    stageToDelete: AdmissionWorkflow['stages'][number] | null;
+    onDeleteStage: (id: string) => void;
+    onCloseDelete: () => void;
+  }) => stageToDelete ? (
+    <button type="button" onClick={() => { onDeleteStage(stageToDelete.id); onCloseDelete(); }}>
+      Confirm removal
+    </button>
+  ) : null,
+}));
 vi.mock('./components/workflow-side-panel', () => ({
   WorkflowSidePanel: ({ panel }: { panel: string | null }) =>
     panel === 'preview' ? <div role="dialog" aria-label="Workflow Preview" /> : null,
@@ -108,6 +120,17 @@ beforeEach(() => {
   workflow.status = 0;
 });
 
+it('opens an update at Workflow details with the saved form and name', () => {
+  route.params = 'step=details';
+  renderBuilder();
+  expect(screen.getByRole('textbox', { name: 'Workflow name *' })).toHaveValue(workflow.name);
+  expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(workflow.description);
+  expect(screen.queryByText('4 journey routes')).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole('list', { name: 'Workflow setup steps' })).getAllByRole('listitem')[0]
+  ).toHaveAttribute('aria-current', 'step');
+});
+
 it.each([
   ['new draft', 'setup=1'],
   ['existing draft', ''],
@@ -132,7 +155,8 @@ it('retains both edits when keeping work and confirms once before returning to t
   route.params = new URLSearchParams({ returnTo: destination, setup: '1' }).toString();
   renderBuilder();
   expect(screen.getByText('4 journey routes')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Remove journey route' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove journey stage' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
   clickBack();
   const name = screen.getByRole('textbox', { name: 'Workflow name *' });
   fireEvent.change(name, { target: { value: 'Unsaved details' } });

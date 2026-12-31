@@ -78,6 +78,61 @@ it('opens a scoped count preview and the matching owning list', async () => {
   ).toBe(true);
 }, 15_000);
 
+it('uses the standard task toolbar and searches the owning scoped queue', async () => {
+  const queue = {
+    id: 'inquiry-followups-overdue',
+    module: 'admissions',
+    priority: 'overdue',
+    label: 'Inquiry follow-ups',
+    count: 12,
+    href: '/student/admissions/inquiries',
+  };
+  const reads: URLSearchParams[] = [];
+  mswServer.use(
+    http.get('*/api/students/dashboard/admin/tasks', () =>
+      HttpResponse.json({
+        generatedAt: '2026-12-28T12:00:00Z',
+        schoolDate: '2026-12-28',
+        queues: [queue],
+      })
+    ),
+    http.get('*/api/students/dashboard/admin/tasks/inquiry-followups-overdue', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      reads.push(params);
+      return HttpResponse.json({
+        queue,
+        totalCount: params.has('search') ? 1 : 12,
+        items: [
+          {
+            id: 'inquiry-1',
+            name: 'Riya Shah',
+            className: 'Class 5',
+            work: 'Follow-up',
+            status: 'Interested',
+            href: '/student/admissions/inquiries?inquiryId=inquiry-1',
+          },
+        ],
+      });
+    })
+  );
+  mountAdmin(
+    adminPermissions,
+    'tab=tasks&board=board-1&medium=medium-1&class=class-5&division=division-a'
+  );
+  expect(await screen.findByRole('heading', { name: 'Task queues' })).toBeVisible();
+  expect(await screen.findByText('Riya Shah')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export page' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search student or reference' }), {
+    target: { value: 'Riya' },
+  });
+  await waitFor(() => expect(reads.at(-1)?.get('search')).toBe('Riya'));
+  expect(reads.at(-1)?.get('divisionId')).toBe('division-a');
+  expect(reads.at(-1)?.get('skipCount')).toBe('0');
+  expect(await screen.findByText('1–1 of 1')).toBeVisible();
+}, 15_000);
+
 it('preserves filtered workflow counts, cohort actions and actionable onboarding bars in Analytics', async () => {
   const calls: URLSearchParams[] = [];
   const stageHref =

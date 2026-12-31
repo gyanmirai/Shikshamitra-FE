@@ -65,7 +65,7 @@ describe('unified onboarding settings navigation', () => {
   it.each(['', 'tab=unsupported', 'tab=division-changes'])('opens GR settings for %s', (query) => {
     state.params = new URLSearchParams(query);
     render(<OnboardingSettingsPage />);
-    expect(screen.getByRole('heading', { name: 'Onboarding Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByText('GR series')).toBeInTheDocument();
     expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Add Series' })).toBeInTheDocument();

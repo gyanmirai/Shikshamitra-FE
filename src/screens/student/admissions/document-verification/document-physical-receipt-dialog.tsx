@@ -1,6 +1,6 @@
 import type { DocumentRequirementAction } from 'src/redux/student/admissions/admission-document-types';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { LoadingButton } from 'src/components/loading-button';
@@ -12,20 +12,25 @@ export function DocumentPhysicalReceiptDialog({
   target,
   canSubmit,
   onClose,
+  executeReceipt,
 }: {
   documentName: string;
   target: DocumentRequirementAction;
   canSubmit: boolean;
   onClose: () => void;
+  executeReceipt?: (target: DocumentRequirementAction) => Promise<unknown>;
 }) {
   const [recordReceipt, { isLoading }] = useRecordAdmissionDocumentPhysicalReceiptMutation();
   const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const confirm = async () => {
     if (!canSubmit || submitting.current) return;
     submitting.current = true;
+    setBusy(true);
     try {
-      await recordReceipt(target).unwrap();
+      if (executeReceipt) await executeReceipt(target);
+      else await recordReceipt(target).unwrap();
       shikshaMitraToast.success({ message: 'Physical copy marked as received.' });
       onClose();
     } catch (error) {
@@ -38,6 +43,7 @@ export function DocumentPhysicalReceiptDialog({
       });
     } finally {
       submitting.current = false;
+      setBusy(false);
     }
   };
 
@@ -47,14 +53,16 @@ export function DocumentPhysicalReceiptDialog({
       icon="info"
       title="Mark Physical Copy Received"
       content={`Confirm that you received a physical copy of ${documentName}. Your name and the receipt time will be recorded.`}
-      onClose={onClose}
+      onClose={() => {
+        if (!submitting.current) onClose();
+      }}
       action={
         <LoadingButton
           variant="contained"
           size="small"
           color="inherit"
-          loading={isLoading}
-          disabled={!canSubmit}
+          loading={isLoading || busy}
+          disabled={!canSubmit || busy}
           onClick={confirm}
         >
           Mark received

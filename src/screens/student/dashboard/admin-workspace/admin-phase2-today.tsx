@@ -32,13 +32,13 @@ import {
 
 import { AdminDashboardOverview } from './admin-dashboard-overview';
 import { PrincipalAttendancePreview } from './principal-phase2-insights';
+import { StudentDashboardIcon } from '../components/student-dashboard-icon';
 import { dashboardSafeHref, AdminPhase2Records } from './admin-phase2-records';
 import { activityLabels, includesModule, liveDashboardOptions } from './admin-phase2-model';
 import { AdminDashboardBirthdays, useAdminDashboardBirthdays } from './admin-dashboard-birthdays';
 import {
   AdminReadState,
   AdminDashboardPanel,
-  DashboardMetricIcon,
   DashboardActionButton,
   DashboardWorkspaceLink,
 } from './admin-dashboard-panel';
@@ -326,7 +326,7 @@ export function QuickActions({
                   whiteSpace: 'normal',
                 }}
               >
-                <Iconify icon={icon} width={22} />
+                <StudentDashboardIcon icon={icon} size={26} />
                 {label}
               </Button>
             </Grid>
@@ -503,7 +503,10 @@ export function Attention({
             <Stack divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
               {queues.map((queue: AdminTaskQueue) => (
                 <Stack direction="row" key={queue.id} alignItems="center" gap={1} sx={{ py: 0.25 }}>
-                  <DashboardMetricIcon
+                  <StudentDashboardIcon
+                    tone="neutral"
+                    size={20}
+                    containerSize={32}
                     icon={
                       queue.priority === 'overdue'
                         ? 'mdi:clock-alert-outline'
@@ -515,7 +518,13 @@ export function Attention({
                   </Typography>
                   <Typography
                     variant="subtitle1"
-                    color={queue.priority === 'overdue' ? 'error.dark' : 'text.primary'}
+                    color={
+                      queue.priority === 'overdue'
+                        ? 'error.main'
+                        : queue.id === 'setup-attention' || queue.id === 'setup-blockers'
+                          ? 'warning.dark'
+                          : 'text.primary'
+                    }
                   >
                     {fNumber(queue.count)}
                   </Typography>
@@ -839,6 +848,9 @@ export function AdminPhase2Today({
     (module === 'all' || module === 'admissions' || module === 'onboarding') &&
     (!principal ||
       links.some((link) => ['inquiries', 'applications', 'onboarding'].includes(link.id)));
+  const showAttendance =
+    includesModule(module, 'attendance') && links.some((link) => link.id === 'attendance');
+  const showBirthdays = Boolean(birthdaysHref && includesModule(module, 'records'));
   const setupMetric =
     !principal &&
     links.some((link) => link.id === 'onboarding') &&
@@ -886,6 +898,21 @@ export function AdminPhase2Today({
         }
       />
       <Grid container spacing={1.5} alignItems="stretch">
+        <Grid size={{ xs: 12, lg: showAttendance ? 5 : 12 }}>
+          <Attention
+            query={tasks}
+            module={module}
+            setup={setupAttention}
+            preview={preview}
+            openTasks={openTasks}
+            principal={principal}
+          />
+        </Grid>
+        {showAttendance && (
+          <Grid size={{ xs: 12, lg: 7 }}>
+            <Attendance query={queries.attendance} principal={principal} />
+          </Grid>
+        )}
         {showActivity && (
           <Grid size={{ xs: 12, lg: 7 }}>
             <ActivityCard query={activity} module={module} period={period} preview={preview} />
@@ -908,21 +935,6 @@ export function AdminPhase2Today({
             }
           />
         </Grid>
-        <Grid size={{ xs: 12, lg: includesModule(module, 'attendance') ? 5 : 12 }}>
-          <Attention
-            query={tasks}
-            module={module}
-            setup={setupAttention}
-            preview={preview}
-            openTasks={openTasks}
-            principal={principal}
-          />
-        </Grid>
-        {includesModule(module, 'attendance') && links.some((link) => link.id === 'attendance') && (
-          <Grid size={{ xs: 12, lg: 7 }}>
-            <Attendance query={queries.attendance} principal={principal} />
-          </Grid>
-        )}
         {principal && insights && openInsightQueue && (
           <>
             <Grid size={{ xs: 12, lg: 6 }}>
@@ -944,12 +956,12 @@ export function AdminPhase2Today({
           </>
         )}
         {showActivity && (
-          <Grid size={{ xs: 12, lg: birthdaysHref ? 6 : 12 }}>
+          <Grid size={{ xs: 12, lg: showBirthdays ? 7 : 12 }}>
             <RecentActivity query={activity} period={period} module={module} preview={preview} />
           </Grid>
         )}
         {birthdaysHref && includesModule(module, 'records') && (
-          <Grid size={{ xs: 12, lg: showActivity ? 6 : 12 }}>
+          <Grid size={{ xs: 12, lg: showActivity ? 5 : 12 }}>
             <AdminDashboardBirthdays query={birthdays} birthdaysHref={birthdaysHref} />
           </Grid>
         )}

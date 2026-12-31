@@ -32,7 +32,6 @@ import {
 
 import { getOnboardingErrorMessage } from './student-onboarding-messages';
 
-import type { QuickAcademicMode } from './student-quick-setup-academic-model';
 import type { StudentQuickSetupAcademicEditor } from './use-student-quick-setup-academic';
 
 const academicColumns = [
@@ -134,68 +133,6 @@ const numberInputRowSx = {
   '& > :first-child': { minWidth: 0, flex: '1 1 0' },
 } as const;
 
-function NumberMode({
-  name,
-  value,
-  disabled,
-  automatic,
-  manual,
-  onChange,
-}: {
-  name: string;
-  value: QuickAcademicMode;
-  disabled: boolean;
-  automatic: boolean;
-  manual: boolean;
-  onChange: (mode: QuickAcademicMode) => void;
-}) {
-  return (
-    <Stack
-      direction="row"
-      spacing={0.5}
-      role="group"
-      aria-label={`${name} assignment method`}
-      sx={{ flexShrink: 0 }}
-    >
-      {(['automatic', 'manual'] as const).map((mode) => {
-        const isAuto = mode === 'automatic';
-        const isDisabled = disabled || !(isAuto ? automatic : manual);
-        const button = (
-          <Button
-            size="small"
-            variant={value === mode ? 'contained' : 'outlined'}
-            aria-label={isAuto ? 'Auto' : 'Manual'}
-            aria-pressed={value === mode}
-            disabled={isDisabled}
-            onClick={() => onChange(mode)}
-            sx={numberControlSx}
-          >
-            <Iconify icon={isAuto ? 'mdi:auto-fix' : GlobalIcons.edit} width={18} aria-hidden />
-          </Button>
-        );
-
-        return (
-          <CustomTooltip
-            key={mode}
-            describeChild
-            placement="top"
-            disableInteractive
-            title={isAuto ? `Assign ${name} automatically` : `Enter ${name} manually`}
-          >
-            {isDisabled ? (
-              <Box component="span" sx={{ display: 'inline-flex' }}>
-                {button}
-              </Box>
-            ) : (
-              button
-            )}
-          </CustomTooltip>
-        );
-      })}
-    </Stack>
-  );
-}
-
 export default function StudentQuickSetupAcademic({
   editor,
   overview = false,
@@ -206,11 +143,15 @@ export default function StudentQuickSetupAcademic({
   const { caseData: item, form, disabled, closed, series, grPolicy, grSeries, grFormatError } = editor;
   const [editing, setEditing] = useState(false);
   const grInputRef = useRef<HTMLInputElement>(null);
+  const rollInputRef = useRef<HTMLInputElement>(null);
   const divisionHelpId = useId();
   useEffect(() => setEditing(false), [item?.id]);
   useEffect(() => {
     if (editor.editingGr) grInputRef.current?.focus();
   }, [editor.editingGr]);
+  useEffect(() => {
+    if (editor.editingRoll) rollInputRef.current?.focus();
+  }, [editor.editingRoll]);
   const { values } = form;
   const rollDisabled = disabled || !values.divisionId;
   const grLoadError = editor.seriesQuery.isError
@@ -269,10 +210,6 @@ export default function StudentQuickSetupAcademic({
   const grManual = Boolean(
     grPolicy && grPolicy !== 'automatic' && item.grManualEntryAllowed && !item.grNumberLocked
   );
-  const rollAuto =
-    item.rollAssignmentMode === 'automatic' ||
-    item.rollAssignmentMode === 'both' ||
-    Boolean(item.rollNumberLocked && !item.rollNumber);
   const rollManual =
     (item.rollAssignmentMode === 'manual' || item.rollAssignmentMode === 'both') &&
     !item.rollNumberLocked;
@@ -587,15 +524,6 @@ export default function StudentQuickSetupAcademic({
                       : 'Review the GR assignment settings for this academic year.'}
                   </StudentFeedback>
                 )}
-                {!grAssigned &&
-                  !closed &&
-                  !grLoadError &&
-                  values.grMode === 'automatic' &&
-                  grAutomaticValue && (
-                    <Typography variant="caption" color="text.secondary">
-                      Preview only · confirmed when saved.
-                    </Typography>
-                  )}
                 {grLoadError && !closed && (
                   <StudentFeedback
                     notificationKey="STU-1032"
@@ -634,7 +562,7 @@ export default function StudentQuickSetupAcademic({
 
               <Stack id="quick-setup-roll-number" spacing={1}>
                 <Stack direction="row" spacing={0.5} alignItems="flex-start" sx={numberInputRowSx}>
-                  {rollAssigned || values.rollMode !== 'manual' || closed ? (
+                  {!editor.editingRoll || closed ? (
                     <TextField
                       size="small"
                       fullWidth
@@ -643,15 +571,13 @@ export default function StudentQuickSetupAcademic({
                           ? (item.rollNumber ?? 0)
                           : editor.rollPreview.status === 'loading'
                             ? 'Loading…'
-                            : (editor.rollPreview.number ?? 0)
+                            : values.rollMode === 'manual' && values.divisionId
+                              ? (values.rollValue || 0)
+                              : (editor.rollPreview.number ?? 0)
                       }
                       helperText={
-                        !rollAssigned && !closed && values.rollMode === 'automatic'
-                          ? !values.divisionId
-                            ? 'Select a division to preview the roll number.'
-                            : editor.rollPreview.status === 'ready'
-                              ? 'Preview only · confirmed when saved.'
-                              : undefined
+                        !rollAssigned && !closed && !values.divisionId
+                          ? 'Select a division to preview the roll number.'
                           : undefined
                       }
                       slotProps={{
@@ -678,6 +604,7 @@ export default function StudentQuickSetupAcademic({
                       <NumericFormatCustom
                         size="small"
                         fullWidth
+                        inputRef={rollInputRef}
                         slotProps={{ htmlInput: { 'aria-label': 'Roll number' } }}
                         prefix=""
                         decimalScale={0}
@@ -702,21 +629,23 @@ export default function StudentQuickSetupAcademic({
                       />
                     </ShakingTextField>
                   )}
-                  {rollAssigned &&
-                    !disabled &&
+                  {!disabled &&
                     rollManual &&
-                    editAction('roll number', editor.changeRoll, { actionDisabled: rollDisabled })}
-                  {!rollAssigned && !closed && (
-                    <NumberMode
-                      name="Roll number"
-                      value={values.rollMode}
-                      disabled={rollDisabled}
-                      automatic={rollAuto && (!item.rollNumber || placementInvalidatesRoll)}
-                      manual={rollManual}
-                      onChange={editor.changeRollMode}
-                    />
-                  )}
+                    editAction('roll number', editor.editingRoll ? editor.cancelRollEdit : editor.changeRoll, {
+                      actionDisabled: rollDisabled && !editor.editingRoll,
+                      isEditing: editor.editingRoll,
+                    })}
                 </Stack>
+                {!disabled && editor.rollPreview.status === 'failed' && (
+                  <Button
+                    size="small"
+                    aria-label="Retry roll number preview"
+                    onClick={editor.rollPreview.refresh}
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    Retry
+                  </Button>
+                )}
                 {!rollAssigned && !closed && !item.rollAssignmentMode && (
                   <Typography variant="caption" color="text.secondary">
                     Roll number settings are unavailable. Ask an administrator to check the
@@ -724,6 +653,7 @@ export default function StudentQuickSetupAcademic({
                   </Typography>
                 )}
                 {editor.editingRoll &&
+                  Boolean(item.rollNumber) &&
                   values.rollValue !== String(item.rollNumber) &&
                   item.rollChangeReasonRequired && (
                     <ShakingTextField error={Boolean(fieldError('rollReason'))}>

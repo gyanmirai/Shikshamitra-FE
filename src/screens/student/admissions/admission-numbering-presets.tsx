@@ -32,12 +32,21 @@ const presets: { value: NumberingPreset; label: string; example: string; descrip
 export function AdmissionNumberingPresets({
   value,
   disabled,
+  boardCode,
   onChange,
 }: {
   value: NumberingPreset;
   disabled: boolean;
+  boardCode?: string;
   onChange: (value: NumberingPreset) => void;
 }) {
+  const boardExamples: Partial<Record<NumberingPreset, string>> = boardCode
+    ? {
+        simple: `${boardCode}-001`,
+        school: `${boardCode}-SCH-001`,
+        academic: `${boardCode}/2026-27/001`,
+      }
+    : {};
   return (
     <RadioGroup
       aria-label="Numbering style"
@@ -58,7 +67,7 @@ export function AdmissionNumberingPresets({
           label={
             <Stack sx={{ minWidth: 0 }}>
               <Typography variant="subtitle2">{preset.label}</Typography>
-              <Typography variant="body2">{preset.example}</Typography>
+              <Typography variant="body2">{boardExamples[preset.value] ?? preset.example}</Typography>
               <Typography variant="caption" color="text.secondary">
                 {preset.description}
               </Typography>

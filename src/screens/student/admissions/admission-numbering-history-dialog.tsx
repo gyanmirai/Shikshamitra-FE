@@ -1,4 +1,7 @@
-import type { AdmissionNumberingHistoryEntry } from 'src/redux/student/admissions/admission-numbering-api';
+import type {
+  AdmissionNumberKind,
+  AdmissionNumberingHistoryEntry,
+} from 'src/redux/student/admissions/admission-numbering-api';
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -26,7 +29,9 @@ function Settings({ label, entry }: { label: string; entry: AdmissionNumberingHi
   ];
   return (
     <Stack component="section" aria-label={label} spacing={1} sx={{ minWidth: 0 }}>
-      <Typography component="h3" variant="subtitle2">{label}</Typography>
+      <Typography component="h3" variant="subtitle2">
+        {label}
+      </Typography>
       <Box
         component="dl"
         sx={{
@@ -52,8 +57,14 @@ function Settings({ label, entry }: { label: string; entry: AdmissionNumberingHi
   );
 }
 
-export function AdmissionNumberingHistoryDialog({ onClose }: { onClose: () => void }) {
-  const history = useGetAdmissionNumberingHistoryQuery(undefined, {
+export function AdmissionNumberingHistoryDialog({
+  onClose,
+  kind,
+}: {
+  onClose: () => void;
+  kind?: AdmissionNumberKind;
+}) {
+  const history = useGetAdmissionNumberingHistoryQuery(kind, {
     refetchOnMountOrArgChange: true,
   });
   const entries = history.currentData ?? [];
@@ -61,7 +72,7 @@ export function AdmissionNumberingHistoryDialog({ onClose }: { onClose: () => vo
     <CustomDialog
       open
       title="Numbering History"
-      titleInfo="See when application numbering changed, who made each change, and the previous and new settings."
+      titleInfo="See when numbering changed, who made each change, and the previous and new settings."
       titleInfoPlacement="right"
       handleClose={onClose}
       hasForm={false}
@@ -100,21 +111,36 @@ export function AdmissionNumberingHistoryDialog({ onClose }: { onClose: () => vo
             sx={{ m: 0, p: 0, listStyle: 'none' }}
           >
             {entries.map((entry, index) => {
-              const previous = entries[index + 1];
+              const previous = entries
+                .slice(index + 1)
+                .find(
+                  (item) =>
+                    (item.scope ?? 0) === (entry.scope ?? 0) &&
+                    (item.boardType ?? null) === (entry.boardType ?? null)
+                );
               return (
                 <Box component="li" key={entry.version} sx={{ minWidth: 0 }}>
                   <FormSectionCard
                     icon={GlobalIcons.history}
                     title={`Version ${entry.version}`}
-                    descriptionTooltip={previous
-                      ? 'Compare the settings saved in this version with the preceding version.'
-                      : 'This is the earliest version in the saved history.'}
+                    descriptionTooltip={
+                      previous
+                        ? 'Compare the settings saved in this version with the preceding version.'
+                        : 'This is the earliest version in the saved history.'
+                    }
                   >
                     <Stack spacing={0.25} sx={{ overflowWrap: 'anywhere' }}>
                       <Typography variant="body2" color="text.secondary">
                         {fDateTime(entry.creationTime, ADMISSION_DATE_TIME_FORMAT)}
                         {entry.changedByName ? ` · ${entry.changedByName}` : ''}
                       </Typography>
+                      {entry.scope !== undefined && (
+                        <Typography variant="body2" color="text.secondary">
+                          {entry.scope === 1
+                            ? `Board-wise · ${entry.boardType === 0 ? 'CBSE' : 'GSEB'}`
+                            : 'School-wide'}
+                        </Typography>
+                      )}
                       {!previous && (
                         <Typography variant="caption" color="text.secondary">
                           First recorded version
