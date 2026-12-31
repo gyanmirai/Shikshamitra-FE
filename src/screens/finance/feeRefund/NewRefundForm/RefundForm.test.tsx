@@ -319,6 +319,43 @@ describe('refund edit loading', () => {
     }
   );
 
+  it('updates parent allocations without setting or clearing payment details before approval', async () => {
+    mocks.session = { profile: { role: ['admin'] } };
+    mocks.detail = {
+      currentData: {
+        ...detail,
+        requestOrigin: 'Parent',
+        status: 0,
+        availableActions: ['edit', 'approve'],
+        boardId: 'board',
+        educationMediumId: 'medium',
+        standardId: 'class',
+        divisionId: 'division',
+        refundMethod: null,
+        reason: null,
+        paymentDetails: null,
+        concurrencyStamp: 'original-stamp',
+      },
+      isLoading: false,
+      isFetching: false,
+    };
+    const close = vi.fn();
+    render(<RefundForm isEdit editRefundId="refund" onCancel={close} />);
+    await waitFor(() => expect(screen.getByText('Loaded allocations: 1')).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(close).toHaveBeenCalledWith(null, true));
+    const body = JSON.parse(JSON.stringify(mocks.update.mock.calls[0][0].body));
+    expect(body).toMatchObject({ studentId: 'student', concurrencyStamp: 'original-stamp' });
+    expect(body.lines).toEqual([expect.objectContaining({ amount: 200 })]);
+    expect(body).not.toHaveProperty('refundMethod');
+    expect(body).not.toHaveProperty('reason');
+    expect(body).not.toHaveProperty('paymentDetails');
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(mocks.submit).not.toHaveBeenCalled();
+    expect(mocks.mutation).not.toHaveBeenCalled();
+  });
+
   it('does not reuse a submission prerequisite from a different academic year', async () => {
     mocks.detail = { isLoading: false, isFetching: false };
     mocks.createEligibility = {

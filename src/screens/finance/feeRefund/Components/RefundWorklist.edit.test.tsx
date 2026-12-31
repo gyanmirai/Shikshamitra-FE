@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   unknown: false,
   loading: false,
   fetching: false,
+  requestOrigin: 'Staff',
+  refundMethod: 'Cash' as string | null,
   search: '',
   edit: vi.fn(),
   view: vi.fn(),
@@ -95,7 +97,8 @@ vi.mock('src/redux/finance/RefundManagement/feeRefundManage', () => ({
           settlements: [],
           approvedAmount: 0,
           calculatedAmount: 250,
-          refundMethod: 'Cash',
+          refundMethod: mocks.refundMethod,
+          requestOrigin: mocks.requestOrigin,
           creationTime: '2026-10-30T00:00:00Z',
         },
       ],
@@ -139,7 +142,19 @@ describe('refund worklist editing', () => {
     mocks.unknown = false;
     mocks.loading = false;
     mocks.fetching = false;
+    mocks.requestOrigin = 'Staff';
+    mocks.refundMethod = 'Cash';
     mocks.search = '';
+  });
+
+  it('distinguishes a parent request from its lifecycle status and unset method', () => {
+    mocks.requestOrigin = 'Parent';
+    mocks.refundMethod = null;
+    render(<Worklist />);
+    expect(screen.getByRole('columnheader', { name: 'Requested by' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Parent' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'To be assigned' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Pending' })).toBeVisible();
   });
 
   it.each([

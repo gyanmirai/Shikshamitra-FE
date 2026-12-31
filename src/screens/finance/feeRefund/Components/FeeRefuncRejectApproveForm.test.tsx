@@ -80,7 +80,13 @@ describe('refund approval and rejection', () => {
     render(
       <FeeRefundReasonApprovalForm
         mode="Reject"
-        student={{ name: 'Sample Student', grNo: '001026', rollNo: '07', class: 'Class 8', division: 'A' }}
+        student={{
+          name: 'Sample Student',
+          grNo: '001026',
+          rollNo: '07',
+          class: 'Class 8',
+          division: 'A',
+        }}
         onClose={onClose}
       />
     );
@@ -97,5 +103,102 @@ describe('refund approval and rejection', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledWith(null, true, 'Not eligible'));
+  });
+
+  it('requires staff to complete the parent method, recipient and reason before cash payout', async () => {
+    const onClose = vi.fn();
+    render(
+      <FeeRefundReasonApprovalForm
+        mode="Approve"
+        academicYearId="year"
+        defaultExpenseCategoryId="expense"
+        parentRequest={{ allowedPayoutMethods: ['Cash', 'Cheque'], canPayCash: true }}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText('Requested by Parent')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled());
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Refund method/i }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cash' }));
+    expect(screen.getByRole('button', { name: 'Approve and pay cash' })).toBeDisabled();
+    expect(
+      screen.queryByRole('combobox', { name: /Source school bank account/ })
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: /Received By/i }), {
+      target: { value: 'Parent Name' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason *' }), {
+      target: { value: 'Duplicate fee payment' },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve and pay cash' })).toBeEnabled()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and pay cash' }));
+    await waitFor(() =>
+      expect(onClose).toHaveBeenCalledWith(
+        null,
+        true,
+        undefined,
+        { expenseCategoryId: 'expense' },
+        {
+          method: 'Cash',
+          reason: 'Duplicate fee payment',
+          paymentDetails: { receivedBy: 'Parent Name' },
+        }
+      )
+    );
+  });
+
+  it('prefills legacy parent details and preserves a saved masked beneficiary account', async () => {
+    const onClose = vi.fn();
+    const paymentDetails = {
+      beneficiaryName: 'Sample Parent',
+      beneficiaryBankName: 'State Bank',
+      beneficiaryAccountNumber: '********1234',
+      ifscCode: 'SBIN0001234',
+    };
+    render(
+      <FeeRefundReasonApprovalForm
+        mode="Approve"
+        onClose={onClose}
+        parentRequest={{
+          method: 'BankTransfer',
+          reason: 'Duplicate fee payment',
+          paymentDetails,
+          allowedPayoutMethods: ['Cash', 'BankTransfer'],
+          canPayCash: false,
+        }}
+      />
+    );
+    expect(screen.getByRole('textbox', { name: 'Reason *' })).toHaveValue('Duplicate fee payment');
+    expect(screen.getByRole('textbox', { name: /Account Number/i })).toHaveValue('********1234');
+    expect(screen.queryByRole('combobox', { name: /Expense category/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(onClose).toHaveBeenCalledWith(null, true, undefined, undefined, {
+        method: 'Bank Transfer (NEFT/RTGS/IMPS)',
+        reason: 'Duplicate fee payment',
+        paymentDetails,
+      })
+    );
+  });
+
+  it('excludes cash approval when the approver lacks process permission', async () => {
+    render(
+      <FeeRefundReasonApprovalForm
+        mode="Approve"
+        onClose={vi.fn()}
+        parentRequest={{
+          method: 'Cash',
+          reason: 'Duplicate fee payment',
+          allowedPayoutMethods: ['Cash', 'UPI'],
+          canPayCash: false,
+        }}
+      />
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Refund method/i }));
+    expect(await screen.findByRole('option', { name: 'UPI' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Cash' })).not.toBeInTheDocument();
   });
 });

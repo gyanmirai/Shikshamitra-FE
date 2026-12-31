@@ -29,6 +29,7 @@ export interface IStudentFeeData {
     amount: string;
   }[]; // Array of fee heads and their amounts
   refundMethod?: string; // 👈 restrict to defined methods
+  requestOrigin?: 'Parent' | 'Staff';
   reason?: string;
   remarks?: string;
   paymentDetails?: Record<string, any>; // 👈 dynamic fields from config
@@ -72,7 +73,7 @@ export interface IRefundFormProps {
   open: UseBooleanReturn;
   onClose: (e: any, isSubmit: boolean) => void;
   student: IStudentFeeData;
-  onApprove: () => void;
+  onApprove: (refund?: IStudentFeeData) => void;
   onReject: () => void;
 }
 

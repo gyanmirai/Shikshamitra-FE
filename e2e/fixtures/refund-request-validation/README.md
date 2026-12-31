@@ -40,4 +40,6 @@ The actual backend request projection is verified separately by `RefundRequestDe
 
 Use `?view=worklist` to inspect all five refund tabs with synthetic rows. Completed, Rejected and Failed omit Actions; Pending and Approved retain it. This fixture performs no backend writes.
 
+Use `?view=worklist&parentRefund` for a pending parent request with unassigned method and reason. Choose a policy-supported method, fill the required recipient details and reason, and confirm that the approval payload contains those values. Add `&existingDetails` to verify prefilled Cash recipient and reason with the existing expense routing. The standard worklist fixture still exercises staff approval. Set `REFUND_BROWSER_CHANNEL=chrome` for a local Chrome run instead of Edge.
+
 Use `?collectionStatus` to verify that the production selection table displays the server collection statuses: Partial Pending for ₹320/₹220, Paid for a fully settled installment with a ₹120 source allocation, and Overdue. No refund is submitted.

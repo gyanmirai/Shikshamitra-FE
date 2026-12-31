@@ -104,6 +104,34 @@ describe('Refund detail drawer', () => {
     expect(screen.getByRole('button', { name: 'View refund receipt' })).toBeEnabled();
   });
 
+  it('shows a parent request with unassigned method and staff review pending', () => {
+    query.mockReturnValue({
+      currentData: { ...detail, requestOrigin: 'Parent', status: 0, refundMethod: null, reason: null,
+        availableActions: ['approve'], settlements: [] },
+      isLoading: false, isFetching: false, isError: false,
+    });
+    setup();
+    expect(screen.getByText('Requested by')).toBeVisible();
+    expect(screen.getByText('Parent')).toBeVisible();
+    expect(screen.getByText('To be assigned')).toBeVisible();
+    expect(screen.getByText('Awaiting staff review')).toBeVisible();
+  });
+
+  it('opens approval with current parent details and masks sensitive identifiers', () => {
+    query.mockReturnValue({
+      currentData: { ...detail, studentGrNumber: 'GR-00029', requestOrigin: 'Parent', status: 0, refundMethod: 'UPI',
+        reason: 'Duplicate payment', paymentDetails: { beneficiaryName: 'Sample Parent', upiId: 'sample@bank' },
+        availableActions: ['approve'], settlements: [] },
+      isLoading: false, isFetching: false, isError: false,
+    });
+    const { onApprove } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ requestOrigin: 'Parent', grNo: 'GR-00029', id: 1, _refundRequestId: 'sample',
+      refundMethod: 'UPI', reason: 'Duplicate payment', paymentDetails: {
+        beneficiaryName: 'Sample Parent', upiId: '*******bank',
+      } }));
+  });
+
   it('does not offer payment evidence for an unpaid refund request', () => {
     query.mockReturnValue({
       currentData: { ...detail, status: 2, processedAmount: 0, settlements: [] },

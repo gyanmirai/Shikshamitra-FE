@@ -42,10 +42,12 @@ export default function FeeRefundDetailsForm({
   formik,
   allowedPayoutMethods,
   lockedReceiptId,
+  deferPaymentDetails = false,
 }: {
   formik: RefundFormik;
   allowedPayoutMethods?: string[];
   lockedReceiptId?: string;
+  deferPaymentDetails?: boolean;
 }): React.ReactElement {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [hasPaymentRecords, setHasPaymentRecords] = useState(false);
@@ -74,12 +76,12 @@ export default function FeeRefundDetailsForm({
   const { refundMethod } = formik.values;
   const { setFieldValue, setFieldTouched } = formik;
   useEffect(() => {
-    if (methodsReady && refundMethod && !isAllowedRefundMethod(refundMethod, methods)) {
+    if (!deferPaymentDetails && methodsReady && refundMethod && !isAllowedRefundMethod(refundMethod, methods)) {
       setFieldValue('refundMethod', '', false);
       setFieldValue('paymentDetails', {}, false);
       setFieldTouched('refundMethod', false, false);
     }
-  }, [methodsReady, methods, refundMethod, setFieldValue, setFieldTouched]);
+  }, [deferPaymentDetails, methodsReady, methods, refundMethod, setFieldValue, setFieldTouched]);
   if (formik.values.studentId && eligibilityFetching && !formik.isSubmitting)
     return <RefundDetailsSkeleton />;
 
@@ -152,7 +154,12 @@ export default function FeeRefundDetailsForm({
       </FormSectionCard>
 
       {/* ── Refund Payment Details Card ── */}
-      {formik.values.studentId && hasPaymentRecords && canConfigureRefund && (
+      {deferPaymentDetails && (
+        <Typography variant="body2" color="text.secondary">
+          Confirm the refund method, recipient details and reason when approving this parent request.
+        </Typography>
+      )}
+      {!deferPaymentDetails && formik.values.studentId && hasPaymentRecords && canConfigureRefund && (
         <FormSectionCard
           descriptionTooltip="Choose a payment method allowed by the refund policy linked to the student's fee structure and enter the recipient details. Cash completes on approval, including automatic approval on administrator submission. Other payment methods are recorded after approval."
           title="Refund Payment Details"

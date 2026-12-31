@@ -207,7 +207,8 @@ export const buildRefundInitialValues = (
 
 export const buildRefundValidationSchema = (
   currentYear: ICurrentYear,
-  savedPayment?: { method?: string; paymentDetails?: Record<string, unknown> }
+  savedPayment?: { method?: string; paymentDetails?: Record<string, unknown> },
+  deferPaymentDetails = false
 ) =>
   Yup.object({
     boardId: Yup.string().required('Board is required'),
@@ -216,8 +217,8 @@ export const buildRefundValidationSchema = (
     divisionId: Yup.string().required('Division is required'),
     studentId: Yup.string().required('Student is required'),
     refundType: Yup.string().required('Refund Type is required'),
-    refundMethod: Yup.string().required('Select a refund method'),
-    notes: Yup.string().trim().required('Refund reason is required'),
+    refundMethod: deferPaymentDetails ? Yup.string() : Yup.string().required('Select a refund method'),
+    notes: deferPaymentDetails ? Yup.string() : Yup.string().trim().required('Refund reason is required'),
     feeHeadRefunds: Yup.mixed()
       .test('at-least-one-refund', 'Enter a refund amount for at least one month', (value) => {
         if (!Array.isArray(value)) return false;
@@ -235,6 +236,7 @@ export const buildRefundValidationSchema = (
       ),
     paymentDetails: Yup.object().when(['refundMethod'], ([refundMethod], schema, context) => {
       if (
+        deferPaymentDetails ||
         !refundMethod ||
         !refundPaymentMethodsConfig[refundMethod as keyof typeof refundPaymentMethodsConfig]
       )
