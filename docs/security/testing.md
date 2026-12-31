@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-12-20
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -92,6 +92,9 @@ For cold authenticated entry, `src/redux/auth/load-session.test.tsx` verifies th
 Retained session props, unknown expiry and tokens within the refresh buffer must still trigger a lookup.
 Changing tenant and role must invalidate the previous query and recheck the new employee and permissions.
 Check the session request count separately from server latency because NextAuth can refresh its provider after a broadcast.
+Run `src/app/school-session-provider.test.tsx` and `src/app/parent-registration-providers.test.tsx` alongside the session tests.
+On direct HR entry verify one browser session lookup, parallel live access and year reads and no protected page request before permission verification.
+Check a cross-tab account change while the first lookup is pending and confirm public registration still performs no private bootstrap.
 
 Use `src/redux/auth/authSlice.test.ts` and `load-session-recovery.test.tsx` to verify one session request and no early access.
 Confirm that missing or malformed school permissions and mismatched schools block initialization.

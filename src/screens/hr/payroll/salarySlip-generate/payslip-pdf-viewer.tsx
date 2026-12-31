@@ -16,8 +16,10 @@ import {
 } from '@mui/material';
 
 import { extractPayslipPdfText } from './payslip-pdf-text';
+import { createPayslipWorker } from './use-payslip-renderer';
 
 type Props = {
+  takeWorker?: () => Worker | undefined;
   url: string;
   title: string;
   contentRef: RefObject<HTMLDivElement | null>;
@@ -28,6 +30,7 @@ type Props = {
 
 // Render the issued bytes, never a second template built from payroll fields.
 export default function PayslipPdfViewer({
+  takeWorker,
   url,
   title,
   contentRef,
@@ -121,9 +124,7 @@ export default function PayslipPdfViewer({
       // Skip cancelled mounts, then fetch the worker and the renderer in parallel.
       await Promise.resolve();
       if (cancelled) return;
-      worker = new Worker(new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url), {
-        type: 'module',
-      });
+      worker = takeWorker?.() ?? createPayslipWorker();
       worker.onerror = fail;
       worker.onmessageerror = fail;
       const pdfjs = await import('src/components/preview-document/pdf-preview/pdfjs');
@@ -176,7 +177,7 @@ export default function PayslipPdfViewer({
     };
     load().catch(fail);
     return dispose;
-  }, [url, retry, onReady]);
+  }, [url, retry, onReady, takeWorker]);
 
   return (
     <Box sx={{ minWidth: 0 }}>

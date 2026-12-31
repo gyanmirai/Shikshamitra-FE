@@ -10,10 +10,12 @@ import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import PayslipPdfViewer from './payslip-pdf-viewer';
 
 export default function PayslipSettingsPreview({
+  takeWorker,
   presentation,
   brandingKey,
 }: {
   presentation: SalaryDocumentPresentation;
+  takeWorker?: () => Worker | undefined;
   brandingKey: string;
 }) {
   const [preview] = usePreviewPayslipSettingsMutation();
@@ -106,6 +108,7 @@ export default function PayslipSettingsPreview({
           }}
         >
           <PayslipPdfViewer
+            takeWorker={takeWorker}
             url={current.url}
             title="Synthetic sample payslip"
             contentRef={contentRef}

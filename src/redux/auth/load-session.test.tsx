@@ -6,8 +6,8 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { api } from '../service';
 import authReducer from './authSlice';
 import LoadSession from './load-session';
-import { clearCachedAuthSession } from '../session-cache';
 import { useGetShiftsQuery } from '../shiftManagement/shift-management-api';
+import { markInitialSession, clearCachedAuthSession } from '../session-cache';
 
 const auth = vi.hoisted(() => ({
   status: 'authenticated',
@@ -46,10 +46,12 @@ function ShiftProbe() {
 
 it.each([
   ['fresh provider response', 'loading', 3600, 0],
+  ['fresh direct HR entry', 'authenticated', 3600, 0],
+  ['near-expiry direct HR entry', 'authenticated', 30, 1],
   ['existing session props', 'authenticated', 3600, 1],
   ['nearly expired token', 'loading', 30, 1],
   ['unknown expiration', 'loading', 0, 1],
-] as const)('switches tenant safely with %s', async (_, status, ttl, lookups) => {
+] as const)('switches tenant safely with %s', async (entry, status, ttl, lookups) => {
   clearCachedAuthSession();
   auth.status = status;
   const exp = ttl ? Math.floor(Date.now() / 1000) + ttl : 0;
@@ -57,6 +59,7 @@ it.each([
     accessToken: 'tenant-a',
     profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin', exp },
   };
+  if (entry.endsWith('direct HR entry')) markInitialSession(auth.session);
   const shiftTokens: string[] = [];
   vi.stubGlobal(
     'fetch',

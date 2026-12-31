@@ -16,11 +16,13 @@ import {
 } from 'src/redux/hr/payslip-api';
 
 import { payslipActionError } from './payslip-action-error';
+import { usePayslipRenderer } from './use-payslip-renderer';
 import PayslipSettingsFields from './payslip-settings-fields';
 import PayslipSettingsPreview from './payslip-settings-preview';
 
 export default function PayslipSettingsForm({ canEdit }: { canEdit: boolean }) {
   const query = useGetPayslipSettingsQuery();
+  const takeWorker = usePayslipRenderer();
   if (query.data)
     return (
       <>
@@ -37,6 +39,7 @@ export default function PayslipSettingsForm({ canEdit }: { canEdit: boolean }) {
           </Alert>
         )}
         <SettingsForm
+          takeWorker={takeWorker}
           initial={query.data}
           readRequestId={query.requestId}
           canApplyRead={!query.isFetching && !query.isError}
@@ -111,12 +114,14 @@ export default function PayslipSettingsForm({ canEdit }: { canEdit: boolean }) {
 }
 
 function SettingsForm({
+  takeWorker,
   initial,
   readRequestId,
   canApplyRead,
   canEdit,
 }: {
   initial: PayslipSettings;
+  takeWorker: () => Worker | undefined;
   readRequestId?: string;
   canApplyRead: boolean;
   canEdit: boolean;
@@ -216,6 +221,7 @@ function SettingsForm({
                 />
                 <Box sx={{ minWidth: 0, position: { lg: 'sticky' }, top: 0 }}>
                   <PayslipSettingsPreview
+                    takeWorker={takeWorker}
                     presentation={presentation}
                     brandingKey={JSON.stringify([
                       initial.schoolName,

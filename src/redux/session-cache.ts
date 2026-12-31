@@ -18,6 +18,12 @@ let cacheExpiresAt = 0;
 let pendingSession: Promise<AuthSession | null> | null = null;
 let cacheRevision = 0;
 
+// A session fetched immediately before SessionProvider mounted skips its loading
+// state. Only that exact browser response can prime the cache, once per entry.
+const initialSessions = new WeakSet<object>();
+export const markInitialSession = (session: object) => initialSessions.add(session);
+export const takeInitialSession = (session: object) => initialSessions.delete(session);
+
 export const getAuthSessionCacheRevision = () => cacheRevision;
 
 export const isAuthSessionCacheCurrent = (revision: number, accessToken?: string) =>
