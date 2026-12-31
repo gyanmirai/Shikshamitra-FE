@@ -1,4 +1,3 @@
-import React from 'react';
 import { Grid } from '@mui/material';
 import { EmployeeDashboardCard } from 'src/screens/hr/dashboard/dashboard';
 

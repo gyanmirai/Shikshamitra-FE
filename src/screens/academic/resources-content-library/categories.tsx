@@ -1,6 +1,6 @@
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
 import { RemoveRedEye } from '@mui/icons-material';

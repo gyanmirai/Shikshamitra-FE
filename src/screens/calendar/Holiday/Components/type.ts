@@ -35,6 +35,6 @@ export interface IHolidayTableProps {
 
 export interface IHolidayFormProps {
   initialValues: IHoliday | null;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   isEdit?: boolean;
 }

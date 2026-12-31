@@ -22,8 +22,8 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
   // Generate initial values with subjectCode as key
   const initialValues = React.useMemo(() => {
     const rooms: Record<string, string> = {};
-    slotData.subjects.forEach((sub: any) => {
-      rooms[sub.subjectCode] = sub.room || '';
+    slotData.subjects.forEach((sub) => {
+      rooms[sub.subjectCode ?? sub.subject] = sub.room || '';
     });
     return { rooms };
   }, [slotData]);
@@ -31,8 +31,8 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
   const validationSchema = Yup.object().shape({
     rooms: Yup.object().shape(
       Object.fromEntries(
-        slotData.subjects.map((sub: any) => [
-          sub.subjectCode,
+        slotData.subjects.map((sub) => [
+          sub.subjectCode ?? sub.subject,
           Yup.string().required('Room is required'),
         ])
       )
@@ -44,9 +44,9 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
     validationSchema,
     enableReinitialize: true,
     onSubmit: (values) => {
-      const updatedSubjects = slotData.subjects.map((sub: any) => ({
+      const updatedSubjects = slotData.subjects.map((sub) => ({
         ...sub,
-        room: values.rooms[sub.subjectCode],
+        room: values.rooms[sub.subjectCode ?? sub.subject],
       }));
       onRoomSelect({ ...slotData, subjects: updatedSubjects });
     },
@@ -56,9 +56,9 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
     // <Box display="flex" flexDirection="column" gap={1}>
     <BackPopUpChecked
       initialValues={slotData.subjects}
-      currentValues={slotData.subjects.map((s: any) => ({
+      currentValues={slotData.subjects.map((s) => ({
         ...s,
-        room: formik.values.rooms[s.subjectCode],
+        room: formik.values.rooms[s.subjectCode ?? s.subject],
       }))}
     >
       {/* <form onSubmit={formik.handleSubmit}> */}
@@ -86,10 +86,11 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
               minWidth: '200px',
               align: 'left',
               isFilter: false,
-              render: (value, row: any) => {
-                const fieldName = `rooms.${row.subjectCode}`;
+              render: (value, row) => {
+                const fieldName = `rooms.${row.subjectCode ?? row.subject}`;
                 const hasError =
-                  formik.touched.rooms?.[row.subjectCode] && formik.errors.rooms?.[row.subjectCode];
+                  formik.touched.rooms?.[row.subjectCode ?? row.subject] &&
+                  formik.errors.rooms?.[row.subjectCode ?? row.subject];
 
                 return (
                   <CustomSelect
@@ -103,7 +104,7 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
                       { id: '104', name: 'Room 104' },
                       { id: '105', name: 'Room 105' },
                     ]}
-                    value={formik.values.rooms[row.subjectCode]}
+                    value={formik.values.rooms[row.subjectCode ?? row.subject]}
                     onChange={(val) => {
                       formik.setFieldValue(fieldName, val);
                     }}
@@ -139,8 +140,9 @@ const AssignRoom: React.FC<IAssignRoomProps> = ({
         </Button>
         <Button
           type="submit"
-          onClick={(e: any) => {
-            formik.handleSubmit(e);
+          onClick={(e) => {
+            e.preventDefault();
+            formik.handleSubmit();
           }}
           size="small"
           startIcon={<Iconify icon={GlobalIcons.submit} />}

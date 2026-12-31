@@ -19,7 +19,7 @@ import { classManagementApi } from '../classManagementApi';
 
 export const teacherAssignmentApi = classManagementApi.injectEndpoints({
   endpoints: (builder) => ({
-    getTeacherAssignments: builder.query<any, { academicMediumId?: string }>({
+    getTeacherAssignments: builder.query<unknown, { academicMediumId?: string }>({
       query: (params) => ({
         url: 'class-management/teacher-assignments',
         method: 'GET',
@@ -29,7 +29,7 @@ export const teacherAssignmentApi = classManagementApi.injectEndpoints({
     }),
 
     updateTeacherAssignments: builder.mutation<
-      any,
+      unknown,
       {
         academicMediumId: string;
         classId: string;

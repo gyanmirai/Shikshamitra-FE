@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CONFIG } from 'src/config-global';
 import { Box, Card, Switch, Typography } from '@mui/material';
 import { FileStorageOverview } from 'src/sections/file-manager/file-storage-overview';

@@ -1,7 +1,6 @@
 'use client';
 
 import dayjs from 'dayjs';
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -349,8 +348,8 @@ const OverviewTab = ({
           const plans = lessonPlans.filter((p) => p.subjectName === subject.value);
           const avgPlanned = plans.length
             ? Math.round(
-              plans.reduce((s, p) => s + p.plannedCompletionPercentage, 0) / plans.length
-            )
+                plans.reduce((s, p) => s + p.plannedCompletionPercentage, 0) / plans.length
+              )
             : 0;
           const avgActual = plans.length
             ? Math.round(plans.reduce((s, p) => s + p.actualCompletionPercentage, 0) / plans.length)
@@ -372,21 +371,21 @@ const OverviewTab = ({
             label: 'Planned Avg %',
             filterType: 'number' as const,
             minWidth: 130,
-            render: (v: any) => `${v}%`,
+            render: (v) => `${v}%`,
           },
           {
             id: 'actualAverage',
             label: 'Actual Avg %',
             filterType: 'number' as const,
             minWidth: 130,
-            render: (v: any) => `${v}%`,
+            render: (v) => `${v}%`,
           },
           {
             id: 'gap',
             label: 'Gap',
             filterType: 'number' as const,
             minWidth: 100,
-            render: (v: any) => (
+            render: (v) => (
               <Typography
                 variant="body2"
                 fontWeight={600}
@@ -401,7 +400,7 @@ const OverviewTab = ({
             id: 'status',
             label: 'Status',
             minWidth: 110,
-            render: (v: any) => (
+            render: (v) => (
               <Label color={v === 'On Track' ? 'success' : 'warning'} variant="soft">
                 {v}
               </Label>

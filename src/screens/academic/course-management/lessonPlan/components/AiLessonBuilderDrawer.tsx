@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';

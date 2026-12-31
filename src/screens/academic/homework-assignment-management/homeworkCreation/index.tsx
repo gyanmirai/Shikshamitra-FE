@@ -4,7 +4,7 @@ import type { RootState } from 'src/redux/store';
 
 import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { CustomTabs } from 'src/components/custom-tabs';
@@ -24,13 +24,13 @@ const TABS = [
     icon: <Iconify icon="streamline-cyber:book-pencil" width={20} />,
     value: 'homeworkCreation',
     label: 'Homework',
-    component: (props: any) => <HomeworkCreation {...props} />,
+    component: HomeworkCreation,
   },
   {
     icon: <Iconify icon="material-symbols:assignment-add-outline" width={20} />,
     value: 'assignmentCreation',
     label: 'Assignment',
-    component: (props: any) => <AssignmentCreation {...props} />,
+    component: AssignmentCreation,
   },
 ];
 

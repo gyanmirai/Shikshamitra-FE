@@ -5,7 +5,7 @@ import type { Division, Standards, Organization } from 'src/types/school';
 
 import { Box, Card } from '@mui/material';
 import { useSelector } from 'react-redux';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
@@ -35,8 +35,8 @@ const CourseProgress = () => {
 
   // Update divisions when class changes
   useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
+    setAllDivision(allClass.find((org) => org?.id === classes)?.divisions || []);
+    setDivision(allClass.find((org) => org?.id === classes)?.divisions?.[0]?.id || '');
   }, [allClass, classes, setDivision]);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

@@ -3,7 +3,7 @@
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import React, { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -30,7 +30,7 @@ import { GradeScaleDetailField } from './GradeScaleDetailField';
 
 import type { IGrade, IGradingScale } from './type';
 
-const getStatusLabel = (status: any) => {
+const getStatusLabel = (status: IGrade['status']) => {
   if (status === 0 || status === 'Active') return { label: 'Active', color: 'success' as const };
   if (status === 1 || status === 'Inactive') return { label: 'Inactive', color: 'error' as const };
   if (status === 2 || status === 'SystemDefault')
@@ -40,7 +40,7 @@ const getStatusLabel = (status: any) => {
   return { label: 'Unknown', color: 'default' as const };
 };
 
-const getResultLabel = (resultStatus: any) => {
+const getResultLabel = (resultStatus: IGradingScale['resultStatus']) => {
   const statusNum = Number(resultStatus);
   if (statusNum === 0 || resultStatus === 'Pass')
     return { label: 'Pass', color: 'success' as const };

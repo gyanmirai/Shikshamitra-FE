@@ -7,7 +7,7 @@ import * as Yup from 'yup';
  * @param requiredFields - Subset of visibleFields that must have a value before submission.
  */
 export const getTimetableValidationSchema = (visibleFields: string[], requiredFields: string[]) => {
-  const shape: Record<string, any> = {};
+  const shape: Record<string, Yup.Schema> = {};
 
   // Organization — always required when visible
   if (visibleFields.includes('organization')) {

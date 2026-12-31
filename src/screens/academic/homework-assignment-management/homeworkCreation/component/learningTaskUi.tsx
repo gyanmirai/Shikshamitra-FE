@@ -8,6 +8,41 @@ import {
   TimetableSettingsSummaryCards,
 } from 'src/screens/academic/components/AcademicSummaryInsights';
 
+type TaskSchedule = {
+  divisionId?: string;
+  divisionName?: string;
+  publishDate?: dayjs.ConfigType;
+  publishAt?: dayjs.ConfigType;
+  dueDate?: dayjs.ConfigType;
+  dueAt?: dayjs.ConfigType;
+  status?: number;
+  isPublished?: boolean;
+};
+
+type TaskProgress = Pick<TaskSchedule, 'status' | 'publishDate' | 'dueDate'> & {
+  submissionType?: number;
+  evaluationPendingCount?: number;
+  submittedCount?: number;
+  checkedCount?: number;
+  totalStudents?: number;
+  pendingCount?: number;
+  lateCount?: number;
+};
+
+export type LearningTask = TaskProgress & {
+  divisionSchedules?: TaskSchedule[];
+  divisions?: TaskSchedule[];
+  homeworkType?: string;
+  homeworkTypeName?: string;
+  standardName?: string;
+  className?: string;
+  subjectName?: string;
+  subject?: string;
+  chapterName?: string;
+  chapterNames?: string[];
+  createdAt?: string;
+};
+
 type LearningTaskStatus = {
   label: string;
   color: 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning';
@@ -25,7 +60,7 @@ export const SUBMISSION_TYPE_LABELS: Record<number, string> = {
   3: 'No Submission Required',
 };
 
-export const getLearningTaskStatus = (task: any): LearningTaskStatus => {
+export const getLearningTaskStatus = (task: TaskProgress): LearningTaskStatus => {
   const status = Number(task?.status ?? 0);
   const publishDate = task?.publishDate ? dayjs(task.publishDate) : null;
   const dueDate = task?.dueDate ? dayjs(task.dueDate) : null;
@@ -44,7 +79,7 @@ export const getLearningTaskStatus = (task: any): LearningTaskStatus => {
   return { label: 'Published', color: 'success' };
 };
 
-export const getSubmissionProgress = (task: any) => {
+export const getSubmissionProgress = (task: TaskProgress) => {
   if (Number(task?.submissionType) === 3) return 'No submission required';
   if (Number(task?.status ?? 0) === 0) return 'Not started';
 
@@ -60,7 +95,7 @@ export const getSubmissionProgress = (task: any) => {
   return details ? `${base} · ${details}` : base;
 };
 
-export const getEvaluationProgress = (task: any) => {
+export const getEvaluationProgress = (task: TaskProgress) => {
   if (Number(task?.submissionType) === 3) return 'No evaluation required';
 
   const submitted = Number(task?.submittedCount ?? 0);
@@ -72,10 +107,13 @@ export const getEvaluationProgress = (task: any) => {
   return pending > 0 ? `${base} · ${pending} pending` : base;
 };
 
-export const normalizeLearningTasks = (tasks: any[], selectedDivision: string) =>
+export const normalizeLearningTasks = <T extends LearningTask>(
+  tasks: T[],
+  selectedDivision: string
+) =>
   tasks.map((task) => {
     const currentDivision = (task.divisionSchedules || task.divisions || []).find(
-      (division: any) => !selectedDivision || division.divisionId === selectedDivision
+      (division) => !selectedDivision || division.divisionId === selectedDivision
     );
 
     return {
@@ -102,7 +140,7 @@ export const normalizeLearningTasks = (tasks: any[], selectedDivision: string) =
     };
   });
 
-export const getLearningTaskSummary = (tasks: any[]) => {
+export const getLearningTaskSummary = (tasks: TaskProgress[]) => {
   const statuses = tasks.map(getLearningTaskStatus);
   return {
     total: tasks.length,
@@ -117,7 +155,7 @@ export const getLearningTaskSummary = (tasks: any[]) => {
   };
 };
 
-export const LearningTaskStatusChip = ({ task }: { task: any }) => {
+export const LearningTaskStatusChip = ({ task }: { task: TaskProgress }) => {
   const status = getLearningTaskStatus(task);
   return <Chip size="small" variant="soft" color={status.color} label={status.label} />;
 };
@@ -126,7 +164,7 @@ export const LearningTaskSummaryCards = ({
   tasks,
   buttonSx,
 }: {
-  tasks: any[];
+  tasks: TaskProgress[];
   buttonSx?: SxProps<Theme>;
 }) => {
   const insights = useContext(LearningTaskInsightsContext);

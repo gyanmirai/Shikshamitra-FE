@@ -27,7 +27,14 @@ const QuizTable = ({
   onDelete,
   onEdit,
   setOpenDialog,
-}: any) => {
+}: {
+  data: IQuizData[];
+  addQuizDialog?: ReturnType<typeof useBoolean>;
+  onAttemptClick: (row: IQuizData) => void;
+  onDelete: (row: IQuizData) => void;
+  onEdit: (row: IQuizData) => void;
+  setOpenDialog: (open: boolean) => void;
+}) => {
   // Initialize tabs state with default value of Pending status
   const tabs = useTabs(ScheduleExamStatus.Pending);
 
@@ -91,10 +98,7 @@ const QuizTable = ({
   };
 
   // Filter table data based on selected tab value
-  const tableData = useMemo(
-    () => data?.filter((i: any) => i.status === tabs.value),
-    [data, tabs.value]
-  );
+  const tableData = useMemo(() => data?.filter((i) => i.status === tabs.value), [data, tabs.value]);
 
   return (
     <>
@@ -146,7 +150,8 @@ const QuizTable = ({
             Quiz Data Not Found{' '}
             <Box
               onClick={() => {
-                addQuizDialog.onTrue();
+                if (addQuizDialog) addQuizDialog.onTrue();
+                else setOpenDialog(true);
               }}
               color="primary.main"
               fontWeight={600}

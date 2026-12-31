@@ -4,7 +4,7 @@ import type { Division, Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import * as Yup from 'yup';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Form, Field, Formik } from 'formik';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import CustomSelect from 'src/components/custom-select';

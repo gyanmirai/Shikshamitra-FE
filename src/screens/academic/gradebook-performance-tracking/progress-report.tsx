@@ -1,15 +1,15 @@
+import type { SxProps } from '@mui/material';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Search } from '@mui/icons-material';
 import { Label } from 'src/components/label';
 import { useTheme } from '@mui/material/styles';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Chart, useChart } from 'src/components/chart';
 import CustomSelect from 'src/components/custom-select';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { AppCurrentDownload } from 'src/screens/hr/dashboard/app-current-download';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
 import { AnalyticsCurrentVisits } from 'src/sections/overview/analytics/analytics-current-visits';
 import {
@@ -24,6 +24,45 @@ import {
 } from '@mui/material';
 // import { EcommerceYearlySales } from 'src/components/studentProfile/academicDashboard';
 
+const PerformanceCard = () => (
+  <Card sx={{ height: '100%', p: 2, boxShadow: 'var(--shadows-2)' }}>
+    <Box display="flex" justifyContent="space-between" alignItems="center">
+      <Typography variant="subtitle1">Performance Over Time</Typography>
+      <CustomSelect
+        label="Monthly"
+        options={[
+          { value: 'Monthly', label: 'Monthly' },
+          { value: 'Weekly', label: 'Weekly' },
+        ]}
+        onChange={() => {}}
+        value=""
+        formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
+      />
+    </Box>
+    <PerformanceOverTime
+      id="demo__4"
+      chart={{
+        categories: [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ],
+        series: [{ name: '', data: [10, 41, 35, 51, 49, 62, 69, 91, 148, 35, 51, 49] }],
+      }}
+      sx={{ height: '100%', boxShadow: 'none' }}
+    />
+  </Card>
+);
+
 const ProgressReport = (props: TabComponentType) => (
   <Box>
     <Box display="flex" gap={1} flexWrap="wrap" alignItems="center" mb={3}>
@@ -34,7 +73,7 @@ const ProgressReport = (props: TabComponentType) => (
           { value: 'class2', label: 'Class 2' },
           { value: 'class3', label: 'Class 3' },
         ]}
-        onChange={() => { }}
+        onChange={() => {}}
         value=""
         formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
       />
@@ -46,7 +85,7 @@ const ProgressReport = (props: TabComponentType) => (
           { value: 'quiz', label: 'Quiz' },
           { value: 'exam', label: 'Exam' },
         ]}
-        onChange={() => { }}
+        onChange={() => {}}
         value=""
         formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
       />
@@ -58,7 +97,7 @@ const ProgressReport = (props: TabComponentType) => (
           { value: 'date', label: 'Date' },
         ]}
         value=""
-        onChange={() => { }}
+        onChange={() => {}}
         formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
       />
       <DatePicker
@@ -107,7 +146,7 @@ const ProgressReport = (props: TabComponentType) => (
                 { value: 'Science', label: 'Science' },
                 { value: 'ENG', label: 'ENG' },
               ]}
-              onChange={() => { }}
+              onChange={() => {}}
               value=""
               formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
             />
@@ -128,42 +167,7 @@ const ProgressReport = (props: TabComponentType) => (
       </Grid>
 
       <Grid size={{ xs: 12 }}>
-        <Card sx={{ height: '100%', p: 2, boxShadow: 'var(--shadows-2)' }}>
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Typography variant="subtitle1">Performance Over Time</Typography>
-            <CustomSelect
-              label="Monthly"
-              options={[
-                { value: 'Monthly', label: 'Monthly' },
-                { value: 'Weekly', label: 'Weekly' },
-              ]}
-              onChange={() => { }}
-              value=""
-              formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
-            />
-          </Box>
-          <PerformanceOverTime
-            id="demo__4"
-            chart={{
-              categories: [
-                'Jan',
-                'Feb',
-                'Mar',
-                'Apr',
-                'May',
-                'Jun',
-                'Jul',
-                'Aug',
-                'Sep',
-                'Oct',
-                'Nov',
-                'Dec',
-              ],
-              series: [{ name: '', data: [10, 41, 35, 51, 49, 62, 69, 91, 148, 35, 51, 49] }],
-            }}
-            sx={{ height: '100%', boxShadow: 'none' }}
-          />
-        </Card>
+        <PerformanceCard />
       </Grid>
 
       <Grid size={{ xs: 12 }}>
@@ -216,7 +220,7 @@ const ProgressReport = (props: TabComponentType) => (
                 { value: 'Quiz', label: 'Quiz' },
                 { value: 'Exam', label: 'Exam' },
               ]}
-              onChange={() => { }}
+              onChange={() => {}}
               value=""
               formControlProps={{
                 sx: {
@@ -297,42 +301,7 @@ const ProgressReport = (props: TabComponentType) => (
       </Grid>
 
       <Grid size={{ xs: 12, md: 6 }}>
-        <Card sx={{ height: '100%', p: 2, boxShadow: 'var(--shadows-2)' }}>
-          <Box display="flex" justifyContent="space-between" alignItems="center">
-            <Typography variant="subtitle1">Performance Over Time</Typography>
-            <CustomSelect
-              label="Monthly"
-              options={[
-                { value: 'Monthly', label: 'Monthly' },
-                { value: 'Weekly', label: 'Weekly' },
-              ]}
-              onChange={() => { }}
-              value=""
-              formControlProps={{ sx: { width: '100%', maxWidth: '200px' } }}
-            />
-          </Box>
-          <PerformanceOverTime
-            id="demo__4"
-            chart={{
-              categories: [
-                'Jan',
-                'Feb',
-                'Mar',
-                'Apr',
-                'May',
-                'Jun',
-                'Jul',
-                'Aug',
-                'Sep',
-                'Oct',
-                'Nov',
-                'Dec',
-              ],
-              series: [{ name: '', data: [10, 41, 35, 51, 49, 62, 69, 91, 148, 35, 51, 49] }],
-            }}
-            sx={{ height: '100%', boxShadow: 'none' }}
-          />
-        </Card>
+        <PerformanceCard />
       </Grid>
 
       <Grid size={{ xs: 12, md: 6 }}>
@@ -363,7 +332,24 @@ const ProgressReport = (props: TabComponentType) => (
 
 export default ProgressReport;
 
-export function PerformanceOverTime({ title, subheader, chart, ...other }: any) {
+export function PerformanceOverTime({
+  title,
+  subheader,
+  chart,
+  ...other
+}: {
+  id?: string;
+  sx?: SxProps;
+  title?: string;
+  subheader?: string;
+  selectSeries?: string;
+  chart: {
+    categories?: string[];
+    colors?: string[];
+    series: React.ComponentProps<typeof Chart>['series'];
+    options?: Parameters<typeof useChart>[0];
+  };
+}) {
   const theme = useTheme();
 
   // const [selectedSeries, setSelectedSeries] = useState('2023');

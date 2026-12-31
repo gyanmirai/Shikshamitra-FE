@@ -1,6 +1,7 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
+import type { LessonTimelineSlot } from 'src/screens/academic/course-management/lessonPlan/lessonPlanData';
 
 import { Card, Alert, Stack, Button } from '@mui/material';
 import { EmptyContent } from 'src/components/empty-content';
@@ -15,17 +16,17 @@ import type { LessonFormState } from './AddLessonPlanModal';
 type Props = {
   selectedDate: Dayjs;
   onChangeDate: (date: Dayjs) => void;
-  slots: any[];
+  slots: LessonTimelineSlot[];
   isLoading: boolean;
   hasError?: boolean;
   onRetry?: () => void;
-  onAddLesson: (date: Dayjs, prefill?: any) => void;
-  onEditLesson: (plan: any) => void;
-  onViewDetails: (plan: any) => void;
-  onSubmitDiary: (plan: any) => void;
+  onAddLesson: (date: Dayjs, prefill?: unknown) => void;
+  onEditLesson: (plan: LessonPlanRow) => void;
+  onViewDetails: (plan: LessonPlanRow) => void;
+  onSubmitDiary: (plan: LessonPlanRow) => void;
   onSubmitPlan: (planId: string) => void;
   onCreateLesson?: (form: LessonFormState, submitAfterSave: boolean) => void | Promise<void>;
-  onCreateHomework?: (plan: any) => void;
+  onCreateHomework?: (plan: LessonPlanRow) => void;
   academicYearId?: string;
   academicYearName?: string;
   teacherId?: string;

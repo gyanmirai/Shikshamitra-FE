@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Card, Grid, Stack, Typography } from '@mui/material';
 import { Notifications, Link as LinkIcon } from '@mui/icons-material';
 

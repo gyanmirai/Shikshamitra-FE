@@ -83,12 +83,15 @@ const TimeTableView: React.FC<ITimeTableView> = ({
                     <TableCell sx={{ boxShadow: 2 }}>
                       {timeTableItem.startTime}-{timeTableItem.endTime}
                     </TableCell>
-                    {(timeTableItem.isBreak ? [''] : timeTableItem.dayData).map((dayItem, ind) => (
+                    {(timeTableItem.isBreak
+                      ? [{ day: '', subjectColor: '', subjects: [] }]
+                      : timeTableItem.dayData
+                    ).map((dayItem, ind) => (
                       <TimeTableCell
                         // isDraggable={isDraggable}
                         key={ind}
                         timeSlot={`${timeTableItem.startTime} - ${timeTableItem.endTime}`}
-                        day={typeof dayItem === 'string' ? dayItem : dayItem.day}
+                        day={dayItem.day}
                         item={timeTableItem}
                         isTeacherVisible={isTeacherVisible}
                         isRoomVisible={isRoomVisible}

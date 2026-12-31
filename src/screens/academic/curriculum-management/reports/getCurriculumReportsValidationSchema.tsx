@@ -10,7 +10,7 @@ export const getCurriculumValidationSchema = (
   visibleFields: string[],
   requiredFields: string[]
 ) => {
-  const shape: Record<string, any> = {};
+  const shape: Record<string, Yup.Schema> = {};
 
   // Organization is always required when visible
   if (visibleFields.includes('organization')) {

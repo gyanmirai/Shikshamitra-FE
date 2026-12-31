@@ -2,7 +2,6 @@
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { Box } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import DashBoardQuickAction from 'src/components/dashboard-quick-action';

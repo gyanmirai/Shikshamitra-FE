@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Masonry from '@mui/lab/Masonry';
 import { Box, Stack } from '@mui/material';
 
@@ -5,6 +6,8 @@ import { AcademicDesignSection } from './academic-design-section';
 import { AcademicDesignVisualization } from './academic-design-visualization';
 
 import type { AcademicInsightsDisplayArea } from '../insights/academic-insights-model';
+
+const SectionVisualization = memo(AcademicDesignVisualization);
 
 export function AcademicDesignSections({ entries, retry, refreshing }: {
   entries: AcademicInsightsDisplayArea[]; retry: () => void; refreshing: boolean;
@@ -20,7 +23,7 @@ export function AcademicDesignSections({ entries, retry, refreshing }: {
   });
   const renderSection = (entry: AcademicInsightsDisplayArea) => (
     <AcademicDesignSection entry={entry} retry={retry} refreshing={refreshing}>
-      <AcademicDesignVisualization entry={entry} />
+      <SectionVisualization entry={entry} />
     </AcademicDesignSection>
   );
   return <Stack spacing={1} sx={{ minWidth: 0 }}>

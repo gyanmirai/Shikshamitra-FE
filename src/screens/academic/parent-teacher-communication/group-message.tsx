@@ -2,13 +2,13 @@ import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import React from 'react';
 import { Upload } from 'src/components/upload';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import CustomizableTable from 'src/components/customizabaleTable';
+import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { useUploadCurriculumFileMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   Box,
@@ -30,7 +30,7 @@ const GroupMessage = (props: TabComponentType) => {
     type: 'mutation',
     currentQueryAndMutation: useUploadCurriculumFileMutation,
   });
-  const handleGroupChange = (ev: any) => {
+  const handleGroupChange = (ev: { target: { value: string } }) => {
     setGroup(ev.target.value);
   };
 
@@ -97,10 +97,10 @@ const GroupMessage = (props: TabComponentType) => {
           <Typography variant="h6">Message Editor</Typography>
           <Upload
             value={attachments}
-            onDrop={(acceptedFiles) =>
-              setAttachments((current) => [...current, ...acceptedFiles])
+            onDrop={(acceptedFiles) => setAttachments((current) => [...current, ...acceptedFiles])}
+            onRemove={(file) =>
+              setAttachments((current) => current.filter((item) => item !== file))
             }
-            onRemove={(file) => setAttachments((current) => current.filter((item) => item !== file))}
             onRemoveAll={() => setAttachments([])}
             onUpload={handleUpload}
           />

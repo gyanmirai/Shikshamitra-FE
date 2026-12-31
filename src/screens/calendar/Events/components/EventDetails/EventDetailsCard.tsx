@@ -1,3 +1,5 @@
+import type { LabelColor } from 'src/components/label';
+
 import React from 'react';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
@@ -76,7 +78,10 @@ const EventDetailsCard = ({ event }: { event: IEventAnnouncement | null }) => {
             icon={<AccessTime sx={{ fontSize: 17 }} />}
             label="Status"
             value={
-              <Label variant="soft" color={EventStatusColor[event?.status as EventStatus] as any}>
+              <Label
+                variant="soft"
+                color={EventStatusColor[event?.status as EventStatus] as LabelColor}
+              >
                 {EventStatus[event?.status as EventStatus]}
               </Label>
             }

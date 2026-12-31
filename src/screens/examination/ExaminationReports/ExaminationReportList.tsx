@@ -1,12 +1,13 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { AcademicReportExportJobResponse } from 'src/redux/academicAPI/AcademicReportApi';
 
 import { useSelector } from 'react-redux';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import React, { useMemo, useState } from 'react';
 import { fDateTime } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Box, Stack, Button } from '@mui/material';
@@ -18,9 +19,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { ExamReportApiTypeMap } from 'src/enums/examination-reports';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import {
-  useGetAcademicReportExportsQuery,
-} from 'src/redux/academicAPI/AcademicReportApi';
+import { useGetAcademicReportExportsQuery } from 'src/redux/academicAPI/AcademicReportApi';
 import { useAcademicReportDownload } from 'src/screens/academic/components/reports/useAcademicReportDownload';
 
 import ExaminationReports from '.';
@@ -45,20 +44,28 @@ const ExaminationReportsList = () => {
 
   const { downloadingJobId, handleDownload } = useAcademicReportDownload();
 
-  const { data: exportsData, isFetching, error, refetch } = useQueryAndMutation({
+  const {
+    data: exportsData,
+    isFetching,
+    error,
+    refetch,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAcademicReportExportsQuery,
     popupConfig: { error: false },
   });
 
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [selectedReportRequest, setSelectedReportRequest] = useState<any>(null);
+  type PreviewRequest = NonNullable<
+    React.ComponentProps<typeof ExaminationReportPreviewDrawer>['reportRequest']
+  >;
+  const [selectedReportRequest, setSelectedReportRequest] = useState<PreviewRequest | null>(null);
   const [selectedReportTitle, setSelectedReportTitle] = useState('');
   const [previewExportJobId, setPreviewExportJobId] = useState<string | null>(null);
 
-  const handleView = (row: any) => {
+  const handleView = (row: AcademicReportExportJobResponse) => {
     try {
-      let requestPayload: any = {};
+      let requestPayload: PreviewRequest = { reportType: row.reportType, filters: {} };
       if (row.requestJson && row.requestJson !== '{}') {
         requestPayload = JSON.parse(row.requestJson);
       }
@@ -69,7 +76,11 @@ const ExaminationReportsList = () => {
         requestPayload.filters = {};
       }
       setSelectedReportRequest(requestPayload);
-      setPreviewExportJobId(row.status === 'Completed' && String(row.format || 'pdf').toLowerCase() === 'pdf' ? row.id : null);
+      setPreviewExportJobId(
+        row.status === 'Completed' && String(row.format || 'pdf').toLowerCase() === 'pdf'
+          ? row.id
+          : null
+      );
       setSelectedReportTitle(row.reportType);
       setPreviewOpen(true);
     } catch {
@@ -81,13 +92,15 @@ const ExaminationReportsList = () => {
     const allExports = Array.isArray(exportsData) ? exportsData : [];
     const examReportTypes = Object.values(ExamReportApiTypeMap);
     return allExports.filter(
-      (job: any) =>
+      (job: AcademicReportExportJobResponse) =>
         examReportTypes.includes(job.reportType) || (job.isDynamic && job.module === 'Examination')
     );
   }, [exportsData]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}
+    >
       {!addReportDialog.value && (
         <CustomBreadcrumbs
           sx={{ mb: 1 }}
@@ -211,21 +224,26 @@ const ExaminationReportsList = () => {
                   row.status === 'Queued' ||
                   row.status === 'Processing';
                 const reportName = row.fileName || row.reportType;
-                const downloadLabel = row.status === 'Completed' ? 'Download report' : 'Check export progress';
+                const downloadLabel =
+                  row.status === 'Completed' ? 'Download report' : 'Check export progress';
                 return (
                   <AdaptiveThreeDotsActions
                     moreLabel={`Actions for ${reportName}`}
                     actions={[
                       ...(!row.isDynamic
-                        ? [{
-                            id: 'view',
-                            label: 'Preview report',
-                            ariaLabel: `Preview ${reportName}`,
-                            icon: GlobalIcons.eye,
-                            disabled: !row.requestJson,
-                            tooltip: !row.requestJson ? 'Saved report filters are unavailable.' : undefined,
-                            onClick: () => handleView(row),
-                          }]
+                        ? [
+                            {
+                              id: 'view',
+                              label: 'Preview report',
+                              ariaLabel: `Preview ${reportName}`,
+                              icon: GlobalIcons.eye,
+                              disabled: !row.requestJson,
+                              tooltip: !row.requestJson
+                                ? 'Saved report filters are unavailable.'
+                                : undefined,
+                              onClick: () => handleView(row as AcademicReportExportJobResponse),
+                            },
+                          ]
                         : []),
                       {
                         id: 'download',
@@ -234,7 +252,10 @@ const ExaminationReportsList = () => {
                         icon: GlobalIcons.download,
                         loading: isThisDownloading,
                         disabled: !canDownload || Boolean(downloadingJobId),
-                        tooltip: row.status === 'Failed' ? 'This export failed. Generate the report again.' : undefined,
+                        tooltip:
+                          row.status === 'Failed'
+                            ? 'This export failed. Generate the report again.'
+                            : undefined,
                         onClick: () => handleDownload(value, row.status),
                       },
                     ]}

@@ -78,7 +78,7 @@ const AssignmentWeightageManagement = () => {
     }
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: Omit<AssignmentWeightage, 'id'>) => {
     const weightage = Number(values.weightage);
 
     // Validate total weightage
@@ -167,12 +167,12 @@ const AssignmentWeightageManagement = () => {
                   showDeleteIcon
                   showThreeDots={false}
                   handleEditClick={() => {
-                    setSelectedWeightage(row as any);
+                    setSelectedWeightage(row as NonNullable<typeof selectedWeightage>);
                     setIsEdit(true);
                     dialog.onTrue();
                   }}
                   handleDeleteClick={() => {
-                    setSelectedWeightage(row as any);
+                    setSelectedWeightage(row as NonNullable<typeof selectedWeightage>);
                     deleteConfirmDialog.onTrue();
                   }}
                 />
@@ -225,7 +225,7 @@ const AssignmentWeightageManagement = () => {
 export default AssignmentWeightageManagement;
 
 interface WeightageFormProps {
-  onSubmit: (values: any) => void;
+  onSubmit: (values: Omit<AssignmentWeightage, 'id'>) => void;
   onClose: () => void;
   data: AssignmentWeightage | null;
   isEdit: boolean;
@@ -254,7 +254,11 @@ const WeightageForm: React.FC<WeightageFormProps> = ({
     },
     validationSchema,
     onSubmit: (values) => {
-      onSubmit(values);
+      onSubmit({
+        ...values,
+        assignmentType: values.assignmentType as AssignmentType,
+        weightage: Number(values.weightage),
+      });
     },
   });
 

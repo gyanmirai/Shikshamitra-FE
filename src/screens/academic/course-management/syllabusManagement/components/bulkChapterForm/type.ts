@@ -30,8 +30,8 @@ export interface IChapterCardProps {
   onRemove: (uid: string) => void;
   onChange: (uid: string, field: string, value: unknown) => void;
   onBlur: (uid: string, field: string) => void;
-  onFileUpload: (uid: string, files: any[]) => Promise<void>;
-  onPreviewDocument?: (file: any) => void;
+  onFileUpload: (uid: string, files: unknown[]) => Promise<void>;
+  onPreviewDocument?: (file: unknown) => void;
   localFileNames?: Record<string, string>;
   errors?: Record<string, string>;
   touched?: Record<string, boolean>;

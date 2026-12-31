@@ -2,7 +2,6 @@
 
 import type { FormikProps } from 'formik';
 
-import React from 'react';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { LanguageInputField } from 'src/screens/academic/components/language-typing';

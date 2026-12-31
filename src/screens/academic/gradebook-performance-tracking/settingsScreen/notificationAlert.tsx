@@ -1,4 +1,3 @@
-import React from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Button, Checkbox, TextField, Typography } from '@mui/material';
 
@@ -9,7 +8,14 @@ const NotificationAlert = () => (
         Notifications & Alerts
       </Typography>
     </Grid>
+    <NotificationCards />
+  </Grid>
+);
 
+export default NotificationAlert;
+
+export const NotificationCards = () => (
+  <>
     <Grid size={{ xs: 12, md: 6 }}>
       <Card sx={{ p: 2, height: '100%' }}>
         <Typography variant="subtitle1">Missing Grades Alert</Typography>
@@ -80,7 +86,5 @@ const NotificationAlert = () => (
         </Box>
       </Card>
     </Grid>
-  </Grid>
+  </>
 );
-
-export default NotificationAlert;

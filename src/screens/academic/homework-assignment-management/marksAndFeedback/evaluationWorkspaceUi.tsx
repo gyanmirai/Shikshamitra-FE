@@ -1,12 +1,31 @@
 'use client';
 
-import React from 'react';
+import type { LabelColor } from 'src/components/label';
+
 import { Label } from 'src/components/label';
 import { Stack, Button, Typography } from '@mui/material';
 import {
   type ITimetableSummaryCard,
   TimetableSettingsSummaryCards,
 } from 'src/screens/academic/components/AcademicSummaryInsights';
+
+export type EvaluationRow = {
+  id?: string;
+  studentId?: string;
+  studentID?: string;
+  student?: { id?: string };
+  grNumber?: string | number;
+  status?: string | number;
+  isLateJoiner?: boolean;
+  marks?: string | number | null;
+  totalMarks?: string | number | null;
+  submissionStatusLabel?: string;
+  submissionType?: string | number;
+  feedback?: string;
+  evaluationStatus?: string;
+  eligibilityReason?: string;
+  homeworkType?: string;
+};
 
 type Summary = {
   totalStudents?: number;
@@ -26,7 +45,7 @@ export const EVALUATION_FILTERS = [
   { label: 'Reviewed', value: 'reviewed' },
 ];
 
-const getEvaluationRowKey = (row: any, index: number) =>
+const getEvaluationRowKey = (row: EvaluationRow, index: number) =>
   row?.studentId ||
   row?.studentID ||
   row?.student?.id ||
@@ -34,7 +53,7 @@ const getEvaluationRowKey = (row: any, index: number) =>
   row?.id ||
   `row-${index}`;
 
-const STATUS_META: Record<number, { label: string; color: any }> = {
+const STATUS_META: Record<number, { label: string; color: LabelColor }> = {
   0: { label: 'Not Submitted', color: 'warning' },
   1: { label: 'Submitted', color: 'info' },
   2: { label: 'Late', color: 'error' },
@@ -44,25 +63,19 @@ const STATUS_META: Record<number, { label: string; color: any }> = {
   6: { label: 'Needs Review', color: 'warning' },
 };
 
-export function dedupeEvaluationRows(rows: any[] = []) {
-  const order: string[] = [];
-  const rowsByKey = new Map<string, any>();
-
-  rows.forEach((row, index) => {
-    const key = String(getEvaluationRowKey(row, index));
-
-    if (!rowsByKey.has(key)) {
-      order.push(key);
-    }
-
-    rowsByKey.set(key, row);
-  });
-
-  return order.map((key) => rowsByKey.get(key));
+export function dedupeEvaluationRows<T extends EvaluationRow>(rows: T[] = []) {
+  const rowsByKey = new Map<string, T>();
+  rows.forEach((row, index) => rowsByKey.set(String(getEvaluationRowKey(row, index)), row));
+  return Array.from(rowsByKey.values());
 }
 
-export function getEvaluationSummary(rows: any[] = [], apiSummary?: Summary): Required<Summary> {
-  const fallback = rows.reduce(
+export function getEvaluationSummary(
+  rows: EvaluationRow[] = [],
+  apiSummary?: Summary
+): Required<Summary> {
+  const fallback = rows.reduce<
+    Omit<Required<Summary>, 'averageMarks'> & { markRows: number; markTotal: number }
+  >(
     (acc, row) => {
       if (row?.isLateJoiner) return acc;
       const status = Number(row?.status);
@@ -119,7 +132,7 @@ export function getEvaluationSummary(rows: any[] = [], apiSummary?: Summary): Re
   };
 }
 
-export function filterEvaluationRows(rows: any[], filter: string) {
+export function filterEvaluationRows<T extends EvaluationRow>(rows: T[], filter: string) {
   if (filter !== 'all') rows = rows.filter((row) => !row.isLateJoiner);
   if (filter === 'submitted')
     return rows.filter((row) => [1, 2, 4, 6].includes(Number(row.status)));
@@ -220,7 +233,7 @@ export function EvaluationFilterBar({
   );
 }
 
-export function EvaluationStatusChip({ row }: { row: any }) {
+export function EvaluationStatusChip({ row }: { row: EvaluationRow }) {
   if (row?.isLateJoiner) return <Label color="info">Not Applicable</Label>;
   const status = STATUS_META[Number(row?.status)] ?? {
     label: row?.submissionStatusLabel ?? '-',
@@ -236,7 +249,7 @@ export function EvaluationStatusChip({ row }: { row: any }) {
   );
 }
 
-export function getFeedbackStatusLabel(row: any): string {
+export function getFeedbackStatusLabel(row: EvaluationRow): string {
   if (row?.isLateJoiner) return 'Not Applicable';
   const isReviewed = Number(row?.status) === 4;
   const isNeedsReview = Number(row?.status) === 6;
@@ -249,7 +262,7 @@ export function getFeedbackStatusLabel(row: any): string {
         (isNeedsReview ? 'Needs Review' : hasFeedback || hasMarks ? 'Reviewed' : 'Not Started');
 }
 
-export function FeedbackStatusChip({ row }: { row: any }) {
+export function FeedbackStatusChip({ row }: { row: EvaluationRow }) {
   if (row?.isLateJoiner) {
     return (
       <Stack spacing={0.5} alignItems="flex-start">
@@ -283,7 +296,7 @@ export function FeedbackStatusChip({ row }: { row: any }) {
 }
 
 export function isRowEvaluationDisabled(
-  row: any,
+  row: EvaluationRow,
   taskSubmissionType?: number | string | null
 ): boolean {
   if (row?.isLateJoiner) return true;

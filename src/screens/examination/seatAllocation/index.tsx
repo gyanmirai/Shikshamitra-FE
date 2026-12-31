@@ -4,9 +4,9 @@ import type { RootState } from 'src/redux/store';
 import type { Standards, Organization } from 'src/types/school';
 
 import { useSelector } from 'react-redux';
+import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
@@ -90,7 +90,9 @@ const SeatAllocation = () => {
 
   const totalStudents = seatAllocationStudentsData?.totalCount ?? selectedExam?.totalStudents ?? 0;
   const allocatedStudents =
-    seatAllocationStudentsData?.items?.filter((student: any) => student.isSeatAllocate).length ??
+    seatAllocationStudentsData?.items?.filter(
+      (student: { isSeatAllocate: boolean }) => student.isSeatAllocate
+    ).length ??
     selectedExam?.allocatedStudents ??
     0;
   const pendingStudents = Math.max(0, totalStudents - allocatedStudents);

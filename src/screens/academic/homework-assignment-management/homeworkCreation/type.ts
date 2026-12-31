@@ -1,6 +1,7 @@
 import type { Dayjs } from 'dayjs';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
+import type { LearningTask } from './component/learningTaskUi';
 import type { TeacherProfile } from '../../curriculum-management/subjectAssignment/component/type';
 
 export interface UploadedFile {
@@ -12,6 +13,9 @@ export interface UploadedFile {
 }
 
 export interface DivisionHomeworkMeta {
+  isPublished?: boolean;
+  publishAt?: string | null;
+  dueAt?: string | null;
   divisionId: string; // ID or name of the division
   divisionName: string;
   createdAt: Dayjs | null; // When the homework was assigned
@@ -21,10 +25,22 @@ export interface DivisionHomeworkMeta {
 }
 
 export interface IHomework {
+  evaluationRequired?: boolean;
+  defaultMarks?: number;
+  defaultDueDays?: number;
+  studentId?: string;
+  standardName?: string;
+  subjectName?: string;
+  chapterName?: string;
+  homeworkTypeName?: string;
+  currentDivisionId?: string;
+  createdAt?: string;
+  attachment?: string | null;
   standardId: string;
-  chapterId: any;
+  chapterId?: string;
   chapterIds?: string[];
-  homeworkId: any;
+  homeworkId?: string;
+  defaultEvaluationMethod?: number | null;
   id: string;
   title: string;
   description: string;
@@ -66,7 +82,7 @@ export interface IStudentSubmissionsProps {
   selectedDivision: string;
   selectedSubject: string;
   selectedStudents?: TStudentGrade[];
-  selectedHomework?: any | null;
+  selectedHomework?: IHomework | null;
   handleBulkUpdate?: (data: TStudentGrade[]) => void;
   tableData?: TStudentGrade[];
   setTableData?: React.Dispatch<React.SetStateAction<TStudentGrade[]>>;
@@ -77,7 +93,7 @@ export interface IAssignGradeProps {
   data?: TStudentGrade | null;
   homeworkId?: string;
   assignmentId?: string;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   onPrevious?: () => void;
   onNext?: () => void;
   hasPrevious?: boolean;
@@ -85,7 +101,8 @@ export interface IAssignGradeProps {
   requiresMarks?: boolean;
   selectedClass?: string;
   selectedSubject?: string;
-  selectedHomework?: any;
+  selectedHomework?: (Pick<IHomework, 'id' | 'title' | 'submissionType'> &
+    Partial<Pick<IHomework, 'description'>>) | null;
   hasRubricAssessment?: boolean;
   isSelectedInPerson?: boolean;
   ensureInPersonSubmissionId?: () => Promise<string | null>;
@@ -101,12 +118,12 @@ export interface IHomeWorkCreationFormProps {
   classes: string;
   subject: string;
   dialog: UseBooleanReturn;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   editData: IHomework | null;
 }
 
 export interface IHomeworkTableProps {
-  homeworkData: any[]; // ideally use proper type like IHomeworkAssignment[]
+  homeworkData: LearningTask[];
   isLoading?: boolean;
   setOpen: (open: boolean) => void;
   dialog: UseBooleanReturn;
@@ -126,7 +143,8 @@ export interface TStudentGrade {
   submissionAttachments?: SubmissionAttachment[];
   id: string;
   studentId: string;
-  homeworkId: string;
+  homeworkId?: string;
+  defaultEvaluationMethod?: number | null;
   studentName: string;
   rollNumber: string;
   assignments: string;

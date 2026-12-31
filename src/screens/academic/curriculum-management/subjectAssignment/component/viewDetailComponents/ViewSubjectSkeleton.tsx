@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { varAlpha } from 'src/theme/styles';
 import { useTheme } from '@mui/material/styles';
 import { Box, Card, Grid, Stack, Paper, Skeleton } from '@mui/material';
 
@@ -24,7 +23,12 @@ export const ViewSubjectSkeleton = () => {
           }}
         >
           {/* Header & Search */}
-          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ mb: 1.5 }}
+          >
             <Skeleton variant="text" width={100} height={24} />
             <Skeleton variant="rounded" width={32} height={20} sx={{ borderRadius: 1 }} />
           </Stack>
@@ -112,7 +116,12 @@ export const ViewSubjectSkeleton = () => {
               bgcolor: 'background.neutral',
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.25 }}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              sx={{ mb: 1.25 }}
+            >
               <Skeleton variant="text" width={220} height={32} />
               <Stack direction="row" spacing={1}>
                 <Skeleton variant="rounded" width={56} height={28} sx={{ borderRadius: 1 }} />
@@ -139,9 +148,24 @@ export const ViewSubjectSkeleton = () => {
               gap: 2,
             }}
           >
-            <Skeleton variant="rounded" width={90} height={36} sx={{ borderRadius: '4px 4px 0 0' }} />
-            <Skeleton variant="rounded" width={90} height={36} sx={{ borderRadius: '4px 4px 0 0' }} />
-            <Skeleton variant="rounded" width={90} height={36} sx={{ borderRadius: '4px 4px 0 0' }} />
+            <Skeleton
+              variant="rounded"
+              width={90}
+              height={36}
+              sx={{ borderRadius: '4px 4px 0 0' }}
+            />
+            <Skeleton
+              variant="rounded"
+              width={90}
+              height={36}
+              sx={{ borderRadius: '4px 4px 0 0' }}
+            />
+            <Skeleton
+              variant="rounded"
+              width={90}
+              height={36}
+              sx={{ borderRadius: '4px 4px 0 0' }}
+            />
           </Box>
 
           {/* Body Content Skeleton */}
@@ -164,7 +188,12 @@ export const ViewSubjectSkeleton = () => {
                   {[...Array(3)].map((_, i) => (
                     <Paper key={i} variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
                       <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
-                        <Skeleton variant="rounded" width={28} height={28} sx={{ borderRadius: 1 }} />
+                        <Skeleton
+                          variant="rounded"
+                          width={28}
+                          height={28}
+                          sx={{ borderRadius: 1 }}
+                        />
                         <Skeleton variant="text" width={120} height={20} />
                       </Stack>
                       <Skeleton variant="text" width="100%" height={18} />
@@ -177,9 +206,24 @@ export const ViewSubjectSkeleton = () => {
               <Grid size={{ xs: 12, md: 4 }}>
                 <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5 }}>
                   <Skeleton variant="text" width={120} height={24} sx={{ mb: 2 }} />
-                  <Skeleton variant="rounded" width={100} height={20} sx={{ mb: 1.5, borderRadius: 1 }} />
-                  <Skeleton variant="rounded" width="100%" height={64} sx={{ mb: 3, borderRadius: 1.5 }} />
-                  <Skeleton variant="rounded" width={110} height={20} sx={{ mb: 1.5, borderRadius: 1 }} />
+                  <Skeleton
+                    variant="rounded"
+                    width={100}
+                    height={20}
+                    sx={{ mb: 1.5, borderRadius: 1 }}
+                  />
+                  <Skeleton
+                    variant="rounded"
+                    width="100%"
+                    height={64}
+                    sx={{ mb: 3, borderRadius: 1.5 }}
+                  />
+                  <Skeleton
+                    variant="rounded"
+                    width={110}
+                    height={20}
+                    sx={{ mb: 1.5, borderRadius: 1 }}
+                  />
                   <Skeleton variant="rounded" width="100%" height={52} sx={{ borderRadius: 1.5 }} />
                 </Paper>
               </Grid>

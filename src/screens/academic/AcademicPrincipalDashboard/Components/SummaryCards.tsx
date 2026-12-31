@@ -1,4 +1,3 @@
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import { Box, Card, Grid, Typography } from '@mui/material';

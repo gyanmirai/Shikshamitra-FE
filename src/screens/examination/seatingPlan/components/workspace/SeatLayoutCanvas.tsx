@@ -120,7 +120,7 @@ export default function SeatLayoutCanvas({
   };
 
   const dropAnimation: DropAnimation = useCallback(
-    (args: any) => {
+    (args: Parameters<Extract<DropAnimation, (...args: never[]) => unknown>>[0]) => {
       const { dragOverlay, droppableContainers, transform } = args;
       const cleanup = defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } } })(
         args
@@ -152,7 +152,9 @@ export default function SeatLayoutCanvas({
         { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }
       );
 
-      return typeof cleanup === 'function' ? animation.finished.then(cleanup) : animation.finished;
+      return animation.finished.then(() => {
+        if (typeof cleanup === 'function') cleanup();
+      });
     },
     [over]
   );
@@ -231,7 +233,11 @@ export default function SeatLayoutCanvas({
 
         <Stack direction="row" spacing={1}>
           <Tooltip title="Zoom out">
-            <IconButton size="small" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.7, z - 0.1))}>
+            <IconButton
+              size="small"
+              aria-label="Zoom out"
+              onClick={() => setZoom((z) => Math.max(0.7, z - 0.1))}
+            >
               <Iconify icon="mdi:magnify-minus-outline" width={16} />
             </IconButton>
           </Tooltip>
@@ -241,7 +247,11 @@ export default function SeatLayoutCanvas({
             </IconButton>
           </Tooltip>
           <Tooltip title="Zoom in">
-            <IconButton size="small" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.35, z + 0.1))}>
+            <IconButton
+              size="small"
+              aria-label="Zoom in"
+              onClick={() => setZoom((z) => Math.min(1.35, z + 0.1))}
+            >
               <Iconify icon="mdi:magnify-plus-outline" width={16} />
             </IconButton>
           </Tooltip>

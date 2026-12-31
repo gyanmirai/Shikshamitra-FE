@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import type { RootState } from 'src/redux/store';
+
 import { Box } from '@mui/material';
 import { useSelector } from 'react-redux';
 
@@ -9,7 +10,7 @@ import PrincipalDashboard from './principal';
 import { CalendarYearRequired } from '../calendar-year-required';
 
 const CalendarDashboard = () => {
-  const { employee } = useSelector((state: any) => state.auth);
+  const { employee } = useSelector((state: RootState) => state.auth);
   const role = employee?.role?.name;
 
   return (

@@ -1,4 +1,23 @@
-const toSelectedStudent = (student: any) => ({
+import type {
+  IGroup,
+  IStudent,
+  IEmployee,
+  TreeNodeData,
+  ISelectedMember,
+  IAcademicSelection,
+} from './type';
+
+type SelectionFields = { academicRules?: IAcademicSelection; academicTree?: TreeNodeData[] };
+type GroupInput = Partial<IGroup> & {
+  groupName?: string;
+  selections?: ISelectedMember[];
+  excludedEmployeeIds?: string[];
+  excludedStudentIds?: string[];
+  academicTree?: TreeNodeData[];
+  ruleBased?: SelectionFields | null;
+  nameBased?: SelectionFields | null;
+};
+const toSelectedStudent = (student: IStudent & { userId?: string | null; grNumber?: string }) => ({
   id: student.id,
   memberType: 0,
   memberId: student.id,
@@ -13,7 +32,7 @@ const toSelectedStudent = (student: any) => ({
   status: student.status,
 });
 
-const toSelectedEmployee = (employee: any) => ({
+const toSelectedEmployee = (employee: IEmployee) => ({
   id: employee.id,
   memberType: 1,
   memberId: employee.id,
@@ -31,15 +50,18 @@ const toSelectedEmployee = (employee: any) => ({
   employeeStatusType: employee.employeeStatusType,
 });
 
-const hydrateSelectedMembers = (initialValues: any) => {
+const hydrateSelectedMembers = (initialValues?: GroupInput | null) => {
   const selectedMembers =
     initialValues?.nameBased?.selectedMembers || initialValues?.selections || [];
   const students = initialValues?.nameBased?.students || [];
   const employees = initialValues?.nameBased?.employees || [];
 
-  const hydrated = [...students.map(toSelectedStudent), ...employees.map(toSelectedEmployee)];
+  const hydrated: ISelectedMember[] = [
+    ...students.map(toSelectedStudent),
+    ...employees.map(toSelectedEmployee),
+  ];
 
-  selectedMembers.forEach((member: any) => {
+  selectedMembers.forEach((member) => {
     if (!hydrated.some((item) => item.memberId === member.memberId)) {
       hydrated.push({
         ...member,
@@ -51,11 +73,11 @@ const hydrateSelectedMembers = (initialValues: any) => {
   return hydrated;
 };
 
-function getSelectedRoleIds(selection?: { roles?: { id: string }[]; roleIds?: string[] }) {
+function getSelectedRoleIds(selection?: { roles?: { id: string }[]; roleIds?: string[] } | null) {
   return selection?.roles?.map(({ id }) => id) ?? selection?.roleIds ?? [];
 }
 
-export const getGroupInitialValues = (initialValues: any): any => ({
+export const getGroupInitialValues = (initialValues?: GroupInput | null) => ({
   id: initialValues?.id || '',
   name: initialValues?.name || initialValues?.groupName || '',
   description: initialValues?.description || '',

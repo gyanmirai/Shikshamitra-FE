@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Scrollbar } from 'src/components/scrollbar';
 import { Box, Card, Grid, Button, Typography } from '@mui/material';

@@ -1,3 +1,6 @@
+import type { LessonPlanTimelineSlot } from 'src/redux/academicAPI/CurriculumManagementApi/LessonPlanApi/lesson-plan-api';
+import type { LessonPlanReadDto } from 'src/redux/academicAPI/CurriculumManagementApi/LessonPlanApi/lesson-plan-workspace-contracts';
+
 import dayjs from 'dayjs';
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
@@ -79,7 +82,17 @@ export type ReviewType = 'Plan' | 'Diary';
 
 // ─── Core Models ──────────────────────────────────────────────────────────────
 
-export type LessonPlanRow = {
+type SlotTimes = {
+  startTime?: string;
+  endTime?: string;
+  slotStartTime?: string;
+  slotEndTime?: string;
+};
+
+export type LessonPlanRow = SlotTimes & {
+  timetableSlot?: SlotTimes;
+  Id?: string;
+  standardName?: string;
   id: string;
   academicYear: string;
   teacherId: string;
@@ -97,6 +110,7 @@ export type LessonPlanRow = {
   timetableSlotId?: string;
   periodId: string;
   period: string;
+  periodName?: string;
   plannedTime: string;
   topic: string;
   learningObjective: string;
@@ -942,3 +956,14 @@ export const notificationEvents = [
     enabled: false,
   },
 ];
+
+export type LessonTimelineSlot = Omit<LessonPlanTimelineSlot, 'lessonPlan'> & {
+  lessonPlan?:
+    | (LessonPlanReadDto & {
+        Id?: string;
+        period?: string;
+        plannedTime?: string;
+        planStatus?: PlanStatus;
+      })
+    | null;
+};

@@ -71,21 +71,21 @@ const CreateNewResource: React.FC<ICreateLearningResourcesProps> = ({
 
   const subjectOptions =
     subjectOptionsData?.data?.items
-      ?.flatMap((item: any) => {
+      ?.flatMap((item) => {
         if (item.status === SubjectAssignmentStatus.Draft) return [];
-        return (item.subjects || []).map((subject: any) => ({
+        return (item.subjects || []).map((subject) => ({
           id: subject.subjectId || subject.id,
           name: subject.subjectName || subject.subject?.name || 'Subject',
         }));
       })
-      .filter((subject: any) => subject.id) || [];
+      .filter((subject) => subject.id) || [];
 
   const chapterOptions = (
     chapterOptionsData?.items ||
     chapterOptionsData?.data?.items ||
     chapterOptionsData ||
     []
-  ).map((chapter: any) => ({
+  ).map((chapter: { id: string; chapterName?: string; title?: string; name?: string }) => ({
     id: chapter.id,
     name: chapter.chapterName || chapter.name || chapter.title || 'Chapter',
   }));

@@ -1,3 +1,5 @@
+import type { ISubjectFormValues } from 'src/screens/academic/curriculum-management/subjectAssignment/component/type';
+
 import { academicType } from 'src/redux/tagTypes';
 
 import { academicApi } from '../../academicApi';
@@ -38,6 +40,8 @@ type SubjectScheduleBreakdownResponse = {
   data: SubjectScheduleBreakdown;
 };
 
+type SubjectAssignmentRow = ISubjectFormValues & { id: string };
+
 export type GetSubjectAssignmentsArgs = {
   standardId: string;
   divisionId?: string;
@@ -69,7 +73,10 @@ export type CopySubjectAssignmentsResponse = {
 export const subjectAssignmentsApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
     // Get all subject assignments - academicMediumId passed in query params
-    getSubjectAssignments: builder.query<any, GetSubjectAssignmentsArgs>({
+    getSubjectAssignments: builder.query<
+      { data: { items: SubjectAssignmentRow[]; totalCount: number } },
+      GetSubjectAssignmentsArgs
+    >({
       query: ({ standardId, divisionId, page, pageSize, status = 1, teacherSearch }) => ({
         url: `/academics/curriculum/${standardId}/subject-assignments`,
         method: 'GET',

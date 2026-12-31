@@ -96,7 +96,7 @@ export interface IEventAnnouncement {
  */
 export interface IAddEventProps {
   initialValues?: IEventAnnouncement | null;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   isEdit?: boolean;
 }
 

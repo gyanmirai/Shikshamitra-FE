@@ -1,6 +1,8 @@
 'use client';
 
+import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
 
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
@@ -57,7 +59,7 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
   );
 
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<IEventAnnouncement>) => (
       <MenuList>
         <MenuItem
           onClick={() => {
@@ -135,65 +137,31 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
     [data, tabs.value]
   );
 
+  const actionColumn = useMemo<IColumn>(
+    () => ({
+      id: 'actions',
+      label: 'Actions',
+      align: 'center',
+      sticky: true,
+      isSort: false,
+      isFilter: false,
+      render: (_, row) => (
+        <ThreeDotsActions
+          placement="right-top"
+          actions={(prop) => actions({ ...prop, row: row as IEventAnnouncement })}
+          showEditIcon
+          showViewIcon
+          handleEditClick={() => onEdit(row as IEventAnnouncement)}
+          handleViewClick={() => onView(row as IEventAnnouncement)}
+        />
+      ),
+    }),
+    [actions, onEdit, onView]
+  );
+
   const allColumns: IColumn[] = useMemo(
     () => [
-      { id: 'title', label: 'Title', align: 'left', sticky: true, minWidth: 150 },
-      {
-        id: 'eventType.name',
-        label: 'Type',
-        align: 'left',
-        render: (value, row) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <SubjectColorIndicator color={row.color} />
-            <Typography variant="caption" fontSize="13px">
-              {value}
-            </Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'audienceIds',
-        label: 'Target Group',
-        align: 'left',
-        minWidth: 150,
-        render: renderAudienceCount,
-      },
-      {
-        id: 'mode',
-        label: 'Mode',
-        align: 'left',
-        render: renderMode,
-      },
-      {
-        id: 'startDate',
-        label: 'Start Date',
-        filterType: 'date',
-        minWidth: 110,
-        align: 'left',
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
-      {
-        id: 'endDate',
-        label: 'End Date',
-        filterType: 'date',
-        minWidth: 110,
-        align: 'left',
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
-      { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-      {
-        id: 'createdOn',
-        label: 'Created On',
-        align: 'left',
-        minWidth: 120,
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
+      ...eventColumns,
       {
         id: 'status',
         label: 'Status',
@@ -202,113 +170,17 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
         enumOptions: EventStatusOptions,
         sticky: true,
         render: (val: EventStatus) => (
-          <Label variant="soft" color={EventStatusColor[val] as any}>
+          <Label variant="soft" color={EventStatusColor[val] as LabelColor}>
             {EventStatus[val]}
           </Label>
         ),
       },
-      {
-        id: 'actions',
-        label: 'Actions',
-        align: 'center',
-        sticky: true,
-        isSort: false,
-        isFilter: false,
-        render: (_: any, row: any) => (
-          <ThreeDotsActions
-            placement="right-top"
-            actions={(prop) => actions({ ...prop, row })}
-            showEditIcon
-            showViewIcon
-            handleEditClick={() => onEdit(row as IEventAnnouncement)}
-            handleViewClick={() => onView(row as IEventAnnouncement)}
-          />
-        ),
-      },
+      actionColumn,
     ],
-    [actions, onEdit, onView]
+    [actionColumn]
   );
 
-  const otherColumns: IColumn[] = useMemo(
-    () => [
-      { id: 'title', label: 'Title', align: 'left', sticky: true, minWidth: 150 },
-      {
-        id: 'eventType.name',
-        label: 'Type',
-        align: 'left',
-        render: (value, row) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <SubjectColorIndicator color={row.color} />
-            <Typography variant="caption" fontSize="13px">
-              {value}
-            </Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'audienceIds',
-        label: 'Target Group',
-        align: 'left',
-        minWidth: 150,
-        render: renderAudienceCount,
-      },
-      {
-        id: 'mode',
-        label: 'Mode',
-        align: 'left',
-        render: renderMode,
-      },
-      {
-        id: 'startDate',
-        label: 'Start Date',
-        filterType: 'date',
-        minWidth: 110,
-        align: 'left',
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
-      {
-        id: 'endDate',
-        label: 'End Date',
-        filterType: 'date',
-        minWidth: 110,
-        align: 'left',
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
-      { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-      {
-        id: 'createdOn',
-        label: 'Created On',
-        align: 'left',
-        minWidth: 120,
-        render: (val: string) => (
-          <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
-      {
-        id: 'actions',
-        label: 'Actions',
-        align: 'center',
-        sticky: true,
-        isSort: false,
-        isFilter: false,
-        render: (_: any, row: any) => (
-          <ThreeDotsActions
-            placement="right-top"
-            actions={(prop) => actions({ ...prop, row })}
-            showEditIcon
-            showViewIcon
-            handleEditClick={() => onEdit(row as IEventAnnouncement)}
-            handleViewClick={() => onView(row as IEventAnnouncement)}
-          />
-        ),
-      },
-    ],
-    [actions, onEdit, onView]
-  );
+  const otherColumns: IColumn[] = useMemo(() => [...eventColumns, actionColumn], [actionColumn]);
 
   return (
     <>
@@ -333,7 +205,7 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
               label={
                 <Box display="flex" alignItems="center" gap={1}>
                   {tab.label}
-                  <Label color={tab.color as any}>{tab.count}</Label>
+                  <Label color={tab.color as LabelColor}>{tab.count}</Label>
                 </Box>
               }
             />
@@ -368,7 +240,7 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
         }
         data={tableData || []}
         columns={tabs.value === 'All' ? allColumns : otherColumns}
-        rowProps={() => ({ 'data-testid': 'calendar-event-row' }) as any}
+        rowProps={() => ({ 'data-testid': 'calendar-event-row' })}
       />
     </>
   );
@@ -390,3 +262,63 @@ const renderAudienceCount = (value: unknown) => {
     </Typography>
   );
 };
+
+const eventColumns: IColumn[] = [
+  { id: 'title', label: 'Title', align: 'left', sticky: true, minWidth: 150 },
+  {
+    id: 'eventType.name',
+    label: 'Type',
+    align: 'left',
+    render: (value, row) => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <SubjectColorIndicator color={row.color} />
+        <Typography variant="caption" fontSize="13px">
+          {value}
+        </Typography>
+      </Box>
+    ),
+  },
+  {
+    id: 'audienceIds',
+    label: 'Target Group',
+    align: 'left',
+    minWidth: 150,
+    render: renderAudienceCount,
+  },
+  {
+    id: 'mode',
+    label: 'Mode',
+    align: 'left',
+    render: renderMode,
+  },
+  {
+    id: 'startDate',
+    label: 'Start Date',
+    filterType: 'date',
+    minWidth: 110,
+    align: 'left',
+    render: (val: string) => (
+      <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
+    ),
+  },
+  {
+    id: 'endDate',
+    label: 'End Date',
+    filterType: 'date',
+    minWidth: 110,
+    align: 'left',
+    render: (val: string) => (
+      <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
+    ),
+  },
+  { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
+  {
+    id: 'createdOn',
+    label: 'Created On',
+    align: 'left',
+    minWidth: 120,
+    render: (val: string) => (
+      <Typography fontSize="13px">{dayjs(val).format('DD-MM-YYYY')}</Typography>
+    ),
+  },
+];

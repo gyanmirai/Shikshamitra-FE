@@ -2,17 +2,18 @@
 
 import type { RootState } from 'src/redux/store';
 import type { Division, Standards, Organization } from 'src/types/school';
+import type { AssignedSubjectOption } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 
 import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { useSelector } from 'react-redux';
-import { Iconify } from 'src/components/iconify';
+import { Box, Grid, Card } from '@mui/material';
+import { useMemo, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
-import { Box, Grid, Card, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import React, { useMemo, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { ReportSubmitActions } from 'src/screens/academic/components/ReportSubmitActions';
 import { useCreateAcademicReportExportMutation } from 'src/redux/academicAPI/AcademicReportApi';
 import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
 import { useGetChapterLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
@@ -25,6 +26,7 @@ import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumM
 
 import CurriculumReportPreviewDrawer from './CurriculumReportPreviewDrawer';
 import { getCurriculumValidationSchema } from './getCurriculumReportsValidationSchema';
+import { CurriculumReportFieldsMap, CurriculumReportRequiredFieldsMap } from './reportFields';
 
 interface CurriculumReportInitialValues {
   report: CurriculumReportTitle;
@@ -42,87 +44,6 @@ const initialValues: CurriculumReportInitialValues = {
   divisions: [],
   subjects: '',
   chapters: [],
-};
-
-/**
- * Fields to render for each report type.
- * Only fields listed here will be visible.
- */
-const CurriculumReportFieldsMap: Record<number, string[]> = {
-  [CurriculumReportTitle.ChapterProgressReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-    'chapters',
-  ],
-  [CurriculumReportTitle.SubjectWiseChapterCoverage]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterDescriptionSummary]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-    'chapters',
-  ],
-  [CurriculumReportTitle.TimelineReport]: ['organization', 'classes', 'divisions', 'subjects'],
-  [CurriculumReportTitle.ClassWiseChapterAssignmentReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.CurriculumCompletionReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterRevisionAndRevisitTracker]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-    'chapters',
-  ],
-};
-
-/**
- * Fields that must have a value before the form can be submitted.
- * All other visible fields are optional.
- */
-const CurriculumReportRequiredFieldsMap: Record<number, string[]> = {
-  // All four filters required
-  [CurriculumReportTitle.ChapterProgressReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.SubjectWiseChapterCoverage]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterDescriptionSummary]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  // Only org + classes required; division & subject are optional
-  [CurriculumReportTitle.TimelineReport]: ['organization', 'classes'],
-  // Org + classes + subject required; division optional
-  [CurriculumReportTitle.ClassWiseChapterAssignmentReport]: ['organization', 'classes', 'subjects'],
-  // Only org required; everything else optional
-  [CurriculumReportTitle.CurriculumCompletionReport]: ['organization'],
-  // Org + classes required; division, subject, chapter optional
-  [CurriculumReportTitle.ChapterRevisionAndRevisitTracker]: ['organization', 'classes'],
 };
 
 const CurriculumReportForm = ({
@@ -144,7 +65,8 @@ const CurriculumReportForm = ({
 
   // Drawer & request state
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [reportRequest, setReportRequest] = useState<any>(null);
+  const [reportRequest, setReportRequest] =
+    useState<React.ComponentProps<typeof CurriculumReportPreviewDrawer>['reportRequest']>(null);
   const [submitType, setSubmitType] = useState<'preview' | 'export'>('preview');
 
   // Dynamic validation schema that re-builds whenever the selected report changes
@@ -244,13 +166,13 @@ const CurriculumReportForm = ({
     },
   });
 
-  const subjectOptions: any[] = useMemo(() => {
+  const subjectOptions: { id: string; name: string }[] = useMemo(() => {
     const allOptions: { id: string; name: string }[] = [];
-    subjectOptionsData?.data?.items?.forEach((item: any) => {
+    subjectOptionsData?.data?.items?.forEach((item: AssignedSubjectOption) => {
       if (item.status === SubjectAssignmentStatus.Draft) return;
 
-      if (item.subjects?.length > 1 && item.electiveGroupName) {
-        item.subjects.forEach((sub: any, index: number) => {
+      if (item.subjects && item.subjects.length > 1 && item.electiveGroupName) {
+        item.subjects.forEach((sub, index: number) => {
           const subId = sub.subjectId || String(index);
           if (!allOptions.some((opt) => opt.id === subId)) {
             allOptions.push({
@@ -290,7 +212,7 @@ const CurriculumReportForm = ({
     },
   });
 
-  const chapterOptions: any[] = useMemo(
+  const chapterOptions: { id: string; chapterName: string }[] = useMemo(
     () =>
       chapterResponse?.data?.items ??
       chapterResponse?.items ??
@@ -314,7 +236,7 @@ const CurriculumReportForm = ({
   // Sync class list from selected organisation
   useEffect(() => {
     const standards =
-      allOrganization.find((org: any) => org?.id === formik.values.organization)?.standards || [];
+      allOrganization.find((org) => org?.id === formik.values.organization)?.standards || [];
     setAllClass(standards);
   }, [allOrganization, formik.values.organization]);
 
@@ -327,12 +249,12 @@ const CurriculumReportForm = ({
       return;
     }
 
-    const selectedClass = allClass.find((cls: any) => cls?.id === formik.values.classes);
+    const selectedClass = allClass.find((cls) => cls?.id === formik.values.classes);
     const divisions = selectedClass?.divisions || [];
     setAllDivision(divisions);
     formik.setFieldValue(
       'divisions',
-      divisions.map((div: any) => div.id)
+      divisions.map((div) => div.id)
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allClass, formik.values.classes]);
@@ -475,27 +397,10 @@ const CurriculumReportForm = ({
               )}
 
               {/* Submit */}
-              <Grid size={12} justifyContent="flex-end" display="flex" gap={1}>
-                <Button
-                  startIcon={<Iconify icon="mdi:eye-outline" />}
-                  type="submit"
-                  variant="outlined"
-                  size="small"
-                  onClick={() => setSubmitType('preview')}
-                >
-                  Preview
-                </Button>
-                <Button
-                  startIcon={<Iconify icon="mdi:tray-arrow-down" />}
-                  type="submit"
-                  variant="contained"
-                  size="small"
-                  loading={isExportCreating}
-                  onClick={() => setSubmitType('export')}
-                >
-                  Queue Export
-                </Button>
-              </Grid>
+              <ReportSubmitActions
+                setSubmitType={setSubmitType}
+                isExportCreating={isExportCreating}
+              />
             </Grid>
           </Box>
         </form>

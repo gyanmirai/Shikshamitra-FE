@@ -7,7 +7,6 @@ import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 import Skeleton from '@mui/material/Skeleton';
-import { GlobalIcons } from 'src/utils/icons';
 import { useReactToPrint } from 'react-to-print';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -49,20 +48,12 @@ import {
 } from 'src/redux/academicAPI/ExaminationApi/QuestionPaperApi/question-paper-api';
 
 import CreatePaperWizard from './components/CreatePaperWizard';
+import { type RowAction, buildRowActions } from './paper-row-actions';
 import { STATUS_LABEL, STATUS_COLOR, CREATION_MODE_OPTIONS } from './constants';
 import QuestionPaperPreviewDrawer from './components/QuestionPaperPreviewDrawer';
 import { useQuestionPaperPermissions } from './hooks/useQuestionPaperPermissions';
 
-import type { WizardMode, SectionPattern, QuestionPaperMetadata } from './types';
-
-interface RowAction {
-  key: string;
-  label: string;
-  icon: string;
-  color?: 'primary' | 'error' | 'warning' | 'success' | 'info' | 'inherit';
-  disabled?: boolean;
-  onClick: (row: any) => void;
-}
+import type { WizardMode , QuestionItem, SectionPattern, QuestionPaperMetadata } from './types';
 
 const ALL_FILTER_VALUE = '__all__';
 
@@ -133,187 +124,6 @@ function PaperStatCard({
   );
 }
 
-function buildRowActions(
-  handlers: {
-    onContinueEditing: (row: any) => void;
-    onView: (row: any) => void;
-    onReview: (row: any) => void;
-    onDuplicate: (row: any) => void;
-    onDelete: (row: any) => void;
-    onPreview: (row: any) => void;
-    onPublish: (row: any) => void;
-    onArchive: (row: any) => void;
-  },
-  permissions: { canView: boolean; canAdd: boolean; canDelete: boolean }
-): Record<number, RowAction[]> {
-  const {
-    onContinueEditing,
-    onView,
-    onReview,
-    onDuplicate,
-    onDelete,
-    onPreview,
-    onPublish,
-    onArchive,
-  } = handlers;
-
-  const actions: Record<number, RowAction[]> = {
-    // Draft
-    1: [
-      {
-        key: 'edit',
-        label: 'Continue Editing',
-        icon: GlobalIcons.edit,
-        color: 'primary',
-        onClick: onContinueEditing,
-      },
-      { key: 'view', label: 'View', icon: GlobalIcons.eye, onClick: onView },
-      {
-        key: 'duplicate',
-        label: 'Duplicate',
-        icon: GlobalIcons.copy,
-        onClick: onDuplicate,
-      },
-      {
-        key: 'delete',
-        label: 'Delete',
-        icon: GlobalIcons.delete,
-        color: 'error',
-        onClick: onDelete,
-      },
-    ],
-    // Generated
-    2: [
-      {
-        key: 'edit',
-        label: 'Continue Editing',
-        icon: GlobalIcons.edit,
-        color: 'primary',
-        onClick: onContinueEditing,
-      },
-      { key: 'review', label: 'Review', icon: 'mdi:checkbox-marked-outline', onClick: onReview },
-      {
-        key: 'duplicate',
-        label: 'Duplicate',
-        icon: GlobalIcons.copy,
-        onClick: onDuplicate,
-      },
-    ],
-    // Submitted
-    3: [
-      {
-        key: 'edit',
-        label: 'Edit',
-        icon: GlobalIcons.edit,
-        color: 'primary',
-        disabled: true,
-        onClick: onContinueEditing,
-      },
-      {
-        key: 'delete',
-        label: 'Delete',
-        icon: GlobalIcons.delete,
-        color: 'error',
-        disabled: true,
-        onClick: onDelete,
-      },
-      {
-        key: 'review',
-        label: 'Review Status',
-        icon: 'mdi:checkbox-marked-outline',
-        color: 'primary',
-        onClick: onReview,
-      },
-      { key: 'view', label: 'View', icon: GlobalIcons.eye, onClick: onView },
-    ],
-    // Approved
-    4: [
-      {
-        key: 'publish',
-        label: 'Publish',
-        icon: GlobalIcons.publish,
-        color: 'success',
-        onClick: onPublish,
-      },
-      { key: 'preview', label: 'Preview', icon: GlobalIcons.eye, onClick: onPreview },
-      { key: 'view', label: 'View', icon: GlobalIcons.doc, onClick: onView },
-    ],
-    // Rejected
-    5: [
-      {
-        key: 'edit',
-        label: 'Edit & Resubmit',
-        icon: GlobalIcons.edit,
-        color: 'primary',
-        onClick: onContinueEditing,
-      },
-      { key: 'view', label: 'View', icon: GlobalIcons.eye, onClick: onView },
-    ],
-    // Published
-    6: [
-      { key: 'preview', label: 'Preview', icon: GlobalIcons.eye, onClick: onPreview },
-      {
-        key: 'print',
-        label: 'Print / Download PDF',
-        icon: GlobalIcons.printer,
-        onClick: onPreview,
-      },
-      { key: 'view', label: 'View', icon: GlobalIcons.doc, onClick: onView },
-      {
-        key: 'archive',
-        label: 'Archive',
-        icon: GlobalIcons.archive,
-        color: 'warning',
-        onClick: onArchive,
-      },
-    ],
-    // Locked
-    7: [
-      {
-        key: 'preview',
-        label: 'Preview / Download',
-        icon: GlobalIcons.eye,
-        onClick: onPreview,
-      },
-      { key: 'view', label: 'View', icon: GlobalIcons.doc, onClick: onView },
-      {
-        key: 'archive',
-        label: 'Archive',
-        icon: GlobalIcons.archive,
-        color: 'warning',
-        onClick: onArchive,
-      },
-    ],
-    // Archived
-    8: [
-      { key: 'view', label: 'View', icon: GlobalIcons.eye, onClick: onView },
-      {
-        key: 'delete',
-        label: 'Delete',
-        icon: GlobalIcons.delete,
-        color: 'error',
-        onClick: onDelete,
-      },
-    ],
-  };
-
-  return Object.fromEntries(
-    Object.entries(actions).map(([status, rowActions]) => [
-      status,
-      rowActions.filter((action) => {
-        // Draft papers remain editable from the list so authors can continue a saved paper.
-        if (status === '1' && action.key === 'edit') return true;
-        // Submitted papers keep Edit/Delete visible for consistent row layout, but disabled.
-        if (action.disabled) return true;
-        if (action.key === 'delete') return permissions.canDelete;
-        if (action.key === 'view' || action.key === 'preview' || action.key === 'print')
-          return permissions.canView;
-        return permissions.canAdd;
-      }),
-    ])
-  ) as Record<number, RowAction[]>;
-}
-
 export default function QuestionPaperScreen() {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { canView, canAdd, canDelete } = useQuestionPaperPermissions();
@@ -340,10 +150,12 @@ export default function QuestionPaperScreen() {
   // ── Dialog state ─────────────────────────────────────────────────────
   const [previewPaperId, setPreviewPaperId] = useState<string | null>(null);
   const [previewDrawerOpen, setPreviewDrawerOpen] = useState(false);
-  const [deleteConfirmPaper, setDeleteConfirmPaper] = useState<any | null>(null);
-  const [archiveConfirmPaper, setArchiveConfirmPaper] = useState<any | null>(null);
+  const [deleteConfirmPaper, setDeleteConfirmPaper] = useState<QuestionPaperMetadata | null>(null);
+  const [archiveConfirmPaper, setArchiveConfirmPaper] = useState<QuestionPaperMetadata | null>(
+    null
+  );
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<HTMLButtonElement | null>(null);
-  const [localPaperSettings, setLocalPaperSettings] = useState<any>(null);
+  const [localPaperSettings, setLocalPaperSettings] = useState<unknown>(null);
 
   // ── Queries ──────────────────────────────────────────────────────────
   const { data: dashboard } = useQueryAndMutation({
@@ -353,7 +165,12 @@ export default function QuestionPaperScreen() {
     options: { skip: !academicYearId },
   });
 
-  const { currentData: papers, isFetching, error: papersError, refetch: retryPapers } = useQueryAndMutation({
+  const {
+    currentData: papers,
+    isFetching,
+    error: papersError,
+    refetch: retryPapers,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetQuestionPapersQuery,
     params: { academicYearId, page: 1, pageSize: 50 },
@@ -401,13 +218,13 @@ export default function QuestionPaperScreen() {
     currentQueryAndMutation: useSaveQuestionPaperSettingsMutation,
   });
 
-  const allPapers: any[] = useMemo(() => papers?.items || [], [papers]);
+  const allPapers: QuestionPaperMetadata[] = useMemo(() => papers?.items || [], [papers]);
   const previewPaper = allPapers.find((p) => p.id === previewPaperId);
-  const previewPaperData: any = previewDetails || previewPaper;
+  const previewPaperData = previewDetails || previewPaper;
   const previewSections: SectionPattern[] = useMemo(() => {
-    const sections = previewPaperData?.sections || [];
+    const sections: SectionPattern[] = previewPaperData?.sections || [];
     const questions = previewPaperData?.questions || [];
-    return sections.map((section: any, index: number) => ({
+    return sections.map((section, index: number) => ({
       id: section.id || `preview-section-${index + 1}`,
       sectionName: section.sectionName || `Section ${String.fromCharCode(65 + index)}`,
       instructions: section.instructions || '',
@@ -419,7 +236,7 @@ export default function QuestionPaperScreen() {
       questions:
         section.questions ||
         questions.filter(
-          (question: any) =>
+          (question: QuestionItem) =>
             question.questionPaperSectionId === section.id || question.sectionId === section.id
         ),
     }));
@@ -486,25 +303,21 @@ export default function QuestionPaperScreen() {
 
   const rowActions = useMemo(() => {
     const handlers = {
-      onContinueEditing: (row: any) => openWizard('edit', row as QuestionPaperMetadata, 0),
-      onView: (row: any) => {
+      onContinueEditing: (row: QuestionPaperMetadata) => openWizard('edit', row, 0),
+      onView: (row: QuestionPaperMetadata) => {
         setPreviewPaperId(row.id);
         setPreviewDrawerOpen(true);
       },
-      onReview: (row: any) =>
-        openWizard(
-          row.status === 3 ? 'review' : 'edit',
-          row as QuestionPaperMetadata,
-          row.status === 3 ? 0 : 3
-        ),
-      onDuplicate: (row: any) => openWizard('create', row as QuestionPaperMetadata, 0),
-      onDelete: (row: any) => setDeleteConfirmPaper(row),
-      onPreview: (row: any) => {
+      onReview: (row: QuestionPaperMetadata) =>
+        openWizard(row.status === 3 ? 'review' : 'edit', row, row.status === 3 ? 0 : 3),
+      onDuplicate: (row: QuestionPaperMetadata) => openWizard('create', row, 0),
+      onDelete: (row: QuestionPaperMetadata) => setDeleteConfirmPaper(row),
+      onPreview: (row: QuestionPaperMetadata) => {
         setPreviewDrawerOpen(false);
         setPreviewPaperId(row.id);
       },
-      onPublish: (row: any) => openWizard('review', row as QuestionPaperMetadata, 0),
-      onArchive: (row: any) => setArchiveConfirmPaper(row),
+      onPublish: (row: QuestionPaperMetadata) => openWizard('review', row, 0),
+      onArchive: (row: QuestionPaperMetadata) => setArchiveConfirmPaper(row),
     };
     return buildRowActions(handlers, { canView, canAdd, canDelete });
   }, [canAdd, canDelete, canView]);
@@ -524,7 +337,7 @@ export default function QuestionPaperScreen() {
         message: `Paper "${deleteConfirmPaper.paperTitle}" deleted successfully.`,
       });
       setDeleteConfirmPaper(null);
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to delete paper.' });
     }
   };
@@ -537,7 +350,7 @@ export default function QuestionPaperScreen() {
         message: `Paper "${archiveConfirmPaper.paperTitle}" archived successfully.`,
       });
       setArchiveConfirmPaper(null);
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to archive paper.' });
     }
   };
@@ -559,6 +372,10 @@ export default function QuestionPaperScreen() {
   };
 
   // ── Table columns (spec §5) ──────────────────────────────────────────
+  const papersById = useMemo(
+    () => new Map(allPapers.map((paper) => [paper.id, paper])),
+    [allPapers]
+  );
   const paperColumns = useMemo(
     () => [
       {
@@ -568,23 +385,27 @@ export default function QuestionPaperScreen() {
         minWidth: 220,
         sticky: true,
         stickyPosition: 'left' as const,
-        render: (_: any, row: any) => (
-          <Box>
-            <Typography variant="subtitle2" fontWeight={700} noWrap>
-              {row.paperTitle}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
-              {row.paperCode ? `#${row.paperCode}` : `by ${row.createdBy || '—'}`}
-            </Typography>
-          </Box>
-        ),
+        render: (_: unknown, item: { id?: string }) => {
+          const row = item.id && papersById.get(item.id);
+          if (!row) return null;
+          return (
+            <Box>
+              <Typography variant="subtitle2" fontWeight={700} noWrap>
+                {row.paperTitle}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap>
+                {row.paperCode ? `#${row.paperCode}` : `by ${row.createdBy || '—'}`}
+              </Typography>
+            </Box>
+          );
+        },
       },
       {
         id: 'examTitle',
         label: 'Exam',
         filterType: 'string' as const,
         width: 140,
-        render: (v: any) => (
+        render: (v: string | undefined) => (
           <Typography variant="body2" noWrap sx={{ maxWidth: 140 }}>
             {v || '—'}
           </Typography>
@@ -598,7 +419,7 @@ export default function QuestionPaperScreen() {
         filterType: 'number' as const,
         width: 80,
         align: 'center' as const,
-        render: (v: any) => (
+        render: (v: number) => (
           <Typography variant="subtitle2" fontWeight={700}>
             {v}
           </Typography>
@@ -610,7 +431,7 @@ export default function QuestionPaperScreen() {
         filterType: 'number' as const,
         width: 90,
         align: 'center' as const,
-        render: (v: any) => <Typography variant="body2">{v ? `${v} min` : '—'}</Typography>,
+        render: (v: number) => <Typography variant="body2">{v ? `${v} min` : '—'}</Typography>,
       },
 
       {
@@ -618,7 +439,7 @@ export default function QuestionPaperScreen() {
         label: 'Updated',
         filterType: 'date' as const,
         width: 110,
-        render: (v: any, row: any) => {
+        render: (v: string | undefined, row: { updatedAt?: string; createdAt?: string }) => {
           const raw = v || row.updatedAt || row.createdAt;
           if (!raw) return <Typography variant="body2">—</Typography>;
           const date = new Date(raw);
@@ -639,7 +460,7 @@ export default function QuestionPaperScreen() {
           value: Number(value),
           label,
         })),
-        render: (v: any) => (
+        render: (v: number) => (
           <Label variant="soft" color={STATUS_COLOR[v] || 'default'} sx={{ fontWeight: 700 }}>
             {STATUS_LABEL[v] || v || '—'}
           </Label>
@@ -655,7 +476,9 @@ export default function QuestionPaperScreen() {
         align: 'left' as const,
         sticky: true,
         stickyPosition: 'right' as const,
-        render: (_: any, row: any) => {
+        render: (_: unknown, item: { id?: string }) => {
+          const row = item.id && papersById.get(item.id);
+          if (!row) return null;
           const actions = rowActions[row.status] || rowActions[1];
 
           return (
@@ -674,7 +497,7 @@ export default function QuestionPaperScreen() {
         },
       },
     ],
-    [rowActions]
+    [rowActions, papersById]
   );
 
   // ── Summary cards (spec §5 — compact, clickable, filter the table) ───
@@ -825,24 +648,24 @@ export default function QuestionPaperScreen() {
             Object.entries(scopeFilters).some(([key, value]) =>
               key === 'creationMode' ? Boolean(value) : value !== ALL_FILTER_VALUE
             )) && (
-              <Button
-                size="small"
-                color="error"
-                onClick={() => {
-                  setStatusFilter(null);
-                  setScopeFilters({
-                    standardName: ALL_FILTER_VALUE,
-                    subjectName: ALL_FILTER_VALUE,
-                    examTitle: ALL_FILTER_VALUE,
-                    creationMode: '',
-                  });
-                }}
-                startIcon={<Iconify icon="mdi:close" width={14} />}
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-              >
-                Clear filters
-              </Button>
-            )}
+            <Button
+              size="small"
+              color="error"
+              onClick={() => {
+                setStatusFilter(null);
+                setScopeFilters({
+                  standardName: ALL_FILTER_VALUE,
+                  subjectName: ALL_FILTER_VALUE,
+                  examTitle: ALL_FILTER_VALUE,
+                  creationMode: '',
+                });
+              }}
+              startIcon={<Iconify icon="mdi:close" width={14} />}
+              sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+            >
+              Clear filters
+            </Button>
+          )}
         </Stack>
         {advancedFiltersOpen && (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ pt: 1 }}>
@@ -891,7 +714,14 @@ export default function QuestionPaperScreen() {
       ) : (
         <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
           {papersError ? (
-            <Alert severity="error" action={<Button color="inherit" size="small" onClick={retryPapers}>Retry</Button>}>
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={retryPapers}>
+                  Retry
+                </Button>
+              }
+            >
               Could not load question papers.
             </Alert>
           ) : isFetching && !papers ? (
@@ -995,34 +825,52 @@ export default function QuestionPaperScreen() {
       >
         <DialogScrollContent sx={{ p: 0 }}>
           {previewError ? (
-            <Alert severity="error" sx={{ m: 2 }} action={<Button size="small" color="inherit" onClick={retryPreview}>Retry</Button>}>
+            <Alert
+              severity="error"
+              sx={{ m: 2 }}
+              action={
+                <Button size="small" color="inherit" onClick={retryPreview}>
+                  Retry
+                </Button>
+              }
+            >
               Could not load the print preview.
             </Alert>
           ) : previewLoading ? (
-            <Skeleton variant="rounded" height={520} sx={{ m: 2 }} aria-label="Loading print preview" />
-          ) : preview?.printHtml ? (
-          <Scrollbar sx={{ maxHeight: 600, p: 3 }}>
-            <Box
-              ref={printRef}
-              sx={{
-                p: 4,
-                bgcolor: '#ffffff',
-                color: '#1a1a1a',
-                borderRadius: 1.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                minHeight: 520,
-                boxShadow: (t) => `0 4px 20px 0 ${alpha(t.palette.grey[500], 0.1)}`,
-              }}
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.printHtml) }}
+            <Skeleton
+              variant="rounded"
+              height={520}
+              sx={{ m: 2 }}
+              aria-label="Loading print preview"
             />
-          </Scrollbar>
+          ) : preview?.printHtml ? (
+            <Scrollbar sx={{ maxHeight: 600, p: 3 }}>
+              <Box
+                ref={printRef}
+                sx={{
+                  p: 4,
+                  bgcolor: '#ffffff',
+                  color: '#1a1a1a',
+                  borderRadius: 1.5,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  minHeight: 520,
+                  boxShadow: (t) => `0 4px 20px 0 ${alpha(t.palette.grey[500], 0.1)}`,
+                }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.printHtml) }}
+              />
+            </Scrollbar>
           ) : (
             <EmptyContent title="No print preview is available" />
           )}
         </DialogScrollContent>
         <DialogActions sx={{ px: 3, py: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Button size="small" variant="outlined" color="inherit" onClick={() => setPreviewPaperId(null)}>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            onClick={() => setPreviewPaperId(null)}
+          >
             Close
           </Button>
           <Button

@@ -4,80 +4,36 @@ import type { RootState } from 'src/redux/store';
 import type { Medium, Division, Standards, Organization } from 'src/types/school';
 
 import { useFormik } from 'formik';
-import { cloneDeep } from 'lodash';
 import { useSelector } from 'react-redux';
-import { Iconify } from 'src/components/iconify';
+import { Box, Grid, Card } from '@mui/material';
+import { useMemo, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
-import { Box, Grid, Card, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
-import { useCreateAcademicReportExportMutation } from 'src/redux/academicAPI/AcademicReportApi';
+import { useReportSubjects } from 'src/screens/academic/components/useReportSubjects';
+import { ReportSubmitActions } from 'src/screens/academic/components/ReportSubmitActions';
 import { useGetExamsQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
 import { useGetExamGradeOptionsQuery } from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
-import { useGetSubjectLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Setting/Core-SubjectApi';
-import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
 import {
   ExamReportTitle,
   ExamReportApiTypeMap,
   StudentRankingBrightWeakReportMap,
 } from 'src/enums/examination-reports';
-import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 
-import { getExamValidationSchema } from '../getExamReportValidationSchema';
+import { ReportDivisionField } from '../ReportDivisionField';
+import { ReportExamField, ReportScopeFields } from '../ExamReportScopeFields';
 import ExaminationReportPreviewDrawer from '../ExaminationReportPreviewDrawer';
+import {
+  optionMessage,
+  useValidGrades,
+  useGradeOptions,
+  useExamReportFields,
+  useReportExamOptions,
+} from '../useExamReportFields';
 
-const resolveMultiSelectValues = (
-  selectedValues: string[],
-  previousValues: string[],
-  allRealIds: string[]
-): string[] => {
-  const hasAllInSelection = selectedValues.includes('all');
-  const wasAllPreviouslySelected = previousValues.includes('all');
-
-  if (hasAllInSelection && !wasAllPreviouslySelected) {
-    return ['all', ...allRealIds];
-  }
-
-  if (!hasAllInSelection && wasAllPreviouslySelected) {
-    return [];
-  }
-
-  if (hasAllInSelection && wasAllPreviouslySelected) {
-    return selectedValues.filter((id) => id !== 'all');
-  }
-
-  const selectedRealIds = selectedValues.filter((id) => id !== 'all');
-
-  if (
-    selectedRealIds.length === allRealIds.length &&
-    allRealIds.every((id) => selectedRealIds.includes(id))
-  ) {
-    return ['all', ...allRealIds];
-  }
-
-  return selectedRealIds;
-};
-
-// Helper to get display values for UI - shows only 'all' chip when all items selected
-const getDisplayValues = (values: string[]): string[] => {
-  if (values.includes('all')) {
-    return ['all'];
-  }
-  return values;
-};
-
-const getApiItems = (response: any): any[] => {
-  if (Array.isArray(response)) return response;
-  if (Array.isArray(response?.data?.items)) return response.data.items;
-  if (Array.isArray(response?.items)) return response.items;
-  if (Array.isArray(response?.records)) return response.records;
-  if (Array.isArray(response?.data)) return response.data;
-  return [];
-};
 
 const StudentRankingReportFieldsMap: Partial<Record<ExamReportTitle, string[]>> = {
   [ExamReportTitle.BrightStudentAnalysis]: [
@@ -162,12 +118,16 @@ const StudentRankingReports = ({
 
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
 
-  const [allOrganization, setAllOrganization] = useState<Organization[]>([]);
+  const allOrganization = useMemo<Organization[]>(
+    () => medium?.educationMediumStages ?? [],
+    [medium?.educationMediumStages]
+  );
   const [allClass, setAllClass] = useState<Standards[]>([]);
   const [allDivision, setAllDivision] = useState<Division[]>([]);
 
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [reportRequest, setReportRequest] = useState<any>(null);
+  const [reportRequest, setReportRequest] =
+    useState<React.ComponentProps<typeof ExaminationReportPreviewDrawer>['reportRequest']>(null);
   const [submitType, setSubmitType] = useState<'preview' | 'export'>('preview');
 
   const currentFields = useMemo(
@@ -179,23 +139,8 @@ const StudentRankingReports = ({
     [mappedReport]
   );
 
-  const showField = useCallback((field: string) => currentFields.includes(field), [currentFields]);
-  const isRequired = useCallback(
-    (field: string) => currentRequiredFields.includes(field),
-    [currentRequiredFields]
-  );
-
-  const [dynamicSchema, setDynamicSchema] = useState(
-    getExamValidationSchema(currentFields, currentRequiredFields)
-  );
-
-  const [createExport, { isLoading: isExportCreating }] = useQueryAndMutation<
-    typeof useCreateAcademicReportExportMutation
-  >({
-    type: 'mutation',
-    currentQueryAndMutation: useCreateAcademicReportExportMutation,
-    popupConfig: { error: true, errorMessage: 'Failed to initiate export' },
-  });
+  const { showField, isRequired, dynamicSchema, createExport, isExportCreating } =
+    useExamReportFields(currentFields, currentRequiredFields);
 
   const formik = useFormik({
     initialValues: {
@@ -282,42 +227,12 @@ const StudentRankingReports = ({
     },
   });
 
-  const classId = formik.values.standards || '';
-
-  const {
-    data: coreSubjectData,
-    isLoading: isCoreSubjectLoading,
-    isError: isCoreSubjectError,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectLookupQuery,
-    params: { academicMediumId: (medium as Medium)?.id, includeArchived: false },
-    options: {
-      skip: !shouldLoadSubjects || !!classId,
-    },
-  });
-
-  const {
-    data: subjectOptionsData,
-    isLoading: isSubjectOptionsLoading,
-    isFetching: isSubjectOptionsFetching,
-    isError: isSubjectOptionsError,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectAssignmentsQuery,
-    params: {
-      academicMediumId: medium?.id,
-      standardId: classId,
-      status: SubjectAssignmentStatus.Published,
-    },
-    options: {
-      skip: !shouldLoadSubjects || !classId,
-    },
-  });
-
-  const isSubjectLoading = classId ? isSubjectOptionsLoading : isCoreSubjectLoading;
-  const isSubjectFetching = classId ? isSubjectOptionsFetching : false;
-  const isSubjectError = classId ? isSubjectOptionsError : isCoreSubjectError;
+  const { subjectOptions, isSubjectLoading, isSubjectFetching, isSubjectError } = useReportSubjects(
+    medium?.id,
+    formik.values.standards || '',
+    shouldLoadSubjects,
+    true
+  );
 
   const allParamsReadyForGrade = shouldLoadGrades;
 
@@ -340,123 +255,30 @@ const StudentRankingReports = ({
     },
   });
 
-  const examOptions = useMemo(
-    () =>
-      getApiItems(examData)
-        .map((exam: any) => ({
-          id: exam.examId ?? exam.id ?? '',
-          name: exam.examName ?? exam.name ?? '',
-        }))
-        .filter((option: { id: string; name: string }) => option.id && option.name),
-    [examData]
+  const examOptions = useReportExamOptions(examData);
+  const gradeOptions = useGradeOptions(gradingData);
+  const examNoOptionsMessage = optionMessage(
+    'exams',
+    isExamError,
+    shouldLoadExams,
+    isExamLoading || isExamFetching,
+    examOptions.length
   );
-
-  const subjectOptions = useMemo(() => {
-    if (classId) {
-      const allOptions: { id: string; name: string }[] = [];
-      subjectOptionsData?.data?.items?.forEach((item: any) => {
-        if (item.status === SubjectAssignmentStatus.Draft) return;
-
-        if (item.subjects?.length > 1 && item.electiveGroupName) {
-          item.subjects.forEach((sub: any, index: number) => {
-            const subId = sub.subjectId || String(index);
-            if (!allOptions.some((opt) => opt.id === subId)) {
-              allOptions.push({
-                id: subId,
-                name: sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
-              });
-            }
-          });
-        } else {
-          const sub = item.subjects?.[0];
-          const subId = sub?.subjectId || item.id;
-          const subName = sub?.subject?.name || sub?.subjectName || '';
-          if (subId && !allOptions.some((opt) => opt.id === subId)) {
-            allOptions.push({
-              id: subId,
-              name: subName,
-            });
-          }
-        }
-      });
-      return allOptions.filter((option) => option.id && option.name);
-    }
-
-    const coreItems =
-      coreSubjectData?.data?.items ??
-      coreSubjectData?.items ??
-      coreSubjectData?.records ??
-      (Array.isArray(coreSubjectData) ? coreSubjectData : []);
-
-    return coreItems
-      .map((item: any) => ({
-        id: item?.id ?? '',
-        name: item?.name ?? '',
-      }))
-      .filter((option: { id: string; name: string }) => option.id && option.name);
-  }, [classId, subjectOptionsData, coreSubjectData]);
-
-  const gradeOptions = useMemo(() => {
-    const gradeSet = new Set<string>();
-    (gradingData ?? []).forEach((rawGrade: string) => {
-      if (rawGrade === null || rawGrade === undefined) return;
-      const normalizedGrade = String(rawGrade).trim();
-      if (!normalizedGrade) return;
-      gradeSet.add(normalizedGrade);
-    });
-
-    return Array.from(gradeSet)
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-      .map((grade) => ({ id: grade, name: grade }));
-  }, [gradingData]);
-
-  const examNoOptionsMessage = useMemo(() => {
-    if (isExamError) return 'Unable to load exams';
-    if (shouldLoadExams && !isExamLoading && !isExamFetching && examOptions.length === 0) {
-      return 'No exams found';
-    }
-    return 'No data available';
-  }, [examOptions.length, isExamError, isExamFetching, isExamLoading, shouldLoadExams]);
-
-  const subjectNoOptionsMessage = useMemo(() => {
-    if (isSubjectError) return 'Unable to load subjects';
-    if (
-      shouldLoadSubjects &&
-      !isSubjectLoading &&
-      !isSubjectFetching &&
-      subjectOptions.length === 0
-    ) {
-      return 'No subjects found';
-    }
-    return 'No data available';
-  }, [
+  const subjectNoOptionsMessage = optionMessage(
+    'subjects',
     isSubjectError,
     shouldLoadSubjects,
-    isSubjectLoading,
-    isSubjectFetching,
-    subjectOptions.length,
-  ]);
+    isSubjectLoading || isSubjectFetching,
+    subjectOptions.length
+  );
+  const gradeNoOptionsMessage = optionMessage(
+    'grades',
+    isGradeError,
+    shouldLoadGrades,
+    isGradeLoading || isGradeFetching,
+    gradeOptions.length
+  );
 
-  const gradeNoOptionsMessage = useMemo(() => {
-    if (isGradeError) return 'Unable to load grades';
-    if (shouldLoadGrades && !isGradeLoading && !isGradeFetching && gradeOptions.length === 0) {
-      return 'No grades found';
-    }
-    return 'No data available';
-  }, [isGradeError, shouldLoadGrades, isGradeLoading, isGradeFetching, gradeOptions.length]);
-
-  useEffect(() => {
-    setDynamicSchema(getExamValidationSchema(currentFields, currentRequiredFields));
-  }, [currentFields, currentRequiredFields]);
-
-  useEffect(() => {
-    if (!medium?.educationMediumStages) {
-      setAllOrganization([]);
-      return;
-    }
-
-    setAllOrganization(cloneDeep(medium.educationMediumStages));
-  }, [medium?.educationMediumStages]);
 
   useEffect(() => {
     const selectedOrgId = formik.values.organizations;
@@ -472,7 +294,7 @@ const StudentRankingReports = ({
       return;
     }
 
-    const selectedOrg = allOrganization.find((org: any) => org.id === selectedOrgId);
+    const selectedOrg = allOrganization.find((org) => org.id === selectedOrgId);
     setAllClass(Array.isArray(selectedOrg?.standards) ? selectedOrg.standards : []);
     formik.setFieldValue('standards', '');
     formik.setFieldValue('standard', '');
@@ -491,18 +313,20 @@ const StudentRankingReports = ({
     }
 
     if (selectedClassIds.length === 1) {
-      const selectedClass = allClass.find((item: any) => item.id === selectedClassIds[0]);
+      const selectedClass = allClass.find((item) => item.id === selectedClassIds[0]);
       const divisions = selectedClass?.divisions || [];
       setAllDivision(divisions);
-      const divisionIds = divisions.map((item: any) => item.id);
+      const divisionIds = divisions.map((item) => item.id);
       formik.setFieldValue('divisions', divisionIds.length > 0 ? ['all', ...divisionIds] : []);
     } else {
       const allDivisions = allClass
-        .filter((item: any) => selectedClassIds.includes(item.id))
-        .flatMap((item: any) => (Array.isArray(item.divisions) ? item.divisions : []));
-      const uniqueDivisions = Array.from(new Map(allDivisions.map((d: any) => [d.id, d])).values());
+        .filter((item) => selectedClassIds.includes(item.id))
+        .flatMap((item) => (Array.isArray(item.divisions) ? item.divisions : []));
+      const uniqueDivisions = Array.from(
+        new Map(allDivisions.map((d: Division) => [d.id, d])).values()
+      );
       setAllDivision(uniqueDivisions as Division[]);
-      const divisionIds = uniqueDivisions.map((d: any) => d.id);
+      const divisionIds = uniqueDivisions.map((d: Division) => d.id);
       formik.setFieldValue('divisions', divisionIds.length > 0 ? ['all', ...divisionIds] : []);
     }
 
@@ -527,15 +351,7 @@ const StudentRankingReports = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectOptions, currentFields]);
 
-  useEffect(() => {
-    if (!showField('grade')) return;
-    const validIds = new Set(gradeOptions.map((grade) => grade.id));
-    const nextGrades = formik.values.grade.filter((id) => validIds.has(id));
-    if (nextGrades.length !== formik.values.grade.length) {
-      formik.setFieldValue('grade', nextGrades);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gradeOptions, currentFields]);
+  useValidGrades(formik, gradeOptions, showField('grade'));
 
   return (
     <Box sx={{ mt: 2 }}>
@@ -543,51 +359,13 @@ const StudentRankingReports = ({
         <form onSubmit={formik.handleSubmit}>
           <Box sx={{ p: 2 }}>
             <Grid container spacing={1}>
-              {showField('organizations') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField
-                    error={!!formik.errors.organizations && !!formik.touched.organizations}
-                  >
-                    <CustomSelect
-                      label={`Organization${isRequired('organizations') ? ' *' : ''}`}
-                      options={allOrganization}
-                      value={formik.values.organizations}
-                      labelKey="name"
-                      valueKey="id"
-                      onChange={(val) => formik.setFieldValue('organizations', val as string)}
-                      onBlur={() => formik.setFieldTouched('organizations', true)}
-                      error={formik.touched.organizations && Boolean(formik.errors.organizations)}
-                      helperText={
-                        formik.touched.organizations &&
-                        typeof formik.errors.organizations === 'string'
-                          ? formik.errors.organizations
-                          : undefined
-                      }
-                      formControlProps={{ sx: { maxWidth: 'unset', width: '100%' } }}
-                    />
-                  </ShakingTextField>
-                </Grid>
-              )}
-
-              {showField('standards') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!formik.errors.standards && !!formik.touched.standards}>
-                    <CustomSelect
-                      label={`Class${isRequired('standards') ? ' *' : ''}`}
-                      options={allClass}
-                      value={formik.values.standards}
-                      labelKey="name"
-                      valueKey="id"
-                      disabled={!formik.values.organizations}
-                      onChange={(val) => formik.setFieldValue('standards', val as string)}
-                      onBlur={() => formik.setFieldTouched('standards', true)}
-                      error={formik.touched.standards && Boolean(formik.errors.standards)}
-                      helperText={(formik.touched.standards && formik.errors.standards) as string}
-                      formControlProps={{ sx: { maxWidth: 'unset', width: '100%' } }}
-                    />
-                  </ShakingTextField>
-                </Grid>
-              )}
+              <ReportScopeFields
+                formik={formik}
+                showField={showField}
+                isRequired={isRequired}
+                allOrganization={allOrganization}
+                allClass={allClass}
+              />
 
               {showField('standard_single') && (
                 <Grid size={{ xs: 12, sm: 6 }}>
@@ -614,52 +392,22 @@ const StudentRankingReports = ({
               )}
 
               {showField('divisions') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!formik.errors.divisions && !!formik.touched.divisions}>
-                    <ResponsiveMultiSelect
-                      label={`Division${isRequired('divisions') ? ' *' : ''}`}
-                      options={[{ id: 'all', name: 'All' }, ...allDivision]}
-                      value={getDisplayValues(formik.values.divisions)}
-                      getOptionLabel={(option: any) => option?.name}
-                      getOptionValue={(option: any) => option?.id}
-                      disabled={!formik.values.standards}
-                      onChange={(selectedValues) => {
-                        const allRealIds = allDivision.map((item) => item.id);
-
-                        const nextValues = resolveMultiSelectValues(
-                          selectedValues,
-                          formik.values.divisions,
-                          allRealIds
-                        );
-
-                        formik.setFieldValue('divisions', nextValues);
-                      }}
-                      error={formik.touched.divisions && Boolean(formik.errors.divisions)}
-                      helperText={(formik.touched.divisions && formik.errors.divisions) as string}
-                    />
-                  </ShakingTextField>
-                </Grid>
+                <ReportDivisionField
+                  formik={formik}
+                  isRequired={isRequired}
+                  allDivision={allDivision}
+                />
               )}
 
               {showField('exam') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!formik.errors.exam && !!formik.touched.exam}>
-                    <CustomSelect
-                      label={`Exam${isRequired('exam') ? ' *' : ''}`}
-                      options={examOptions}
-                      labelKey="name"
-                      valueKey="id"
-                      value={formik.values.exam}
-                      onChange={(value) => formik.setFieldValue('exam', value)}
-                      error={formik.touched.exam && Boolean(formik.errors.exam)}
-                      helperText={(formik.touched.exam && formik.errors.exam) as string}
-                      disabled={!shouldLoadExams}
-                      isLoading={isExamLoading || isExamFetching}
-                      noOptionsMessage={examNoOptionsMessage}
-                      formControlProps={{ sx: { maxWidth: 'unset', width: '100%' } }}
-                    />
-                  </ShakingTextField>
-                </Grid>
+                <ReportExamField
+                  formik={formik}
+                  isRequired={isRequired}
+                  examOptions={examOptions}
+                  shouldLoadExams={shouldLoadExams}
+                  loading={isExamLoading || isExamFetching}
+                  examNoOptionsMessage={examNoOptionsMessage}
+                />
               )}
 
               {showField('subject') && (
@@ -693,8 +441,8 @@ const StudentRankingReports = ({
                       label={`Grade${isRequired('grade') ? ' *' : ''}`}
                       options={gradeOptions}
                       value={formik.values.grade}
-                      getOptionLabel={(option: any) => option?.name ?? ''}
-                      getOptionValue={(option: any) => option?.id ?? ''}
+                      getOptionLabel={(option: { id: string; name: string }) => option?.name ?? ''}
+                      getOptionValue={(option: { id: string; name: string }) => option?.id ?? ''}
                       disabled={!shouldLoadGrades}
                       isLoading={isGradeLoading || isGradeFetching}
                       onChange={(selectedValues) => {
@@ -713,27 +461,10 @@ const StudentRankingReports = ({
                 </Grid>
               )}
 
-              <Grid size={12} display="flex" justifyContent="flex-end" gap={1}>
-                <Button
-                  startIcon={<Iconify icon="mdi:eye-outline" />}
-                  variant="outlined"
-                  size="small"
-                  type="submit"
-                  onClick={() => setSubmitType('preview')}
-                >
-                  Preview
-                </Button>
-                <Button
-                  startIcon={<Iconify icon="mdi:tray-arrow-down" />}
-                  variant="contained"
-                  size="small"
-                  type="submit"
-                  loading={isExportCreating}
-                  onClick={() => setSubmitType('export')}
-                >
-                  Queue Export
-                </Button>
-              </Grid>
+              <ReportSubmitActions
+                setSubmitType={setSubmitType}
+                isExportCreating={isExportCreating}
+              />
             </Grid>
           </Box>
         </form>

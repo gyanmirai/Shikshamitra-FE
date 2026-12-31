@@ -156,11 +156,13 @@ describe('Rubric template step navigation', () => {
     const { user } = setup(null);
     expect(screen.getByRole('button', { name: 'Step 2: Criteria & Scoring' })).toBeDisabled();
 
-    await user.type(screen.getByLabelText('Rubric name *'), 'Writing rubric');
+    await user.click(screen.getByLabelText('Rubric name *'));
+    await user.paste('Writing rubric');
     await user.click(screen.getByRole('combobox', { name: 'Applies to *' }));
     await user.click(screen.getByRole('option', { name: 'Both' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.type(await screen.findByLabelText('Criterion *'), 'Accuracy');
+    await user.click(await screen.findByLabelText('Criterion *'));
+    await user.paste('Accuracy');
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
     await user.click(screen.getByRole('button', { name: 'Step 1: Basic Information' }));

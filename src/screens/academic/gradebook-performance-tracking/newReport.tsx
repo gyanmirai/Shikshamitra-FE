@@ -4,14 +4,14 @@ import type { Division, Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import * as Yup from 'yup';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Form, Field, Formik } from 'formik';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import CustomSelect from 'src/components/custom-select';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Grid, Card, Button, FormControl, FormHelperText } from '@mui/material';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 
 const initialValues = {
   report: '',
@@ -41,7 +41,7 @@ const Reports = (props: TabComponentType) => {
       report: Yup.string().required('Report is required'),
     };
 
-    const schemasByReport: { [key: string]: any } = {
+    const schemasByReport: { [key: string]: unknown } = {
       'class wise report': {
         className: Yup.string().required('Class is required'),
         division: Yup.string(), // Optional
@@ -112,7 +112,7 @@ const Reports = (props: TabComponentType) => {
       />
       <Formik
         initialValues={initialValues}
-        validationSchema={(values: any) => getValidationSchema(values?.report)}
+        validationSchema={(values: { report: string }) => getValidationSchema(values?.report)}
         onSubmit={(values, { setSubmitting }) => {
           setTimeout(() => {
             alert(JSON.stringify(values, null, 2));

@@ -1,8 +1,6 @@
 'use client';
 
 import React from 'react';
-import { varAlpha } from 'src/theme/styles';
-import { useTheme } from '@mui/material/styles';
 import { Box, Stack, Skeleton, Typography } from '@mui/material';
 
 type DailySummaryStats = {
@@ -16,12 +14,9 @@ type DailySummaryStats = {
 type Props = {
   stats: DailySummaryStats;
   isLoading?: boolean;
-  onOpenSummaryDrawer?: () => void;
 };
 
-export const DailySummaryRow: React.FC<Props> = ({ stats, isLoading, onOpenSummaryDrawer }) => {
-  const theme = useTheme();
-
+export const DailySummaryRow: React.FC<Props> = ({ stats, isLoading }) => {
   if (isLoading) {
     return (
       <Box

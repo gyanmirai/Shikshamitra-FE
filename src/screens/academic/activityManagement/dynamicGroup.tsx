@@ -1,6 +1,7 @@
 'use client';
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { DynamicGroup } from 'src/screens/academic/activityManagement/dynamicGroupModel';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -14,6 +15,10 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import {
+  INITIAL_GROUPS,
+  AVAILABLE_FIELDS,
+} from 'src/screens/academic/activityManagement/dynamicGroupModel';
+import {
   Box,
   Grid,
   Chip,
@@ -23,45 +28,6 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material';
-
-// Available field options
-const AVAILABLE_FIELDS = [
-  'Position',
-  'Skills',
-  'Subject',
-  'Min Marks',
-  'Max Marks',
-  'Attendance Percentage',
-  'Activity',
-  'Performace Level',
-  'Tag',
-  'Participation',
-];
-
-// Interface for Dynamic Group
-interface DynamicGroup {
-  id: number;
-  name: string;
-  fields: string[];
-}
-
-const INITIAL_GROUPS: DynamicGroup[] = [
-  {
-    id: 1,
-    name: 'Academic Group',
-    fields: ['Subject', 'Min Marks', 'Max Marks'],
-  },
-  {
-    id: 2,
-    name: 'Attendance Based Group',
-    fields: ['Attendance Percentage'],
-  },
-  {
-    id: 1,
-    name: 'Extracurriculum Group',
-    fields: ['Activity', 'Performace Level'],
-  },
-];
 
 const DynamicGroupManagement = (props: TabComponentType) => {
   const [groups, setGroups] = useState<DynamicGroup[]>(INITIAL_GROUPS);
@@ -121,6 +87,7 @@ const DynamicGroupManagement = (props: TabComponentType) => {
     <Box>
       <CustomBreadcrumbs
         heading="Dynamic Group"
+        description="Sample groups. Changes are cleared when you leave this page."
         links={[{ name: 'Academics' }, { name: 'Activity' }, { name: 'Dynamic Group' }]}
         sx={{ px: 1 }}
         action={

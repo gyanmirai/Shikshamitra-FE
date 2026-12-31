@@ -2,7 +2,6 @@
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';

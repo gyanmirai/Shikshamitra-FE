@@ -1,15 +1,15 @@
 'use client';
 
 import { Add } from '@mui/icons-material';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Box, Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { Tab, Box, Card, Button } from '@mui/material';
-import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { useSearchParam } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { AcademicSettingTabs } from 'src/screens/academic/components/AcademicSettingTabs';
 
 import SubjectCreation from './subjectCreation';
 import ElectiveSubjectSetting from './electiveSubjectSetting';
@@ -19,13 +19,13 @@ const TABS = [
     value: 'subjectSetting',
     label: 'Subject Creation',
     icon: <Iconify icon="carbon:document-subject" width={20} />,
-    component: (props: any) => <SubjectCreation {...props} />,
+    component: SubjectCreation,
   },
   {
     value: 'electiveSubjectSetting',
     label: 'Elective Group Creation',
     icon: <Iconify icon="mdi:format-list-group" width={20} />,
-    component: (props: any) => <ElectiveSubjectSetting {...props} />,
+    component: ElectiveSubjectSetting,
   },
 ];
 const CurriculumSetting = () => {
@@ -83,31 +83,15 @@ const CurriculumSetting = () => {
         links={[{ name: 'Academics', href: '/academic/dashboard' }, { name: 'Settings' }]}
         action={renderButton[searchParams?.tab as keyof typeof renderButton]}
       />
-      <Card
-        sx={{
-          '& *': { fontSize: '13px !important', '& svg': { fontSize: '18px !important' } },
+      <AcademicSettingTabs
+        tabs={TABS}
+        value={searchParams.tab}
+        currentIndex={currentIndex}
+        onSelect={(value, back) => {
+          setIsBackClick(back);
+          setSearchParams({ tab: value });
         }}
-      >
-        <CustomTabs
-          value={searchParams.tab}
-          onChange={(e, value) => {
-            const newIndex = TABS.findIndex((tab) => tab.value === value);
-            if (currentIndex > newIndex) {
-              setIsBackClick(true);
-            } else {
-              setIsBackClick(false);
-            }
-
-            setSearchParams({ tab: value });
-          }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1 } }}
-          role="tablist"
-        >
-          {TABS.map((tab) => (
-            <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} />
-          ))}
-        </CustomTabs>
-      </Card>
+      />
       <FormSlider
         steps={TABS}
         isBackClick={isBackClick}
@@ -119,14 +103,7 @@ const CurriculumSetting = () => {
         }}
       >
         <Scrollbar sx={{ p: 1 }}>
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component
-              addSubjectDialog={addSubjectDialog}
-              addElectiveGroupDialog={addElectiveGroupDialog}
-              // searchParams={searchParams}
-              // setSearchParams={setSearchParams}
-            />
-          )}{' '}
+          {currentActiveComponent?.component && <currentActiveComponent.component />}{' '}
         </Scrollbar>
       </FormSlider>
     </Box>

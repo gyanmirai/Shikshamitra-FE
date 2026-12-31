@@ -1,6 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
@@ -28,7 +29,6 @@ import {
   useGetCalendarDaysQuery,
   useCreateCalendarMutation,
   usePublishCalendarMutation,
-  useArchiveCalendarMutation,
   useDeleteCalendarDayMutation,
 } from 'src/redux/academicAPI/AcademicCalendarApi/academic-calendar-api';
 
@@ -39,6 +39,9 @@ import AcademicCalendarView from './components/AcademicCalendarView';
 import CalendarViewControls from './components/CalendarViewControls';
 import CalendarDayFormDialog from './components/CalendarDayFormDialog';
 import { CalendarYearSkeleton, CalendarMonthSkeleton } from './components/CalendarSkeleton';
+
+import type { CalendarRecord, CalendarDayInput } from './types';
+import type { CalendarDayViewRecord } from './calendarViewModel';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
@@ -59,19 +62,12 @@ const CalendarManagement = () => {
 
   // Extract standards list from the selected medium stages
   const standards = useMemo(
-    () => medium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [],
+    () =>
+      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
     [medium]
   );
 
   // Permissions
-  const canCreate = hasGrantedPermission(
-    permissions,
-    `${academicPermissions.academicCalendar.management}.Add`
-  );
-  const canEdit = hasGrantedPermission(
-    permissions,
-    `${academicPermissions.academicCalendar.management}.Edit`
-  );
   const canDelete = hasGrantedPermission(
     permissions,
     `${academicPermissions.academicCalendar.management}.Delete`
@@ -82,7 +78,6 @@ const CalendarManagement = () => {
   );
   // Dialog states
   const addDayDialog = useBoolean(false);
-  const createCalendarDialog = useBoolean(false);
   const publishConfirm = useBoolean(false);
 
   // Local state
@@ -123,19 +118,19 @@ const CalendarManagement = () => {
     (calendarsLoading || daysLoading) && (!calendarsData || calendarsData?.items?.length === 0);
 
   // Mutations
-  const [createCalendar, { isLoading: creatingCal }] = useCreateCalendarMutation();
+  const [createCalendar] = useCreateCalendarMutation();
   const [publishCalendar, { isLoading: publishing }] = usePublishCalendarMutation();
-  const [archiveCalendar, { isLoading: archiving }] = useArchiveCalendarMutation();
+
   const [deleteCalendarDay, { isLoading: deletingDay }] = useDeleteCalendarDayMutation();
 
-  const calendars: any[] = useMemo(() => calendarsData?.items ?? [], [calendarsData]);
+  const calendars: CalendarRecord[] = useMemo(() => calendarsData?.items ?? [], [calendarsData]);
 
   const selectedCalendar = useMemo(
     () => calendars.find((c) => c.id === selectedCalendarId),
     [calendars, selectedCalendarId]
   );
 
-  const calendarDays: any[] = useMemo(() => {
+  const calendarDays: CalendarDayViewRecord[] = useMemo(() => {
     if (Array.isArray(calendarDaysData)) return calendarDaysData;
     return calendarDaysData?.items ?? [];
   }, [calendarDaysData]);
@@ -226,25 +221,22 @@ const CalendarManagement = () => {
     const end = (currentBoard?.endDate || currentYear?.endDate)?.slice(0, 10);
     const date = start && end && (today < start || today > end) ? start : today;
     setSelectedCalendarId(resolveAcademicCalendarId(calendars, date));
-  }, [calendars, currentBoard?.endDate, currentBoard?.startDate, currentYear?.endDate, currentYear?.startDate]);
+  }, [
+    calendars,
+    currentBoard?.endDate,
+    currentBoard?.startDate,
+    currentYear?.endDate,
+    currentYear?.startDate,
+  ]);
 
   // Handlers
 
-  const handlePublish = async (cal: any) => {
+  const handlePublish = async (cal: CalendarRecord) => {
     try {
       await publishCalendar(cal.id).unwrap();
       shikshaMitraToast.success({ message: 'Calendar published successfully' });
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to publish' });
-    }
-  };
-
-  const handleArchive = async (cal: any) => {
-    try {
-      await archiveCalendar(cal.id).unwrap();
-      shikshaMitraToast.success({ message: 'Calendar archived' });
-    } catch {
-      shikshaMitraToast.error({ message: 'Failed to archive' });
     }
   };
 
@@ -254,7 +246,7 @@ const CalendarManagement = () => {
     addDayDialog.onTrue();
   };
 
-  const handleDeleteDay = async (day: any) => {
+  const handleDeleteDay = async (day: CalendarDayInput) => {
     const ids =
       Array.isArray(day?.deleteIds) && day.deleteIds.length > 0 ? day.deleteIds : [day?.id];
     const uniqueIds = Array.from(new Set(ids.filter(Boolean))) as string[];
@@ -267,7 +259,7 @@ const CalendarManagement = () => {
       addDayDialog.onFalse();
       setSelectedDayDate('');
       setSelectedDayMarkerId('');
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to delete calendar day' });
     }
   };
@@ -303,8 +295,8 @@ const CalendarManagement = () => {
       ...first,
       date: rangeStartDate,
       endDate: first.endDate ?? first.rangeEndDate ?? rangeStartDate,
-      standardIds: group.map((m) => m.standardId).filter(Boolean),
-      deleteIds: group.map((m) => m.id).filter(Boolean),
+      standardIds: group.map((m) => m.standardId).filter((id): id is string => Boolean(id)),
+      deleteIds: group.map((m) => m.id).filter((id): id is string => Boolean(id)),
     };
   }, [filteredCalendarDays, selectedDayDate, selectedDayMarkerId]);
 

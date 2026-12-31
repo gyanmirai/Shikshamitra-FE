@@ -1,6 +1,7 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
+import type { LessonTimelineSlot } from 'src/screens/academic/course-management/lessonPlan/lessonPlanData';
 
 import React from 'react';
 import { Box } from '@mui/material';
@@ -11,15 +12,15 @@ import type { LessonPlanRow } from '../../lessonPlanData';
 import type { LessonFormState } from '../AddLessonPlanModal';
 
 type Props = {
-  slots: any[];
+  slots: LessonTimelineSlot[];
   selectedDate: Dayjs;
-  onAddLesson: (date: Dayjs, prefill?: any) => void;
-  onEditLesson: (plan: any) => void;
-  onViewDetails: (plan: any) => void;
-  onSubmitDiary: (plan: any) => void;
+  onAddLesson: (date: Dayjs, prefill?: unknown) => void;
+  onEditLesson: (plan: LessonPlanRow) => void;
+  onViewDetails: (plan: LessonPlanRow) => void;
+  onSubmitDiary: (plan: LessonPlanRow) => void;
   onSubmitPlan: (planId: string) => void;
   onCreateLesson?: (form: LessonFormState, submitAfterSave: boolean) => void | Promise<void>;
-  onCreateHomework?: (plan: any) => void;
+  onCreateHomework?: (plan: LessonPlanRow) => void;
   academicYearId?: string;
   academicYearName?: string;
   teacherId?: string;

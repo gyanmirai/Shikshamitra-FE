@@ -6,14 +6,12 @@ import { useFormik } from 'formik';
 import { useRef, useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -84,7 +82,7 @@ const AssignMarksForText: React.FC<IAssignGradeProps> = ({
         await updateSubmissionFeedback({
           homeworkId: homeworkId || data?.homeworkId,
           studentId: data?.studentId,
-          academicMediumId: (medium as any)?.id,
+          academicMediumId: medium?.id,
           body: {
             feedback: values.feedback,
             status: 4,
@@ -92,8 +90,9 @@ const AssignMarksForText: React.FC<IAssignGradeProps> = ({
         }).unwrap();
 
         shikshaMitraToast.success({
-          message: `Feedback has been ${isUpdate ? 'updated' : 'added'} successfully for ${data?.studentName ?? 'the student'
-            }.`,
+          message: `Feedback has been ${isUpdate ? 'updated' : 'added'} successfully for ${
+            data?.studentName ?? 'the student'
+          }.`,
         });
         if (submitAndNextRef.current && hasNext && onNext) {
           submitAndNextRef.current = false;
@@ -258,7 +257,7 @@ const AssignMarksForText: React.FC<IAssignGradeProps> = ({
                   <Box sx={{ display: 'none' }}>
                     <Editor
                       editable={false}
-                      onChange={() => { }}
+                      onChange={() => {}}
                       isToolbarShow={false}
                       value={`
 1. The sun rises in the east.
@@ -513,9 +512,9 @@ I have completed all answers as per the instructions.`}
               size="small"
               disabled={!hasNext}
               loading={isUpdateLoading}
-              onClick={(e: any) => {
+              onClick={() => {
                 submitAndNextRef.current = true;
-                formik.handleSubmit(e);
+                formik.handleSubmit();
               }}
               startIcon={<Iconify icon="solar:double-alt-arrow-right-bold" />}
             >
@@ -525,9 +524,9 @@ I have completed all answers as per the instructions.`}
               variant="contained"
               size="small"
               loading={isUpdateLoading}
-              onClick={(e: any) => {
+              onClick={() => {
                 submitAndNextRef.current = false;
-                formik.handleSubmit(e);
+                formik.handleSubmit();
               }}
               startIcon={
                 <Iconify

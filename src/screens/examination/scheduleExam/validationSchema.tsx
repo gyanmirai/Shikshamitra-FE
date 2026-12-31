@@ -1,21 +1,37 @@
+
 import dayjs from 'dayjs';
 import * as yup from 'yup';
 
 import { hasSchedulableExamSubject } from './components/schedulable-exam-subjects';
 
+import type { IRoomDetails, IExamSubject, IExamFormValues } from './type';
+
+type ScheduleSubject = Omit<IExamSubject, 'subjects'> & {
+  name?: string;
+  subjects?: ScheduleSubject[];
+};
+
+type ScheduleForm = Omit<IExamFormValues, 'subjects'> & { subjects: ScheduleSubject[] };
+
+function ancestors(context: yup.TestContext) {
+  return (
+    (context.options as { from?: { value: Partial<ScheduleSubject & ScheduleForm> }[] }).from ?? []
+  );
+}
+
 interface ScheduledSlot {
   subjectId: string;
   electiveGroupId?: string;
-  examDate: any;
-  startTime: any;
-  endTime: any;
+  examDate: dayjs.ConfigType;
+  startTime: dayjs.ConfigType;
+  endTime: dayjs.ConfigType;
 }
 
 const isSameElectiveGroup = (a?: string, b?: string) => !!a && !!b && a === b;
 
-const hasValue = (value: any) => value !== undefined && value !== null && value !== '';
+const hasValue = (value: unknown) => value !== undefined && value !== null && value !== '';
 
-const hasAnyScheduleValue = (subject?: any) =>
+const hasAnyScheduleValue = (subject?: Partial<ScheduleSubject>) =>
   Boolean(
     subject &&
     (hasValue(subject.examDate) ||
@@ -26,7 +42,11 @@ const hasAnyScheduleValue = (subject?: any) =>
       hasValue(subject.gradeScalingId))
   );
 
-const hasCompleteSchedule = (subject?: any) =>
+const hasCompleteSchedule = (
+  subject?: Partial<
+    Record<'examDate' | 'startTime' | 'endTime' | 'totalMarks' | 'passingMarks', unknown>
+  >
+) =>
   Boolean(
     subject &&
     subject.examDate &&
@@ -36,12 +56,12 @@ const hasCompleteSchedule = (subject?: any) =>
     hasValue(subject.passingMarks)
   );
 
-const getParentElectiveGroup = (context: any) =>
-  (context.options as any).from?.find(
-    (f: any) => f.value?.electiveGroupId && f.value?.schedulingMode === 'separate'
+const getParentElectiveGroup = (context: yup.TestContext) =>
+  ancestors(context).find(
+    (f) => f.value?.electiveGroupId && f.value?.schedulingMode === 'separate'
   );
 
-const shouldRequireScheduleField = (context: any) => {
+const shouldRequireScheduleField = (context: yup.TestContext) => {
   const subject = context.parent || {};
   if (subject.isExamSelectionDisabled) return false;
   if (subject.electiveGroupId && subject.schedulingMode === 'separate') return false;
@@ -54,17 +74,17 @@ const shouldRequireScheduleField = (context: any) => {
   return true;
 };
 
-const getRootSubjects = (context: any) => {
-  const fromArray = context.options?.from || [];
-  const rootContext = fromArray.find((f: any) => f.value && 'examName' in f.value);
+const getRootSubjects = (context: yup.TestContext) => {
+  const fromArray = ancestors(context);
+  const rootContext = fromArray.find((f) => f.value && 'examName' in f.value);
   return rootContext?.value?.subjects || [];
 };
 
-const flattenSlots = (rootSubjects: any[]): ScheduledSlot[] => {
+const flattenSlots = (rootSubjects: ScheduleSubject[]): ScheduledSlot[] => {
   const allSlots: ScheduledSlot[] = [];
-  rootSubjects.forEach((sub: any) => {
+  rootSubjects.forEach((sub) => {
     if (sub?.electiveGroupId && sub?.schedulingMode === 'separate') {
-      (sub.subjects || []).forEach((nested: any) => {
+      (sub.subjects || []).forEach((nested) => {
         if (nested?.subjectId && !nested?.isExamSelectionDisabled) {
           allSlots.push({
             subjectId: nested.subjectId,
@@ -119,30 +139,28 @@ const slotsOverlap = (a: ScheduledSlot, b: ScheduledSlot) => {
 
 const scheduleFieldsSchema = {
   examDate: yup
-    .mixed()
+    .mixed<NonNullable<dayjs.ConfigType>>()
     .nullable()
     .test('is-valid-date', 'Exam date is required', function (value) {
       if (!shouldRequireScheduleField(this)) return true;
       if (!value) return false;
-      if (!dayjs(value as any).isValid()) return false;
-      return dayjs(value as any).isSameOrAfter(dayjs().startOf('day'));
+      if (!dayjs(value).isValid()) return false;
+      return dayjs(value).isSameOrAfter(dayjs().startOf('day'));
     }),
   startTime: yup
-    .mixed()
+    .mixed<NonNullable<dayjs.ConfigType>>()
     .nullable()
     .test('is-valid-time', 'Start time is required', function (value) {
       if (!shouldRequireScheduleField(this)) return true;
-      return !!(value && dayjs(value as any).isValid());
+      return !!(value && dayjs(value).isValid());
     })
     .test('not-in-past-for-today', 'Start time cannot be in the past for today', function (value) {
       const { examDate } = this.parent || {};
       if (!shouldRequireScheduleField(this)) return true;
       if (!value || !examDate) return true;
-      const isToday = dayjs(examDate as any).isSame(dayjs(), 'day');
+      const isToday = dayjs(examDate).isSame(dayjs(), 'day');
       if (!isToday) return true;
-      const startDateTime = dayjs(examDate as any)
-        .hour(dayjs(value as any).hour())
-        .minute(dayjs(value as any).minute());
+      const startDateTime = dayjs(examDate).hour(dayjs(value).hour()).minute(dayjs(value).minute());
       return !startDateTime.isBefore(dayjs());
     })
     .test('no-time-conflict', 'Time conflicts with another subject', function (value) {
@@ -160,9 +178,7 @@ const scheduleFieldsSchema = {
       const rootSubjects = getRootSubjects(this);
       if (!value || !examDate || !endTime || !rootSubjects || !subjectId) return true;
 
-      const parentGroup = (this.options as any).from?.find(
-        (f: any) => f.value && f.value.electiveGroupId
-      );
+      const parentGroup = ancestors(this).find((f) => f.value && f.value.electiveGroupId);
       const currentGroupId = parentGroup?.value?.electiveGroupId || electiveGroupId;
 
       const currentSlot = {
@@ -196,19 +212,19 @@ const scheduleFieldsSchema = {
       return true;
     }),
   endTime: yup
-    .mixed()
+    .mixed<NonNullable<dayjs.ConfigType>>()
     .nullable()
     .test('is-valid-dayjs', 'End time is required', function (value) {
       if (!shouldRequireScheduleField(this)) return true;
-      return !!(value && dayjs(value as any).isValid());
+      return !!(value && dayjs(value).isValid());
     })
     .test('is-after-start', 'End time must be after start time', function (value) {
       const { startTime } = this.parent || {};
       if (!shouldRequireScheduleField(this)) return true;
       if (!value || !startTime) return true;
       const dummyDate = dayjs('2000-01-01');
-      const start = dayjs(startTime as any);
-      const end = dayjs(value as any);
+      const start = dayjs(startTime);
+      const end = dayjs(value);
       const dStart = dummyDate.hour(start.hour()).minute(start.minute()).second(0).millisecond(0);
       const dEnd = dummyDate.hour(end.hour()).minute(end.minute()).second(0).millisecond(0);
       return dEnd.isAfter(dStart);
@@ -218,8 +234,8 @@ const scheduleFieldsSchema = {
       if (!shouldRequireScheduleField(this)) return true;
       if (!value || !startTime) return true;
       const dummyDate = dayjs('2000-01-01');
-      const start = dayjs(startTime as any);
-      const end = dayjs(value as any);
+      const start = dayjs(startTime);
+      const end = dayjs(value);
       const dStart = dummyDate.hour(start.hour()).minute(start.minute()).second(0).millisecond(0);
       const dEnd = dummyDate.hour(end.hour()).minute(end.minute()).second(0).millisecond(0);
       return dEnd.diff(dStart, 'minute') >= 30;
@@ -312,6 +328,7 @@ export const validationSchema = [
                   yup.object().shape({
                     subjectId: yup.string().required('ID is required'),
                     subjectName: yup.string().required('Subject name is required'),
+                    isExamSelectionDisabled: yup.mixed<boolean>(),
                     ...scheduleFieldsSchema,
                   })
                 )
@@ -319,10 +336,9 @@ export const validationSchema = [
                   'at-least-one-elective-scheduled',
                   'Schedule at least one subject in this elective group',
                   (value) =>
-                    !(value ?? []).some((subject: any) => !subject?.isExamSelectionDisabled) ||
+                    !(value ?? []).some((subject) => !subject?.isExamSelectionDisabled) ||
                     (value ?? []).some(
-                      (subject: any) =>
-                        !subject?.isExamSelectionDisabled && hasCompleteSchedule(subject)
+                      (subject) => !subject?.isExamSelectionDisabled && hasCompleteSchedule(subject)
                     )
                 ),
             otherwise: (schema) => schema.nullable().notRequired(),
@@ -342,27 +358,27 @@ export const validationSchema = [
     roomDetails: yup
       .mixed()
       .test('room-assignment-validation', 'Room is required', function (roomDetails) {
-        const values = this.parent as any;
+        const values = this.parent as ScheduleForm;
         if (!values?.isRoomAssign) return true;
-        const roomDetailsMap = (roomDetails ?? {}) as any;
+        const roomDetailsMap = (roomDetails ?? {}) as IRoomDetails;
 
         const selectedDivisionIds: string[] = (values?.divisions ?? []).filter(
           (id: string) => id !== 'all'
         );
-        const allSubjects: any[] = values?.subjects ?? [];
+        const allSubjects: ScheduleSubject[] = values?.subjects ?? [];
 
         // Flatten active scheduled subjects
         const activeSubjects: Array<{
           subjectId: string;
           subjectName: string;
-          examDate: any;
-          startTime: any;
-          endTime: any;
+          examDate: dayjs.ConfigType;
+          startTime: dayjs.ConfigType;
+          endTime: dayjs.ConfigType;
         }> = [];
 
         allSubjects.forEach((subject) => {
           if (subject?.electiveGroupId && Array.isArray(subject?.subjects)) {
-            subject.subjects.forEach((nested: any) => {
+            subject.subjects.forEach((nested) => {
               if (
                 !nested?.isExamSelectionDisabled &&
                 hasCompleteSchedule(nested) &&
@@ -421,7 +437,10 @@ export const fullExamValidationSchema = yup
   .concat(validationSchema[2]);
 
 // Helper function to validate with context
-export const validateSubjectsWithContext = (subjects: any, currentIndex = null) => {
+export const validateSubjectsWithContext = (
+  subjects: unknown,
+  currentIndex: number | null = null
+) => {
   const schema = validationSchema[1]; // Step 1 schema
 
   return schema.validate(

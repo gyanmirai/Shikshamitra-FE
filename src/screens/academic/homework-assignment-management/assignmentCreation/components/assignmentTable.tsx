@@ -1,16 +1,14 @@
 import React, { useMemo } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
-import { formatLearningTaskDateTime } from 'src/utils/learning-task-date-time';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AssignmentSubmissionType, ASSIGNMENT_SUBMISSION_TYPE_LABELS } from 'src/enums/assignment';
+import { learningTaskColumns } from 'src/screens/academic/homework-assignment-management/learningTaskColumns';
 
 import { getAssignmentActionVisibility } from './assignment-actions';
 import { getLearningTaskTableActions } from '../../homeworkCreation/component/learningTaskTableActions';
 import {
-  getSubmissionProgress,
-  getEvaluationProgress,
-  LearningTaskStatusChip,
+  normalizeLearningTasks,
   LearningTaskSummaryCards,
 } from '../../homeworkCreation/component/learningTaskUi';
 
@@ -42,28 +40,10 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
    */
   const filteredData = useMemo(
     () =>
-      (assignmentData || []).map((hw: IAssignment) => {
-        const schedules = (hw as any).divisionSchedules || hw.divisions || [];
-        const currentDivision = schedules.find(
-          (d: any) => !selectedDivision || d.divisionId === selectedDivision
-        );
-        return {
-          ...hw,
-          assignmentType: (hw as any).assignmentTypeName || (hw as any).assignmentType,
-          classDivision: `${(hw as any).standardName || hw.className || '-'} / ${currentDivision?.divisionName || '-'}`,
-          subjectChapter: [hw.subjectName, (hw as any).chapterName].filter(Boolean).join(' / '),
-          currentDivisionId: currentDivision?.divisionId,
-          publishDate: currentDivision?.publishDate || currentDivision?.publishAt,
-          dueDate: currentDivision?.dueDate || currentDivision?.dueAt,
-          status:
-            currentDivision?.status !== undefined
-              ? currentDivision.status
-              : currentDivision?.isPublished
-                ? 1
-                : ((hw as any).status ?? 0),
-          divisions: schedules,
-        };
-      }),
+      normalizeLearningTasks(assignmentData || [], selectedDivision).map((task) => ({
+        ...task,
+        assignmentType: task.assignmentTypeName || task.assignmentType,
+      })),
     [assignmentData, selectedDivision]
   );
 
@@ -76,7 +56,7 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
         isLoading={isLoading}
         handleRowClick={(row) => {
           if (!canView) return;
-          const schedules = (row as any).divisionSchedules || row.divisions || [];
+          const schedules = row.divisionSchedules || row.divisions || [];
           const divisionData = schedules.find(
             (division: DivisionHomeworkMeta) => division.divisionId === selectedDivision
           );
@@ -152,57 +132,7 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
               </Stack>
             ),
           },
-          {
-            id: 'publishDate',
-            label: 'Publish date (IST)',
-            align: 'left',
-            filterType: 'date' as const,
-            render: (value) => (
-              <Typography component="time" dateTime={value} variant="caption" fontSize="13px">
-                {formatLearningTaskDateTime(value)}
-              </Typography>
-            ),
-          },
-          {
-            id: 'dueDate',
-            label: 'Due date (IST)',
-            align: 'left',
-            filterType: 'date' as const,
-            render: (value) => (
-              <Typography component="time" dateTime={value} variant="caption" fontSize="13px">
-                {formatLearningTaskDateTime(value)}
-              </Typography>
-            ),
-          },
-          {
-            id: 'submittedCount',
-            label: 'Submission Progress',
-            align: 'left',
-            filterType: 'number' as const,
-            render: (_value, row) => (
-              <Typography variant="caption">{getSubmissionProgress(row)}</Typography>
-            ),
-          },
-          {
-            id: 'evaluationPendingCount',
-            label: 'Evaluation Progress',
-            align: 'left',
-            filterType: 'number' as const,
-            render: (_value, row) => (
-              <Typography variant="caption">{getEvaluationProgress(row)}</Typography>
-            ),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            filterType: 'string' as const,
-            align: 'left',
-            isFilter: true,
-            sticky: true,
-            stickyPosition: 'right',
-            isSort: false,
-            render: (_value, row) => <LearningTaskStatusChip task={row} />,
-          },
+          ...learningTaskColumns,
           {
             id: 'action',
             label: 'Actions',

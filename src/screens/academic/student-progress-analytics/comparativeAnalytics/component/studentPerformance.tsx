@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Box, Card, Grid, Typography, CircularProgress } from '@mui/material';
 import { PerformanceOverTime } from 'src/screens/academic/gradebook-performance-tracking/progress-report';
 

@@ -1,5 +1,7 @@
 'use client';
 
+import type { Theme } from '@mui/material/styles';
+
 import { useMemo } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Chart, useChart } from 'src/components/chart';
@@ -45,8 +47,8 @@ const paletteFor = (key: string) => {
 const dashboardSurfaceSx = {
   bgcolor: 'background.paper',
   borderRadius: 2.5,
-  boxShadow: (theme: any) => `0 4px 20px ${alpha(theme.palette.common.black, 0.05)}`,
-  border: (theme: any) => `1px solid ${theme.palette.divider}`,
+  boxShadow: (theme: Theme) => `0 4px 20px ${alpha(theme.palette.common.black, 0.05)}`,
+  border: (theme: Theme) => `1px solid ${theme.palette.divider}`,
   transition: 'all 0.2s ease',
 };
 
@@ -161,7 +163,7 @@ const AuditAnalyticsView = ({ logs }: Props) => {
           colors: theme.palette.text.secondary,
           fontSize: '11px',
         },
-        formatter: (val: any) => `${Math.round(val)}`,
+        formatter: (val: number) => `${Math.round(val)}`,
       },
     },
     grid: {
@@ -182,7 +184,7 @@ const AuditAnalyticsView = ({ logs }: Props) => {
         fontWeight: 700,
         colors: [theme.palette.text.primary],
       },
-      formatter: (val: any) => `${val}`,
+      formatter: (val: number) => `${val}`,
     },
   });
 
@@ -233,7 +235,7 @@ const AuditAnalyticsView = ({ logs }: Props) => {
               fontWeight: 800,
               color: theme.palette.text.primary,
               offsetY: 6,
-              formatter: (val: any) => `${val}`,
+              formatter: (val: number) => `${val}`,
             },
             total: {
               show: true,
@@ -250,7 +252,7 @@ const AuditAnalyticsView = ({ logs }: Props) => {
     tooltip: {
       fillSeriesColor: false,
       y: {
-        formatter: (val: any) =>
+        formatter: (val: number) =>
           `${val} events (${Math.round((Number(val) / (totalRiskEvents || 1)) * 100)}%)`,
       },
     },

@@ -4,7 +4,7 @@ import type { RootState } from 'src/redux/store';
 
 import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -25,19 +25,19 @@ const TABS = [
     icon: <Iconify icon="lucide-lab:slot-card" width={20} />,
     value: 'lectureSlots',
     label: 'Lecture Slots',
-    component: (props: any) => <LectureSlots {...props} />,
+    component: LectureSlots,
   },
   {
     icon: <Iconify icon="mdi:lecture" width={20} />,
     value: 'weeklyLectures',
     label: 'Weekly Lectures',
-    component: (props: any) => <WeeklyLectures {...props} />,
+    component: WeeklyLectures,
   },
   {
     icon: <Iconify icon="cbi:roomsother" width={20} />,
     value: 'roomDetails',
     label: 'Room Details',
-    component: (props: any) => <RoomDetails {...props} />,
+    component: RoomDetails,
   },
 ];
 
@@ -210,13 +210,15 @@ const TimetableSettingScreen = () => {
         <Scrollbar sx={{ p: isAnyDialogOpen ? 0 : 1 }}>
           {currentActiveTab?.component && (
             <currentActiveTab.component
-              addWeeklyLectureDialog={addWeeklyLectureDialog}
-              addLectureSlotDialog={addLectureSlotDialog}
-              addRoomDialog={addRoomDialog}
-              isEdit={isEdit}
-              setIsEdit={setIsEdit}
-              showBreadcrumb={isAnyDialogOpen}
-              viewSlotsDialog={viewSlotsDialog}
+              {...{
+                addWeeklyLectureDialog,
+                addLectureSlotDialog,
+                addRoomDialog,
+                isEdit,
+                setIsEdit,
+                isAnyDialogOpen,
+                viewSlotsDialog,
+              }}
             />
           )}
         </Scrollbar>

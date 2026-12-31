@@ -2,6 +2,7 @@
 
 import type { Dayjs } from 'dayjs';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
 
 import dayjs from 'dayjs';
 import { Add } from '@mui/icons-material';
@@ -104,7 +105,7 @@ const dummyData: TResource[] = [
 const AllResources = (props: TabComponentType) => {
   // const [tableData, setTableData] = useState(dummyData);
   const [view, setView] = useState('list');
-  const [selectedResource, setSelectedResource] = useState<any | null>(null);
+  const [selectedResource, setSelectedResource] = useState<TResource | null>(null);
   const [isEdit, setIsEdit] = useState(false);
   const dialog = useBoolean();
 
@@ -125,7 +126,7 @@ const AllResources = (props: TabComponentType) => {
   );
 
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<TResource>) => (
       <>
         {' '}
         <MenuList>
@@ -239,7 +240,7 @@ const AllResources = (props: TabComponentType) => {
             {
               id: 'status',
               label: 'Publish',
-              render: (value: string, row: any) => (
+              render: (value: string, row) => (
                 <Box sx={{ display: 'flex', alignItems: 'center' }}>
                   <Switch size="small" checked={value === 'Publish'} onChange={() => {}} />
                 </Box>
@@ -252,13 +253,13 @@ const AllResources = (props: TabComponentType) => {
               render(value, row) {
                 return (
                   <ThreeDotsActions
-                    actions={(prop) => actions({ ...prop, row })}
+                    actions={(prop) => actions({ ...prop, row: row as TResource })}
                     placement="right-top"
                     showEditIcon
                     showViewIcon
                     handleViewClick={() => {}}
                     handleEditClick={() => {
-                      setSelectedResource(row as any);
+                      setSelectedResource(row as TResource);
                       setIsEdit(true);
                       dialog.onTrue();
                     }}
@@ -281,8 +282,8 @@ const AllResources = (props: TabComponentType) => {
                 'Resource Name - XYZ',
                 'Category - Assignment',
                 'File Type - PDF',
-              ].map((item: any) => (
-                <ListItem key={item.label}>
+              ].map((item) => (
+                <ListItem key={item}>
                   <ListItemText primary={<Typography>• {item}</Typography>} />
                 </ListItem>
               ))}

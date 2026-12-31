@@ -20,6 +20,8 @@ const renderPlan = (status: 'Approved' | 'Rejected') => {
       <TimelineLessonItem
         slot={{
           timetableSlotId: 'slot-5',
+          isTimetableSlotOnly: false,
+          isPlanCreationBlocked: false,
           periodName: 'Period 5',
           startTime: '09:00 AM',
           endTime: '09:30 AM',

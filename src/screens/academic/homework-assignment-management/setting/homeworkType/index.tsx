@@ -3,7 +3,7 @@
 import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,10 +14,10 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { useAcademicDiscardGuard } from 'src/screens/academic/components/useAcademicDiscardGuard';
 import { AcademicSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/academic/setup/embedding';
 import { TimetableSettingsSummaryCards } from 'src/screens/academic/components/AcademicSummaryInsights';
@@ -90,7 +90,7 @@ const HomeworkTypeCreation = () => {
    * @param _e - Event object
    * @param isSubmit - Boolean indicating if form was submitted
    */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setOpen(false);
@@ -117,7 +117,6 @@ const HomeworkTypeCreation = () => {
     data: homeworkTypeData,
     isLoading,
     isFetching,
-    refetch,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetHomeworkTypesQuery,
@@ -129,18 +128,24 @@ const HomeworkTypeCreation = () => {
 
   const homeworkTypes = homeworkTypeData?.data || [];
   const totalTypes = homeworkTypes.length;
-  const activeTypes = homeworkTypes.filter((t: any) => t.status === 0).length;
-  const inactiveTypes = homeworkTypes.filter((t: any) => t.status === 1).length;
+  const activeTypes = homeworkTypes.filter(
+    (t: { status: number; usageCount?: number; homeworkTypeName: string }) => t.status === 0
+  ).length;
+  const inactiveTypes = homeworkTypes.filter(
+    (t: { status: number; usageCount?: number; homeworkTypeName: string }) => t.status === 1
+  ).length;
 
   let mostUsedType = '-';
   let maxUsage = 0;
-  homeworkTypes.forEach((t: any) => {
+  homeworkTypes.forEach((t: { status: number; usageCount?: number; homeworkTypeName: string }) => {
     if (t.usageCount && t.usageCount > maxUsage) {
       maxUsage = t.usageCount;
       mostUsedType = t.homeworkTypeName;
     }
   });
-  const unusedTypes = homeworkTypes.filter((t: any) => !t.usageCount).length;
+  const unusedTypes = homeworkTypes.filter(
+    (t: { status: number; usageCount?: number; homeworkTypeName: string }) => !t.usageCount
+  ).length;
 
   return (
     <Box height="100%" minHeight={0} display="flex" flexDirection="column">
@@ -240,7 +245,7 @@ const HomeworkTypeCreation = () => {
               homeworkTypeId: data.id || '',
             }).unwrap();
             shikshaMitraToast.success({ message: 'Homework Type restored successfully' });
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to restore Homework Type',
             });
@@ -292,7 +297,7 @@ const HomeworkTypeCreation = () => {
                   homeworkTypeId: selectedData?.id || '',
                 }).unwrap();
                 shikshaMitraToast.success({ message: 'Homework Type deleted successfully' });
-              } catch (error: any) {
+              } catch (error) {
                 shikshaMitraToast.error({
                   message: error?.data?.message || 'Failed to delete Homework Type',
                 });
@@ -327,7 +332,7 @@ const HomeworkTypeCreation = () => {
               homeworkTypeId: selectedData?.id || '',
             }).unwrap();
             shikshaMitraToast.success({ message: 'Homework Type archived successfully' });
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to archive Homework Type',
             });

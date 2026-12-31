@@ -23,6 +23,7 @@ import SubjectAssignmentForm from './component/subjectAssignmentForm/subjectAssi
 
 const Subject = () => {
   const insightsDrawer = useBoolean();
+  const assignment = useSubjectAssignment(insightsDrawer.value);
   const {
     allClass,
     classes,
@@ -39,6 +40,10 @@ const Subject = () => {
     subjectTableData,
     kpiData,
     isKpiLoading,
+    query,
+    setQuery,
+  } = assignment;
+  const {
     addSubjectDialog,
     deleteConfirmDialog,
     confirmPublishDialog,
@@ -47,6 +52,9 @@ const Subject = () => {
     showSubjectDialog,
     copySubjectsDialog,
     discardConfirmation,
+    handleCloseDialog,
+  } = assignment;
+  const {
     handleClose,
     handleViewSubject,
     handleEditSubject,
@@ -57,16 +65,13 @@ const Subject = () => {
     handleConfirmArchive,
     handleConfirmRestore,
     handleConfirmCopySubjects,
-    handleCloseDialog,
     handleConfirmDelete,
     handleConfirmPublish,
     handleClassChange,
     handleTeacherSearchChange,
     handleAddNew,
     handleBackFromView,
-    query,
-    setQuery,
-  } = useSubjectAssignment(insightsDrawer.value);
+  } = assignment;
 
   const { permissions } = useSelector((state: RootState) => state.auth);
 

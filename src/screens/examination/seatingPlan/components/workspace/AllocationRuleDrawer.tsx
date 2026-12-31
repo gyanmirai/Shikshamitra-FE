@@ -37,14 +37,36 @@ interface Props {
   onCancelPreview: () => void;
 }
 
-const STRATEGIES: { value: AllocationStrategy; label: string; description: string; disabled?: boolean }[] = [
-  { value: 'roll-number', label: 'Roll Number Order', description: 'Seat students sequentially by roll number' },
+const STRATEGIES: {
+  value: AllocationStrategy;
+  label: string;
+  description: string;
+  disabled?: boolean;
+}[] = [
+  {
+    value: 'roll-number',
+    label: 'Roll Number Order',
+    description: 'Seat students sequentially by roll number',
+  },
   { value: 'alphabetical', label: 'Alphabetical Order', description: 'Seat students A–Z by name' },
   { value: 'random', label: 'Random', description: 'Shuffle students across available seats' },
   { value: 'rank', label: 'Rank Order', description: 'Seat students by academic rank' },
-  { value: 'alternate-division', label: 'Alternate Divisions', description: 'Interleave students from different divisions' },
-  { value: 'alternate-class', label: 'Alternate Classes', description: 'Interleave students from different classes' },
-  { value: 'ai-suggested', label: 'AI Suggested (coming soon)', description: 'Let AI optimize the seating layout', disabled: true },
+  {
+    value: 'alternate-division',
+    label: 'Alternate Divisions',
+    description: 'Interleave students from different divisions',
+  },
+  {
+    value: 'alternate-class',
+    label: 'Alternate Classes',
+    description: 'Interleave students from different classes',
+  },
+  {
+    value: 'ai-suggested',
+    label: 'AI Suggested (coming soon)',
+    description: 'Let AI optimize the seating layout',
+    disabled: true,
+  },
 ];
 
 const FILL_DIRECTIONS: { value: string; label: string; icon: string }[] = [
@@ -56,32 +78,42 @@ const FILL_DIRECTIONS: { value: string; label: string; icon: string }[] = [
 ];
 
 const RULE_TOGGLES: {
-  key: keyof Pick<SeatingAllocationRules, 'leaveGap' | 'mixDivisions' | 'specialRequirementPriority'>;
+  key: keyof Pick<
+    SeatingAllocationRules,
+    'leaveGap' | 'mixDivisions' | 'specialRequirementPriority'
+  >;
   icon: string;
   label: string;
   description: string;
 }[] = [
-    {
-      key: 'leaveGap',
-      icon: 'mdi:seat-outline',
-      label: 'Leave one empty seat between students',
-      description: 'Helps reduce copying by spacing students apart',
-    },
-    {
-      key: 'mixDivisions',
-      icon: 'mdi:account-group-outline',
-      label: 'Keep same-division students separated',
-      description: 'Avoids seating classmates from the same division together',
-    },
-    {
-      key: 'specialRequirementPriority',
-      icon: 'mdi:wheelchair-accessibility',
-      label: 'Reserve front / accessible seats for special requirements',
-      description: 'Prioritizes accessible seating for students who need it',
-    },
-  ];
+  {
+    key: 'leaveGap',
+    icon: 'mdi:seat-outline',
+    label: 'Leave one empty seat between students',
+    description: 'Helps reduce copying by spacing students apart',
+  },
+  {
+    key: 'mixDivisions',
+    icon: 'mdi:account-group-outline',
+    label: 'Keep same-division students separated',
+    description: 'Avoids seating classmates from the same division together',
+  },
+  {
+    key: 'specialRequirementPriority',
+    icon: 'mdi:wheelchair-accessibility',
+    label: 'Reserve front / accessible seats for special requirements',
+    description: 'Prioritizes accessible seating for students who need it',
+  },
+];
 
-export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, onApply, onCancelPreview }: Props) {
+export default function AllocationRuleDrawer({
+  open,
+  rules,
+  onClose,
+  onPreview,
+  onApply,
+  onCancelPreview,
+}: Props) {
   const theme = useTheme();
   const [localRules, setLocalRules] = useState<SeatingAllocationRules>(rules);
   const [preview, setPreview] = useState<PreviewSummary | null>(null);
@@ -184,7 +216,11 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
         {!preview ? (
           /* CONFIGURATION STATE */
           <>
-            <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.5, fontWeight: 700 }}>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ letterSpacing: 0.5, fontWeight: 700 }}
+            >
               Strategy
             </Typography>
             <TextField
@@ -192,7 +228,9 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
               fullWidth
               size="small"
               value={localRules.strategy}
-              onChange={(e) => setLocalRules((r) => ({ ...r, strategy: e.target.value as AllocationStrategy }))}
+              onChange={(e) =>
+                setLocalRules((r) => ({ ...r, strategy: e.target.value as AllocationStrategy }))
+              }
               sx={{ mt: 1, mb: 0.75 }}
             >
               {STRATEGIES.map((s) => (
@@ -202,12 +240,20 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
               ))}
             </TextField>
             {selectedStrategy && (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2.5 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: 'block', mb: 2.5 }}
+              >
                 {selectedStrategy.description}
               </Typography>
             )}
 
-            <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.5, fontWeight: 700 }}>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ letterSpacing: 0.5, fontWeight: 700 }}
+            >
               Fill Direction
             </Typography>
             <TextField
@@ -215,7 +261,12 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
               fullWidth
               size="small"
               value={localRules.fillDirection}
-              onChange={(e) => setLocalRules((r) => ({ ...r, fillDirection: e.target.value as any }))}
+              onChange={(e) =>
+                setLocalRules((r) => ({
+                  ...r,
+                  fillDirection: e.target.value as typeof r.fillDirection,
+                }))
+              }
               sx={{ mt: 1, mb: 3 }}
             >
               {FILL_DIRECTIONS.map((d) => (
@@ -228,7 +279,11 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
               ))}
             </TextField>
 
-            <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.5, fontWeight: 700 }}>
+            <Typography
+              variant="overline"
+              color="text.secondary"
+              sx={{ letterSpacing: 0.5, fontWeight: 700 }}
+            >
               Rules
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 1 }}>
@@ -246,7 +301,9 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                       borderRadius: 1.5,
                       border: '1px solid',
                       borderColor: checked ? alpha(theme.palette.primary.main, 0.4) : 'divider',
-                      bgcolor: checked ? alpha(theme.palette.primary.main, 0.04) : 'background.paper',
+                      bgcolor: checked
+                        ? alpha(theme.palette.primary.main, 0.04)
+                        : 'background.paper',
                       cursor: 'pointer',
                       transition: 'all 150ms ease',
                       '&:hover': { borderColor: alpha(theme.palette.primary.main, 0.4) },
@@ -262,14 +319,20 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                       <Typography variant="body2" fontWeight={600}>
                         {toggle.label}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ display: 'block', mt: 0.25 }}
+                      >
                         {toggle.description}
                       </Typography>
                     </Box>
                     <Switch
                       size="small"
                       checked={checked}
-                      onChange={(e) => setLocalRules((r) => ({ ...r, [toggle.key]: e.target.checked }))}
+                      onChange={(e) =>
+                        setLocalRules((r) => ({ ...r, [toggle.key]: e.target.checked }))
+                      }
                       onClick={(e) => e.stopPropagation()}
                       inputProps={{ 'aria-label': toggle.label }}
                     />
@@ -284,7 +347,12 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
             {/* Status Alert Banner */}
             <Alert
               severity={fullyAllocated ? 'success' : 'warning'}
-              icon={<Iconify icon={fullyAllocated ? 'mdi:check-circle-outline' : 'mdi:alert-outline'} width={22} />}
+              icon={
+                <Iconify
+                  icon={fullyAllocated ? 'mdi:check-circle-outline' : 'mdi:alert-outline'}
+                  width={22}
+                />
+              }
               sx={{
                 mb: 3,
                 borderRadius: 1.5,
@@ -303,14 +371,25 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                 p: 2,
                 borderRadius: 2,
                 bgcolor: (t) =>
-                  fullyAllocated ? alpha(t.palette.success.main, 0.06) : alpha(t.palette.warning.main, 0.06),
+                  fullyAllocated
+                    ? alpha(t.palette.success.main, 0.06)
+                    : alpha(t.palette.warning.main, 0.06),
                 border: '1px solid',
                 borderColor: (t) =>
-                  fullyAllocated ? alpha(t.palette.success.main, 0.25) : alpha(t.palette.warning.main, 0.25),
+                  fullyAllocated
+                    ? alpha(t.palette.success.main, 0.25)
+                    : alpha(t.palette.warning.main, 0.25),
                 mb: 3,
               }}
             >
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  mb: 1,
+                }}
+              >
                 <Typography variant="subtitle1" fontWeight={700} color="text.primary">
                   {preview.allocated} / {preview.totalStudents} students allocated
                 </Typography>
@@ -319,12 +398,19 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                   fontWeight={700}
                   color={fullyAllocated ? 'success.main' : 'warning.main'}
                 >
-                  {preview.totalStudents ? Math.round((preview.allocated / preview.totalStudents) * 100) : 0}%
+                  {preview.totalStudents
+                    ? Math.round((preview.allocated / preview.totalStudents) * 100)
+                    : 0}
+                  %
                 </Typography>
               </Box>
               <LinearProgress
                 variant="determinate"
-                value={preview.totalStudents ? Math.min(100, (preview.allocated / preview.totalStudents) * 100) : 0}
+                value={
+                  preview.totalStudents
+                    ? Math.min(100, (preview.allocated / preview.totalStudents) * 100)
+                    : 0
+                }
                 color={fullyAllocated ? 'success' : 'warning'}
                 sx={{ height: 8, borderRadius: 4 }}
               />
@@ -397,7 +483,8 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                     p: 1.75,
                     borderBottom: '1px solid',
                     borderColor: 'divider',
-                    bgcolor: (t) => (preview.remaining > 0 ? alpha(t.palette.warning.main, 0.05) : 'transparent'),
+                    bgcolor: (t) =>
+                      preview.remaining > 0 ? alpha(t.palette.warning.main, 0.05) : 'transparent',
                   }}
                 >
                   <Typography
@@ -455,7 +542,14 @@ export default function AllocationRuleDrawer({ open, rules, onClose, onPreview, 
                 </Box>
 
                 {/* Utilization */}
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.75 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    p: 1.75,
+                  }}
+                >
                   <Typography variant="body2" color="text.secondary" fontWeight={500}>
                     Utilization
                   </Typography>

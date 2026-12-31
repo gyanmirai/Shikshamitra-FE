@@ -2,18 +2,14 @@ import type { FormikProps } from 'formik';
 import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
-import dayjs from 'dayjs';
+import { getIn, setIn } from 'formik';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { memo, useMemo, useState, useCallback } from 'react';
-import ShakingTextField from 'src/components/shaking-text-field';
+import { memo, useMemo, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { useGetGradeScalingsQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/grade-scalling-api';
 import {
   Box,
@@ -22,631 +18,19 @@ import {
   Stack,
   Paper,
   Table,
-  Button,
   Switch,
-  Divider,
-  Tooltip,
-  TableRow,
   TableBody,
-  TableCell,
-  TableHead,
-  TextField,
   Typography,
-  Autocomplete,
   TableContainer,
   FormControlLabel,
 } from '@mui/material';
 
 import { ElectiveScheduleCard } from './ElectiveScheduleCard';
+import { ApplyToAllBar, type ApplyToAllValues } from './ApplyToAllBar';
+import { ScheduleTableHead, SubjectScheduleRow, isSelectableSetting } from './SubjectScheduleRow';
 
-import type { IExamFormValues } from '../type';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function DurationCell({ startTime, endTime }: { startTime: any; endTime: any }) {
-  if (!startTime || !endTime) {
-    return (
-      <Typography variant="caption" color="text.disabled" sx={{ fontStyle: 'italic' }}>
-        &mdash;
-      </Typography>
-    );
-  }
-  const start = dayjs(startTime);
-  const end = dayjs(endTime);
-  const dummyDate = dayjs('2000-01-01');
-  const dStart = dummyDate.hour(start.hour()).minute(start.minute()).second(0).millisecond(0);
-  const dEnd = dummyDate.hour(end.hour()).minute(end.minute()).second(0).millisecond(0);
-  const diffMins = dEnd.diff(dStart, 'minute');
-  if (diffMins <= 0) {
-    return (
-      <Chip
-        label="Invalid"
-        size="small"
-        color="error"
-        variant="soft"
-        sx={{ fontSize: '0.68rem', height: 20 }}
-      />
-    );
-  }
-  const hrs = Math.floor(diffMins / 60);
-  const mins = diffMins % 60;
-  const label = hrs > 0 ? `${hrs}h${mins > 0 ? ` ${mins}m` : ''}` : `${mins}m`;
-  return (
-    <Chip
-      label={label}
-      size="small"
-      color="info"
-      variant="soft"
-      sx={{ fontSize: '0.68rem', height: 22, fontWeight: 600 }}
-    />
-  );
-}
-
-const HELPER_TEXT_PROPS = {
-  sx: { margin: 0, position: 'static' as const, whiteSpace: 'normal' as const },
-};
-const LABEL_PROPS = { sx: { lineHeight: '1.2em' } };
-const SELECTABLE_SETTING_STATUSES = new Set([0, 2, 'Active', 'SystemDefault']);
-
-const isSelectableSetting = (item: any) =>
-  item?.status == null || SELECTABLE_SETTING_STATUSES.has(item.status);
-
-// ---------------------------------------------------------------------------
-// ScheduleTableHead
-// ---------------------------------------------------------------------------
-const COLUMNS = [
-  { label: 'Subject', minWidth: 200, sticky: true },
-  { label: 'Date', minWidth: 155 },
-  { label: 'Start Time', minWidth: 155 },
-  { label: 'End Time', minWidth: 155 },
-  { label: 'Duration', minWidth: 90 },
-  { label: 'Grade Scale', minWidth: 180 },
-  { label: 'Total Marks', minWidth: 155 },
-  { label: 'Passing Marks', minWidth: 165 },
-  { label: 'Notes', minWidth: 200 },
-];
-
-const ScheduleTableHead = memo(() => (
-  <TableHead>
-    <TableRow>
-      {COLUMNS.map((col) => (
-        <TableCell
-          key={col.label}
-          sx={{
-            minWidth: col.minWidth,
-            fontWeight: 700,
-            fontSize: '0.68rem',
-            letterSpacing: '0.06em',
-            color: 'text.secondary',
-            textTransform: 'uppercase',
-            py: 1,
-            px: 1.5,
-            bgcolor: (theme: any) => varAlpha(theme.vars.palette.grey['500Channel'], 0.06),
-            borderBottom: '2px solid',
-            borderColor: 'divider',
-            ...(col.sticky
-              ? {
-                  position: 'sticky',
-                  left: 0,
-                  zIndex: 3,
-                  // Opaque background required so scrolling columns don't bleed through.
-                  // background.paper adapts correctly to both light and dark mode.
-                  bgcolor: 'background.paper',
-                }
-              : {}),
-          }}
-        >
-          {col.label}
-        </TableCell>
-      ))}
-    </TableRow>
-  </TableHead>
-));
-ScheduleTableHead.displayName = 'ScheduleTableHead';
-
-// ---------------------------------------------------------------------------
-// SubjectScheduleRow
-// ---------------------------------------------------------------------------
-interface SubjectRowValues {
-  subjectColor?: string;
-  subjectName?: string;
-  subjectCode?: string;
-  examDate?: any;
-  startTime?: any;
-  endTime?: any;
-  gradeScalingId?: string | null;
-  totalMarks?: any;
-  passingMarks?: any;
-  notes?: string;
-  assignedStudentCount?: number;
-  isExamSelectionDisabled?: boolean;
-}
-
-interface SubjectScheduleRowProps {
-  namePrefix: string;
-  values: SubjectRowValues;
-  errors?: Record<string, string>;
-  touched?: Record<string, boolean>;
-  onFieldChange: (field: string, value: any) => Promise<any> | void;
-  onFieldBlur: (field: string) => void;
-  gradeScalings: any[];
-  isGradeScalingsLoading: boolean;
-  currentYear: any;
-  standardId?: string | null;
-  divisionIds?: string[];
-  isReadOnly?: boolean;
-}
-
-const SubjectScheduleRow = memo(
-  ({
-    namePrefix,
-    values,
-    errors = {},
-    touched = {},
-    onFieldChange,
-    onFieldBlur,
-    gradeScalings,
-    isGradeScalingsLoading,
-    currentYear,
-    standardId,
-    divisionIds,
-    isReadOnly = false,
-  }: SubjectScheduleRowProps) => (
-    <TableRow
-      sx={{
-        '& .MuiTableCell-root': {
-          verticalAlign: 'top',
-          py: 1,
-          px: 1.5,
-        },
-        '&:hover': {
-          bgcolor: (theme: any) => varAlpha(theme.vars.palette.grey['500Channel'], 0.03),
-        },
-        '&:last-child td': { borderBottom: 0 },
-        opacity: isReadOnly ? 0.55 : 1,
-        ...(isReadOnly ? { pointerEvents: 'none', userSelect: 'none' } : {}),
-      }}
-    >
-      {/* Subject */}
-      <TableCell
-        sx={{
-          position: 'sticky',
-          left: 0,
-          zIndex: 2,
-          bgcolor: 'background.paper',
-          minWidth: 230,
-          verticalAlign: 'top',
-          py: 1,
-          px: 1.5,
-        }}
-      >
-        <Stack direction="row" alignItems="center" spacing={1.25} sx={{ minHeight: 40 }}>
-          <Box
-            sx={{
-              width: 5,
-              height: 34,
-              borderRadius: '3px',
-              flexShrink: 0,
-              bgcolor: values.subjectColor || '#9E9E9E',
-            }}
-          />
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography
-              variant="body2"
-              fontWeight={700}
-              display="block"
-              noWrap
-              title={values.subjectName}
-            >
-              {values.subjectName}
-            </Typography>
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={0.75}
-              flexWrap="wrap"
-              useFlexGap
-              sx={{ mt: 0.5 }}
-            >
-              {values.subjectCode && (
-                <Chip
-                  label={values.subjectCode}
-                  size="small"
-                  variant="outlined"
-                  sx={{ height: 19, fontSize: '0.65rem', fontWeight: 600 }}
-                />
-              )}
-              {typeof values.assignedStudentCount === 'number' && (
-                <Chip
-                  label={
-                    values.assignedStudentCount === 0
-                      ? 'No students'
-                      : `${values.assignedStudentCount} student${values.assignedStudentCount === 1 ? '' : 's'}`
-                  }
-                  size="small"
-                  color={values.assignedStudentCount === 0 ? 'default' : 'warning'}
-                  variant="soft"
-                  sx={{ height: 19, fontSize: '0.65rem', fontWeight: 600 }}
-                />
-              )}
-            </Stack>
-          </Box>
-        </Stack>
-      </TableCell>
-
-      {/* Date */}
-      <TableCell sx={{ minWidth: 155, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={!!(touched.examDate && errors.examDate)}>
-          <DatePicker
-            value={values.examDate || null}
-            format="DD/MM/YYYY"
-            label="Date *"
-            name={`${namePrefix}.examDate`}
-            onChange={async (v) => {
-              await onFieldChange('examDate', v);
-              onFieldBlur('examDate');
-            }}
-            minDate={dayjs()}
-            maxDate={dayjs(currentYear?.endDate)}
-            academicYearId={currentYear?.id}
-            standardId={standardId}
-            divisionIds={divisionIds}
-            validationType="ExamSchedule"
-            slotProps={{
-              textField: {
-                size: 'small',
-                sx: { width: 145 },
-                inputProps: { 'aria-required': true },
-                error: !!(touched.examDate && errors.examDate),
-                helperText: touched.examDate && errors.examDate ? errors.examDate : ' ',
-                FormHelperTextProps: HELPER_TEXT_PROPS,
-                InputLabelProps: LABEL_PROPS,
-                onBlur: () => onFieldBlur('examDate'),
-              },
-            }}
-          />
-        </ShakingTextField>
-      </TableCell>
-
-      {/* Start Time */}
-      <TableCell sx={{ minWidth: 155, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={!!(touched.startTime && errors.startTime)}>
-          <TimePicker
-            value={values.startTime || null}
-            format="hh:mm a"
-            label="Start time *"
-            name={`${namePrefix}.startTime`}
-            onChange={async (v) => {
-              await onFieldChange('startTime', v);
-              onFieldBlur('startTime');
-            }}
-            viewRenderers={{ hours: renderTimeViewClock, minutes: renderTimeViewClock }}
-            slotProps={{
-              textField: {
-                size: 'small',
-                sx: { width: 140 },
-                inputProps: { 'aria-required': true },
-                error: !!(touched.startTime && errors.startTime),
-                helperText: touched.startTime && errors.startTime ? errors.startTime : ' ',
-                FormHelperTextProps: HELPER_TEXT_PROPS,
-                InputLabelProps: LABEL_PROPS,
-              },
-            }}
-          />
-        </ShakingTextField>
-      </TableCell>
-
-      {/* End Time */}
-      <TableCell sx={{ minWidth: 155, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={!!(touched.endTime && errors.endTime)}>
-          <TimePicker
-            value={values.endTime || null}
-            format="hh:mm a"
-            label="End time *"
-            name={`${namePrefix}.endTime`}
-            onChange={async (v) => {
-              await onFieldChange('endTime', v);
-              onFieldBlur('endTime');
-            }}
-            viewRenderers={{ hours: renderTimeViewClock, minutes: renderTimeViewClock }}
-            slotProps={{
-              textField: {
-                size: 'small',
-                sx: { width: 140 },
-                error: !!(touched.endTime && errors.endTime),
-                inputProps: { 'aria-required': true },
-                helperText: touched.endTime && errors.endTime ? errors.endTime : ' ',
-                FormHelperTextProps: HELPER_TEXT_PROPS,
-                InputLabelProps: LABEL_PROPS,
-              },
-            }}
-          />
-        </ShakingTextField>
-      </TableCell>
-
-      {/* Duration */}
-      <TableCell sx={{ minWidth: 90, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <Box sx={{ minHeight: 40, display: 'flex', alignItems: 'center' }}>
-          <DurationCell startTime={values.startTime} endTime={values.endTime} />
-        </Box>
-      </TableCell>
-
-      {/* Grade Scale */}
-      <TableCell sx={{ minWidth: 200, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={!!(touched.gradeScalingId && errors.gradeScalingId)}>
-          <CustomTooltip
-            title={
-              gradeScalings?.find((g: any) => String(g.id) === String(values.gradeScalingId))
-                ?.name || 'Select grade scale for this subject'
-            }
-            placement="top"
-          >
-            <Autocomplete
-              size="small"
-              options={gradeScalings || []}
-              loading={isGradeScalingsLoading}
-              value={
-                gradeScalings?.find((g: any) => String(g.id) === String(values.gradeScalingId)) ||
-                null
-              }
-              getOptionLabel={(option: any) => option?.name || ''}
-              isOptionEqualToValue={(option: any, value: any) =>
-                String(option?.id) === String(value?.id)
-              }
-              onChange={async (_event, selectedOption: any) => {
-                const selectedId = selectedOption?.id || null;
-                await onFieldChange('gradeScalingId', selectedId);
-                onFieldBlur('gradeScalingId');
-                if (selectedOption?.totalMarks !== undefined) {
-                  await onFieldChange('totalMarks', selectedOption.totalMarks ?? '');
-                  onFieldBlur('totalMarks');
-                }
-                if (selectedOption?.passMarks !== undefined) {
-                  await onFieldChange('passingMarks', selectedOption.passMarks ?? '');
-                  onFieldBlur('passingMarks');
-                }
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Scale *"
-                  name={`${namePrefix}.gradeScalingId`}
-                  inputProps={{ ...params.inputProps, 'aria-required': true }}
-                  size="small"
-                  sx={{ width: 175 }}
-                  error={!!(touched.gradeScalingId && errors.gradeScalingId)}
-                  helperText={
-                    touched.gradeScalingId && errors.gradeScalingId
-                      ? errors.gradeScalingId
-                      : 'Select grade scale for this subject'
-                  }
-                  FormHelperTextProps={{
-                    sx: {
-                      margin: 0,
-                      position: 'static',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    },
-                  }}
-                  InputLabelProps={LABEL_PROPS}
-                />
-              )}
-            />
-          </CustomTooltip>
-        </ShakingTextField>
-      </TableCell>
-
-      {/* Total Marks */}
-      <TableCell sx={{ minWidth: 155, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={!!(touched.totalMarks && errors.totalMarks)}>
-          <TextField
-            value={values.totalMarks ?? ''}
-            type="number"
-            label="Total marks *"
-            name={`${namePrefix}.totalMarks`}
-            inputProps={{ 'aria-required': true }}
-            size="small"
-            onKeyDown={(e) => ['e', 'E', '+', '-', '.'].includes(e.key) && e.preventDefault()}
-            onChange={async (e) => {
-              await onFieldChange('totalMarks', e.target.value);
-            }}
-            onBlur={() => onFieldBlur('totalMarks')}
-            error={!!(touched.totalMarks && errors.totalMarks)}
-            helperText={touched.totalMarks && errors.totalMarks ? errors.totalMarks : ' '}
-            FormHelperTextProps={HELPER_TEXT_PROPS}
-            InputLabelProps={LABEL_PROPS}
-          />
-        </ShakingTextField>
-      </TableCell>
-
-      {/* Passing Marks */}
-      <TableCell sx={{ minWidth: 165, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        {(() => {
-          const totalVal = Number(values.totalMarks);
-          const passingVal = Number(values.passingMarks);
-          const exceedsTotal =
-            !Number.isNaN(totalVal) &&
-            !Number.isNaN(passingVal) &&
-            totalVal > 0 &&
-            passingVal > totalVal;
-          const hasError = !!(touched.passingMarks && errors.passingMarks) || exceedsTotal;
-          return (
-            <ShakingTextField error={hasError}>
-              <TextField
-                value={values.passingMarks ?? ''}
-                type="number"
-                label="Passing marks *"
-                name={`${namePrefix}.passingMarks`}
-                inputProps={{ 'aria-required': true }}
-                size="small"
-                onKeyDown={(e) => ['e', 'E', '+', '-', '.'].includes(e.key) && e.preventDefault()}
-                onChange={async (e) => {
-                  await onFieldChange('passingMarks', e.target.value);
-                }}
-                onBlur={() => onFieldBlur('passingMarks')}
-                error={hasError}
-                helperText={
-                  exceedsTotal
-                    ? 'Exceeds total marks'
-                    : touched.passingMarks && errors.passingMarks
-                      ? errors.passingMarks
-                      : ' '
-                }
-                FormHelperTextProps={HELPER_TEXT_PROPS}
-                InputLabelProps={LABEL_PROPS}
-              />
-            </ShakingTextField>
-          );
-        })()}
-      </TableCell>
-
-      {/* Notes */}
-      <TableCell sx={{ minWidth: 200, py: 1, px: 1.5, verticalAlign: 'top' }}>
-        <ShakingTextField error={Boolean(errors.notes || (touched.notes && errors.notes))}>
-          <TextField
-            value={values.notes ?? ''}
-            multiline
-            rows={1}
-            label="Notes"
-            name={`${namePrefix}.notes`}
-            size="small"
-            onChange={async (e) => {
-              await onFieldChange('notes', e.target.value);
-            }}
-            onBlur={() => onFieldBlur('notes')}
-            error={Boolean(errors.notes || (touched.notes && errors.notes))}
-            helperText={errors.notes || (touched.notes && errors.notes) || ' '}
-            FormHelperTextProps={HELPER_TEXT_PROPS}
-            InputLabelProps={LABEL_PROPS}
-          />
-        </ShakingTextField>
-      </TableCell>
-    </TableRow>
-  )
-);
-SubjectScheduleRow.displayName = 'SubjectScheduleRow';
-
-// ---------------------------------------------------------------------------
-// ApplyToAllBar
-// ---------------------------------------------------------------------------
-interface ApplyToAllValues {
-  startTime?: any;
-  endTime?: any;
-  totalMarks?: string;
-  passingMarks?: string;
-}
-
-interface ApplyToAllBarProps {
-  onApply: (values: ApplyToAllValues) => void;
-}
-
-const ApplyToAllBar = memo(({ onApply }: ApplyToAllBarProps) => {
-  const [bulkStartTime, setBulkStartTime] = useState<any>(null);
-  const [bulkEndTime, setBulkEndTime] = useState<any>(null);
-  const [bulkTotalMarks, setBulkTotalMarks] = useState('');
-  const [bulkPassingMarks, setBulkPassingMarks] = useState('');
-
-  const hasAnyValue = !!(bulkStartTime || bulkEndTime || bulkTotalMarks || bulkPassingMarks);
-
-  const handleApply = () => {
-    const updates: ApplyToAllValues = {};
-    if (bulkStartTime !== null) updates.startTime = bulkStartTime;
-    if (bulkEndTime !== null) updates.endTime = bulkEndTime;
-    if (bulkTotalMarks !== '') updates.totalMarks = bulkTotalMarks;
-    if (bulkPassingMarks !== '') updates.passingMarks = bulkPassingMarks;
-    if (!Object.keys(updates).length) return;
-    onApply(updates);
-    setBulkStartTime(null);
-    setBulkEndTime(null);
-    setBulkTotalMarks('');
-    setBulkPassingMarks('');
-  };
-
-  return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      flexWrap="wrap"
-      gap={1}
-      sx={{
-        px: 2,
-        py: 1.25,
-        borderRadius: 1.5,
-        border: '1px dashed',
-        borderColor: 'divider',
-        bgcolor: (theme: any) => varAlpha(theme.vars.palette.grey['500Channel'], 0.04),
-      }}
-    >
-      <Typography
-        variant="caption"
-        fontWeight={700}
-        color="text.secondary"
-        sx={{ whiteSpace: 'nowrap', letterSpacing: '0.01em', pr: 0.5, flexShrink: 0 }}
-      >
-        Apply to all
-      </Typography>
-      <Divider orientation="vertical" flexItem sx={{ height: 28, my: 'auto' }} />
-      <TimePicker
-        value={bulkStartTime}
-        label="Start time"
-        format="hh:mm a"
-        onChange={setBulkStartTime}
-        viewRenderers={{ hours: renderTimeViewClock, minutes: renderTimeViewClock }}
-        slotProps={{ textField: { size: 'small', sx: { width: 150 } } }}
-      />
-      <TimePicker
-        value={bulkEndTime}
-        label="End time"
-        format="hh:mm a"
-        onChange={setBulkEndTime}
-        viewRenderers={{ hours: renderTimeViewClock, minutes: renderTimeViewClock }}
-        slotProps={{ textField: { size: 'small', sx: { width: 150 } } }}
-      />
-      <Divider orientation="vertical" flexItem sx={{ height: 28, my: 'auto' }} />
-      <TextField
-        value={bulkTotalMarks}
-        label="Total marks"
-        type="number"
-        size="small"
-        sx={{ width: 120 }}
-        inputProps={{ min: 0 }}
-        onKeyDown={(e) => ['e', 'E', '+', '-', '.'].includes(e.key) && e.preventDefault()}
-        onChange={(e) => setBulkTotalMarks(e.target.value)}
-      />
-      <TextField
-        value={bulkPassingMarks}
-        label="Passing marks"
-        type="number"
-        size="small"
-        sx={{ width: 130 }}
-        inputProps={{ min: 0 }}
-        onKeyDown={(e) => ['e', 'E', '+', '-', '.'].includes(e.key) && e.preventDefault()}
-        onChange={(e) => setBulkPassingMarks(e.target.value)}
-      />
-      <Box sx={{ ml: 'auto', flexShrink: 0 }}>
-        <Tooltip title="Apply filled values to all subjects" arrow>
-          <span>
-            <Button
-              size="small"
-              variant="contained"
-              color="inherit"
-              type="button"
-              disabled={!hasAnyValue}
-              onClick={handleApply}
-              startIcon={<Iconify icon={GlobalIcons.assigned} />}
-            >
-              Apply
-            </Button>
-          </span>
-        </Tooltip>
-      </Box>
-    </Stack>
-  );
-});
-ApplyToAllBar.displayName = 'ApplyToAllBar';
+import type { GradeOption } from './SubjectScheduleRow';
+import type { IExamSubject , IExamFormValues } from '../type';
 
 // ---------------------------------------------------------------------------
 // SectionHeader
@@ -676,51 +60,16 @@ const SectionHeader = ({ icon, title, chips }: SectionHeaderProps) => (
 // ---------------------------------------------------------------------------
 // Helper: Check if two exam slots overlap on same date
 // ---------------------------------------------------------------------------
-const slotsOverlap = (a: any, b: any) => {
-  if (
-    !a?.examDate ||
-    !b?.examDate ||
-    !a?.startTime ||
-    !a?.endTime ||
-    !b?.startTime ||
-    !b?.endTime
-  ) {
-    return false;
-  }
-  const dateA = dayjs(a.examDate).format('YYYY-MM-DD');
-  const dateB = dayjs(b.examDate).format('YYYY-MM-DD');
-  if (dateA !== dateB) return false;
-
-  const tStartA = dayjs(a.startTime);
-  const tEndA = dayjs(a.endTime);
-  const tStartB = dayjs(b.startTime);
-  const tEndB = dayjs(b.endTime);
-
-  const startA = dayjs(a.examDate)
-    .hour(tStartA.hour())
-    .minute(tStartA.minute())
-    .second(0)
-    .millisecond(0);
-  const endA = dayjs(a.examDate).hour(tEndA.hour()).minute(tEndA.minute()).second(0).millisecond(0);
-  const startB = dayjs(b.examDate)
-    .hour(tStartB.hour())
-    .minute(tStartB.minute())
-    .second(0)
-    .millisecond(0);
-  const endB = dayjs(b.examDate).hour(tEndB.hour()).minute(tEndB.minute()).second(0).millisecond(0);
-
-  return startA.isBefore(endB) && endA.isAfter(startB);
-};
 
 // ---------------------------------------------------------------------------
 // ElectiveGroupCard
 // ---------------------------------------------------------------------------
 interface ElectiveGroupCardProps {
-  formik: any;
+  formik: FormikProps<IExamFormValues>;
   groupIndex: number;
-  gradeScalings: any[];
+  gradeScalings: GradeOption[];
   isGradeScalingsLoading: boolean;
-  currentYear: any;
+  currentYear: RootState['globalState']['currentYear'];
   standardId?: string | null;
 }
 
@@ -735,14 +84,18 @@ const ElectiveGroupCard = memo(
   }: ElectiveGroupCardProps) => {
     const group = formik.values.subjects[groupIndex];
     const groupName: string = group?.subjectName || group?.electiveGroupName || 'Elective Group';
-    const individualSubjects: any[] = group?.subjects || [];
-    const groupSubjectsError = formik.errors.subjects?.[groupIndex]?.subjects;
+    const individualSubjects: Partial<IExamSubject>[] = group?.subjects || [];
+    const groupSubjectsError: unknown = getIn(formik.errors, [
+      'subjects',
+      String(groupIndex),
+      'subjects',
+    ]);
     const showGroupScheduleError =
       typeof groupSubjectsError === 'string' &&
       (formik.submitCount > 0 || Boolean(formik.touched.subjects?.[groupIndex]?.subjects));
 
     const handleSubjectFieldChange = useCallback(
-      (subjectIdx: number, field: string, value: any) =>
+      (subjectIdx: number, field: string, value: unknown) =>
         formik.setFieldValue(`subjects.${groupIndex}.subjects.${subjectIdx}.${field}`, value),
       [formik, groupIndex]
     );
@@ -761,11 +114,11 @@ const ElectiveGroupCard = memo(
     const handleApplyToGroup = useCallback(
       async (values: ApplyToAllValues) => {
         if (!Object.keys(values).length) return;
-        const updated = formik.values.subjects.map((sub: any, idx: number) => {
+        const updated = formik.values.subjects.map((sub, idx: number) => {
           if (idx !== groupIndex) return sub;
           return {
             ...sub,
-            subjects: (sub.subjects || []).map((s: any) =>
+            subjects: (sub.subjects || []).map((s) =>
               s.isExamSelectionDisabled ? s : { ...s, ...values }
             ),
           };
@@ -773,21 +126,14 @@ const ElectiveGroupCard = memo(
         await formik.setValues({ ...formik.values, subjects: updated }, true);
 
         // Set touched so errors show up immediately
-        const updatedTouched = { ...formik.touched };
-        if (!updatedTouched.subjects) updatedTouched.subjects = [];
-        if (!updatedTouched.subjects[groupIndex]) updatedTouched.subjects[groupIndex] = {};
-        if (!updatedTouched.subjects[groupIndex].subjects) {
-          updatedTouched.subjects[groupIndex].subjects = [];
-        }
-        const groupObj = formik.values.subjects[groupIndex];
-        (groupObj.subjects || []).forEach((s: any, subjectIdx: number) => {
-          if (!updatedTouched.subjects[groupIndex].subjects[subjectIdx]) {
-            updatedTouched.subjects[groupIndex].subjects[subjectIdx] = {};
-          }
-          Object.keys(values).forEach((key) => {
-            updatedTouched.subjects[groupIndex].subjects[subjectIdx][key] = true;
-          });
-        });
+        const path = `subjects.${groupIndex}.subjects`;
+        const existing = getIn(formik.touched, path);
+        const fields = Object.fromEntries(Object.keys(values).map((key) => [key, true]));
+        const nested = (formik.values.subjects[groupIndex].subjects || []).map((_, index) => ({
+          ...existing?.[index],
+          ...fields,
+        }));
+        const updatedTouched = setIn(formik.touched, path, nested);
         formik.setTouched(updatedTouched);
       },
       [formik, groupIndex]
@@ -809,7 +155,7 @@ const ElectiveGroupCard = memo(
             py: 1.25,
             borderBottom: '1px solid',
             borderColor: 'divider',
-            bgcolor: (theme: any) => varAlpha(theme.vars.palette.warning.mainChannel, 0.03),
+            bgcolor: (theme) => varAlpha(theme.vars.palette.warning.mainChannel, 0.03),
           }}
         >
           <ApplyToAllBar onApply={handleApplyToGroup} />
@@ -825,11 +171,12 @@ const ElectiveGroupCard = memo(
           <Table size="small" sx={{ tableLayout: 'auto' }}>
             <ScheduleTableHead />
             <TableBody>
-              {individualSubjects.map((sub: any, j: number) => {
+              {individualSubjects.map((sub, j: number) => {
                 if (sub.isExamSelectionDisabled) return null;
                 const subSchedule = group.subjects?.[j] || sub;
-                const subErrors = formik.errors.subjects?.[groupIndex]?.subjects?.[j] ?? {};
-                const subTouched = formik.touched.subjects?.[groupIndex]?.subjects?.[j] ?? {};
+                const path = ['subjects', String(groupIndex), 'subjects', String(j)];
+                const subErrors = getIn(formik.errors, path) ?? {};
+                const subTouched = getIn(formik.touched, path) ?? {};
                 return (
                   <SubjectScheduleRow
                     key={`sep-${groupIndex}-${j}-${sub.subjectId || j}`}
@@ -868,13 +215,14 @@ const ElectiveGroupCard = memo(
     );
   }
 );
+
 ElectiveGroupCard.displayName = 'ElectiveGroupCard';
 
 // ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 const ExamDetails = (props: FormikProps<IExamFormValues>) => {
-  const formik: any = props;
+  const formik = props;
   const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
 
   const { data: gradeScalings, isLoading: isGradeScalingsLoading } = useQueryAndMutation({
@@ -884,15 +232,15 @@ const ExamDetails = (props: FormikProps<IExamFormValues>) => {
     options: { skip: !(currentMedium as Medium)?.id },
   });
 
-  const gradeScalingsList: any[] = useMemo(
+  const gradeScalingsList: GradeOption[] = useMemo(
     () => (gradeScalings?.data ?? []).filter(isSelectableSetting),
     [gradeScalings?.data]
   );
 
   const { coreSubjects, electiveGroups } = useMemo(() => {
-    const core: Array<{ subject: any; index: number }> = [];
-    const elective: Array<{ subject: any; index: number }> = [];
-    formik.values.subjects.forEach((sub: any, index: number) => {
+    const core: Array<{ subject: IExamSubject; index: number }> = [];
+    const elective: Array<{ subject: IExamSubject; index: number }> = [];
+    formik.values.subjects.forEach((sub, index: number) => {
       if (sub.electiveGroupId) {
         elective.push({ subject: sub, index });
       } else {
@@ -906,8 +254,7 @@ const ExamDetails = (props: FormikProps<IExamFormValues>) => {
     () =>
       electiveGroups.reduce(
         (acc, { subject }) =>
-          acc +
-          (subject.subjects ?? []).filter((nested: any) => !nested.isExamSelectionDisabled).length,
+          acc + (subject.subjects ?? []).filter((nested) => !nested.isExamSelectionDisabled).length,
         0
       ),
     [electiveGroups]
@@ -916,22 +263,19 @@ const ExamDetails = (props: FormikProps<IExamFormValues>) => {
   const handleApplyAllCore = useCallback(
     async (values: ApplyToAllValues) => {
       if (!Object.keys(values).length) return;
-      const updated = formik.values.subjects.map((sub: any) =>
+      const updated = formik.values.subjects.map((sub) =>
         sub.electiveGroupId ? sub : { ...sub, ...values }
       );
       await formik.setValues({ ...formik.values, subjects: updated }, true);
 
       // Set touched so errors show up immediately
       const updatedTouched = { ...formik.touched };
-      if (!updatedTouched.subjects) updatedTouched.subjects = [];
-      formik.values.subjects.forEach((sub: any, index: number) => {
-        if (!sub.electiveGroupId) {
-          if (!updatedTouched.subjects[index]) updatedTouched.subjects[index] = {};
-          Object.keys(values).forEach((key) => {
-            updatedTouched.subjects[index][key] = true;
-          });
-        }
+      const touched = [...(formik.touched.subjects ?? [])];
+      const fields = Object.fromEntries(Object.keys(values).map((key) => [key, true]));
+      formik.values.subjects.forEach((sub, index) => {
+        if (!sub.electiveGroupId) touched[index] = { ...touched[index], ...fields };
       });
+      updatedTouched.subjects = touched;
       formik.setTouched(updatedTouched);
     },
     [formik]
@@ -998,7 +342,7 @@ const ExamDetails = (props: FormikProps<IExamFormValues>) => {
                 {coreSubjects.map(({ subject, index }) => {
                   const subErrors =
                     typeof formik.errors.subjects?.[index] === 'object'
-                      ? (formik.errors.subjects[index] as any)
+                      ? formik.errors.subjects[index]
                       : {};
                   const subTouched = formik.touched.subjects?.[index] ?? {};
                   return (

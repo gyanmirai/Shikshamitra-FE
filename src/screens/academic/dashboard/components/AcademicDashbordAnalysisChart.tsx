@@ -6,7 +6,6 @@
  * a quick visual overview of how students are performing academically, helping educators
  * identify strengths and areas that may require additional support or intervention.
  */
-import React from 'react';
 import { Card } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AnalyticsCurrentVisits } from 'src/components/dashboard/analytics-current-visits';

@@ -17,6 +17,7 @@ import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import CustomSelect from 'src/components/custom-select';
 import FileUploader from 'src/components/custom-upload';
 import { shikshaMitraToast } from 'src/components/toast';
+import { academicErrorText } from 'src/utils/academic-error';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
@@ -62,7 +63,11 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const options = useCalendarFormOptions('event', currentYear?.id);
-  const { data: eventData, isFetching: loadingEvent, refetch: retryEvent } = useQueryAndMutation({
+  const {
+    data: eventData,
+    isFetching: loadingEvent,
+    refetch: retryEvent,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEventByIdQuery,
     params: { id: initialValues?.id || '' },
@@ -142,15 +147,20 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
         }
 
         onClose(null, true);
-      } catch (error: any) {
+      } catch (error: unknown) {
         shikshaMitraToast.error({
-          message: error?.data?.message || `Failed to ${isEdit ? 'update' : 'create'} event`,
+          message:
+            academicErrorText(error, 'data', 'message') ||
+            `Failed to ${isEdit ? 'update' : 'create'} event`,
         });
       }
     },
   });
 
-  const status = getCalendarFormStatus(options, [...(eventData?.audienceIds ?? []), ...formik.values.audience]);
+  const status = getCalendarFormStatus(options, [
+    ...(eventData?.audienceIds ?? []),
+    ...formik.values.audience,
+  ]);
   if (status) return status;
 
   if (isEdit && (!initialValues?.id || eventData?.id !== initialValues.id)) {
@@ -240,13 +250,11 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                           ),
                         });
                       }}
-                      formControlProps={
-                        {
-                          fullWidth: true,
-                          sx: { minWidth: 200 },
-                          'data-testid': 'calendar-event-type-select',
-                        } as any
-                      }
+                      formControlProps={{
+                        fullWidth: true,
+                        sx: { minWidth: 200 },
+                        ...{ 'data-testid': 'calendar-event-type-select' },
+                      }}
                       error={formik.touched.type && Boolean(formik.errors.type)}
                       helperText={
                         formik.touched.type && formik.errors.type ? formik.errors.type : undefined
@@ -339,7 +347,14 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
 
                 <Grid size={{ xs: 12 }}>
                   <FileUploader
-                    value={formik.values.attachment as any}
+                    value={
+                      formik.values.attachment && !(formik.values.attachment instanceof File)
+                        ? {
+                            ...formik.values.attachment,
+                            filePath: formik.values.attachment.url || '',
+                          }
+                        : (formik.values.attachment ?? undefined)
+                    }
                     multiple={false}
                     showVisibleDocumentCount={1}
                     onChange={(value) => formik.setFieldValue('attachment', value)}
@@ -414,7 +429,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                           sx={{ minWidth: 180, width: '100%' }}
                           slotProps={{
                             textField: {
-                              'data-testid': 'calendar-event-start-datetime',
+                              ...{ 'data-testid': 'calendar-event-start-datetime' },
                               fullWidth: true,
                               size: 'small',
                               error:
@@ -424,7 +439,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                                 typeof formik.errors.startDate === 'string'
                                   ? formik.errors.startDate
                                   : undefined,
-                            } as any,
+                            },
                           }}
                         />
                       </ShakingTextField>
@@ -462,11 +477,11 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                           sx={{ minWidth: 180, width: '100%' }}
                           slotProps={{
                             textField: {
-                              'data-testid': 'calendar-event-end-datetime',
+                              ...{ 'data-testid': 'calendar-event-end-datetime' },
                               size: 'small',
                               error: !!(formik.touched.endDate && formik.errors.endDate) || false,
                               helperText: formik.touched.endDate && formik.errors.endDate,
-                            } as any,
+                            },
                           }}
                         />
                       </ShakingTextField>

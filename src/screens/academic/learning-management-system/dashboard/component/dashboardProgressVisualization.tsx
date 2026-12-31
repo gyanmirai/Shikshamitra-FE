@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Card, Grid, Typography } from '@mui/material';
 import { AnalyticsConversionRates } from 'src/components/dashboard/analytics-conversion-rates';
 

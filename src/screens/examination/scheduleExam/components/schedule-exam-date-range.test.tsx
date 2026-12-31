@@ -47,7 +47,16 @@ describe('exam list and preview date range', () => {
         });
       }
       const exam = {
+        id: 'date-range-exam',
         examId: 'date-range-exam',
+        class: 'Class 11',
+        subjectName: 'English',
+        examType: 'Final Exam',
+        examDate: null,
+        startTime: null,
+        endTime: null,
+        examDuration: '',
+        totalMarks: '',
         examName: '11th ENG exam _9',
         examTypeName: 'Final Exam',
         standardName: 'Class 11',
@@ -125,6 +134,7 @@ describe('exam list and preview date range', () => {
               getExams={{
                 data: { items: [exam], totalCount: 1, pendingCount: 1 },
                 isLoading: false,
+                refetch: vi.fn(),
               }}
               onDelete={vi.fn()}
               onViewTimetable={vi.fn()}

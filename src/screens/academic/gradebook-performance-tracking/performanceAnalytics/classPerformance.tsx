@@ -2,7 +2,7 @@
 
 import type { Division, Standards } from 'src/types/school';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Typography } from '@mui/material';
 import { useGetClassQuery } from 'src/redux/class/classApi';
@@ -48,9 +48,6 @@ const ClassPerformance = () => {
             value={division1}
             onChange={(val) => {
               // eslint-disable-next-line @typescript-eslint/no-unused-vars
-              const selectedDivision = divisionOptions.find((i: Division) =>
-                (val as string).includes(i.id)
-              );
               setDivision1(val as string);
             }}
             formControlProps={{ sx: { width: '100%', maxWidth: '150px' } }}

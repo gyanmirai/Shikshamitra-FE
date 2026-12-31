@@ -2,7 +2,7 @@
 
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';

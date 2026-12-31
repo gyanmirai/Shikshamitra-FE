@@ -20,12 +20,15 @@ export type SubjectSelectionOption = {
   electiveGroupId?: string;
   electiveGroupName?: string;
   optionGroup?: string;
+  isDisabled?: boolean;
+  disabledReason?: string;
+  status?: number;
   schedulingMode?: 'combined' | 'separate';
   examDate?: Dayjs | null;
   startTime?: Dayjs | null;
   endTime?: Dayjs | null;
-  totalMarks?: number | '';
-  passingMarks?: number | '';
+  totalMarks?: number | string;
+  passingMarks?: number | string;
   notes?: string;
   gradeScalingId?: string | null;
   subjects?: SubjectSelectionOption[];

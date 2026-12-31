@@ -2,7 +2,7 @@
 
 import type { Division, Standards } from 'src/types/school';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Grid } from '@mui/material';
 import { Label } from 'src/components/label';
 import CustomSelect from 'src/components/custom-select';

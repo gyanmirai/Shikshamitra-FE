@@ -2,7 +2,6 @@
 
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
-import React from 'react';
 import { Box } from '@mui/material';
 import CommonReport from 'src/components/common-report';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';

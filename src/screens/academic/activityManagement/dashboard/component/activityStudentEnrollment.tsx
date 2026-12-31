@@ -1,4 +1,3 @@
-import React from 'react';
 import { Card, Grid } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
 import { formatCurrency } from 'src/utils/cureencyFormater';

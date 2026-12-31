@@ -4,27 +4,41 @@ import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 
 import { hasSchedulableExamSubject } from './schedulable-exam-subjects';
 
-import type { IExamSubject, IRoomDetails, IExamFormValues, IDivisionRoomDetail } from '../type';
+import type { IExamSubject , IRoomDetails, ScheduleSubject, IExamFormValues, IDivisionRoomDetail } from '../type';
 
-function combineDateAndTime(dateObj: any, timeObj: any): string | null {
-  if (!dateObj || !timeObj) return null;
-  const d = dayjs(dateObj);
-  const t = dayjs(timeObj);
-  if (!d.isValid() || !t.isValid()) return null;
-  return d.hour(t.hour()).minute(t.minute()).second(0).millisecond(0).toISOString();
+type ScheduleRow = ScheduleSubject;
+type ScheduleResult = { items?: ScheduleRow[]; subjects?: ScheduleRow[]; data?: ScheduleResult };
+
+interface ExamBasicResponse {
+  id?: string;
+  examTypeId?: string;
+  examTypeName?: string;
+  examType?: string;
+  examName?: string;
+  standardId?: string;
+  gradingScaleId?: string | null;
+  subjectIds?: string[];
+  divisionIds?: string[];
+  description?: string;
 }
 
-function toApiDateTime(value: any): string | null {
-  return value?.format?.(dateFormat) ? dateConvertor(value.format(dateFormat)) : null;
+interface RoomResponse {
+  isRoomAssigned?: boolean;
+  subjects?: {
+    subjectId: string;
+    divisions?: { divisionId: string; roomIds?: string[]; capacity?: number }[];
+  }[];
 }
 
-function toNullableNumber(value: any): number | null {
+type ElectiveSchedule = IExamSubject & { id: string };
+
+function toNullableNumber(value: unknown): number | null {
   if (value === '' || value === undefined || value === null) return null;
   const parsed = Number(value);
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-function hasCompleteSchedule(value: any): boolean {
+function hasCompleteSchedule(value: Partial<IExamSubject>): boolean {
   return Boolean(
     value?.examDate &&
     value?.startTime &&
@@ -62,16 +76,17 @@ export const defaultExamFormValues: IExamFormValues = {
 // Works identically for CREATE (all args null) and EDIT (all args populated).
 // ---------------------------------------------------------------------------
 export function mapBackendToFormik(
-  basicData: any = null,
-  scheduleData: any = null,
-  roomData: any = null,
-  examSubjectsData: any = null,
-  examTypes: any[] = []
+  basicData: ExamBasicResponse | null = null,
+  scheduleData: ScheduleResult | null = null,
+  roomData: RoomResponse | null = null,
+  examSubjectsData: ScheduleResult | ScheduleRow[] | null = null,
+  examTypes: { id: string; examType?: string }[] = []
 ): IExamFormValues {
-  const scheduleMap: Record<string, any> = {};
-  const rawScheduleSubjects: any[] = scheduleData?.subjects ?? scheduleData?.data?.subjects ?? [];
+  const scheduleMap: Record<string, ScheduleRow> = {};
+  const rawScheduleSubjects: ScheduleRow[] =
+    scheduleData?.subjects ?? scheduleData?.data?.subjects ?? [];
   const scheduleSubjectIds = new Set<string>();
-  rawScheduleSubjects.forEach((s: any) => {
+  rawScheduleSubjects.forEach((s) => {
     if (s?.subjectId) {
       scheduleMap[s.subjectId] = s;
       // Schedule API stores individual elective subjects in electiveGroupSubjects (not subjects).
@@ -81,7 +96,7 @@ export function mapBackendToFormik(
         Array.isArray(s.electiveGroupSubjects) &&
         s.electiveGroupSubjects.length > 0
       ) {
-        s.electiveGroupSubjects.forEach((sub: any) => {
+        s.electiveGroupSubjects.forEach((sub) => {
           if (sub?.subjectId) {
             scheduleSubjectIds.add(sub.subjectId);
             scheduleMap[sub.subjectId] = {
@@ -104,7 +119,7 @@ export function mapBackendToFormik(
     }
   });
 
-  const subjectsArr: any[] = (() => {
+  const subjectsArr: ScheduleRow[] = (() => {
     if (!examSubjectsData) return [];
     if (Array.isArray(examSubjectsData)) return examSubjectsData;
     return (
@@ -116,22 +131,19 @@ export function mapBackendToFormik(
     );
   })();
 
-  const isAssignmentFormat =
-    subjectsArr.length > 0 && Array.isArray((subjectsArr[0] as any)?.subjects);
+  const isAssignmentFormat = subjectsArr.length > 0 && Array.isArray(subjectsArr[0]?.subjects);
 
-  const examSubjectMap: Record<string, any> = {};
-  const electiveGroupMap: Record<
-    string,
-    { name: string; color: string; subjects: IExamSubject[] }
-  > = {};
+  const examSubjectMap: Record<string, ScheduleRow> = {};
+  const electiveGroupMap: Record<string, { name: string; color: string; subjects: ScheduleRow[] }> =
+    {};
 
   if (isAssignmentFormat) {
-    subjectsArr.forEach((item: any) => {
+    subjectsArr.forEach((item) => {
       if (item?.electiveGroupId) {
         // Elective group item: key by electiveGroupId
         const groupColor = item.color ?? '#9E9E9E';
         const groupName = item.electiveGroupName ?? '';
-        const groupSubjects = (item.subjects ?? []).map((s: any) => ({
+        const groupSubjects = (item.subjects ?? []).map((s) => ({
           ...s,
           electiveGroupId: item.electiveGroupId,
           electiveGroupName: groupName,
@@ -145,7 +157,7 @@ export function mapBackendToFormik(
         };
 
         // Also index each individual elective subject by subjectId in examSubjectMap
-        groupSubjects.forEach((s: any) => {
+        groupSubjects.forEach((s) => {
           const sid = s.subjectId || s.id;
           if (sid) {
             examSubjectMap[sid] = s;
@@ -153,7 +165,7 @@ export function mapBackendToFormik(
         });
       } else {
         // Core subject item: map each nested subject by its subjectId
-        (item.subjects ?? []).forEach((s: any) => {
+        (item.subjects ?? []).forEach((s) => {
           const sid = s.subjectId || s.id;
           if (sid) {
             examSubjectMap[sid] = {
@@ -166,7 +178,7 @@ export function mapBackendToFormik(
     });
   } else {
     // Flat format — each item is an individual subject
-    subjectsArr.forEach((s: any) => {
+    subjectsArr.forEach((s) => {
       const sid = s.subjectId || s.id;
       if (!sid) return;
       const subjectColor = s.color ?? s.subjectColor ?? '#9E9E9E';
@@ -180,7 +192,7 @@ export function mapBackendToFormik(
             subjects: [],
           };
         }
-        electiveGroupMap[s.electiveGroupId].subjects.push({ ...s, subjectColor } as any);
+        electiveGroupMap[s.electiveGroupId].subjects.push({ ...s, subjectColor });
       }
     });
   }
@@ -188,9 +200,9 @@ export function mapBackendToFormik(
   // Step 3a — resolve raw metadata for every subjectId in basicData
   interface RawEntry {
     subjectId: string;
-    sched: any;
-    sub: any;
-    electiveData: { name: string; color: string; subjects: IExamSubject[] } | undefined;
+    sched: ScheduleRow;
+    sub: ScheduleRow;
+    electiveData: { name: string; color: string; subjects: ScheduleRow[] } | undefined;
     resolvedElectiveGroupId: string | undefined;
     resolvedSubjectName: string;
     resolvedSubjectColor: string;
@@ -201,7 +213,7 @@ export function mapBackendToFormik(
       ? Array.from(new Set(basicData.subjectIds))
       : scheduleSubjectIds.size > 0
         ? Array.from(scheduleSubjectIds)
-        : subjectsArr.map((subject: any) => subject?.subjectId).filter(Boolean);
+        : subjectsArr.map((subject) => subject?.subjectId).filter((id): id is string => !!id);
 
   const rawEntries: RawEntry[] = rawEntrySubjectIds.map((subjectId: string) => {
     const sched = scheduleMap[subjectId] ?? {};
@@ -244,8 +256,8 @@ export function mapBackendToFormik(
   });
 
   // Helper — enrich a subject object with its per-subject schedule fields
-  const withSchedule = (s: any, fallbackColor: string) => {
-    const subSched = scheduleMap[s.subjectId] ?? {};
+  const withSchedule = (s: ScheduleRow, fallbackColor: string) => {
+    const subSched = scheduleMap[s.subjectId || s.id || ''] ?? {};
     return {
       ...s,
       subjectColor: s.color || s.subjectColor || fallbackColor,
@@ -346,9 +358,9 @@ export function mapBackendToFormik(
 
   // Build roomDetails keyed by subjectId (not subjectName — avoids name collisions)
   const rawRoomDetails: IRoomDetails = {};
-  (roomData?.subjects ?? []).forEach((sub: any) => {
+  (roomData?.subjects ?? []).forEach((sub) => {
     rawRoomDetails[sub.subjectId] = {};
-    (sub.divisions ?? []).forEach((div: any) => {
+    (sub.divisions ?? []).forEach((div) => {
       rawRoomDetails[sub.subjectId][div.divisionId] = {
         roomIds: div.roomIds ?? [],
         capacity: div.capacity ?? 0,
@@ -362,7 +374,7 @@ export function mapBackendToFormik(
     examId: basicData?.id ?? '',
     examType: basicData?.examTypeId ?? '',
     examTypeName:
-      examTypes.find((t: any) => t.id === basicData?.examTypeId)?.examType ??
+      examTypes.find((t) => t.id === basicData?.examTypeId)?.examType ??
       basicData?.examTypeName ??
       basicData?.examType ??
       '',
@@ -393,9 +405,9 @@ export function pruneRoomDetails(
 
   // Collect all valid subject IDs (core subject IDs + nested elective subject IDs)
   const validSubjectIds = new Set<string>();
-  (subjects || []).forEach((sub: any) => {
+  (subjects || []).forEach((sub) => {
     if (sub?.electiveGroupId && Array.isArray(sub?.subjects)) {
-      sub.subjects.forEach((nested: any) => {
+      sub.subjects.forEach((nested) => {
         if (nested.isExamSelectionDisabled) return;
         const id = nested?.subjectId || nested?.id;
         if (id) validSubjectIds.add(id);
@@ -405,7 +417,8 @@ export function pruneRoomDetails(
         if (sub.subjectId) validSubjectIds.add(sub.subjectId);
       }
     } else if (sub?.subjectId || sub?.id) {
-      validSubjectIds.add(sub.subjectId || sub.id);
+      const id = sub.subjectId || sub.id;
+      if (id) validSubjectIds.add(id);
     }
   });
 
@@ -440,12 +453,12 @@ export function serializeBasicDetailsPayload(values: IExamFormValues) {
     standardId: values.className,
     gradingScaleId: values.gradingScaleId || null,
     divisionIds: values.divisions.filter((id) => id !== 'all'),
-    subjectIds: values.subjects.flatMap((s: any) => {
+    subjectIds: values.subjects.flatMap((s) => {
       // Elective group: send each individual subject's ID, not the group ID
       if (s.electiveGroupId && Array.isArray(s.subjects)) {
         return s.subjects
-          .filter((sub: any) => !sub.isExamSelectionDisabled)
-          .map((sub: any) => sub.subjectId || sub.id);
+          .filter((sub) => !sub.isExamSelectionDisabled)
+          .map((sub) => sub.subjectId || sub.id);
       }
       // Core subject (or individual elective entry): send subjectId directly
       return [s.subjectId];
@@ -469,9 +482,9 @@ export function serializeSchedulePayload(values: IExamFormValues) {
   values.subjects.forEach((sub) => {
     // Elective group in Separate mode: expand individual subjects into entries
     if (sub.electiveGroupId && sub.schedulingMode === 'separate' && Array.isArray(sub.subjects)) {
-      ((sub as any).subjects as any[])
-        .filter((s: any) => !s.isExamSelectionDisabled)
-        .forEach((s: any) => {
+      (sub.subjects as ElectiveSchedule[])
+        .filter((s) => !s.isExamSelectionDisabled)
+        .forEach((s) => {
           subjects.push({
             subjectId: s.subjectId || s.id,
             electiveGroupId: sub.electiveGroupId,
@@ -529,9 +542,9 @@ export function serializeRoomAssignmentPayload(values: IExamFormValues) {
   values.subjects.forEach((sub) => {
     if (sub.electiveGroupId && Array.isArray(sub.subjects)) {
       // Elective group: expand into one entry per individual subject
-      ((sub as any).subjects as any[])
-        .filter((s: any) => !s.isExamSelectionDisabled)
-        .forEach((s: any) => {
+      (sub.subjects as ElectiveSchedule[])
+        .filter((s) => !s.isExamSelectionDisabled)
+        .forEach((s) => {
           const sId = s.subjectId || s.id;
           const shouldAssignRooms = hasCompleteSchedule(s);
           const mappedDivisions = validDivisionIds.map((divId) => ({
@@ -577,58 +590,3 @@ export function serializeRoomAssignmentPayload(values: IExamFormValues) {
     subjects: subjectEntries,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Legacy exports — kept for components not yet migrated; remove after migration
-// ---------------------------------------------------------------------------
-
-/** @deprecated Use mapBackendToFormik */
-export const basicDetailsInitialValues = (editData: any = null) => ({
-  examType: editData?.examTypeId || '',
-  examName: editData?.examName || '',
-  className: editData?.standardId || '',
-  divisions: editData?.divisionIds || [],
-  selectedSubjects: editData?.subjectIds || [],
-  description: editData?.description || '',
-});
-
-/** @deprecated Use mapBackendToFormik */
-export const scheduleInitialValues = (editData: any = null) => ({
-  subjects:
-    editData?.subjects?.map((sub: any) => ({
-      ...sub,
-      subjectId: sub.subjectId,
-      examDate: sub.examDate ? dayjs(sub.examDate) : null,
-      startTime: sub.startTime ? dayjs(`2000-01-01T${sub.startTime}`) : null,
-      endTime: sub.endTime ? dayjs(`2000-01-01T${sub.endTime}`) : null,
-      totalMarks: sub.totalMarks || 0,
-      passingMarks: sub.passingMarks || 0,
-      notes: sub.notes || '',
-    })) || [],
-});
-
-/** @deprecated Use mapBackendToFormik */
-export const roomAssignmentInitialValues = (editData: any = null, formikSubjects: any[] = []) => {
-  const reconstructedRoomDetails: IRoomDetails = {};
-  const isRoomAssign = editData?.isRoomAssigned ?? false;
-
-  if (editData?.subjects) {
-    editData.subjects.forEach((sub: any) => {
-      reconstructedRoomDetails[sub.subjectId] = {};
-      sub.divisions.forEach((div: any) => {
-        reconstructedRoomDetails[sub.subjectId][div.divisionId] = {
-          roomIds: div.roomIds,
-          capacity: div.capacity,
-        };
-      });
-    });
-  }
-
-  if (Object.keys(reconstructedRoomDetails).length === 0 && formikSubjects.length > 0) {
-    formikSubjects.forEach((sub: any) => {
-      reconstructedRoomDetails[sub.subjectId ?? sub.id] = {};
-    });
-  }
-
-  return { isRoomAssign, roomDetails: reconstructedRoomDetails };
-};

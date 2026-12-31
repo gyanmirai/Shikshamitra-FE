@@ -1,16 +1,11 @@
 import React from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
-import { formatLearningTaskDateTime } from 'src/utils/learning-task-date-time';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { learningTaskColumns } from 'src/screens/academic/homework-assignment-management/learningTaskColumns';
 
+import { SUBMISSION_TYPE_LABELS } from './learningTaskUi';
 import { getLearningTaskTableActions } from './learningTaskTableActions';
-import {
-  getSubmissionProgress,
-  getEvaluationProgress,
-  LearningTaskStatusChip,
-  SUBMISSION_TYPE_LABELS,
-} from './learningTaskUi';
 
 import type {
   IHomework,
@@ -127,62 +122,12 @@ const HomeworkTable: React.FC<IHomeworkTableProps> = ({
             <Stack spacing={1}>
               <Typography variant="body2">{value || '-'}</Typography>
               <Typography variant="caption" color="text.secondary">
-                {SUBMISSION_TYPE_LABELS[Number((row as any).submissionType)] || '-'}
+                {SUBMISSION_TYPE_LABELS[Number(row.submissionType)] || '-'}
               </Typography>
             </Stack>
           ),
         },
-        {
-          id: 'publishDate',
-          label: 'Publish date (IST)',
-          align: 'left',
-          filterType: 'date' as const,
-          render: (value) => (
-            <Typography component="time" dateTime={value} variant="caption" fontSize="13px">
-              {formatLearningTaskDateTime(value)}
-            </Typography>
-          ),
-        },
-        {
-          id: 'dueDate',
-          label: 'Due date (IST)',
-          align: 'left',
-          filterType: 'date' as const,
-          render: (value) => (
-            <Typography component="time" dateTime={value} variant="caption" fontSize="13px">
-              {formatLearningTaskDateTime(value)}
-            </Typography>
-          ),
-        },
-        {
-          id: 'submittedCount',
-          label: 'Submission Progress',
-          align: 'left',
-          filterType: 'number' as const,
-          render: (_value, row) => (
-            <Typography variant="caption">{getSubmissionProgress(row)}</Typography>
-          ),
-        },
-        {
-          id: 'evaluationPendingCount',
-          label: 'Evaluation Progress',
-          align: 'left',
-          filterType: 'number' as const,
-          render: (_value, row) => (
-            <Typography variant="caption">{getEvaluationProgress(row)}</Typography>
-          ),
-        },
-        {
-          id: 'status',
-          label: 'Status',
-          filterType: 'string' as const,
-          align: 'left',
-          isFilter: true,
-          sticky: true,
-          stickyPosition: 'right',
-          isSort: false,
-          render: (_value, row) => <LearningTaskStatusChip task={row} />,
-        },
+        ...learningTaskColumns,
         {
           id: 'action',
           label: 'Actions',
@@ -193,7 +138,7 @@ const HomeworkTable: React.FC<IHomeworkTableProps> = ({
           align: 'left',
           minWidth: 220,
           render: (_value, row) => {
-            const isDraft = Number((row as any).status ?? 0) === 0;
+            const isDraft = Number(row.status ?? 0) === 0;
             const divisionData = row.divisions?.find(
               (d: DivisionHomeworkMeta) => d.divisionId === selectedDivision
             );

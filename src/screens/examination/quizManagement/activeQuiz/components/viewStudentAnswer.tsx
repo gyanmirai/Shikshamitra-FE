@@ -18,7 +18,19 @@ import {
 
 export const ViewAnswers = () => {
   // Sample data - replace with your actual data
-  const [questions, setQuestions] = useState([
+  const [questions, setQuestions] = useState<
+    {
+      id: number;
+      type: string;
+      question: string;
+      options?: string[];
+      correctAnswer?: string;
+      userAnswer: string;
+      marks: number | null;
+      totalMarks: number;
+      remarks?: string;
+    }[]
+  >([
     {
       id: 1,
       type: 'multiple-choice',
@@ -51,7 +63,7 @@ export const ViewAnswers = () => {
   ]);
 
   // Function to handle marks for descriptive questions
-  const handleMarksChange = (id: any, value: any) => {
+  const handleMarksChange = (id: number, value: number) => {
     setQuestions(
       questions.map((q) =>
         q.id === id ? { ...q, marks: value > q.totalMarks ? q.totalMarks : value } : q
@@ -60,7 +72,7 @@ export const ViewAnswers = () => {
   };
 
   // Function to handle remarks
-  const handleRemarksChange = (id: any, value: any) => {
+  const handleRemarksChange = (id: number, value: string) => {
     setQuestions(questions.map((q) => (q.id === id ? { ...q, remarks: value } : q)));
   };
 

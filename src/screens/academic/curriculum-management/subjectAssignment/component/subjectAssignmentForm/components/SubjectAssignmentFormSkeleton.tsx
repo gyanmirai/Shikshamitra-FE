@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Grid, Skeleton } from '@mui/material';
 
 export const SubjectAssignmentFormSkeleton = () => (

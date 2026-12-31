@@ -7,7 +7,6 @@ import { useFormik } from 'formik';
 import React, { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
@@ -15,6 +14,7 @@ import { useGetClassQuery } from 'src/redux/class/classApi';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import {
   Box,
   Grid,
@@ -79,7 +79,7 @@ const GradeSubmission = () => {
     deleteConfirmDialog.onFalse();
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: Omit<TGradeDeadline, 'id'>) => {
     const newDeadline = {
       ...values,
       id:
@@ -216,13 +216,13 @@ const GradeSubmission = () => {
 export default GradeSubmission;
 
 const GradeDeadlineForm: React.FC<{
-  onSubmit: (values: any) => void;
+  onSubmit: (values: Omit<TGradeDeadline, 'id'>) => void;
   onClose: () => void;
   data: TGradeDeadline | null;
   isEdit: boolean;
 }> = ({ onSubmit, onClose, data, isEdit }) => {
   const [classes, setClasses] = useState<string>('');
-  const [division, setDivision] = useState<any>([]);
+  const [division, setDivision] = useState<string[]>([]);
   const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
   const { data: classData, isLoading } = useQueryAndMutation({
     type: 'query',
@@ -289,7 +289,7 @@ const GradeDeadlineForm: React.FC<{
                 onChange={(val) => {
                   const selectedDivision = divisionOptions.find((i: Division) => i.id === val);
                   formik.setFieldValue('division', selectedDivision?.name || '');
-                  setDivision(val);
+                  setDivision(Array.isArray(val) ? val.map(String) : [String(val)]);
                 }}
                 formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
               />

@@ -26,8 +26,8 @@ export function useCopySubjects({ open, copyFromClass, selectionMode }: Props) {
    */
   const allSubjects = useMemo<CopySubjectItem[]>(
     () =>
-      (query.data?.data?.items || []).flatMap((assignment: any) =>
-        (assignment.subjects || []).map((subject: any) => ({
+      (query.data?.data?.items || []).flatMap((assignment) =>
+        (assignment.subjects || []).map((subject) => ({
           id: String(subject.subjectId),
           name: subject.subjectName || 'Unnamed subject',
           code: subject.subjectCode || '',

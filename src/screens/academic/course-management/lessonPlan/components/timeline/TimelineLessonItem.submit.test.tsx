@@ -21,6 +21,11 @@ describe('TimelineLessonItem resubmission', () => {
         <TimelineLessonItem
           slot={{
             timetableSlotId: 'slot-5',
+            isTimetableSlotOnly: false,
+            isPlanCreationBlocked: false,
+            standardId: 'standard-12',
+            divisionId: 'division-a',
+            subjectId: 'maths',
             periodName: 'Period 5',
             startTime: '09:00 AM',
             endTime: '09:30 AM',

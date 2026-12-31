@@ -236,7 +236,7 @@ export const RoomTimelineView = ({
           key={s}
           size="small"
           label={s.charAt(0).toUpperCase() + s.slice(1)}
-          color={SCHEDULE_STATUS_COLORS[s] as any}
+          color={SCHEDULE_STATUS_COLORS[s]}
           variant="soft"
           sx={{ fontSize: 10 }}
         />

@@ -10,26 +10,32 @@ export const isMeetingEventTypeName = (typeName?: string | null) => {
 export const resolveMeetingEventType = (typeName?: string | null, isMeeting?: boolean) =>
   isMeeting ?? isMeetingEventTypeName(typeName);
 
-export const serializeFileValue = (value: any): string => {
+export const serializeFileValue = (value: unknown): string => {
   if (!value) return '';
   if (typeof value === 'string') return value;
   if (typeof File !== 'undefined' && value instanceof File) return '';
-  if (value.url) return value.url;
+  if (typeof value === 'object' && 'url' in value && typeof value.url === 'string')
+    return value.url;
   return '';
 };
 
-const toIsoStringOrUndefined = (value: any) =>
+const toIsoStringOrUndefined = (value: dayjs.ConfigType) =>
   value && dayjs(value).isValid() ? dayjs(value).toISOString() : undefined;
 
-const toDateStringOrUndefined = (value: any) =>
+const toDateStringOrUndefined = (value: dayjs.ConfigType) =>
   value && dayjs(value).isValid() ? dayjs(value).format('YYYY-MM-DD') : undefined;
 
 const toTimeString = (value: dayjs.Dayjs | null) =>
   value && dayjs(value).isValid() ? dayjs(value).format('HH:mm') : undefined;
 
-export const buildEventPayload = (values: any, academicYearId: string) => {
+type EventForm = ReturnType<typeof import('./getEventInitialValues').getEventInitialValues>;
+
+export const buildEventPayload = (
+  values: Omit<EventForm, 'isMeeting'> & { isMeeting?: boolean },
+  academicYearId: string
+) => {
   const isMeetingEvent = resolveMeetingEventType(values.typeName, values.isMeeting);
-  const payload: any = {
+  const fields = {
     academicYearId,
     title: values.title,
     eventTypeId: values.type,
@@ -43,6 +49,12 @@ export const buildEventPayload = (values: any, academicYearId: string) => {
     audienceIds: values.audience,
   };
 
+  const payload: typeof fields & {
+    recurrenceJson?: string;
+    meetingDate?: string;
+    startDate?: string;
+    endDate?: string;
+  } = fields;
   if (payload.isRecurring) payload.recurrenceJson = writeSchedule(values);
 
   if (isMeetingEvent) {
@@ -52,7 +64,9 @@ export const buildEventPayload = (values: any, academicYearId: string) => {
     payload.endDate = toIsoStringOrUndefined(values.endDate);
   }
 
-  Object.keys(payload).forEach((key) => payload[key] === undefined && delete payload[key]);
+  (Object.keys(payload) as (keyof typeof payload)[]).forEach(
+    (key) => payload[key] === undefined && delete payload[key]
+  );
 
   return payload;
 };

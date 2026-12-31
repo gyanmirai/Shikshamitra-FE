@@ -66,7 +66,7 @@ export interface IPendingRow {
 
 export interface ISubjectFormProps {
   open: UseBooleanReturn;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   editData?: ISubject | null;
 }
 

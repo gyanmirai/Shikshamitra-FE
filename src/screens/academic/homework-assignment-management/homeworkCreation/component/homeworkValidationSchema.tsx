@@ -1,7 +1,12 @@
+import type { Dayjs } from 'dayjs';
+
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 
-export const homeworkValidationSchema = (currentYear: any) =>
+export const homeworkValidationSchema = (currentYear: {
+  startDate: string | Date | Dayjs;
+  endDate: string | Date | Dayjs;
+}) =>
   Yup.object().shape({
     title: Yup.string()
       .min(3, 'Homework Title must be at least 3 characters')
@@ -13,46 +18,46 @@ export const homeworkValidationSchema = (currentYear: any) =>
       .of(
         Yup.object().shape({
           divisionId: Yup.string().required('Division is required'),
-          publishDate: Yup.mixed()
+          publishDate: Yup.mixed<string | Date | Dayjs>()
             .test(
               'min-date',
               (value) =>
                 `Publish Date must be on or after ${dayjs(currentYear.startDate).format('DD/MM/YYYY')}`,
               (value) =>
-                value && dayjs(value as any).isSameOrAfter(dayjs(currentYear.startDate), 'day')
+                Boolean(value) && dayjs(value).isSameOrAfter(dayjs(currentYear.startDate), 'day')
             )
             .test(
               'max-date',
               (value) =>
                 `Publish Date must be on or before ${dayjs(currentYear.endDate).format('DD/MM/YYYY')}`,
               (value) =>
-                value && dayjs(value as any).isSameOrBefore(dayjs(currentYear.endDate), 'day')
+                Boolean(value) && dayjs(value).isSameOrBefore(dayjs(currentYear.endDate), 'day')
             )
             .required('Publish Date is required'),
-          dueDate: Yup.mixed()
+          dueDate: Yup.mixed<string | Date | Dayjs>()
             .test(
               'min-date',
               (value) =>
                 `Due Date must be on or after ${dayjs(currentYear.startDate).format('DD/MM/YYYY')}`,
               (value) =>
-                value && dayjs(value as any).isSameOrAfter(dayjs(currentYear.startDate), 'day')
+                Boolean(value) && dayjs(value).isSameOrAfter(dayjs(currentYear.startDate), 'day')
             )
             .test(
               'max-date',
               (value) =>
                 `Due Date must be on or before ${dayjs(currentYear.endDate).format('DD/MM/YYYY')}`,
               (value) =>
-                value && dayjs(value as any).isSameOrBefore(dayjs(currentYear.endDate), 'day')
+                Boolean(value) && dayjs(value).isSameOrBefore(dayjs(currentYear.endDate), 'day')
             )
             // eslint-disable-next-line func-names
-            .test('after-publish', 'Due date/time must be after publish date/time', function (value) {
-              const { publishDate } = this.parent;
-              return (
-                !value ||
-                !publishDate ||
-                dayjs(value as any).isAfter(dayjs(publishDate))
-              );
-            })
+            .test(
+              'after-publish',
+              'Due date/time must be after publish date/time',
+              function (value) {
+                const { publishDate } = this.parent;
+                return !value || !publishDate || dayjs(value).isAfter(dayjs(publishDate));
+              }
+            )
             .required('Due Date is required'),
         })
       )

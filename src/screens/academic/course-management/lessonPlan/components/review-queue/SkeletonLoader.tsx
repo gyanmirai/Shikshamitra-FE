@@ -1,18 +1,16 @@
 'use client';
 
-import React from 'react';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
-import Skeleton from '@mui/material/Skeleton';
-import CardContent from '@mui/material/CardContent';
-import TableContainer from '@mui/material/TableContainer';
 import Table from '@mui/material/Table';
+import Paper from '@mui/material/Paper';
+import Skeleton from '@mui/material/Skeleton';
+import TableRow from '@mui/material/TableRow';
 import TableHead from '@mui/material/TableHead';
 import TableBody from '@mui/material/TableBody';
-import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
-import Paper from '@mui/material/Paper';
+import TableContainer from '@mui/material/TableContainer';
 
 export const SkeletonCard = () => (
   <Card
@@ -86,7 +84,13 @@ export const SkeletonCardGrid = ({ count = 6 }: { count?: number }) => (
     sx={{
       display: 'grid',
       gap: 2,
-      gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(2, 1fr)', lg: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' },
+      gridTemplateColumns: {
+        xs: '1fr',
+        sm: 'repeat(2, 1fr)',
+        md: 'repeat(2, 1fr)',
+        lg: 'repeat(2, 1fr)',
+        xl: 'repeat(3, 1fr)',
+      },
     }}
   >
     {Array.from({ length: count }).map((_, index) => (
@@ -100,13 +104,27 @@ export const SkeletonTable = ({ rows = 5 }: { rows?: number }) => (
     <Table size="small">
       <TableHead>
         <TableRow>
-          <TableCell><Skeleton variant="text" width={120} /></TableCell>
-          <TableCell><Skeleton variant="text" width={100} /></TableCell>
-          <TableCell><Skeleton variant="text" width={80} /></TableCell>
-          <TableCell><Skeleton variant="text" width={90} /></TableCell>
-          <TableCell><Skeleton variant="text" width={110} /></TableCell>
-          <TableCell><Skeleton variant="text" width={150} /></TableCell>
-          <TableCell align="right"><Skeleton variant="text" width={60} /></TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={120} />
+          </TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={100} />
+          </TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={80} />
+          </TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={90} />
+          </TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={110} />
+          </TableCell>
+          <TableCell>
+            <Skeleton variant="text" width={150} />
+          </TableCell>
+          <TableCell align="right">
+            <Skeleton variant="text" width={60} />
+          </TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -118,11 +136,21 @@ export const SkeletonTable = ({ rows = 5 }: { rows?: number }) => (
                 <Skeleton variant="text" width={100} />
               </Stack>
             </TableCell>
-            <TableCell><Skeleton variant="rounded" width={80} height={22} /></TableCell>
-            <TableCell><Skeleton variant="text" width={75} /></TableCell>
-            <TableCell><Skeleton variant="text" width={85} /></TableCell>
-            <TableCell><Skeleton variant="text" width={100} /></TableCell>
-            <TableCell><Skeleton variant="text" width={140} /></TableCell>
+            <TableCell>
+              <Skeleton variant="rounded" width={80} height={22} />
+            </TableCell>
+            <TableCell>
+              <Skeleton variant="text" width={75} />
+            </TableCell>
+            <TableCell>
+              <Skeleton variant="text" width={85} />
+            </TableCell>
+            <TableCell>
+              <Skeleton variant="text" width={100} />
+            </TableCell>
+            <TableCell>
+              <Skeleton variant="text" width={140} />
+            </TableCell>
             <TableCell align="right">
               <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                 <Skeleton variant="circular" width={28} height={28} />

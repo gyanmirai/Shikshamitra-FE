@@ -29,7 +29,6 @@ import {
 } from 'src/redux/academicAPI/HomeworkAssignmentApi/Settings/AssignmentTypesApi';
 import {
   evaluationUsesMarks,
-  AssignmentTypeStatus,
   AssignmentEvaluationMethod,
   ASSIGNMENT_SUBMISSION_TYPE_OPTIONS,
   ASSIGNMENT_TYPE_EVALUATION_METHOD_OPTIONS,
@@ -42,11 +41,6 @@ import {
 } from './assignmentTypeFormData';
 
 import type { IAssignmentTypeFormProps } from './type';
-
-const STATUS_OPTIONS = [
-  { value: AssignmentTypeStatus.Active, label: 'Active' },
-  { value: AssignmentTypeStatus.Inactive, label: 'Inactive' },
-];
 
 const AssignmentTypeForm = ({
   onClose,

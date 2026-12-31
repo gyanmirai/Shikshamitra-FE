@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Box, Stack, LinearProgress } from '@mui/material';
 import { EmptyContent } from 'src/components/empty-content';
 
@@ -21,11 +22,12 @@ export default function AcademicDesignScreen({
 }: {
   query: ReturnType<typeof useAcademicInsights>;
 }) {
-  const { data } = query;
-  const areas = data
-    ? orderDesignAreas(getAcademicInsightsDisplayAreas(data, query.permissions), data.role)
-    : [];
-  const metrics = data ? getDesignOverview(areas, data.role) : [];
+  const { data, permissions } = query;
+  const { areas, metrics } = useMemo(() => {
+    if (!data) return { areas: [], metrics: [] };
+    const ordered = orderDesignAreas(getAcademicInsightsDisplayAreas(data, permissions), data.role);
+    return { areas: ordered, metrics: getDesignOverview(ordered, data.role) };
+  }, [data, permissions]);
   const dashboardScope = {
     scope: query.attentionScope,
     role: data?.role,

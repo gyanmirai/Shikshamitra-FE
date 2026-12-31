@@ -42,7 +42,7 @@ const STATUS_OPTIONS = [
 
 const SELECTABLE_SETTING_STATUSES = new Set([0, 2, 'Active', 'SystemDefault']);
 
-const isSelectableSetting = (item: any) =>
+const isSelectableSetting = (item: { status?: string | number }) =>
   item?.status == null || SELECTABLE_SETTING_STATUSES.has(item.status);
 
 const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
@@ -66,10 +66,12 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
 
   const gradeScaleOptions = useMemo(
     () =>
-      (gradeScalings?.data || []).filter(isSelectableSetting).map((gs: any) => ({
-        value: gs.id,
-        label: `${gs.name} (${gs.totalMarks} Marks)`,
-      })),
+      (gradeScalings?.data || [])
+        .filter(isSelectableSetting)
+        .map((gs: { id: string; name: string; totalMarks: number }) => ({
+          value: gs.id,
+          label: `${gs.name} (${gs.totalMarks} Marks)`,
+        })),
     [gradeScalings]
   );
 
@@ -132,197 +134,198 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
   }, [formik.dirty, isBusy, onStateChange]);
 
   return (
-      <Box display="flex" flexDirection="column" sx={{ flex: '1 1 auto', minHeight: 0 }}>
-        <DialogScrollContent>
-          <Stack spacing={2}>
-            <FormSectionCard
-              icon={GlobalIcons.notebook}
-              title="Basic Information"
-              descriptionTooltip="Name, category and current status"
-            >
-              <Grid container spacing={2}>
-                <Grid size={12}>
-                  <ShakingTextField error={!!(formik.touched.examType && formik.errors.examType)}>
-                    <TextField
-                      fullWidth
-                      required
-                      label="Exam type"
-                      name="examType"
-                      size="small"
-                      value={formik.values.examType}
-                      onChange={(event) => {
-                        formik.setFieldValue('examType', event.target.value.replace(/[^a-zA-Z\s]/g, ''));
-                      }}
-                      error={formik.touched.examType && Boolean(formik.errors.examType)}
-                      helperText={formik.touched.examType && formik.errors.examType}
-                    />
-                  </ShakingTextField>
-                </Grid>
+    <Box display="flex" flexDirection="column" sx={{ flex: '1 1 auto', minHeight: 0 }}>
+      <DialogScrollContent>
+        <Stack spacing={2}>
+          <FormSectionCard
+            icon={GlobalIcons.notebook}
+            title="Basic Information"
+            descriptionTooltip="Name, category and current status"
+          >
+            <Grid container spacing={2}>
+              <Grid size={12}>
+                <ShakingTextField error={!!(formik.touched.examType && formik.errors.examType)}>
+                  <TextField
+                    fullWidth
+                    required
+                    label="Exam type"
+                    name="examType"
+                    size="small"
+                    value={formik.values.examType}
+                    onChange={(event) => {
+                      formik.setFieldValue(
+                        'examType',
+                        event.target.value.replace(/[^a-zA-Z\s]/g, '')
+                      );
+                    }}
+                    error={formik.touched.examType && Boolean(formik.errors.examType)}
+                    helperText={formik.touched.examType && formik.errors.examType}
+                  />
+                </ShakingTextField>
+              </Grid>
 
-                <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <CustomSelect
+                  fullWidth
+                  label="Category"
+                  options={CATEGORY_OPTIONS}
+                  name="category"
+                  size="small"
+                  value={formik.values.category}
+                  onChange={(val) => formik.setFieldValue('category', val)}
+                  error={formik.touched.category && Boolean(formik.errors.category)}
+                  helperText={formik.touched.category ? (formik.errors.category as string) : ''}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <ShakingTextField error={!!(formik.touched.status && formik.errors.status)}>
                   <CustomSelect
                     fullWidth
-                    label="Category"
-                    options={CATEGORY_OPTIONS}
-                    name="category"
+                    required
+                    label="Status"
+                    options={STATUS_OPTIONS}
+                    name="status"
                     size="small"
-                    value={formik.values.category}
-                    onChange={(val) => formik.setFieldValue('category', val)}
-                    error={formik.touched.category && Boolean(formik.errors.category)}
-                    helperText={formik.touched.category ? (formik.errors.category as string) : ''}
+                    value={formik.values.status}
+                    onChange={(val) => formik.setFieldValue('status', val)}
+                    error={formik.touched.status && Boolean(formik.errors.status)}
+                    helperText={formik.touched.status ? (formik.errors.status as string) : ''}
                   />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!(formik.touched.status && formik.errors.status)}>
-                    <CustomSelect
-                      fullWidth
-                      required
-                      label="Status"
-                      options={STATUS_OPTIONS}
-                      name="status"
-                      size="small"
-                      value={formik.values.status}
-                      onChange={(val) => formik.setFieldValue('status', val)}
-                      error={formik.touched.status && Boolean(formik.errors.status)}
-                      helperText={formik.touched.status ? (formik.errors.status as string) : ''}
-                    />
-                  </ShakingTextField>
-                </Grid>
-
-                <Grid size={12}>
-                  <ShakingTextField
-                    error={!!(formik.touched.description && formik.errors.description)}
-                  >
-                    <TextField
-                      fullWidth
-                      label="Description"
-                      name="description"
-                      size="small"
-                      rows={2}
-                      multiline
-                      value={formik.values.description}
-                      onChange={formik.handleChange}
-                      error={formik.touched.description && Boolean(formik.errors.description)}
-                      helperText={formik.touched.description && formik.errors.description}
-                    />
-                  </ShakingTextField>
-                </Grid>
+                </ShakingTextField>
               </Grid>
-            </FormSectionCard>
 
-            <FormSectionCard
-              icon={GlobalIcons.stationaryIcon}
-              title="Default Rules & Parameters"
-              descriptionTooltip="Defaults applied when this exam type is used"
-            >
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField
-                    error={!!(formik.touched.defaultTotalMarks && formik.errors.defaultTotalMarks)}
-                  >
-                    <TextField
-                      fullWidth
-                      label="Default total marks"
-                      name="defaultTotalMarks"
-                      type="number"
-                      size="small"
-                      value={formik.values.defaultTotalMarks}
-                      onChange={formik.handleChange}
-                      error={
-                        formik.touched.defaultTotalMarks && Boolean(formik.errors.defaultTotalMarks)
-                      }
-                      helperText={
-                        formik.touched.defaultTotalMarks && formik.errors.defaultTotalMarks
-                      }
-                    />
-                  </ShakingTextField>
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField
-                    error={!!(formik.touched.defaultWeightage && formik.errors.defaultWeightage)}
-                  >
-                    <TextField
-                      fullWidth
-                      label="Default weightage (%)"
-                      name="defaultWeightage"
-                      type="number"
-                      size="small"
-                      value={formik.values.defaultWeightage}
-                      onChange={formik.handleChange}
-                      error={
-                        formik.touched.defaultWeightage && Boolean(formik.errors.defaultWeightage)
-                      }
-                      helperText={formik.touched.defaultWeightage && formik.errors.defaultWeightage}
-                    />
-                  </ShakingTextField>
-                </Grid>
-
-                <Grid size={12}>
-                  <CustomTooltip
-                    title={
-                      gradeScaleOptions.find(
-                        (opt: any) => opt.value === formik.values.defaultGradeScaleId
-                      )?.label
-                    }
-                  >
-                    <Autocomplete
-                      size="small"
-                      fullWidth
-                      options={gradeScaleOptions}
-                      value={
-                        gradeScaleOptions.find(
-                          (opt: any) => opt.value === formik.values.defaultGradeScaleId
-                        ) || null
-                      }
-                      getOptionLabel={(option) => option.label}
-                      isOptionEqualToValue={(option, value) => option.value === value.value}
-                      onChange={(_event, newValue) => {
-                        formik.setFieldValue('defaultGradeScaleId', newValue ? newValue.value : '');
-                      }}
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          label="Default grade scale"
-                          error={
-                            formik.touched.defaultGradeScaleId &&
-                            Boolean(formik.errors.defaultGradeScaleId)
-                          }
-                          helperText={
-                            formik.touched.defaultGradeScaleId
-                              ? (formik.errors.defaultGradeScaleId as string)
-                              : ''
-                          }
-                        />
-                      )}
-                    />
-                  </CustomTooltip>
-                </Grid>
+              <Grid size={12}>
+                <ShakingTextField
+                  error={!!(formik.touched.description && formik.errors.description)}
+                >
+                  <TextField
+                    fullWidth
+                    label="Description"
+                    name="description"
+                    size="small"
+                    rows={2}
+                    multiline
+                    value={formik.values.description}
+                    onChange={formik.handleChange}
+                    error={formik.touched.description && Boolean(formik.errors.description)}
+                    helperText={formik.touched.description && formik.errors.description}
+                  />
+                </ShakingTextField>
               </Grid>
-            </FormSectionCard>
-          </Stack>
-        </DialogScrollContent>
-        <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-          <Button
-            type="button"
-            size="small"
-            variant="outlined"
-            color="inherit"
-            disabled={isBusy}
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}
-            onClick={() => onClose(undefined, false)}
+            </Grid>
+          </FormSectionCard>
+
+          <FormSectionCard
+            icon={GlobalIcons.stationaryIcon}
+            title="Default Rules & Parameters"
+            descriptionTooltip="Defaults applied when this exam type is used"
           >
-            Cancel
-          </Button>
-          <SubmitButton
-            loading={isBusy}
-            onClick={() => {
-              formik.handleSubmit();
-            }}
-          />
-        </DialogActions>
-      </Box>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <ShakingTextField
+                  error={!!(formik.touched.defaultTotalMarks && formik.errors.defaultTotalMarks)}
+                >
+                  <TextField
+                    fullWidth
+                    label="Default total marks"
+                    name="defaultTotalMarks"
+                    type="number"
+                    size="small"
+                    value={formik.values.defaultTotalMarks}
+                    onChange={formik.handleChange}
+                    error={
+                      formik.touched.defaultTotalMarks && Boolean(formik.errors.defaultTotalMarks)
+                    }
+                    helperText={formik.touched.defaultTotalMarks && formik.errors.defaultTotalMarks}
+                  />
+                </ShakingTextField>
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <ShakingTextField
+                  error={!!(formik.touched.defaultWeightage && formik.errors.defaultWeightage)}
+                >
+                  <TextField
+                    fullWidth
+                    label="Default weightage (%)"
+                    name="defaultWeightage"
+                    type="number"
+                    size="small"
+                    value={formik.values.defaultWeightage}
+                    onChange={formik.handleChange}
+                    error={
+                      formik.touched.defaultWeightage && Boolean(formik.errors.defaultWeightage)
+                    }
+                    helperText={formik.touched.defaultWeightage && formik.errors.defaultWeightage}
+                  />
+                </ShakingTextField>
+              </Grid>
+
+              <Grid size={12}>
+                <CustomTooltip
+                  title={
+                    gradeScaleOptions.find(
+                      (opt: { value: string }) => opt.value === formik.values.defaultGradeScaleId
+                    )?.label
+                  }
+                >
+                  <Autocomplete
+                    size="small"
+                    fullWidth
+                    options={gradeScaleOptions}
+                    value={
+                      gradeScaleOptions.find(
+                        (opt: { value: string }) => opt.value === formik.values.defaultGradeScaleId
+                      ) || null
+                    }
+                    getOptionLabel={(option) => option.label}
+                    isOptionEqualToValue={(option, value) => option.value === value.value}
+                    onChange={(_event, newValue) => {
+                      formik.setFieldValue('defaultGradeScaleId', newValue ? newValue.value : '');
+                    }}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label="Default grade scale"
+                        error={
+                          formik.touched.defaultGradeScaleId &&
+                          Boolean(formik.errors.defaultGradeScaleId)
+                        }
+                        helperText={
+                          formik.touched.defaultGradeScaleId
+                            ? (formik.errors.defaultGradeScaleId as string)
+                            : ''
+                        }
+                      />
+                    )}
+                  />
+                </CustomTooltip>
+              </Grid>
+            </Grid>
+          </FormSectionCard>
+        </Stack>
+      </DialogScrollContent>
+      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          color="inherit"
+          disabled={isBusy}
+          startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}
+          onClick={() => onClose(undefined, false)}
+        >
+          Cancel
+        </Button>
+        <SubmitButton
+          loading={isBusy}
+          onClick={() => {
+            formik.handleSubmit();
+          }}
+        />
+      </DialogActions>
+    </Box>
   );
 };
 

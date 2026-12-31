@@ -1,5 +1,6 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
+import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 import type { Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
@@ -8,18 +9,21 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Box, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { useMemo, useState, useEffect } from 'react';
 import HelpTooltip from 'src/components/help-tooltip';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import React, { useMemo, useState, useEffect } from 'react';
+import { academicErrorText } from 'src/utils/academic-error';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
+import { ClassDivisionSelectors } from 'src/screens/academic/components/ClassDivisionSelectors';
 import { academicPermissions, academicNotificationPermissions } from 'src/constants/academic-menu';
+import { learningTaskSubjects } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
@@ -38,7 +42,7 @@ import { StudentSubmissions } from '../studentSubmission/homeworkStudentSubmissi
 
 import type { IHomework } from '../type';
 
-const HomeworkCreation = ({ addHomeworkDialog }: any) => {
+const HomeworkCreation = ({ addHomeworkDialog }: { addHomeworkDialog: UseBooleanReturn }) => {
   // Dialog state for adding disciplinary incidents
   // const addHomeworkDialog = useBoolean();
   // Dialog state for deleting homework assignments
@@ -108,8 +112,8 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
 
   // Update divisions when class changes
   useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
+    setAllDivision(allClass.find((org) => org?.id === classes)?.divisions || []);
+    setDivision(allClass.find((org) => org?.id === classes)?.divisions?.[0]?.id || '');
     setSubject(''); // reset subject when class changes
     setSubjectSelectValue('');
   }, [allClass, classes]);
@@ -129,8 +133,8 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
   // Redux dispatch
   const dispatch = useDispatch();
 
-  const selectedClassData = allClass.find((c: any) => c?.id === classes);
-  const selectedDivisionData = allDivision.find((d: any) => d?.id === division);
+  const selectedClassData = allClass.find((c) => c?.id === classes);
+  const selectedDivisionData = allDivision.find((d) => d?.id === division);
 
   const homeworkQueryParams = useMemo(
     () => ({
@@ -160,7 +164,6 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
 
   const {
     data: homeworkData,
-    refetch,
     isLoading: isHomeworkDataLoading,
     isFetching: isHomeworkDataFetching,
   } = useQueryAndMutation({
@@ -192,7 +195,7 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
   // Auto-select first subject when subjects load
   useEffect(() => {
     const firstItem = subjectOptionsData?.data?.items?.find(
-      (item: any) => item.status !== SubjectAssignmentStatus.Draft
+      (item: { status: number }) => item.status !== SubjectAssignmentStatus.Draft
     );
     if (firstItem && !subject) {
       const firstSubjectId = firstItem.subjects?.[0]?.subjectId || firstItem.id;
@@ -204,7 +207,7 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
   }, [subjectOptionsData]);
 
   // Handles closing the incident form
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setOpen(false);
@@ -251,53 +254,21 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
         }}
       >
         {' '}
-        <CustomSelect
-          options={allClass}
-          label="Class"
-          value={classes}
-          onChange={(val) => setClass(val as string)}
-          labelKey="name"
-          valueKey="id"
-          formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-        />
-        <CustomSelect
-          options={allDivision}
-          label="Division"
-          value={division}
-          onChange={(val) => {
-            setDivision(val as string);
+        <ClassDivisionSelectors
+          classes={allClass}
+          divisions={allDivision}
+          classId={classes}
+          divisionId={division}
+          onClass={setClass}
+          onDivision={(id) => {
+            setDivision(id);
             setSubject('');
             setSubjectSelectValue('');
           }}
-          labelKey="name"
-          valueKey="id"
-          formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-          disabled={!classes}
+          maxWidth={248}
         />
         <CustomSelect
-          options={(() => {
-            const allOptions: { value: string; label: string }[] = [];
-            subjectOptionsData?.data?.items?.forEach((item: any) => {
-              if (item.status === SubjectAssignmentStatus.Draft) return;
-              if (item.subjects?.length > 1 && item.electiveGroupName) {
-                // Elective group — each subject as its own dropdown entry
-                item.subjects.forEach((sub: any, index: number) => {
-                  const subId = sub.subjectId || String(index);
-                  allOptions.push({
-                    value: `${item.id}::${subId}`,
-                    label: sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
-                  });
-                });
-              } else {
-                // Regular single subject
-                allOptions.push({
-                  value: `${item.id}::${item.subjects?.[0]?.subjectId || item.id}`,
-                  label: item.subjects?.[0]?.subject?.name || item.subjects?.[0]?.subjectName || '',
-                });
-              }
-            });
-            return allOptions;
-          })()}
+          options={learningTaskSubjects(subjectOptionsData?.data?.items)}
           label="Subject"
           value={subjectSelectValue}
           onChange={(val) => {
@@ -369,7 +340,11 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
         canAdd={canAdd}
         canView={canView}
         canDelete={canDelete}
-        canReviewReminders={canView && hasGrantedPermission(permissions, academicNotificationPermissions.view) && hasGrantedPermission(permissions, academicNotificationPermissions.send)}
+        canReviewReminders={
+          canView &&
+          hasGrantedPermission(permissions, academicNotificationPermissions.view) &&
+          hasGrantedPermission(permissions, academicNotificationPermissions.send)
+        }
         handleSwitchChange={(row) => {
           setSelectedHomework(row);
           publishHomeworkDialog.onTrue();
@@ -432,20 +407,17 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
                   homeworkApi.util.updateQueryData(
                     'getHomeworks',
                     homeworkQueryParams,
-                    (draft: any) => {
-                      const homework = draft.items?.find(
-                        (item: any) => item.id === selectedHomework.id
-                      );
+                    (draft: { items?: IHomework[] }) => {
+                      const homework = draft.items?.find((item) => item.id === selectedHomework.id);
 
                       if (!homework) return;
 
                       homework.status = 1;
 
                       const schedules = homework.divisionSchedules || homework.divisions || [];
-                      const currentDivisionId =
-                        (selectedHomework as any).currentDivisionId || division;
+                      const currentDivisionId = selectedHomework.currentDivisionId || division;
 
-                      schedules.forEach((schedule: any) => {
+                      schedules.forEach((schedule) => {
                         if (!currentDivisionId || schedule.divisionId === currentDivisionId) {
                           schedule.status = 1;
                           schedule.isPublished = true;
@@ -458,9 +430,10 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
                 shikshaMitraToast.success({
                   message: `Homework "${selectedHomework?.title}" has been successfully published.`,
                 });
-              } catch (error: any) {
+              } catch (error: unknown) {
                 shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to publish homework.',
+                  message:
+                    academicErrorText(error, 'data', 'message') || 'Failed to publish homework.',
                 });
               }
               publishHomeworkDialog.onFalse();
@@ -492,20 +465,13 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
             size="small"
             loading={isDeleteLoading}
             onClick={async () => {
-              const homeworkQueryParam = {
-                academicMediumId: (medium as Medium)?.id,
-                StandardId: selectedClassData?.id,
-                DivisionId: selectedDivisionData?.id,
-                SubjectId: subject,
-                HomeworkDate: isValidDate ? date!.format('YYYY-MM-DD') : undefined,
-              };
-
               try {
                 await deleteHomework({ homeworkId: selectedHomework?.id }).unwrap();
                 shikshaMitraToast.success({ message: 'Homework deleted successfully' });
-              } catch (error: any) {
+              } catch (error: unknown) {
                 shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to delete homework.',
+                  message:
+                    academicErrorText(error, 'data', 'message') || 'Failed to delete homework.',
                 });
               }
 

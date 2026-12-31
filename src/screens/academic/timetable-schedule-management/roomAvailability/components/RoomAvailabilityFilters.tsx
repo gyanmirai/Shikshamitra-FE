@@ -1,14 +1,14 @@
 'use client';
 
 import dayjs from 'dayjs';
-import { alpha } from '@mui/material/styles';
 import { GlobalIcons } from 'src/utils/icons';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import React, { useMemo, useState, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
+import { ActiveFilterChips } from 'src/screens/academic/components/ActiveFilterChips';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import {
   Box,
   Chip,
@@ -43,8 +43,11 @@ import {
 import type { RoomFacility, RoomAvailabilityFilters as Filters } from '../types';
 
 // Helper function to determine active filters
-export const getActiveFilters = (currentFilters: Filters, buildings?: any[]) => {
-  const active: { key: keyof Filters; label: string; value: any }[] = [];
+type FloorOption = { id: string; floorName: string; floorNo: number };
+type BuildingOption = { id: string; buildingName: string; floors?: FloorOption[] };
+
+export const getActiveFilters = (currentFilters: Filters, buildings?: BuildingOption[]) => {
+  const active: { key: keyof Filters; label: string; value: unknown }[] = [];
 
   // Date
   if (currentFilters.date !== DEFAULT_ROOM_AVAILABILITY_FILTERS.date) {
@@ -80,7 +83,9 @@ export const getActiveFilters = (currentFilters: Filters, buildings?: any[]) => 
   // Floor
   if (currentFilters.floor && currentFilters.floor !== 'all') {
     const buildingObj = (buildings || []).find((b) => b.id === currentFilters.building);
-    const floorObj = (buildingObj?.floors || []).find((f: any) => f.id === currentFilters.floor);
+    const floorObj = (buildingObj?.floors || []).find(
+      (f: FloorOption) => f.id === currentFilters.floor
+    );
     const displayFloorName = floorObj
       ? floorObj.floorName || `Floor ${floorObj.floorNo}`
       : currentFilters.floor;
@@ -205,7 +210,7 @@ interface RoomAvailabilityFiltersProps {
   filters: Filters;
   onChange: (patch: Partial<Filters>) => void;
   onReset: () => void;
-  buildings?: any[];
+  buildings?: BuildingOption[];
 }
 
 export const RoomAvailabilityFilters = ({
@@ -255,7 +260,7 @@ export const RoomAvailabilityFilters = ({
     }
     const selectedBuildingObj = buildings.find((b) => b.id === draftFilters.building);
     const floorsList = selectedBuildingObj?.floors || [];
-    const list = floorsList.map((f: any) => ({
+    const list = floorsList.map((f: FloorOption) => ({
       value: f.id,
       label: f.floorName || `Floor ${f.floorNo}`,
     }));
@@ -537,7 +542,7 @@ interface RoomAvailabilityActiveFiltersProps {
   filters: Filters;
   onChange: (patch: Partial<Filters>) => void;
   onReset: () => void;
-  buildings?: any[];
+  buildings?: BuildingOption[];
 }
 
 export const RoomAvailabilityActiveFilters = ({
@@ -555,41 +560,11 @@ export const RoomAvailabilityActiveFilters = ({
     [onChange]
   );
 
-  if (activeFilters.length === 0) return null;
-
   return (
-    <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
-      {activeFilters.map((af) => (
-        <Chip
-          key={af.key}
-          label={af.label}
-          size="small"
-          onDelete={() => handleRemoveFilter(af.key)}
-          sx={{
-            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-            color: 'primary.dark',
-            borderColor: (theme) => alpha(theme.palette.primary.main, 0.2),
-            borderStyle: 'solid',
-            borderWidth: 1,
-            fontSize: 12,
-            fontWeight: 'fontWeightMedium',
-            '& .MuiChip-deleteIcon': {
-              color: 'primary.main',
-              '&:hover': {
-                color: 'primary.dark',
-              },
-            },
-          }}
-        />
-      ))}
-      <Button
-        size="small"
-        color="error"
-        onClick={onReset}
-        sx={{ typography: 'caption', height: 24, ml: 'auto' }}
-      >
-        Clear All
-      </Button>
-    </Stack>
+    <ActiveFilterChips
+      activeFilters={activeFilters}
+      handleRemoveFilter={handleRemoveFilter}
+      onReset={onReset}
+    />
   );
 };

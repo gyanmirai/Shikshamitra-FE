@@ -81,9 +81,9 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
       item: selectedExam,
       onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
         dispatchFn(
-          scheduleExamApi.util.updateQueryData('getExams', examQueryParams, (draft: any) => {
+          scheduleExamApi.util.updateQueryData('getExams', examQueryParams, (draft) => {
             const index = draft?.items?.findIndex(
-              (item: any) => item.examId === selectedExam?.examId
+              (item: { examId: string }) => item.examId === selectedExam?.examId
             );
             setDeleteIndex(index);
             if (index !== -1) draft?.items?.splice(index, 1);
@@ -177,7 +177,7 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
               <NewExamForm
                 onClose={() => handleClose(null, true)}
                 onBusyChange={setIsFormBusy}
-                editData={selectedExam as any}
+                editData={selectedExam}
               />
             </Card>
           </motion.div>

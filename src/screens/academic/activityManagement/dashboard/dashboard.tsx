@@ -1,22 +1,15 @@
 'use client';
 
-// ...existing code...
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React, { useState } from 'react';
-// ...existing code...
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
 import { Box, Card, Link, CardContent } from '@mui/material';
 import { Label, type LabelColor } from 'src/components/label';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import DashBoardQuickAction from 'src/components/dashboard-quick-action';
 
 import ActivityDashboardCards from './component/activityDashboardCards';
-import ActivityDashboardGroup from './component/activityDashboardGroup';
 import ActivityStudentEnrollment from './component/activityStudentEnrollment';
 
 const Dashboard = (props: TabComponentType) => (
@@ -24,6 +17,7 @@ const Dashboard = (props: TabComponentType) => (
     <CustomBreadcrumbs
       sx={{ mb: 1 }}
       heading="Dashboard"
+      description="Sample activities and dynamic groups."
       links={[{ name: 'Academics' }, { name: 'Activity' }, { name: 'Dashboard' }]}
       action={
         <DashBoardQuickAction
@@ -31,20 +25,14 @@ const Dashboard = (props: TabComponentType) => (
             {
               icon: 'mdi:plus',
               label: 'Dynamic Group',
-              href: '/academic/activityManagement/dynamicGroup',
+              href: '/academic/dynamicGroup',
               color: 'primary',
             },
             {
               icon: 'mdi:plus',
               label: 'Activity',
-              href: '/academic/activityManagement/activityManagement',
+              href: '/academic/activityManagement',
               color: 'warning',
-            },
-            {
-              icon: 'mdi:plus',
-              label: 'Student Group',
-              href: '/academic/activityManagement/studentGroup',
-              color: 'secondary',
             },
           ]}
         />
@@ -52,10 +40,8 @@ const Dashboard = (props: TabComponentType) => (
     />
     <ActivityDashboardCards />
     <ActivityStudentEnrollment />
-    <ActivityDashboardGroup />
   </Box>
 );
-// ...existing code...
 
 export default Dashboard;
 
@@ -66,7 +52,6 @@ interface DashboardCardProps {
   labels?: { name: string; color: LabelColor }[];
   color: string;
   href?: string;
-  classRequire?: boolean;
 }
 
 export const ActivityDashboardCard = ({
@@ -76,16 +61,7 @@ export const ActivityDashboardCard = ({
   labels = [],
   href = '',
   color,
-  classRequire = false,
-}: DashboardCardProps) => {
-  const { data: classData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
-  });
-
-  const [classes1, setClasses1] = useState<string>('');
-
-  return (
+}: DashboardCardProps) => (
     <Box
       component={Link}
       href={href}
@@ -120,7 +96,7 @@ export const ActivityDashboardCard = ({
               alignItems: 'flex-start', // Changed from center to flex-start
               width: '100%',
               mb: 2,
-              minHeight: classRequire ? 56 : 40, // Minimum height to accommodate dropdown
+              minHeight: 40,
             }}
           >
             <Box
@@ -128,31 +104,11 @@ export const ActivityDashboardCard = ({
                 typography: 'subtitle1',
                 flex: 1,
                 mr: 2,
-                mt: classRequire ? 1 : 0, // Add top margin when dropdown is present
+                mt: 0,
               }}
             >
               {title}
             </Box>
-            {classRequire && (
-              <CustomSelect
-                label="Class"
-                name="className"
-                options={classData?.items || []}
-                labelKey="name"
-                valueKey="name"
-                value={classes1}
-                onChange={(val) => setClasses1(val as string)}
-                formControlProps={{
-                  size: 'small',
-                  sx: {
-                    minWidth: 120,
-                    '& .MuiInputBase-root': {
-                      height: 40,
-                    },
-                  },
-                }}
-              />
-            )}
           </Box>
 
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -160,7 +116,7 @@ export const ActivityDashboardCard = ({
               sx={{
                 typography: 'h3',
                 mb: 2,
-                mt: classRequire ? 0 : 1, // Adjust margin based on presence of dropdown
+                mt: 1,
               }}
             >
               {typeof value === 'number' ? fNumber(value) : value}
@@ -190,4 +146,3 @@ export const ActivityDashboardCard = ({
       </Card>
     </Box>
   );
-};

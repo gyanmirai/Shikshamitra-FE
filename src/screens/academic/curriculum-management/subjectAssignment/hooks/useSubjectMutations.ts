@@ -59,7 +59,7 @@ export function useSubjectMutations({
         message: `"${label}" subject assignment deleted successfully`,
       });
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       shikshaMitraToast.error({
         message: error?.data?.message || 'Failed to delete subject assignment.',
       });
@@ -95,7 +95,7 @@ export function useSubjectMutations({
       shikshaMitraToast.success({
         message: `"${label}" subject ${action} successfully`,
       });
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({
         message:
           err?.data?.error?.message ||

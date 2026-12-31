@@ -1,29 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Label } from 'src/components/label';
+import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
+import { alpha, useTheme } from '@mui/material/styles';
 import {
   Box,
-  Card,
   Stack,
   Table,
   Slider,
-  Switch,
   TableRow,
   TableBody,
   TableCell,
   TableHead,
   TextField,
-  Typography,
   Accordion,
+  Typography,
   AccordionSummary,
   AccordionDetails,
-  Chip,
 } from '@mui/material';
-import { alpha, useTheme } from '@mui/material/styles';
-import { Iconify } from 'src/components/iconify';
-import { Label } from 'src/components/label';
-import { Scrollbar } from 'src/components/scrollbar';
-import type { PaperRulesState, ValidationIssue } from '../types';
 
 const DIFFICULTY_LEVELS = [
   { value: 1, label: 'Easy' },
@@ -49,9 +45,6 @@ interface BlueprintLeftPanelProps {
   onUpdateDifficulty: (level: number, pct: number) => void;
   bloomDist: Record<number, number>;
   onUpdateBloom: (level: number, pct: number) => void;
-  paperRules: PaperRulesState;
-  onUpdatePaperRule: (ruleKey: keyof PaperRulesState, value: boolean) => void;
-  validationIssues: ValidationIssue[];
 }
 
 export default function BlueprintLeftPanel({
@@ -63,16 +56,14 @@ export default function BlueprintLeftPanel({
   onUpdateDifficulty,
   bloomDist,
   onUpdateBloom,
-  paperRules,
-  onUpdatePaperRule,
-  validationIssues = [],
 }: BlueprintLeftPanelProps) {
   const theme = useTheme();
   const [expanded, setExpanded] = useState<string | false>(false);
 
-  const handleAccordionChange = (panel: string) => (_: React.SyntheticEvent, isExpanded: boolean) => {
-    setExpanded(isExpanded ? panel : false);
-  };
+  const handleAccordionChange =
+    (panel: string) => (_: React.SyntheticEvent, isExpanded: boolean) => {
+      setExpanded(isExpanded ? panel : false);
+    };
 
   const chapterMarksSum = Object.values(blueprintRules).reduce((sum, r) => sum + (r.marks || 0), 0);
   const remainingMarks = totalPaperMarks - chapterMarksSum;
@@ -128,20 +119,43 @@ export default function BlueprintLeftPanel({
             </Stack>
           </AccordionSummary>
           <AccordionDetails sx={{ pt: 0, px: 1.25, pb: 1.25 }}>
-            <Box sx={{ overflow: 'hidden', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+            <Box
+              sx={{
+                overflow: 'hidden',
+                borderRadius: 1,
+                border: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
               <Table size="small">
                 <TableHead>
-                  <TableRow sx={{ '& th': { bgcolor: alpha(theme.palette.grey[500], 0.04), fontWeight: 700, fontSize: '0.75rem' } }}>
+                  <TableRow
+                    sx={{
+                      '& th': {
+                        bgcolor: alpha(theme.palette.grey[500], 0.04),
+                        fontWeight: 700,
+                        fontSize: '0.75rem',
+                      },
+                    }}
+                  >
                     <TableCell>Chapter</TableCell>
-                    <TableCell align="center" sx={{ width: 64 }}>Marks</TableCell>
-                    <TableCell align="center" sx={{ width: 64 }}>Count</TableCell>
+                    <TableCell align="center" sx={{ width: 64 }}>
+                      Marks
+                    </TableCell>
+                    <TableCell align="center" sx={{ width: 64 }}>
+                      Count
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {chapters.map((chap) => {
                     const rule = blueprintRules[chap.id] || { marks: 0, count: 0 };
                     return (
-                      <TableRow key={chap.id} hover sx={{ '&:last-child td': { borderBottom: 'none' } }}>
+                      <TableRow
+                        key={chap.id}
+                        hover
+                        sx={{ '&:last-child td': { borderBottom: 'none' } }}
+                      >
                         <TableCell sx={{ fontSize: '0.78rem', py: 0.75, fontWeight: 500 }}>
                           {chap.chapterNumber}. {chap.chapterName}
                         </TableCell>
@@ -150,8 +164,17 @@ export default function BlueprintLeftPanel({
                             size="small"
                             type="number"
                             value={rule.marks || ''}
-                            onChange={(e) => onUpdateChapterRule(chap.id, Number(e.target.value), rule.count)}
-                            inputProps={{ style: { textAlign: 'center', fontSize: '0.78rem', padding: '3px 4px' }, min: 0 }}
+                            onChange={(e) =>
+                              onUpdateChapterRule(chap.id, Number(e.target.value), rule.count)
+                            }
+                            inputProps={{
+                              style: {
+                                textAlign: 'center',
+                                fontSize: '0.78rem',
+                                padding: '3px 4px',
+                              },
+                              min: 0,
+                            }}
                             sx={{ width: 52 }}
                           />
                         </TableCell>
@@ -160,8 +183,17 @@ export default function BlueprintLeftPanel({
                             size="small"
                             type="number"
                             value={rule.count || ''}
-                            onChange={(e) => onUpdateChapterRule(chap.id, rule.marks, Number(e.target.value))}
-                            inputProps={{ style: { textAlign: 'center', fontSize: '0.78rem', padding: '3px 4px' }, min: 0 }}
+                            onChange={(e) =>
+                              onUpdateChapterRule(chap.id, rule.marks, Number(e.target.value))
+                            }
+                            inputProps={{
+                              style: {
+                                textAlign: 'center',
+                                fontSize: '0.78rem',
+                                padding: '3px 4px',
+                              },
+                              min: 0,
+                            }}
                             sx={{ width: 52 }}
                           />
                         </TableCell>
@@ -219,7 +251,11 @@ export default function BlueprintLeftPanel({
                   Target sum: 100% ({difficultySum}%)
                 </Typography>
               </Box>
-              <Label variant="soft" color={difficultySum === 100 ? 'success' : 'warning'} sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}>
+              <Label
+                variant="soft"
+                color={difficultySum === 100 ? 'success' : 'warning'}
+                sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}
+              >
                 {difficultySum}%
               </Label>
             </Stack>
@@ -230,7 +266,12 @@ export default function BlueprintLeftPanel({
                 const val = difficultyDist[level.value] ?? 0;
                 return (
                   <Box key={level.value}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.25}>
+                    <Stack
+                      direction="row"
+                      justifyContent="space-between"
+                      alignItems="center"
+                      mb={0.25}
+                    >
                       <Typography variant="caption" fontWeight={600} color="text.primary">
                         {level.label}
                       </Typography>
@@ -239,7 +280,11 @@ export default function BlueprintLeftPanel({
                         type="number"
                         value={val}
                         onChange={(e) => onUpdateDifficulty(level.value, Number(e.target.value))}
-                        inputProps={{ style: { textAlign: 'center', fontSize: '0.75rem', padding: '2px 4px' }, min: 0, max: 100 }}
+                        inputProps={{
+                          style: { textAlign: 'center', fontSize: '0.75rem', padding: '2px 4px' },
+                          min: 0,
+                          max: 100,
+                        }}
                         sx={{ width: 52 }}
                       />
                     </Stack>
@@ -294,7 +339,11 @@ export default function BlueprintLeftPanel({
                   Target sum: 100% ({bloomSum}%)
                 </Typography>
               </Box>
-              <Label variant="soft" color={bloomSum === 100 ? 'success' : 'warning'} sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}>
+              <Label
+                variant="soft"
+                color={bloomSum === 100 ? 'success' : 'warning'}
+                sx={{ height: 20, fontSize: '0.7rem', fontWeight: 700 }}
+              >
                 {bloomSum}%
               </Label>
             </Stack>
@@ -322,7 +371,13 @@ export default function BlueprintLeftPanel({
                       <Typography variant="caption" fontWeight={600} display="block">
                         {bloom.label}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }} noWrap display="block">
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontSize: '0.68rem' }}
+                        noWrap
+                        display="block"
+                      >
                         {bloom.desc}
                       </Typography>
                     </Box>
@@ -331,7 +386,11 @@ export default function BlueprintLeftPanel({
                       type="number"
                       value={val}
                       onChange={(e) => onUpdateBloom(bloom.value, Number(e.target.value))}
-                      inputProps={{ style: { textAlign: 'center', fontSize: '0.75rem', padding: '2px 4px' }, min: 0, max: 100 }}
+                      inputProps={{
+                        style: { textAlign: 'center', fontSize: '0.75rem', padding: '2px 4px' },
+                        min: 0,
+                        max: 100,
+                      }}
                       sx={{ width: 52 }}
                     />
                   </Box>

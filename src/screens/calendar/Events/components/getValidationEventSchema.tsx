@@ -15,7 +15,10 @@ const formatDate = (value: dayjs.Dayjs | null) =>
 
 const isValidClock = (value: unknown): value is Dayjs => dayjs.isDayjs(value) && value.isValid();
 
-export const eventAnnouncementValidationSchema = (currentYear: any) => {
+export const eventAnnouncementValidationSchema = (currentYear: {
+  startDate: string | Date | import('dayjs').Dayjs;
+  endDate: string | Date | import('dayjs').Dayjs;
+}) => {
   const academicStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
   const academicEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
 
@@ -138,7 +141,7 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
     createdOn: Yup.mixed().nullable(),
     status: Yup.number().required('Status is required'),
 
-    meetingDate: Yup.mixed().when('isMeeting', {
+    meetingDate: Yup.mixed<string | Date | import('dayjs').Dayjs>().when('isMeeting', {
       is: (isMeeting: boolean) => isMeeting,
       then: (schema) =>
         schema
@@ -146,7 +149,7 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
           .test(
             'is-valid-dayjs',
             'Meeting date must be valid',
-            (value) => value && dayjs(value as any).isValid()
+            (value) => Boolean(value) && dayjs(value).isValid()
           ),
       otherwise: (schema) => schema.nullable(),
     }),
@@ -195,10 +198,14 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
     repeatUntil: Yup.mixed().when(['isMeeting', 'isRecurring'], {
       is: (isMeeting: boolean, isRecurring: boolean) => isMeeting && isRecurring === true,
-      then: (schema) => schema.required('Repeat until date is required')
-        .test('repeat-range', 'Last date cannot be before the meeting date', (value, { parent }) =>
-          dayjs(value as Dayjs).isSameOrAfter(parent.meetingDate, 'day')
-        ),
+      then: (schema) =>
+        schema
+          .required('Repeat until date is required')
+          .test(
+            'repeat-range',
+            'Last date cannot be before the meeting date',
+            (value, { parent }) => dayjs(value as Dayjs).isSameOrAfter(parent.meetingDate, 'day')
+          ),
       otherwise: (schema) => schema.nullable(),
     }),
 
@@ -217,7 +224,10 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
       is: (isMeeting: boolean, isRecurring: boolean, repeatFrequency: string) =>
         isMeeting && isRecurring && repeatFrequency === 'Custom',
       then: (schema) =>
-        schema.required('Interval count is required').integer().min(1, 'Interval must be at least 1'),
+        schema
+          .required('Interval count is required')
+          .integer()
+          .min(1, 'Interval must be at least 1'),
       otherwise: (schema) => schema.nullable(),
     }),
 

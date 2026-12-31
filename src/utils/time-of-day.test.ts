@@ -4,6 +4,12 @@ import { it, expect, describe } from 'vitest';
 import { parseWallClockTime, formatWallClockTime } from './time-of-day';
 
 describe('parseWallClockTime', () => {
+  it('preserves a valid picker time and rejects an invalid picker value', () => {
+    const selected = dayjs('2026-08-10T13:15:00');
+    expect(parseWallClockTime(selected)).toBe(selected);
+    expect(parseWallClockTime(dayjs('invalid'))).toBeNull();
+  });
+
   it('strips ISO offset and returns wall-clock Dayjs (the bug scenario)', () => {
     // Backend sends 13:00 with +00:00 offset — must NOT shift to IST
     const result = parseWallClockTime('2026-08-10T13:00:00+00:00');

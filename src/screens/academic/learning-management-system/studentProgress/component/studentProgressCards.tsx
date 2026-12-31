@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Card, Grid, Typography } from '@mui/material';
 

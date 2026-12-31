@@ -216,7 +216,10 @@ const GradeForm: React.FC<IGradeFormProps> = ({
   // -------------------------------------------------------------------------
   // Submit — preserves the existing payload/API logic exactly.
   // -------------------------------------------------------------------------
-  const submitGradeScale = async (values: any, setIsLoading: (val: boolean) => void) => {
+  const submitGradeScale = async (
+    values: ReturnType<typeof getInitialValues>,
+    setIsLoading: (val: boolean) => void
+  ) => {
     setIsLoading(true);
     try {
       const payloadBody = {
@@ -226,7 +229,7 @@ const GradeForm: React.FC<IGradeFormProps> = ({
         description: values.description,
         isDefault: values.isDefault,
         status: values.status,
-        gradingScale: values.gradingScale.map((range: any) => ({
+        gradingScale: values.gradingScale.map((range: IGradingScale) => ({
           minMarks: Number(range.minMarks),
           maxMarks: Number(range.maxMarks),
           grade: range.grade,
@@ -273,8 +276,8 @@ const GradeForm: React.FC<IGradeFormProps> = ({
 
   const handleNext = (
     isLastStep: boolean,
-    values: any,
-    _formik: any,
+    values: ReturnType<typeof getInitialValues>,
+    _formik: unknown,
     setIsLoading: (val: boolean) => void
   ) => {
     // Read-only mode: navigate freely, close on the final step. No validation,
@@ -322,7 +325,7 @@ const GradeForm: React.FC<IGradeFormProps> = ({
   const matchedRange =
     simMarks !== '' && !Number.isNaN(marksInput)
       ? formik.values.gradingScale.find(
-          (r: any) =>
+          (r: IGradingScale) =>
             r.minMarks !== '' &&
             r.maxMarks !== '' &&
             marksInput >= Number(r.minMarks) &&
@@ -477,7 +480,7 @@ const GradeForm: React.FC<IGradeFormProps> = ({
           />
         </Grid>
 
-        {data && (data as any).usageCount > 0 && !viewOnly && (
+        {data && data.usageCount > 0 && !viewOnly && (
           <Grid size={{ xs: 12 }}>
             <Alert severity="warning">
               This grade scale is already used in academic modules. Major changes may affect

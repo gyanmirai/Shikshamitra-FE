@@ -22,10 +22,7 @@ import { LessonPlanSection as SectionPaper } from './LessonPlanSection';
 import { LessonPlanTeachingResources } from './LessonPlanTeachingResources';
 import { useLessonPlanCompletion } from '../hooks/use-lesson-plan-completion';
 import { lessonPlanTextFields, validateLessonPlanText } from '../lessonPlanTextValidation';
-import {
-  hasDuplicateLessonSlot,
-  hasDuplicateLessonTopic,
-} from '../lessonPlanDuplicateValidation';
+import { hasDuplicateLessonSlot, hasDuplicateLessonTopic } from '../lessonPlanDuplicateValidation';
 
 import type { LessonSource, LessonPlanRow } from '../lessonPlanData';
 import type { LessonPlanTextField, LessonPlanTextErrors } from '../lessonPlanTextValidation';
@@ -160,7 +157,7 @@ const AddLessonPlanModal = ({
 
   const chapterOptions = React.useMemo<ChapterOption[]>(
     () =>
-      chaptersData?.map((ch: any) => ({
+      chaptersData?.map((ch) => ({
         value: ch.chapterName,
         label: ch.chapterName,
         id: ch.id,
@@ -188,8 +185,8 @@ const AddLessonPlanModal = ({
           id: editData.id,
           academicYear: editData.academicYear || '2026-27',
           teacherName: editData.teacherName || '',
-          teacherId: (editData as any).teacherId || '',
-          className: editData.className || (editData as any).standardName || '',
+          teacherId: editData.teacherId || '',
+          className: editData.className || editData.standardName || '',
           divisionName: editData.divisionName || '',
           subjectName: editData.subjectName || '',
           chapterName: editData.chapterName || '',
@@ -203,11 +200,11 @@ const AddLessonPlanModal = ({
           resourcesRequired: editData.resourcesRequired || '',
           plannedCompletionPercentage: editData.plannedCompletionPercentage || 0,
           source: editData.source || 'Manual',
-          timetableSlotId: (editData as any).timetableSlotId || '',
-          standardId: (editData as any).standardId || (editData as any).classId || '',
-          divisionId: (editData as any).divisionId || '',
-          subjectId: (editData as any).subjectId || '',
-          chapterId: (editData as any).chapterId || '',
+          timetableSlotId: editData.timetableSlotId || '',
+          standardId: editData.standardId || editData.classId || '',
+          divisionId: editData.divisionId || '',
+          subjectId: editData.subjectId || '',
+          chapterId: editData.chapterId || '',
         });
       } else {
         const teacherId = timelinePrefill?.teacherId || currentTeacher?.value || '';
@@ -300,16 +297,16 @@ const AddLessonPlanModal = ({
   const initialValues = React.useMemo(
     () => ({
       teacherId: editData
-        ? (editData as any).teacherId
+        ? editData.teacherId
         : timelinePrefill?.teacherId || currentTeacher?.value || '',
       plannedDate: (editData?.plannedDate
         ? dayjs(editData.plannedDate)
         : prefillDate || dayjs(todayIso)
       )?.format('YYYY-MM-DD'),
       period: editData?.period || timelinePrefill?.period || '',
-      timetableSlotId: (editData as any)?.timetableSlotId || timelinePrefill?.timetableSlotId || '',
+      timetableSlotId: editData?.timetableSlotId || timelinePrefill?.timetableSlotId || '',
       chapterName: editData?.chapterName || '',
-      chapterId: (editData as any)?.chapterId || '',
+      chapterId: editData?.chapterId || '',
       topic: editData?.topic || '',
       learningObjective: editData?.learningObjective || '',
       teachingMethod: editData?.teachingMethod || 'ExplanationBoardWork',

@@ -65,17 +65,19 @@ import {
   ensureSelectedCalendarDayOption,
 } from '../calendarDayOptions';
 
+import type { CalendarDayInput } from '../types';
+
 interface Props {
   open: boolean;
   onClose: () => void;
   calendarId: string;
   calendarStatus: CalendarStatus;
   academicMediumId?: string;
-  editData?: any;
+  editData?: CalendarDayInput | null;
   prefillDate?: string;
   canDelete?: boolean;
   deleting?: boolean;
-  onDelete?: (editData: any) => void | Promise<void>;
+  onDelete?: (editData: CalendarDayInput) => void | Promise<void>;
   standards?: {
     id: string;
     name: string;
@@ -114,7 +116,6 @@ const CalendarDayFormDialog = ({
   deleting = false,
   onDelete,
   standards = [],
-  divisions = [],
 }: Props) => {
   const deleteDialog = useBoolean();
   const isPublished = calendarStatus === CalendarStatus.Published;
@@ -123,7 +124,7 @@ const CalendarDayFormDialog = ({
   const isLoading = creating || updating || deleting;
 
   const dispatch = useDispatch();
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
+
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
   const mediumId = academicMediumId || currentMedium?.id;
 
@@ -146,7 +147,7 @@ const CalendarDayFormDialog = ({
       const isPtm = dayType === DayType.PTM;
       const hasLinkedExam = isExam && Boolean(values.linkedExamId);
       const isSingleClass = !values.appliesToAll && values.standardIds.length === 1;
-      const payload: any = {
+      const payload = {
         ...values,
         title: normalizeCalendarDayTitle(values.title),
         date: datePickerToDateTimeOffset(values.date ? dayjs(values.date) : null),
@@ -173,6 +174,10 @@ const CalendarDayFormDialog = ({
 
       try {
         if (editData) {
+          if (!editData.id) {
+            shikshaMitraToast.error({ message: 'Cannot update a calendar day without an ID.' });
+            return;
+          }
           await updateDay({ id: editData.id, body: payload }).unwrap();
           shikshaMitraToast.success({ message: 'Calendar day updated successfully' });
         } else {
@@ -225,10 +230,12 @@ const CalendarDayFormDialog = ({
   const examTypes = useMemo(
     () =>
       ensureSelectedCalendarDayOption(
-        (examTypesResponse?.items ?? examTypesResponse ?? []).map((examType: any) => ({
-          id: examType.id,
-          name: examType.examType || examType.name,
-        })),
+        (examTypesResponse?.items ?? examTypesResponse ?? []).map(
+          (examType: { id: string; examType?: string; name: string }) => ({
+            id: examType.id,
+            name: examType.examType || examType.name,
+          })
+        ),
         formik.values.examTypeId,
         editData?.examTypeName,
         'Unavailable exam type'
@@ -238,13 +245,23 @@ const CalendarDayFormDialog = ({
   const exams = useMemo(
     () =>
       ensureSelectedCalendarDayOption<CalendarExamOption>(
-        (examsResponse?.items ?? examsResponse ?? []).map((exam: any) => ({
-          id: exam.examId || exam.id,
-          name: exam.examName || exam.name,
-          examTypeId: exam.examTypeId,
-          standardId: exam.standardId,
-          standardName: exam.standardName,
-        })),
+        (examsResponse?.items ?? examsResponse ?? []).map(
+          (exam: {
+            id: string;
+            name: string;
+            examId?: string;
+            examName?: string;
+            examTypeId?: string;
+            standardId?: string;
+            standardName?: string;
+          }) => ({
+            id: exam.examId || exam.id,
+            name: exam.examName || exam.name,
+            examTypeId: exam.examTypeId,
+            standardId: exam.standardId,
+            standardName: exam.standardName,
+          })
+        ),
         formik.values.linkedExamId,
         editData?.linkedExamName,
         'Unavailable exam'
@@ -263,18 +280,26 @@ const CalendarDayFormDialog = ({
   );
   const selectedExam = exams.find((exam) => exam.id === formik.values.linkedExamId);
   const persistedLinkedExamId = editData?.linkedExamId || getSyncedExamId(editData?.description);
-  const rooms = Array.isArray(roomsResponse) ? roomsResponse : roomsResponse?.items ?? [];
-  const roomOptions = rooms.map((room: any) => {
-    const labelParts = [room.buildingName, room.floorName, room.roomName || room.name].filter(
-      Boolean
-    );
-    const groupParts = [room.buildingName, room.floorName].filter(Boolean);
-    return {
-      ...room,
-      label: labelParts.join(' › ') || room.roomName || room.name || room.id,
-      group: groupParts.join(' › ') || 'Rooms',
-    };
-  });
+  const rooms = Array.isArray(roomsResponse) ? roomsResponse : (roomsResponse?.items ?? []);
+  const roomOptions = rooms.map(
+    (room: {
+      id: string;
+      buildingName?: string;
+      floorName?: string;
+      roomName?: string;
+      name?: string;
+    }) => {
+      const labelParts = [room.buildingName, room.floorName, room.roomName || room.name].filter(
+        Boolean
+      );
+      const groupParts = [room.buildingName, room.floorName].filter(Boolean);
+      return {
+        ...room,
+        label: labelParts.join(' › ') || room.roomName || room.name || room.id,
+        group: groupParts.join(' › ') || 'Rooms',
+      };
+    }
+  );
 
   useCalendarLinkedExamSync({
     enabled: open && isExam,
@@ -706,8 +731,9 @@ const CalendarDayFormDialog = ({
                             getOptionLabel={(option) => option.label}
                             isOptionEqualToValue={(option, value) => option.id === value.id}
                             value={
-                              roomOptions.find((room: any) => room.id === formik.values.roomId) ||
-                              null
+                              roomOptions.find(
+                                (room: { id: string }) => room.id === formik.values.roomId
+                              ) || null
                             }
                             onChange={(_event, value) =>
                               formik.setFieldValue('roomId', value?.id || '')

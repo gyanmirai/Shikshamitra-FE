@@ -1,21 +1,19 @@
-import type { RootState } from 'src/redux/store';
+import type { LabelColor } from 'src/components/label';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
-import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useId, useRef, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useId, useRef, useMemo, useState, useEffect } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { useGetGradeScalingByIdQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/grade-scalling-api';
 import { useUpdateStudentMarksMutation } from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
 import {
   AttendanceStatus,
@@ -45,47 +43,6 @@ import {
 
 import type { IAssignGradeProps } from '../type';
 
-/** Calculates the grade based on custom grading scale, falling back to CBSE rules */
-function calculateAutoGrade(obtained: number, total: number, scale?: any): string {
-  if (total <= 0) return '';
-
-  if (scale && Array.isArray(scale.gradingScale) && scale.gradingScale.length > 0) {
-    const scaleTotalMarks = Number(scale.totalMarks) || 100;
-    const scaledMarks = (obtained / total) * scaleTotalMarks;
-
-    const sortedRanges = [...scale.gradingScale].sort((a, b) => b.minMarks - a.minMarks);
-    const match = sortedRanges.find((r) => scaledMarks >= r.minMarks && scaledMarks <= r.maxMarks);
-    if (match) return match.grade;
-  }
-
-  const pct = (obtained / total) * 100;
-  if (pct >= 91) return 'A1';
-  if (pct >= 81) return 'A2';
-  if (pct >= 71) return 'B1';
-  if (pct >= 61) return 'B2';
-  if (pct >= 51) return 'C1';
-  if (pct >= 41) return 'C2';
-  if (pct >= 33) return 'D';
-  return 'F';
-}
-
-const GRADE_COLOR_MAP: Record<string, 'success' | 'info' | 'warning' | 'error' | 'default'> = {
-  A1: 'success',
-  A2: 'success',
-  B1: 'info',
-  B2: 'info',
-  C1: 'warning',
-  C2: 'warning',
-  D: 'warning',
-  F: 'error',
-  'A+': 'success',
-  A: 'success',
-  'B+': 'info',
-  B: 'info',
-  'C+': 'warning',
-  C: 'warning',
-};
-
 const FEEDBACK_MAX_LENGTH = 500;
 
 const QUICK_TEMPLATES = [
@@ -110,23 +67,6 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
   const templateBtnRef = useRef<HTMLButtonElement>(null);
   const [activeQuickScore, setActiveQuickScore] = useState<string | null>(null);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
-
-  const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
-
-  const { data: gradeScalingDetails } = useGetGradeScalingByIdQuery(
-    {
-      academicMediumId: medium?.id,
-      id: data?.gradeScalingId,
-    },
-    {
-      skip: !medium?.id || !data?.gradeScalingId,
-    }
-  );
-
-  const targetScale = useMemo(() => {
-    if (!gradeScalingDetails) return null;
-    return (gradeScalingDetails as any).data ?? gradeScalingDetails;
-  }, [gradeScalingDetails]);
 
   const [updateStudentMarks, { isLoading: isUpdateLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -161,7 +101,7 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
     }),
     async onSubmit(values) {
       const examId = data?.examId;
-      const studentId = data?.id ?? (data as any)?.studentId;
+      const studentId = data?.id ?? (data && 'studentId' in data ? data.studentId : undefined);
       const subjectId = data?.subjectId;
 
       if (!examId || !studentId || !subjectId) {
@@ -194,7 +134,7 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
               : `Marks assigned successfully for ${studentName}`
             : `Attendance saved successfully for ${studentName}`,
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('[AssignGrade] Failed to save:', error);
       }
     },
@@ -207,13 +147,6 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
   }, [isBusy, onBusyChange]);
 
   const totalMarks = Number(formik.values.totalMarks) || 0;
-  const marksValue = Number(formik.values.marks);
-  const autoGrade =
-    formik.values.attendanceStatus === AttendanceStatus.Present &&
-    formik.values.marks !== '' &&
-    !Number.isNaN(marksValue)
-      ? calculateAutoGrade(marksValue, totalMarks, targetScale)
-      : null;
   const isAbsent = formik.values.attendanceStatus !== AttendanceStatus.Present;
 
   const quickScores = [
@@ -326,7 +259,9 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
                               <MenuItem key={opt.value} value={opt.value}>
                                 <Label
                                   color={
-                                    AttendanceStatusColor[opt.value as AttendanceStatus] as any
+                                    AttendanceStatusColor[
+                                      opt.value as AttendanceStatus
+                                    ] as LabelColor
                                   }
                                 >
                                   {opt.label}
@@ -595,7 +530,7 @@ const AssignGrade: React.FC<IAssignGradeProps & { onBusyChange?: (busy: boolean)
               variant="contained"
               loading={isBusy}
               color="inherit"
-              onClick={(e: any) => formik.handleSubmit(e)}
+              onClick={() => formik.handleSubmit()}
               startIcon={
                 <Iconify
                   icon={data?.marks ? GlobalIcons.edit : GlobalIcons.submit}

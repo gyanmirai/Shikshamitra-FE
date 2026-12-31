@@ -1,6 +1,7 @@
 import type { RootState } from 'src/redux/store';
+import type { IQuizData } from 'src/screens/examination/quiz/type';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -39,8 +40,8 @@ const ActiveQuiz = () => {
   // Dialog state for adding new quiz
   const addQuizDialog = useBoolean();
   const deleteQuizDialog = useBoolean();
-  const [selectedQuizData, setSelectedQuizData] = useState<any>(null);
-  const [editData, setEditData] = useState<any>(null);
+  const [selectedQuizData, setSelectedQuizData] = useState<IQuizData | null>(null);
+  const [editData, setEditData] = useState<IQuizData | null>(null);
 
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
@@ -49,18 +50,17 @@ const ActiveQuiz = () => {
   // State to control quiz portal visibility
   const [open, setOpen] = useState(false);
 
-  const handleTogglePublish = (row: any) => {};
 
-  const handleAttemptClick = (row: any) => {
+  const handleAttemptClick = (row: IQuizData) => {
     setOpen(true);
   };
 
-  const handleEdit = (row: any) => {
+  const handleEdit = (row: IQuizData) => {
     setEditData(row);
     addQuizDialog.onTrue();
   };
 
-  const handleDeleteClick = (row: any) => {
+  const handleDeleteClick = (row: IQuizData) => {
     setSelectedQuizData(row);
     deleteQuizDialog.onTrue();
   };
@@ -116,7 +116,6 @@ const ActiveQuiz = () => {
           onDelete={handleDeleteClick}
           onEdit={handleEdit}
           data={quizzes || []}
-          onTogglePublish={handleTogglePublish}
           onAttemptClick={handleAttemptClick}
           setOpenDialog={(val: boolean) => (val ? addQuizDialog.onTrue() : addQuizDialog.onFalse())}
         />
@@ -150,6 +149,7 @@ const ActiveQuiz = () => {
             variant="contained"
             color="error"
             onClick={async () => {
+              if (!selectedQuizData) return;
               confirmWithUndo({
                 item: selectedQuizData,
                 onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
@@ -157,9 +157,9 @@ const ActiveQuiz = () => {
                     quizManagementApi.util.updateQueryData(
                       'getQuizzes',
                       { academicMediumId: currentMedium?.id },
-                      (draft: any) => {
+                      (draft: { data: IQuizData[] }) => {
                         const index = draft.data.findIndex(
-                          (item: any) => item.id === (selectedQuizData as any).id
+                          (item) => item.id === selectedQuizData.id
                         );
                         setDeleteIndex(index);
                         if (index !== -1) draft.data.splice(index, 1);
@@ -171,7 +171,7 @@ const ActiveQuiz = () => {
                     quizManagementApi.util.updateQueryData(
                       'getQuizzes',
                       { academicMediumId: currentMedium?.id },
-                      (draft: any) => {
+                      (draft: { data: IQuizData[] }) => {
                         if (!draft) return;
                         draft.data.splice(index, 0, selectedQuizData);
                       }

@@ -31,3 +31,38 @@ export interface CalendarDayFormValues {
   meetingLink: string;
   changeReason: string;
 }
+
+export interface CalendarRecord extends Omit<
+  CalendarFormValues,
+  'academicMediumId' | 'startDate' | 'endDate'
+> {
+  academicMediumId?: string;
+  startDate: string;
+  endDate: string;
+  id: string;
+  status: number;
+  totalHolidays: number;
+  totalWorkingDays: number;
+  rangeEndDate?: string;
+}
+
+export type CalendarDayInput = Partial<Omit<CalendarDayFormValues, 'holidayCategory'>> & {
+  holidayCategory?: string | number;
+  deleteIds?: string[];
+  id?: string;
+  standardId?: string;
+  standardName?: string;
+  rangeEndDate?: string;
+  examTypeName?: string;
+  linkedExamName?: string;
+};
+
+export interface ImpactLog {
+  id: string;
+  status: number;
+  impactType: number;
+  affectedEntityName: string;
+  affectedDate: string;
+  suggestedNewDate?: string;
+  message?: string;
+}

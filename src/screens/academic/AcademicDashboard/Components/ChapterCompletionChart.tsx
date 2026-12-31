@@ -3,7 +3,7 @@ import type { Division, Standards, Organization } from 'src/types/school';
 
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Chart, useChart } from 'src/components/chart';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Stack, Typography } from '@mui/material';

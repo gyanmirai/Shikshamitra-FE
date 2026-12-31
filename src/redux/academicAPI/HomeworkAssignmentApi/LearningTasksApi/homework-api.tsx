@@ -79,7 +79,7 @@ export const homeworkApi = academicApi.injectEndpoints({
     }),
 
     // UPDATE homework status
-    updateHomeworkStatus: builder.mutation<any, { homeworkId: string; status: number }>({
+    updateHomeworkStatus: builder.mutation<unknown, { homeworkId: string; status: number }>({
       query: ({ homeworkId, status }) => ({
         url: `/academic/homeworks/${homeworkId}/status`,
         method: 'PATCH',

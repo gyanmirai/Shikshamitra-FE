@@ -3,21 +3,23 @@
 import type { Dayjs } from 'dayjs';
 import type { Division, Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
 
 import dayjs from 'dayjs';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
-import CustomSelect from 'src/components/custom-select';
+import { useState, useEffect, useCallback } from 'react';
 import { useGetClassQuery } from 'src/redux/class/classApi';
-import React, { useState, useEffect, useCallback } from 'react';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import Academic from 'src/screens/student/studentProfile/academic';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { AssignmentSelectors } from 'src/screens/academic/components/AssignmentSelectors';
 import { Box, Chip, Button, Checkbox, MenuItem, MenuList, Typography } from '@mui/material';
+import { ClassDivisionSelectors } from 'src/screens/academic/components/ClassDivisionSelectors';
 
 import ViewResult from './component/viewResult';
 import AssignGrade from './component/assignGradePopup';
@@ -230,7 +232,7 @@ const Gradebook = (props: TabComponentType) => {
   };
 
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<TStudentGrade>) => (
       <>
         {' '}
         <MenuList>
@@ -283,92 +285,27 @@ const Gradebook = (props: TabComponentType) => {
         ]}
       />
       <Box display="flex" gap={1} flexWrap="wrap" alignItems="center" mb={3}>
-        <CustomSelect
-          label="Class"
-          options={classData?.items || []}
-          labelKey="name"
-          valueKey="id"
-          onChange={(val) => {
-            const selectedClass: Standards = classData.items.find((i: Standards) => i.id === val);
-            // formik.setFieldValue('class', selectedClass?.name || '');
-            setSearchParams?.({
-              classId: val as string,
-            });
-
+        <ClassDivisionSelectors
+          classes={classData?.items || []}
+          divisions={divisionOptions}
+          classId={classes}
+          divisionId={division}
+          onClass={(classId) => {
+            const selectedClass = classData.items.find((item: Standards) => item.id === classId);
+            setSearchParams?.({ classId });
             setDivisionOptions(selectedClass?.divisions || []);
           }}
-          value={classes}
-          formControlProps={{
-            sx: { width: '100%', maxWidth: '200px' },
-          }}
+          onDivision={setDivision}
+          maxWidth={200}
         />
-        <CustomSelect
-          label="Division"
-          disabled={!classes}
-          labelKey="name"
-          valueKey="id"
-          options={divisionOptions}
-          value={division}
-          onChange={(val) => {
-            // const selectedDivision = divisionOptions.find((i: Division) => val.includes(i.id));
-            // formik.setFieldValue('division', selectedDivision?.name || '');
-            setDivision(val as string);
-          }}
-          formControlProps={{
-            sx: { width: '100%', maxWidth: '200px' },
-          }}
-        />
-        <CustomSelect
-          label="Subject"
-          disabled={!division}
-          options={[
-            { value: 'math', label: 'Mathematics' },
-            { value: 'science', label: 'Science' },
-            { value: 'english', label: 'English' },
-          ]}
-          onChange={(val) => {
-            setSubject(val as string);
-          }}
-          value={subject}
-          formControlProps={{
-            sx: { width: '100%', maxWidth: '200px' },
-          }}
-        />
-        <CustomSelect
-          label="Assignment Type"
-          disabled={!subject}
-          options={[
-            { value: 'homework', label: 'Homework' },
-            { value: 'quiz', label: 'Quiz' },
-            { value: 'exam', label: 'Exam' },
-          ]}
-          onChange={(val) => {
-            setAssignmentType(val as string);
-          }}
-          value={assignmentType}
-          formControlProps={{
-            sx: { width: '100%', maxWidth: '200px' },
-          }}
-        />
-        <CustomSelect
-          label="Assignment Title"
-          disabled={!assignmentType}
-          options={[
-            { value: 'Chapter 1 Quiz', label: 'Chapter 1 Quiz' },
-            { value: 'Chapter 2 Quiz', label: 'Chapter 2 Quiz' },
-            { value: 'Chapter 3 Quiz', label: 'Chapter 3 Quiz' },
-            { value: 'Assignment 1', label: 'Assignment 1' },
-            { value: 'Assignment 2', label: 'Assignment 2' },
-            { value: 'Quiz 3', label: 'Quiz 3' },
-            { value: 'Lab Report', label: 'Lab Report' },
-          ]}
-          onChange={(val) => {
-            setAssignmentTitle(val as string);
-          }}
-          value={assignmentTitle}
-          formControlProps={{
-            sx: { width: '100%', maxWidth: '200px' },
-          }}
+        <AssignmentSelectors
+          division={division}
+          subject={subject}
+          assignmentType={assignmentType}
+          assignmentTitle={assignmentTitle}
+          setSubject={setSubject}
+          setAssignmentType={setAssignmentType}
+          setAssignmentTitle={setAssignmentTitle}
         />
       </Box>
 
@@ -495,7 +432,7 @@ const Gradebook = (props: TabComponentType) => {
               render(value, row) {
                 return (
                   <ThreeDotsActions
-                    actions={(prop) => actions({ ...prop, row })}
+                    actions={(prop) => actions({ ...prop, row: row as TStudentGrade })}
                     placement="right-top"
                   />
                 );

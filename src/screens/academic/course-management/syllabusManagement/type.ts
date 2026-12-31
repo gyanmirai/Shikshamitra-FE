@@ -1,9 +1,10 @@
 import type React from 'react';
 import type { Dayjs } from 'dayjs';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
 
-import type { ChapterDraft, ChapterDraftContext, ChapterDraftScope } from './chapterDraft';
 import type { ChapterDocument } from './chapterMultipartPayload';
+import type { ChapterDraft, ChapterDraftScope, ChapterDraftContext } from './chapterDraft';
 
 // Interface for document object containing file information
 export interface IDocument {
@@ -77,7 +78,7 @@ export interface IChapter {
 export interface SubjectOption {
   value: string;
   label: string;
-  originalItem: any;
+  originalItem: unknown;
   isElective: boolean;
   electiveGroupId?: string;
 }
@@ -140,7 +141,7 @@ export type SyllabusViewMode = 'table' | 'timeline' | 'calendar' | 'unit' | 'cov
 // Props interface for AddNewChapter component
 export interface IAddNewChapterProps {
   onSubmit: (values: IChapterFormValues) => void;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   isEdit?: boolean;
   initialValues?: IChapter | null;
   className?: string;
@@ -160,7 +161,7 @@ export interface IChapterTableProps {
   setEditData: React.Dispatch<React.SetStateAction<IChapter | null>>;
   addChapterDialog: UseBooleanReturn;
   data: IChapter[];
-  actions: (params: { popover: any; row: IChapter }) => React.JSX.Element;
+  actions: (params: AcademicRowAction<IChapter>) => React.JSX.Element;
   handleEyeClick: (subjectName: string) => void;
   onViewDocuments: (chapter: IChapter) => void;
   subjectId?: string;

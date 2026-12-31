@@ -2,20 +2,21 @@
 
 import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
+import type { LabelColor } from 'src/components/label';
 import type { AcademicInsightMetric } from 'src/screens/academic/components/academic-insights';
 
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
+import { useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
+import { academicErrorText } from 'src/utils/academic-error';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -23,6 +24,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AcademicInsights } from 'src/screens/academic/components/academic-insights';
 import examTypeTableData from 'src/json/academic/examination/examTypeTableData.json';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { AcademicSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/academic/setup/embedding';
 import {
   examinationTypeApi,
@@ -37,7 +39,7 @@ import { useExaminationDiscardGuard } from '../../../use-examination-discard-gua
 
 import type { IExamType } from '../type';
 
-const getStatusLabel = (status: any) => {
+const getStatusLabel = (status: number | string) => {
   if (status === 0 || status === 'Active') return { label: 'Active', color: 'success' };
   if (status === 1 || status === 'Inactive') return { label: 'Inactive', color: 'error' };
   if (status === 2 || status === 'SystemDefault') return { label: 'System Default', color: 'info' };
@@ -102,7 +104,7 @@ const ExamTypeSettings = () => {
   // Dialog state for confirming the deletion of an exam type.
   const confirmDeleteDialog = useBoolean();
   // Redux state indicating if there are unsaved changes.
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
+
   const { confirmWithUndo } = useConfirmWithUndo();
   // Redux dispatch function for dispatching actions.
   // State for tracking whether the form is in edit mode.
@@ -120,10 +122,10 @@ const ExamTypeSettings = () => {
   const examTypeList = useMemo(() => examTypeData?.items || [], [examTypeData?.items]);
   const totalTypes = examTypeList.length;
   const activeTypes = examTypeList.filter(
-    (t: any) =>
+    (t: IExamType) =>
       t.status === 0 || t.status === 'Active' || t.status === 2 || t.status === 'SystemDefault'
   ).length;
-  const usedTypes = examTypeList.filter((t: any) => Number(t.usageCount ?? 0) > 0).length;
+  const usedTypes = examTypeList.filter((t: IExamType) => Number(t.usageCount ?? 0) > 0).length;
   const unusedTypes = totalTypes - usedTypes;
   const insightMetrics = useMemo<AcademicInsightMetric[]>(
     () => [
@@ -150,12 +152,12 @@ const ExamTypeSettings = () => {
   );
 
   const existingNames = useMemo(
-    () => new Set<string>(examTypeList.map((t: any) => t.examType.trim().toLowerCase())),
+    () => new Set<string>(examTypeList.map((t: IExamType) => t.examType.trim().toLowerCase())),
     [examTypeList]
   );
 
   // Function to handle form submission for creating or editing an exam type.
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: IExamType) => {
     if (isEdit && selectedExamType) {
       // Update the existing exam type in the table.
       setExamTypeTable(
@@ -233,7 +235,9 @@ const ExamTypeSettings = () => {
         error={listError}
         onRetry={refetchExamTypes}
         noDataText={
-          currentMedium?.id ? 'No exam types found' : 'Select an academic context to view exam types'
+          currentMedium?.id
+            ? 'No exam types found'
+            : 'Select an academic context to view exam types'
         }
         emptyAction={
           canAdd && currentMedium?.id ? (
@@ -295,9 +299,9 @@ const ExamTypeSettings = () => {
             minWidth: 120,
             sticky: true,
             stickyPosition: 'right',
-            render: (value, row: any) => {
+            render: (value, row) => {
               const { label, color } = getStatusLabel(row.status);
-              return <Label color={color as any}>{label}</Label>;
+              return <Label color={color as LabelColor}>{label}</Label>;
             },
           },
           {
@@ -310,8 +314,8 @@ const ExamTypeSettings = () => {
             width: 50,
             sticky: true,
             stickyPosition: 'right',
-            render(value, row) {
-              const examType = row as any;
+            render(row) {
+              const examType = row;
               const isArchived = examType.status === 3 || examType.status === 'Archived';
               const actions = isArchived
                 ? [
@@ -324,15 +328,17 @@ const ExamTypeSettings = () => {
                       onClick: async () => {
                         try {
                           await restoreExamType({
-                            academicMediumId: (currentMedium as any).id,
+                            academicMediumId: currentMedium.id,
                             id: examType.id,
                           }).unwrap();
                           shikshaMitraToast.success({
                             message: 'Exam type restored successfully.',
                           });
-                        } catch (error: any) {
+                        } catch (error: unknown) {
                           shikshaMitraToast.error({
-                            message: error?.data?.message || 'Failed to restore exam type.',
+                            message:
+                              academicErrorText(error, 'data', 'message') ||
+                              'Failed to restore exam type.',
                           });
                         }
                       },
@@ -471,12 +477,12 @@ const ExamTypeSettings = () => {
                     examinationTypeApi.util.updateQueryData(
                       'getExaminationTypes',
                       {
-                        academicMediumId: (currentMedium as any).id,
+                        academicMediumId: currentMedium.id,
                         includeArchived: true,
                       },
-                      (draft: any) => {
+                      (draft) => {
                         const index = draft.items.findIndex(
-                          (item: any) => item.id === (selectedExamType as any).id
+                          (item: IExamType) => item.id === selectedExamType?.id
                         );
                         setDeleteIndex(index);
                         if (index !== -1) draft.items.splice(index, 1);
@@ -486,8 +492,8 @@ const ExamTypeSettings = () => {
                 onUndoRestore: () => refetchExamTypes(),
                 onCommit: () =>
                   deleteExamType({
-                    academicMediumId: (currentMedium as any).id,
-                    id: (selectedExamType as any).id,
+                    academicMediumId: currentMedium.id,
+                    id: selectedExamType?.id,
                   }).unwrap(),
               });
               confirmDeleteDialog.onFalse();
@@ -519,13 +525,14 @@ const ExamTypeSettings = () => {
         onConfirm={async () => {
           try {
             await archiveExamType({
-              academicMediumId: (currentMedium as any).id,
-              id: (selectedExamType as any).id,
+              academicMediumId: currentMedium.id,
+              id: selectedExamType?.id,
             }).unwrap();
             shikshaMitraToast.success({ message: 'Exam type archived successfully.' });
-          } catch (error: any) {
+          } catch (error: unknown) {
             shikshaMitraToast.error({
-              message: error?.data?.message || 'Failed to archive exam type.',
+              message:
+                academicErrorText(error, 'data', 'message') || 'Failed to archive exam type.',
             });
           }
           archiveDialog.onFalse();

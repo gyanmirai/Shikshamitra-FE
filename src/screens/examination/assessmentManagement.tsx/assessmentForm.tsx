@@ -2,7 +2,6 @@
 
 import { useFormik } from 'formik';
 import React, { useState } from 'react';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
@@ -11,6 +10,7 @@ import { useGetClassQuery } from 'src/redux/class/classApi';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Box, Grid, Button, TextField, Typography, DialogActions } from '@mui/material';
 
 import { getInitialValues } from './initialValues';
@@ -34,7 +34,7 @@ const AddNewAssessment: React.FC<AddNewAssessmentProps> = ({ onSubmit, data, isE
   const [division, setDivision] = useState<string>(data?.division || '');
 
   // State to store available division options based on selected class
-  const [divisionOptions, setDivisionOptions] = useState<any[]>([]);
+  const [divisionOptions, setDivisionOptions] = useState<{ id: string; name: string }[]>([]);
   const formik = useFormik<IAssesmentFormikValues>({
     initialValues: getInitialValues(data),
     validationSchema,
@@ -59,7 +59,13 @@ const AddNewAssessment: React.FC<AddNewAssessmentProps> = ({ onSubmit, data, isE
                     options={classData?.items || []}
                     value={classes}
                     onChange={(val) => {
-                      const selectedClass = classData?.items?.find((i: any) => i.id === val);
+                      const selectedClass = classData?.items?.find(
+                        (i: {
+                          id: string;
+                          name: string;
+                          divisions: { id: string; name: string }[];
+                        }) => i.id === val
+                      );
                       formik.setFieldValue('className', selectedClass?.name || '');
                       setClasses(val as string);
                       setDivisionOptions(selectedClass?.divisions || []);

@@ -3,6 +3,7 @@ import type { DayType, CalendarDayStatus } from 'src/enums/academic-calendar';
 import dayjs from 'dayjs';
 
 export interface CalendarDayViewRecord {
+  deleteIds?: string[];
   id?: string;
   date?: string;
   endDate?: string;

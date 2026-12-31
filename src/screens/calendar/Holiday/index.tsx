@@ -5,8 +5,8 @@ import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
+import { useMemo, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Card, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -71,7 +71,7 @@ const HolidayManagement = (props: TabComponentType) => {
 
   const { confirmWithUndo } = useConfirmWithUndo();
 
-  const handleCloseDialog = (_e: any, isSubmit?: boolean) => {
+  const handleCloseDialog = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setEditingHoliday(null);
@@ -176,19 +176,15 @@ const HolidayManagement = (props: TabComponentType) => {
                 message: `Holiday: ${selectedHoliday?.holidayName} deleted successfully`,
                 onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
                   dispatchFn(
-                    holidayApi.util.updateQueryData(
-                      'getHolidays',
-                      holidayListParams,
-                      (draft: any) => {
-                        const index = draft?.items?.findIndex(
-                          (item: any) => item.id === selectedHoliday?.id
-                        );
-                        setDeleteIndex(index);
-                        if (index !== -1 && draft) {
-                          draft.items.splice(index, 1);
-                        }
+                    holidayApi.util.updateQueryData('getHolidays', holidayListParams, (draft) => {
+                      const index = draft?.items?.findIndex(
+                        (item: { id: string }) => item.id === selectedHoliday?.id
+                      );
+                      setDeleteIndex(index);
+                      if (index !== -1 && draft) {
+                        draft.items.splice(index, 1);
                       }
-                    )
+                    })
                   ),
                 onUndoRestore: () => refetch(),
                 onCommit: () =>

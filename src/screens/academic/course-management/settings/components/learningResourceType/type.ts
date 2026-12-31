@@ -7,7 +7,7 @@ export interface IResourceType {
 
 export interface IResourceTypeFormProps {
   open: UseBooleanReturn;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   editData: IResourceType | null;
 }
 

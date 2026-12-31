@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';

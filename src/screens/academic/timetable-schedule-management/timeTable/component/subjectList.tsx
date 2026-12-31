@@ -13,13 +13,13 @@ import { Box, Paper, Stack, Typography } from '@mui/material';
 
 import CreateNoOfLecture from '../../settings/components/weeklyLectures/createWeeklyLectures';
 
-import type { Subject } from '../type';
+import type { Subject, TSubjectGroup, TimetableSlot } from '../type';
 
 interface SubjectListProps {
-  onDragStart: (e: any, subject: any) => void;
-  subjectsGroups: any;
-  selectedClass: any;
-  timetable: any;
+  onDragStart: (e: unknown, subject: unknown) => void;
+  subjectsGroups: TSubjectGroup[];
+  selectedClass: string;
+  timetable: TimetableSlot[];
 }
 
 const SubjectList: React.FC<SubjectListProps> = ({
@@ -33,7 +33,7 @@ const SubjectList: React.FC<SubjectListProps> = ({
 
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       weeklyLecturesDialog.onFalse();
     } else if (!isChanges) {
@@ -55,16 +55,16 @@ const SubjectList: React.FC<SubjectListProps> = ({
       <Box sx={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
         <Scrollbar sx={{ height: '100%' }}>
           <Stack spacing={1} sx={{ pr: 1 }}>
-            {subjectsGroups.map((subject: any) => {
+            {subjectsGroups.map((subject) => {
               // Count how many times this subject appears in the current timetable
               const usedLectures =
                 timetable?.reduce(
-                  (count: number, row: any) =>
+                  (count: number, row) =>
                     count +
-                    row.dayData.reduce((dayCount: number, dayData: any) => {
+                    row.dayData.reduce((dayCount: number, dayData) => {
                       if (dayData.subjects && dayData.subjects.length > 0) {
-                        const hasThisSubject = dayData.subjects.some((s: any) =>
-                          subject.subjects.some((subj: any) => subj.subject === s.subject)
+                        const hasThisSubject = dayData.subjects.some((s) =>
+                          subject.subjects.some((subj) => subj.subject === s.subject)
                         );
                         return hasThisSubject ? dayCount + 1 : dayCount;
                       }

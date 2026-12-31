@@ -3,17 +3,24 @@
 import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
-import { alpha } from '@mui/material/styles';
-import { varAlpha } from 'src/theme/styles';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
-import { Iconify } from 'src/components/iconify';
-import { GlobalIcons } from 'src/utils/icons';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import React, { useState, useCallback } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
-import { Box, Chip, Stack, Button, Divider, Typography, TextField, Autocomplete } from '@mui/material';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
+import {
+  Box,
+  Chip,
+  Stack,
+  Button,
+  Divider,
+  TextField,
+  Typography,
+  Autocomplete,
+} from '@mui/material';
 
 import {
   todayIso,
@@ -68,7 +75,7 @@ export const DEFAULT_SUBSTITUTION_FILTERS: SubstitutionFiltersState = {
 
 // Helper function to determine active filters
 export const getActiveFilters = (currentFilters: SubstitutionFiltersState) => {
-  const active: { key: keyof SubstitutionFiltersState; label: string; value: any }[] = [];
+  const active: { key: keyof SubstitutionFiltersState; label: string; value: unknown }[] = [];
 
   // Teacher
   if (currentFilters.teacherFilter !== 'all') {
@@ -209,7 +216,7 @@ interface SubstitutionFiltersProps {
   onReset: () => void;
 }
 
-export const SubstitutionFilters = ({ filters, onChange, onReset }: SubstitutionFiltersProps) => {
+export const SubstitutionFilters = ({ filters, onChange }: SubstitutionFiltersProps) => {
   const popover = usePopover();
   const [draftFilters, setDraftFilters] = useState<SubstitutionFiltersState>(filters);
 

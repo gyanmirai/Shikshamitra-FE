@@ -15,10 +15,10 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { AcademicInsights } from 'src/screens/academic/components/academic-insights';
 import { useGetExamsQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
 import {
@@ -49,12 +49,22 @@ import {
 } from 'src/redux/academicAPI/ExaminationApi/ResultApi/resultApi';
 
 import { ReportCardDialog } from './ReportCardDialog';
-import { ExamProgressDialog } from './ExamProgressDialog';
 import ResultStudentsTable from './ResultStudentsTable';
+import { ExamProgressDialog } from './ExamProgressDialog';
 import { getExamMonthRange, getDefaultExamMonth } from '../exam-month-filter';
 import { buildResultExamQuery, buildResultExamMonthOptions } from './result-exam-filter';
 
-const getWorkflowCopy = (resultHeaderData: any) => {
+type ResultHeader = { statusCode: number; status?: string };
+type ResultReadiness = {
+  checks?: { passed: boolean; severity?: string; label: string; hint?: string }[];
+  pendingSubjects?: string[];
+  percentage?: number;
+  blockerCount?: number;
+  warningCount?: number;
+  isReady?: boolean;
+};
+
+const getWorkflowCopy = (resultHeaderData: ResultHeader | null | undefined) => {
   if (!resultHeaderData) {
     return {
       label: 'Not Generated',
@@ -90,9 +100,9 @@ const getWorkflowCopy = (resultHeaderData: any) => {
   };
 };
 
-const getResultReadinessSummary = (readinessData: any) => {
+const getResultReadinessSummary = (readinessData: ResultReadiness | null | undefined) => {
   const checks = readinessData?.checks ?? [];
-  const passedCount = checks.filter((check: any) => check.passed).length;
+  const passedCount = checks.filter((check) => check.passed).length;
   const pendingSubjects: string[] = readinessData?.pendingSubjects ?? [];
 
   return {
@@ -106,10 +116,10 @@ const getResultReadinessSummary = (readinessData: any) => {
           : 0,
     blockerCount:
       readinessData?.blockerCount ??
-      checks.filter((check: any) => !check.passed && check.severity !== 'warning').length,
+      checks.filter((check) => !check.passed && check.severity !== 'warning').length,
     warningCount:
       readinessData?.warningCount ??
-      checks.filter((check: any) => !check.passed && check.severity === 'warning').length,
+      checks.filter((check) => !check.passed && check.severity === 'warning').length,
     pendingSubjects,
   };
 };
@@ -121,8 +131,8 @@ function ResultWorkflowPanel({
   selectedClassName,
   selectedDivisionName,
 }: {
-  readinessData: any;
-  resultHeaderData: any;
+  readinessData: ResultReadiness | null | undefined;
+  resultHeaderData: ResultHeader | null | undefined;
   selectedExamName: string;
   selectedClassName: string;
   selectedDivisionName: string;
@@ -180,7 +190,7 @@ function ResultWorkflowPanel({
         </Box>
 
         <Stack divider={<Divider flexItem />}>
-          {checks.map((check: any) => {
+          {checks.map((check) => {
             const checkColor = check.passed
               ? 'success'
               : check.severity === 'warning'
@@ -335,8 +345,8 @@ const ResultCreation = (_props: TabComponentType) => {
     (state: RootState) => state.globalState
   );
 
-  const session: any = useSession();
-  const { data: user } = session;
+  const session = useSession();
+  const user = session.data as typeof session.data & { profile?: { tenantid?: string } };
   const { data: tenantData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetTenantByIdQuery,
@@ -368,7 +378,7 @@ const ResultCreation = (_props: TabComponentType) => {
   }, [medium]);
 
   useEffect(() => {
-    const divs: Division[] = allClass.find((c: any) => c?.id === classes)?.divisions || [];
+    const divs: Division[] = allClass.find((c) => c?.id === classes)?.divisions || [];
     setAllDivision(divs);
     setDivision(divs[0]?.id || '');
     setExamId('');
@@ -396,16 +406,20 @@ const ResultCreation = (_props: TabComponentType) => {
   });
 
   const examOptions = useMemo<{ examId: string; examName: string }[]>(() => {
-    const raw: any[] = examData?.data?.items ?? examData?.items ?? [];
-    return raw.map((e: any) => ({
+    const raw = examData?.data?.items ?? examData?.items ?? [];
+    return raw.map((e: { examId?: string; id?: string; examName?: string; name?: string }) => ({
       examId: e.examId ?? e.id ?? '',
       examName: e.examName ?? e.name ?? '',
     }));
   }, [examData]);
 
   const allFiltersSet = Boolean(
-    medium?.id && classes && division && examId && selectedMonthRange &&
-      examOptions.some((option) => option.examId === examId)
+    medium?.id &&
+    classes &&
+    division &&
+    examId &&
+    selectedMonthRange &&
+    examOptions.some((option) => option.examId === examId)
   );
 
   // ─── Result header & analytics ─────────────────────────────────────────
@@ -461,7 +475,7 @@ const ResultCreation = (_props: TabComponentType) => {
   const handleGenerate = useCallback(async () => {
     if (!canGenerate || !allFiltersSet) return;
     try {
-      const result: any = await generateResult({
+      const result = await generateResult({
         examId,
         divisionId: division,
         forceRegenerate: true,
@@ -495,16 +509,19 @@ const ResultCreation = (_props: TabComponentType) => {
   }, [canFreeze, resultHeaderData, freezeResult]);
 
   const selectedExamName = examOptions.find((o) => o.examId === examId)?.examName || '';
-  const selectedClassName = allClass.find((c: any) => c?.id === classes)?.name || '';
-  const selectedDivisionName = allDivision.find((d: any) => d?.id === division)?.name || '';
-  const progressSelection = useMemo(() => ({
-    academicYearId: currentYear?.id ?? '',
-    academicMediumId: medium?.id ?? '',
-    classId: classes,
-    divisionId: division,
-    examId,
-    month: selectedMonth,
-  }), [currentYear?.id, medium?.id, classes, division, examId, selectedMonth]);
+  const selectedClassName = allClass.find((c) => c?.id === classes)?.name || '';
+  const selectedDivisionName = allDivision.find((d) => d?.id === division)?.name || '';
+  const progressSelection = useMemo(
+    () => ({
+      academicYearId: currentYear?.id ?? '',
+      academicMediumId: medium?.id ?? '',
+      classId: classes,
+      divisionId: division,
+      examId,
+      month: selectedMonth,
+    }),
+    [currentYear?.id, medium?.id, classes, division, examId, selectedMonth]
+  );
   const selectedGroup = [selectedClassName, selectedDivisionName].filter(Boolean).join(' / ');
   const progressContext = [selectedExamName, selectedGroup].filter(Boolean).join(' · ');
 
@@ -519,7 +536,9 @@ const ResultCreation = (_props: TabComponentType) => {
 
   // ─── Render ────────────────────────────────────────────────────────────
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}
+    >
       {/* Breadcrumbs */}
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
@@ -697,10 +716,10 @@ const ResultCreation = (_props: TabComponentType) => {
             disabled={!division || !selectedMonth}
             loading={isExamLoading || isExamFetching}
             options={examOptions}
-            getOptionLabel={(option: any) => option.examName || ''}
-            isOptionEqualToValue={(option: any, value: any) => option.examId === value.examId}
+            getOptionLabel={(option) => option.examName || ''}
+            isOptionEqualToValue={(option, value) => option.examId === value.examId}
             value={examOptions.find((opt) => opt.examId === examId) || null}
-            onChange={(_event, newValue: any) => {
+            onChange={(_event, newValue) => {
               setExamId(newValue?.examId || '');
             }}
             renderInput={(params) => <TextField {...params} label="Exam" size="small" fullWidth />}

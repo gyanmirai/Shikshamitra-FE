@@ -13,7 +13,7 @@ export interface IHomeworkType {
 
 export interface IHomeworkTypeFormProps {
   open: { value: boolean; onFalse: () => void };
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   editData?: IHomeworkType | null;
   existingTypes?: IHomeworkType[];
 }

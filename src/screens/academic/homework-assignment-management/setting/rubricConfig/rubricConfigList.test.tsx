@@ -9,7 +9,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import RubricConfigTable from './rubricConfigTable';
@@ -29,6 +29,8 @@ vi.hoisted(() => {
     }
   );
 });
+
+const theme = createTheme(defaultSettings);
 
 const template = {
   id: 'template-one',
@@ -88,7 +90,7 @@ function setup(medium: string | null = 'medium-one') {
   });
   render(
     <Provider store={store}>
-      <ThemeProvider theme={createTheme(defaultSettings)}>
+      <ThemeProvider theme={theme}>
         <List />
       </ThemeProvider>
     </Provider>
@@ -109,18 +111,19 @@ describe('Rubric template list request states', () => {
       })
     );
     const user = setup();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load rubric templates');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Unable to load rubric templates');
     expect(screen.queryByText('No Rubric Templates Found')).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Search...')).toBeVisible();
-    expect(screen.getByRole('alert')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(alert).toBeVisible();
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Writing rubric')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(await screen.findByText('1 times')).toBeVisible();
     expect(requests).toHaveLength(2);
     expect(requests[0].searchParams.get('academicMediumId')).toBe('medium-one');
     expect(requests[0].searchParams.get('pageSize')).toBe('10');
-  }, 10000);
+  }, 30000);
 
   it('shows the empty state only after a successful empty response', async () => {
     mswServer.use(

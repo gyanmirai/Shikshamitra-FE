@@ -19,7 +19,8 @@ import { SubjectType } from '../../../enum/subjectType';
 import { useSubjectAssignmentSubmit } from './useSubjectAssignmentSubmit';
 import { validationSchema, getSubjectAssignmentInitialValues } from '../initialValues';
 
-import type { ISubjectAssignmentFormProps, ISubjectAssignmentFormValues } from '../type';
+import type { SubjectChoice , ISubjectAssignmentFormProps, ISubjectAssignmentFormValues } from '../type';
+
 
 interface UseSubjectAssignmentFormParams {
   onClose: ISubjectAssignmentFormProps['onClose'];
@@ -61,7 +62,7 @@ export function useSubjectAssignmentForm({
 
   const { onSubmit, isAddLoading, isUpdateLoading } = useSubjectAssignmentSubmit({
     academicMediumId: (medium as Medium).id,
-    assignmentId: isEdit ? data?.id : undefined,
+    assignmentId: isEdit && data?.id != null ? String(data.id) : undefined,
     onClose,
   });
 
@@ -171,7 +172,7 @@ export function useSubjectAssignmentForm({
     }));
   }, [medium]);
 
-  const handleSubjectChange = (newValue: any) => {
+  const handleSubjectChange = (newValue: SubjectChoice[] | null) => {
     if (!newValue || newValue.length === 0) {
       formik.setFieldValue('subjectType', 0);
       formik.setFieldValue('subjects', []);
@@ -179,18 +180,18 @@ export function useSubjectAssignmentForm({
       return;
     }
 
-    const currentSelected: any[] = formik.values.selectedSubjects || [];
+    const currentSelected = formik.values.selectedSubjects || [];
     const addedOption = newValue.find(
-      (opt: any) => !currentSelected.some((cur: any) => cur.value === opt.value)
+      (opt) => !currentSelected.some((cur) => cur.value === opt.value)
     );
     if (addedOption) {
       const coreSubjectIds = new Set<string>(
-        currentSelected.filter((opt: any) => opt.type === 0).map((opt: any) => opt.value)
+        currentSelected.filter((opt) => opt.type === 0).map((opt) => opt.value)
       );
       const electiveSubjectIds = new Set<string>(
         currentSelected
-          .filter((opt: any) => opt.type === 1)
-          .flatMap((opt: any) => (opt.subjects || []).map((s: any) => s.id))
+          .filter((opt) => opt.type === 1)
+          .flatMap((opt) => (opt.subjects || []).map((s) => s.id))
       );
 
       if (addedOption.type === 0) {
@@ -203,25 +204,23 @@ export function useSubjectAssignmentForm({
       } else if (addedOption.type === 1) {
         const existingElectiveSubjectIds = new Set<string>(
           currentSelected
-            .filter((opt: any) => opt.type === 1)
-            .flatMap((opt: any) => (opt.subjects || []).map((s: any) => s.id))
+            .filter((opt) => opt.type === 1)
+            .flatMap((opt) => (opt.subjects || []).map((s) => s.id))
         );
-        const duplicateElectiveSubjects = (addedOption.subjects || []).filter((s: any) =>
+        const duplicateElectiveSubjects = (addedOption.subjects || []).filter((s) =>
           existingElectiveSubjectIds.has(s.id)
         );
         if (duplicateElectiveSubjects.length > 0) {
-          const names = duplicateElectiveSubjects.map((s: any) => `"${s.name}"`).join(', ');
+          const names = duplicateElectiveSubjects.map((s) => `"${s.name}"`).join(', ');
           shikshaMitraToast.warning({
             message: `${names} ${duplicateElectiveSubjects.length > 1 ? 'are' : 'is'} available in multiple Elective Groups. Please select only one Elective Group for assignment.`,
           });
           return;
         }
 
-        const conflicting = (addedOption.subjects || []).filter((s: any) =>
-          coreSubjectIds.has(s.id)
-        );
+        const conflicting = (addedOption.subjects || []).filter((s) => coreSubjectIds.has(s.id));
         if (conflicting.length > 0) {
-          const names = conflicting.map((s: any) => `"${s.name}"`).join(', ');
+          const names = conflicting.map((s) => `"${s.name}"`).join(', ');
           const plural = conflicting.length > 1;
           shikshaMitraToast.error({
             message: `${names} ${plural ? 'are' : 'is'} already selected as a Core Subject${plural ? 's' : ''}. Please remove ${plural ? 'them' : 'it'} before selecting in Elective Subjects.`,
@@ -237,7 +236,7 @@ export function useSubjectAssignmentForm({
 
     const allSubjects: ISubjectAssignmentFormValues['subjects'] = [];
 
-    newValue.forEach((option: any) => {
+    newValue.forEach((option) => {
       if (option.type === 0) {
         allSubjects.push({
           subjectCode: '',
@@ -256,7 +255,7 @@ export function useSubjectAssignmentForm({
           subjectNo: option.value,
         });
       } else if (option.type === 1) {
-        const electives = (option.subjects || []).map((subject: any) => ({
+        const electives = (option.subjects || []).map((subject) => ({
           subjectCode: '',
           subjectType: 1,
           electiveGroupId: option.value,
@@ -287,7 +286,7 @@ export function useSubjectAssignmentForm({
     });
 
     formik.setFieldValue('subjects', deduplicatedSubjects);
-    const hasCore = newValue.some((v: any) => v.type === 0);
+    const hasCore = newValue.some((v) => v.type === 0);
     formik.setFieldValue('subjectType', hasCore ? 0 : 1);
   };
 

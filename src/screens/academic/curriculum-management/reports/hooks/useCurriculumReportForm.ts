@@ -13,6 +13,10 @@ import { useGetSubjectLookupQuery } from 'src/redux/academicAPI/CurriculumManage
 import { useGetChapterLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
 import { getCurriculumValidationSchema } from '../getCurriculumReportsValidationSchema';
+import {
+  CurriculumReportRequiredFieldsMap,
+  CurriculumReportFieldsMap as reportFields,
+} from '../reportFields';
 
 export interface CurriculumReportInitialValues {
   report: CurriculumReportTitle;
@@ -33,70 +37,13 @@ const initialValues: CurriculumReportInitialValues = {
 };
 
 const CurriculumReportFieldsMap: Record<number, string[]> = {
+  ...reportFields,
   [CurriculumReportTitle.ChapterProgressReport]: [
     'organization',
     'classes',
     'divisions',
     'subjects',
   ],
-  [CurriculumReportTitle.SubjectWiseChapterCoverage]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterDescriptionSummary]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-    'chapters',
-  ],
-  [CurriculumReportTitle.TimelineReport]: ['organization', 'classes', 'divisions', 'subjects'],
-  [CurriculumReportTitle.ClassWiseChapterAssignmentReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.CurriculumCompletionReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterRevisionAndRevisitTracker]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-    'chapters',
-  ],
-};
-
-const CurriculumReportRequiredFieldsMap: Record<number, string[]> = {
-  [CurriculumReportTitle.ChapterProgressReport]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.SubjectWiseChapterCoverage]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.ChapterDescriptionSummary]: [
-    'organization',
-    'classes',
-    'divisions',
-    'subjects',
-  ],
-  [CurriculumReportTitle.TimelineReport]: ['organization', 'classes'],
-  [CurriculumReportTitle.ClassWiseChapterAssignmentReport]: ['organization', 'classes', 'subjects'],
-  [CurriculumReportTitle.CurriculumCompletionReport]: ['organization'],
-  [CurriculumReportTitle.ChapterRevisionAndRevisitTracker]: ['organization', 'classes'],
 };
 
 export const useCurriculumReportForm = (report: CurriculumReportTitle) => {
@@ -213,8 +160,8 @@ export const useCurriculumReportForm = (report: CurriculumReportTitle) => {
   const handleOrganizationChange = useCallback(
     (val: unknown) => {
       formik.setFieldValue('organization', val);
-      const standards = allOrganization.find((org: any) => org?.id === val)?.standards || [];
-      const standardIds = standards.map((standard: any) => standard.id);
+      const standards = allOrganization.find((org) => org?.id === val)?.standards || [];
+      const standardIds = standards.map((standard) => standard.id);
       formik.setFieldValue('classes', ['all', ...standardIds.filter((id: string) => id !== 'all')]);
     },
     [allOrganization, formik]
@@ -253,7 +200,7 @@ export const useCurriculumReportForm = (report: CurriculumReportTitle) => {
 
   useEffect(() => {
     const standards =
-      allOrganization.find((org: any) => org?.id === formik.values.organization)?.standards || [];
+      allOrganization.find((org) => org?.id === formik.values.organization)?.standards || [];
 
     if (!standards.some((std) => std.id === 'all')) {
       standards.unshift({
@@ -278,12 +225,12 @@ export const useCurriculumReportForm = (report: CurriculumReportTitle) => {
     }
 
     if (formik.values.classes.length === 1 && formik.values.classes[0] !== 'all') {
-      const selectedClass = allClass.find((cls: any) => cls?.id === formik.values.classes[0]);
+      const selectedClass = allClass.find((cls) => cls?.id === formik.values.classes[0]);
       const divisions = selectedClass?.divisions || [];
       setAllDivision(divisions);
       formik.setFieldValue(
         'divisions',
-        divisions.map((div: any) => div.id)
+        divisions.map((div) => div.id)
       );
     } else {
       setAllDivision([

@@ -2,7 +2,6 @@
 
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useResponsive } from 'src/hooks/use-responsive';
@@ -39,7 +38,6 @@ interface StepAddQuestionsProps {
   bankLoading: boolean;
   bankError: boolean;
   chapters: Array<{ id: string; chapterNumber: number; chapterName: string }>;
-  libraryFilters: QuestionLibraryFilters;
   onLibraryFiltersChange: (filters: QuestionLibraryFilters) => void;
   onAddQuestion: (question: QuestionItem, sectionId: string) => void;
   onAddQuestions: (questions: QuestionItem[], sectionId: string) => Promise<void>;
@@ -48,8 +46,6 @@ interface StepAddQuestionsProps {
   onMoveQuestionToSection: (questionId: string, targetSectionId: string) => void;
   onDuplicateQuestion: (question: QuestionItem) => void;
   onReplaceQuestion: (oldQuestionId: string, newQuestion: QuestionItem) => void;
-  onSaveDraft: () => void;
-  isSavingDraft?: boolean;
   isAddingQuestions?: boolean;
   readOnly?: boolean;
 }
@@ -62,7 +58,6 @@ export default function StepAddQuestions({
   bankLoading,
   bankError,
   chapters,
-  libraryFilters,
   onLibraryFiltersChange,
   onAddQuestion,
   onAddQuestions,
@@ -71,12 +66,9 @@ export default function StepAddQuestions({
   onMoveQuestionToSection,
   onDuplicateQuestion,
   onReplaceQuestion,
-  onSaveDraft,
-  isSavingDraft = false,
   isAddingQuestions = false,
   readOnly = false,
 }: StepAddQuestionsProps) {
-  const theme = useTheme();
   const isDesktop = useResponsive('up', 'lg');
   const isTablet = useResponsive('between', 'md', 'lg');
 
@@ -355,7 +347,9 @@ export default function StepAddQuestions({
       chapters={chapters}
       sectionName={activeSection?.sectionName || 'Question Bank'}
       questionTypeLabel={
-        activeSection?.questionType ? QUESTION_TYPE_LABELS[activeSection.questionType] : 'Mixed types'
+        activeSection?.questionType
+          ? QUESTION_TYPE_LABELS[activeSection.questionType]
+          : 'Mixed types'
       }
       requiredCount={activeSection?.questionCount ?? activeSection?.questions?.length ?? 0}
       requiredMarks={activeSection?.marks ?? 0}
@@ -385,7 +379,9 @@ export default function StepAddQuestions({
             Add Questions
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {activeSection ? `Add questions to ${activeSection.sectionName}.` : 'Add questions from the Question Bank or create new ones.'}
+            {activeSection
+              ? `Add questions to ${activeSection.sectionName}.`
+              : 'Add questions from the Question Bank or create new ones.'}
           </Typography>
         </Box>
         <Stack
@@ -396,7 +392,10 @@ export default function StepAddQuestions({
           flexWrap="wrap"
           useFlexGap
         >
-          <ProgressMetric label="Questions" value={`${allQuestions.length} / ${targetQuestionCount}`} />
+          <ProgressMetric
+            label="Questions"
+            value={`${allQuestions.length} / ${targetQuestionCount}`}
+          />
           <ProgressMetric label="Marks" value={`${currentMarks} / ${totalMarks}`} />
           <ProgressMetric label="Sections" value={String(sections.length)} />
           <Stack spacing={0.25} alignItems={{ xs: 'flex-start', sm: 'flex-end' }}>
@@ -594,20 +593,33 @@ function QuestionCard({
         {!readOnly && (
           <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end">
             <CustomTooltip title="Replace with a similar question">
-              <IconButton size="small" color="primary" aria-label="Replace this question" onClick={onReplace}>
+              <IconButton
+                size="small"
+                color="primary"
+                aria-label="Replace this question"
+                onClick={onReplace}
+              >
                 <Iconify icon="mdi:repeat" width={15} />
               </IconButton>
             </CustomTooltip>
             <CustomTooltip title="Move up">
               <span>
-                <IconButton size="small" aria-label="Move this question up" onClick={() => onMove(question.id, 'up')}>
+                <IconButton
+                  size="small"
+                  aria-label="Move this question up"
+                  onClick={() => onMove(question.id, 'up')}
+                >
                   <Iconify icon="mdi:chevron-up" width={15} />
                 </IconButton>
               </span>
             </CustomTooltip>
             <CustomTooltip title="Move down">
               <span>
-                <IconButton size="small" aria-label="Move this question down" onClick={() => onMove(question.id, 'down')}>
+                <IconButton
+                  size="small"
+                  aria-label="Move this question down"
+                  onClick={() => onMove(question.id, 'down')}
+                >
                   <Iconify icon="mdi:chevron-down" width={15} />
                 </IconButton>
               </span>
@@ -615,7 +627,12 @@ function QuestionCard({
             {otherSections.length > 0 && (
               <>
                 <CustomTooltip title="Move to another section">
-                  <IconButton size="small" aria-label="Move this question to another section" aria-haspopup="menu" onClick={(e) => setMoveMenuAnchor(e.currentTarget)}>
+                  <IconButton
+                    size="small"
+                    aria-label="Move this question to another section"
+                    aria-haspopup="menu"
+                    onClick={(e) => setMoveMenuAnchor(e.currentTarget)}
+                  >
                     <Iconify icon="mdi:transfer" width={15} />
                   </IconButton>
                 </CustomTooltip>
@@ -636,7 +653,12 @@ function QuestionCard({
               </IconButton>
             </CustomTooltip>
             <CustomTooltip title="Remove from paper">
-              <IconButton size="small" color="error" aria-label="Remove this question from the paper" onClick={onRemoveRequest}>
+              <IconButton
+                size="small"
+                color="error"
+                aria-label="Remove this question from the paper"
+                onClick={onRemoveRequest}
+              >
                 <Iconify icon="mdi:delete-outline" width={15} />
               </IconButton>
             </CustomTooltip>

@@ -331,14 +331,23 @@ const SeatAllocationSection = ({
   React.useEffect(() => {
     if (seatAllocationStudentsData?.items) {
       setStudents(
-        seatAllocationStudentsData.items.map((s: any) => ({
-          studentId: s.studentId,
-          studentName: s.studentName,
-          rollNo: s.rollNo,
-          standardName: s.standardName,
-          isSeatAllocate: s.isSeatAllocate,
-          seatNumber: s.seatNumber,
-        }))
+        seatAllocationStudentsData.items.map(
+          (s: {
+            studentId: string;
+            studentName: string;
+            rollNo: string;
+            standardName: string;
+            isSeatAllocate: boolean;
+            seatNumber: string;
+          }) => ({
+            studentId: s.studentId,
+            studentName: s.studentName,
+            rollNo: s.rollNo,
+            standardName: s.standardName,
+            isSeatAllocate: s.isSeatAllocate,
+            seatNumber: s.seatNumber,
+          })
+        )
       );
     }
   }, [seatAllocationStudentsData]);

@@ -2,7 +2,6 @@
 
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import React from 'react';
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
 import { Stack, Typography } from '@mui/material';

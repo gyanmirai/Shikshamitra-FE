@@ -8,15 +8,9 @@ import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import {
-  Box,
-  Grid,
-  Button,
-  TextField,
-  DialogContent,
-  DialogActions,
-  DialogContentText,
-} from '@mui/material';
+import { Box, Grid, Button, DialogContent, DialogActions, DialogContentText } from '@mui/material';
+
+import { GradeRangeFields } from './GradeRangeFields';
 
 interface Grade {
   id: number;
@@ -77,7 +71,12 @@ const GradingScale = () => {
     }
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: {
+    grade: string;
+    startRange: string | number;
+    endRange: string | number;
+    descriptiveScale: string;
+  }) => {
     const startRange = Number(values.startRange);
     const endRange = Number(values.endRange);
     const { descriptiveScale } = values;
@@ -173,12 +172,12 @@ const GradingScale = () => {
                   showDeleteIcon
                   showThreeDots={false}
                   handleEditClick={() => {
-                    setSelectedGrade(row as any);
+                    setSelectedGrade(row as Grade);
                     setIsEdit(true);
                     dialog.onTrue();
                   }}
                   handleDeleteClick={() => {
-                    setSelectedGrade(row as any);
+                    setSelectedGrade(row as Grade);
                     deleteConfirmDialog.onTrue();
                   }}
                 />
@@ -230,7 +229,12 @@ const GradingScale = () => {
 export default GradingScale;
 
 interface GradeFormProps {
-  onSubmit: (values: any) => void;
+  onSubmit: (values: {
+    grade: string;
+    startRange: string | number;
+    endRange: string | number;
+    descriptiveScale: string;
+  }) => void;
   onClose: () => void;
   data: Grade | null;
   isEdit: boolean;
@@ -262,41 +266,7 @@ const GradeForm: React.FC<GradeFormProps> = ({ onSubmit, onClose, data, isEdit }
       <form onSubmit={formik.handleSubmit}>
         <Scrollbar sx={{ p: 2, bgcolor: 'background.neutral', height: '150px' }}>
           <Grid container spacing={1}>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Grade"
-                name="grade"
-                size="small"
-                value={formik.values.grade}
-                onChange={formik.handleChange}
-                error={formik.touched.grade && Boolean(formik.errors.grade)}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                label="Start Range"
-                name="startRange"
-                size="small"
-                value={formik.values.startRange}
-                onChange={formik.handleChange}
-                error={formik.touched.startRange && Boolean(formik.errors.startRange)}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                label="End Range"
-                name="endRange"
-                size="small"
-                value={formik.values.endRange}
-                onChange={formik.handleChange}
-                error={formik.touched.endRange && Boolean(formik.errors.endRange)}
-              />
-            </Grid>
+            <GradeRangeFields formik={formik} />
 
             <Grid size={{ xs: 12 }}>
               <CustomSelect

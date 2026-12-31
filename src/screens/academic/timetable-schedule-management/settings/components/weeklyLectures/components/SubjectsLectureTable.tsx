@@ -46,12 +46,12 @@ export function SubjectsLectureTable({ formik, disabled, isEdit }: SubjectsLectu
     );
   };
 
-  const renderSubjectName: any = useCallback(
+  const renderSubjectName = useCallback(
     (value: unknown, row: ISubject) => <SubjectNameCell value={value} row={row} />,
     []
   );
 
-  const renderLectureCell: any = useCallback(
+  const renderLectureCell = useCallback(
     (_value: unknown, row: ISubject) => {
       const index = formik.values.subjects.findIndex((item) => item.id === row.id);
       if (index < 0) return null;
@@ -69,7 +69,7 @@ export function SubjectsLectureTable({ formik, disabled, isEdit }: SubjectsLectu
         label: 'Subject',
         isFilter: false,
         align: 'left',
-        render: renderSubjectName,
+        render: (value, row) => renderSubjectName(value, row as ISubject),
       },
       {
         id: 'noOfLecture',
@@ -78,7 +78,7 @@ export function SubjectsLectureTable({ formik, disabled, isEdit }: SubjectsLectu
         isFilter: false,
         align: 'left',
 
-        render: renderLectureCell,
+        render: (value, row) => renderLectureCell(value, row as ISubject),
       },
     ],
     [renderSubjectName, renderLectureCell]

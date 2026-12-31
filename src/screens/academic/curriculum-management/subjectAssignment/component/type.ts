@@ -31,6 +31,7 @@ export interface SubjectTeacherInfo {
 }
 
 export interface ISubjectDetail {
+  subjectColor?: string;
   subjectAssignmentId?: string;
   id: string;
   classId: string;
@@ -119,7 +120,7 @@ export interface ISubjectTableProps {
 }
 
 export interface ISubjectFormProps {
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   data: ISubjectFormValues | null;
   isEdit: boolean;
   selectedClass: string;
@@ -158,7 +159,7 @@ export interface ISubjectCardProps {
   onFileUpload: (files: (File | string)[], index: number | null) => Promise<void>;
   // isPublishing: boolean;
   // teacherOptions: TeacherProfile[];
-  onSubjectChange: (subjectId: string, field: string, value: any) => void;
+  onSubjectChange: (subjectId: string, field: string, value: unknown) => void;
   activeSubjectId: string | null;
   onAccordionToggle: (subjectId: string) => void;
   onRemove?: () => void;

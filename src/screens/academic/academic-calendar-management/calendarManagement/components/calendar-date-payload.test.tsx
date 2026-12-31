@@ -105,6 +105,11 @@ describe('calendar form DateTimeOffset payloads', () => {
         onClose={() => {}}
         editData={{
           id: calendarId,
+          status: 0,
+          totalHolidays: 0,
+          totalWorkingDays: 0,
+          description: '',
+          isDefault: false,
           academicMediumId: 'medium-one',
           name: 'School calendar',
           startDate: selectedDay.hour(14).toISOString(),

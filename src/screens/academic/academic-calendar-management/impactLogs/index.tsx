@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData , IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
@@ -54,6 +54,8 @@ import {
   CardContent,
   DialogActions,
 } from '@mui/material';
+
+import type { ImpactLog } from '../calendarManagement/types';
 
 // ─── Impact type icon/color maps ──────────────────────────────────────────────
 
@@ -111,7 +113,7 @@ const rescheduleSchema = Yup.object().shape({
 
 // ─── Summary Strip ─────────────────────────────────────────────────────────────
 
-const SummaryStrip = ({ logs }: { logs: any[] }) => {
+const SummaryStrip = ({ logs }: { logs: ImpactLog[] }) => {
   const theme = useTheme();
   const pending = logs.filter((l) => l.status === CalendarImpactStatus.Pending).length;
   const suggested = logs.filter((l) => l.status === CalendarImpactStatus.Suggested).length;
@@ -221,7 +223,7 @@ const CalendarImpactLogs = () => {
   const [typeFilter, setTypeFilter] = useState('');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [selectedLog, setSelectedLog] = useState<any>(null);
+  const [selectedLog, setSelectedLog] = useState<ImpactLog | null>(null);
 
   const resolveDialog = useBoolean(false);
   const ignoreDialog = useBoolean(false);
@@ -249,7 +251,7 @@ const CalendarImpactLogs = () => {
   });
 
   const logsData = logsRaw;
-  const logs: any[] = logsData?.items ?? [];
+  const logs: ImpactLog[] = logsData?.items ?? [];
   const total: number = logsData?.totalCount ?? 0;
 
   // Formik instances
@@ -257,6 +259,7 @@ const CalendarImpactLogs = () => {
     initialValues: { resolutionNote: '' },
     validationSchema: resolveSchema,
     onSubmit: async (values) => {
+      if (!selectedLog) return;
       try {
         await resolveLog({ id: selectedLog.id, body: values }).unwrap();
         shikshaMitraToast.success({ message: 'Impact log resolved' });
@@ -272,6 +275,7 @@ const CalendarImpactLogs = () => {
     initialValues: { reason: '' },
     validationSchema: ignoreSchema,
     onSubmit: async (values) => {
+      if (!selectedLog) return;
       try {
         await ignoreLog({ id: selectedLog.id, body: values }).unwrap();
         shikshaMitraToast.success({ message: 'Impact log ignored' });
@@ -287,6 +291,7 @@ const CalendarImpactLogs = () => {
     initialValues: { newDate: null as string | null, note: '' },
     validationSchema: rescheduleSchema,
     onSubmit: async (values) => {
+      if (!selectedLog) return;
       try {
         await rescheduleLog({
           id: selectedLog.id,
@@ -304,7 +309,7 @@ const CalendarImpactLogs = () => {
     },
   });
 
-  const openAction = (log: any, dialog: ReturnType<typeof useBoolean>) => {
+  const openAction = (log: ImpactLog, dialog: ReturnType<typeof useBoolean>) => {
     setSelectedLog(log);
     dialog.onTrue();
   };
@@ -415,7 +420,7 @@ const CalendarImpactLogs = () => {
         minWidth: 120,
         render: (value, row) => (
           <Label
-            color={CALENDAR_IMPACT_STATUS_COLORS[row.status as CalendarImpactStatus] as any}
+            color={CALENDAR_IMPACT_STATUS_COLORS[row.status as CalendarImpactStatus]}
             sx={{ fontWeight: 600 }}
           >
             {CALENDAR_IMPACT_STATUS_LABELS[row.status as CalendarImpactStatus]}
@@ -432,7 +437,8 @@ const CalendarImpactLogs = () => {
               isFilter: false,
               sticky: true,
               minWidth: 100,
-              render: (value: any, row: any) => {
+              render: (_value: unknown, record: IData) => {
+                const row = record as ImpactLog;
                 if (
                   row.status === CalendarImpactStatus.Resolved ||
                   row.status === CalendarImpactStatus.IgnoredWithReason ||
@@ -681,7 +687,7 @@ const CalendarImpactLogs = () => {
             color="success"
             loading={resolving}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
-            onClick={(e: any) => resolveFormik.handleSubmit(e)}
+            onClick={() => resolveFormik.handleSubmit()}
           >
             Mark Resolved
           </LoadingButton>
@@ -748,7 +754,7 @@ const CalendarImpactLogs = () => {
             color="warning"
             loading={ignoring}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
-            onClick={(e: any) => ignoreFormik.handleSubmit(e)}
+            onClick={() => ignoreFormik.handleSubmit()}
           >
             Ignore
           </LoadingButton>
@@ -832,7 +838,7 @@ const CalendarImpactLogs = () => {
             color="info"
             loading={rescheduling}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
-            onClick={(e: any) => rescheduleFormik.handleSubmit(e)}
+            onClick={() => rescheduleFormik.handleSubmit()}
           >
             Reschedule
           </LoadingButton>

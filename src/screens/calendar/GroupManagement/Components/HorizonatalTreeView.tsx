@@ -211,7 +211,7 @@ const HierarchyTextView: React.FC<Props> = ({ data, isShowDelete = true, onRemov
                     minWidth: 80,
                     isFilter: false,
                     isSort: false,
-                    render: (_: any, row: any) => (
+                    render: (_: unknown, row) => (
                       <IconButton
                         size="small"
                         color="error"
@@ -254,7 +254,7 @@ const HierarchyTextView: React.FC<Props> = ({ data, isShowDelete = true, onRemov
                     minWidth: 80,
                     isFilter: false,
                     isSort: false,
-                    render: (_: any, row: any) => (
+                    render: (_: unknown, row) => (
                       <IconButton
                         size="small"
                         color="error"

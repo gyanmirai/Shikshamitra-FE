@@ -25,6 +25,8 @@ import {
 import CalendarSettingsForm from './components/CalendarSettingsForm';
 import WorkingHourSettingsForm from './components/WorkingHourSettingsForm';
 
+import type { CalendarSettings } from './components/CalendarSettingsForm';
+
 const TABS = [
   {
     value: 'general',
@@ -76,7 +78,7 @@ const CalendarSettingsScreen = () => {
   const [updateSettings, { isLoading: updating }] = useUpdateCalendarSettingsMutation();
   const isSaving = creating || updating;
 
-  const calendars: any[] = useMemo(() => calendarsData?.items ?? [], [calendarsData?.items]);
+  const calendars = useMemo(() => calendarsData?.items ?? [], [calendarsData?.items]);
   const settings = settingsData?.items?.[0] ?? settingsData;
 
   useEffect(() => {
@@ -85,7 +87,7 @@ const CalendarSettingsScreen = () => {
     }
   }, [calendars, selectedCalendarId]);
 
-  const handleSaveSettings = async (values: any) => {
+  const handleSaveSettings = async (values: CalendarSettings) => {
     try {
       if (settings?.id) {
         await updateSettings({ id: settings.id, body: values }).unwrap();
@@ -97,7 +99,7 @@ const CalendarSettingsScreen = () => {
         }).unwrap();
       }
       shikshaMitraToast.success({ message: 'Calendar settings saved successfully' });
-    } catch (err: any) {
+    } catch (err) {
       shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to save settings' });
     }
   };

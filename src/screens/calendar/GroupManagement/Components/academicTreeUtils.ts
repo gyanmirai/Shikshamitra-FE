@@ -1,4 +1,5 @@
-import type { TreeNodeData } from './type';
+import type { TreeNodeData , IAcademicSelection } from './type';
+
 
 /**
  * Prunes a tree hierarchical structure to only include nodes whose IDs are in the selectedIds set,
@@ -37,11 +38,13 @@ export const flattenTree = (nodes: TreeNodeData[]): TreeNodeData[] => {
 /**
  * Extracts a flat Set of all unique IDs from an academic rules object.
  */
-export const extractAllRuleIds = (rules: any): Set<string> => {
+export const extractAllRuleIds = (
+  rules: Partial<IAcademicSelection> | null | undefined
+): Set<string> => {
   const ids = new Set<string>();
   if (!rules) return ids;
 
-  ['boards', 'mediums', 'stages', 'classes', 'divisions'].forEach((key) => {
+  (['boards', 'mediums', 'stages', 'classes', 'divisions'] as const).forEach((key) => {
     if (Array.isArray(rules[key])) {
       rules[key].forEach((id: string) => ids.add(id));
     }

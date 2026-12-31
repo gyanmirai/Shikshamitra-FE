@@ -1,6 +1,8 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { IData, IColumn, IParams } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { StudentDirectoryOptions } from 'src/redux/student/records/student-records-types';
 import type {
   StudentDiaryRemark,
@@ -17,10 +19,9 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useId, useMemo, useState, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
-import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
-import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { directoryScope } from 'src/screens/student/records/student-directory-scope';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
@@ -65,16 +66,21 @@ export default function StudentDiaryWorkspace() {
   const drawerTitleId = useId();
   const drawerStudentId = useId();
   const pinHistoryColumns = useMediaQuery('(min-width: 1280px)');
-  const permissions = useSelector((state: any) => state.auth.permissions);
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
   const capabilitiesQuery = useGetMyStudentDiaryCapabilitiesQuery();
-  const canSend = capabilitiesQuery.currentData?.canSend === true && hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
-  const canCreateDraft = capabilitiesQuery.currentData?.canCreateDraft === true && hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
+  const canSend =
+    capabilitiesQuery.currentData?.canSend === true &&
+    hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
+  const canCreateDraft =
+    capabilitiesQuery.currentData?.canCreateDraft === true &&
+    hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
   const canAdd = canSend || canCreateDraft;
-  const canEditOwn = capabilitiesQuery.currentData?.canEditOwn === true && hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
-  const canWithdraw = capabilitiesQuery.currentData?.canWithdraw === true && hasGrantedPermission(
-    permissions,
-    `${academicPermissions.studentDiary}.Delete`
-  );
+  const canEditOwn =
+    capabilitiesQuery.currentData?.canEditOwn === true &&
+    hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
+  const canWithdraw =
+    capabilitiesQuery.currentData?.canWithdraw === true &&
+    hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Delete`);
   const [studentSearch, setStudentSearch] = useState('');
   const [studentColumnFilters, setStudentColumnFilters] = useState<IParams['filters']>([]);
   const [studentPage, setStudentPage] = useState(1);
@@ -88,12 +94,14 @@ export default function StudentDiaryWorkspace() {
   const [incidentDate, setIncidentDate] = useState(new Date().toISOString().slice(0, 10));
   const [categoryId, setCategoryId] = useState('');
   const [formError, setFormError] = useState('');
-  const [savingAction, setSavingAction] = useState<'draft' | 'post' | 'save' | 'withdraw' | null>(null);
+  const [savingAction, setSavingAction] = useState<'draft' | 'post' | 'save' | 'withdraw' | null>(
+    null
+  );
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [filter, setFilter] = useState('');
 
-  const academicYearId = useSelector((state: any) => state.globalState.currentYear?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const academicOptionsQuery = useGetStudentRecordsDirectoryOptionsQuery(
     { academicYearId },
     { skip: !academicYearId }
@@ -162,7 +170,13 @@ export default function StudentDiaryWorkspace() {
           ? `${item.contextLabel} / ${item.shortLabel}`
           : item.shortLabel,
     }));
-  }, [academicOptions?.standards, academicOptions?.divisions, academicOptions?.mediums, academicOptions?.boards, filteredStandardIds]);
+  }, [
+    academicOptions?.standards,
+    academicOptions?.divisions,
+    academicOptions?.mediums,
+    academicOptions?.boards,
+    filteredStandardIds,
+  ]);
   const studentNameColumnFilters = studentColumnFilters
     .filter((item) => item.column === 'name')
     .map((item) => String(item.value ?? '').trim())
@@ -172,12 +186,13 @@ export default function StudentDiaryWorkspace() {
     .map((item) => String(item.value ?? '').split('::'))
     .filter(([standardId]) => Boolean(standardId));
   const conflictingClassFilters =
-    new Set(selectedClassFilters.map(([standardId, divisionId]) => `${standardId}::${divisionId}`)).size > 1;
+    new Set(selectedClassFilters.map(([standardId, divisionId]) => `${standardId}::${divisionId}`))
+      .size > 1;
   const selectedClassFilter = selectedClassFilters[0];
   const scopeConflictsWithClassFilter = Boolean(
     selectedClassFilter &&
-      ((hasAcademicFilter && !filteredStandardIds.includes(selectedClassFilter[0])) ||
-        (academicScope.divisions[0] && selectedClassFilter[1] !== academicScope.divisions[0]))
+    ((hasAcademicFilter && !filteredStandardIds.includes(selectedClassFilter[0])) ||
+      (academicScope.divisions[0] && selectedClassFilter[1] !== academicScope.divisions[0]))
   );
   const hasImpossibleClassFilter = conflictingClassFilters || scopeConflictsWithClassFilter;
   const effectiveStandardIds = selectedClassFilter
@@ -186,13 +201,16 @@ export default function StudentDiaryWorkspace() {
       ? filteredStandardIds
       : undefined;
   const effectiveDivisionId = selectedClassFilter?.[1] || academicScope.divisions[0];
-  const studentsQuery = useGetStudentDiaryStudentsQuery({
-    filter: [studentSearch, ...studentNameColumnFilters].filter(Boolean).join(' ') || undefined,
-    standardIds: effectiveStandardIds,
-    divisionId: effectiveDivisionId,
-    skipCount: (studentPage - 1) * studentPageSize,
-    maxResultCount: studentPageSize,
-  }, { skip: hasImpossibleClassFilter });
+  const studentsQuery = useGetStudentDiaryStudentsQuery(
+    {
+      filter: [studentSearch, ...studentNameColumnFilters].filter(Boolean).join(' ') || undefined,
+      standardIds: effectiveStandardIds,
+      divisionId: effectiveDivisionId,
+      skipCount: (studentPage - 1) * studentPageSize,
+      maxResultCount: studentPageSize,
+    },
+    { skip: hasImpossibleClassFilter }
+  );
   const students = useMemo(
     () => studentsQuery.currentData?.items ?? [],
     [studentsQuery.currentData?.items]
@@ -230,7 +248,13 @@ export default function StudentDiaryWorkspace() {
     setFormError('');
   }, []);
   const closeEditor = () => {
-    if (createState.isLoading || editState.isLoading || withdrawState.isLoading || sendState.isLoading) return;
+    if (
+      createState.isLoading ||
+      editState.isLoading ||
+      withdrawState.isLoading ||
+      sendState.isLoading
+    )
+      return;
     setEditor(null);
   };
   const save = async (publishDraft = false, saveAsDraft = false) => {
@@ -249,9 +273,15 @@ export default function StudentDiaryWorkspace() {
     if (saveAsDraft && !canCreateDraft) return;
     if (!saveAsDraft && !publishDraft && editor?.mode === 'create' && !canSend) return;
     setFormError('');
-    const action = publishDraft ? 'post' : editor?.mode === 'create'
-      ? saveAsDraft ? 'draft' : 'post'
-      : editor?.mode === 'withdraw' ? 'withdraw' : 'save';
+    const action = publishDraft
+      ? 'post'
+      : editor?.mode === 'create'
+        ? saveAsDraft
+          ? 'draft'
+          : 'post'
+        : editor?.mode === 'withdraw'
+          ? 'withdraw'
+          : 'save';
     setSavingAction(action);
     try {
       if (editor?.mode === 'create') {
@@ -264,10 +294,16 @@ export default function StudentDiaryWorkspace() {
           saveAsDraft,
         }).unwrap();
         if (saveAsDraft && (created.isSent || created.status !== 'Draft')) {
-          setFormError('The server did not save this remark as a draft. Refresh the history and check its status before continuing.');
+          setFormError(
+            'The server did not save this remark as a draft. Refresh the history and check its status before continuing.'
+          );
           return;
         }
-        shikshaMitraToast.success({ message: saveAsDraft ? 'Remark saved as a draft.' : 'Remark posted for the student and linked family accounts.' });
+        shikshaMitraToast.success({
+          message: saveAsDraft
+            ? 'Remark saved as a draft.'
+            : 'Remark posted for the student and linked family accounts.',
+        });
       } else if (editor?.mode === 'edit' && editor.remark) {
         const updated = await editRemark({
           id: editor.remark.id,
@@ -278,8 +314,13 @@ export default function StudentDiaryWorkspace() {
         }).unwrap();
         if (publishDraft && !updated.isSent) {
           await sendRemark({ id: updated.id }).unwrap();
-          shikshaMitraToast.success({ message: 'Remark posted for the student and linked family accounts.' });
-        } else shikshaMitraToast.success({ message: updated.isSent ? 'Remark updated.' : 'Draft updated.' });
+          shikshaMitraToast.success({
+            message: 'Remark posted for the student and linked family accounts.',
+          });
+        } else
+          shikshaMitraToast.success({
+            message: updated.isSent ? 'Remark updated.' : 'Draft updated.',
+          });
       } else if (editor?.mode === 'withdraw' && editor.remark) {
         await withdrawRemark({
           id: editor.remark.id,
@@ -288,7 +329,7 @@ export default function StudentDiaryWorkspace() {
         shikshaMitraToast.success({ message: 'Remark withdrawn and replacement posted.' });
       }
       setEditor(null);
-    } catch (error: any) {
+    } catch (error) {
       setFormError(
         error?.data?.error?.message ??
           error?.data?.message ??
@@ -299,14 +340,21 @@ export default function StudentDiaryWorkspace() {
     }
   };
 
-  const publishDraft = useCallback(async (remark: StudentDiaryRemark) => {
-    try {
-      await sendRemark({ id: remark.id }).unwrap();
-      shikshaMitraToast.success({ message: 'Remark posted for the student and linked family accounts.' });
-    } catch (error: any) {
-      shikshaMitraToast.error({ message: error?.data?.error?.message ?? 'The remark could not be posted. Please retry.' });
-    }
-  }, [sendRemark]);
+  const publishDraft = useCallback(
+    async (remark: StudentDiaryRemark) => {
+      try {
+        await sendRemark({ id: remark.id }).unwrap();
+        shikshaMitraToast.success({
+          message: 'Remark posted for the student and linked family accounts.',
+        });
+      } catch (error) {
+        shikshaMitraToast.error({
+          message: error?.data?.error?.message ?? 'The remark could not be posted. Please retry.',
+        });
+      }
+    },
+    [sendRemark]
+  );
 
   const studentColumns = useMemo<IColumn[]>(
     () => [
@@ -357,7 +405,14 @@ export default function StudentDiaryWorkspace() {
               </Tooltip>
             )}
             <Tooltip title="View history">
-              <IconButton size="small" aria-label={`View history for ${row.name}`} onClick={(event) => { event.stopPropagation(); openStudentDiary(row); }}>
+              <IconButton
+                size="small"
+                aria-label={`View history for ${row.name}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openStudentDiary(row);
+                }}
+              >
                 <Iconify icon="solar:eye-bold" />
               </IconButton>
             </Tooltip>
@@ -407,8 +462,7 @@ export default function StudentDiaryWorkspace() {
         label: 'Subject',
         minWidth: 117,
         cellSx: { overflowWrap: 'anywhere' },
-        render: (_value, row) =>
-          row.subjectName?.trim() || (row.subjectId ? '—' : 'Class remark'),
+        render: (_value, row) => row.subjectName?.trim() || (row.subjectId ? '—' : 'Class remark'),
       },
       {
         id: 'creationTime',
@@ -480,7 +534,7 @@ export default function StudentDiaryWorkspace() {
               tooltip: 'Post to linked student and family apps',
               icon: GlobalIcons.publish,
               disabled: sendState.isLoading,
-              onClick: () => void publishDraft(remark),
+              onClick: () => publishDraft(remark),
             });
           }
           if (row.canWithdraw && canWithdraw) {
@@ -503,11 +557,24 @@ export default function StudentDiaryWorkspace() {
         },
       },
     ],
-    [openEditor, canEditOwn, canWithdraw, canSend, pinHistoryColumns, publishDraft, sendState.isLoading]
+    [
+      openEditor,
+      canEditOwn,
+      canWithdraw,
+      canSend,
+      pinHistoryColumns,
+      publishDraft,
+      sendState.isLoading,
+    ]
   );
 
   const closeStudentDiary = () => setStudent(null);
-  const busy = createState.isLoading || editState.isLoading || withdrawState.isLoading || sendState.isLoading || savingAction !== null;
+  const busy =
+    createState.isLoading ||
+    editState.isLoading ||
+    withdrawState.isLoading ||
+    sendState.isLoading ||
+    savingAction !== null;
 
   return (
     <Box
@@ -676,7 +743,12 @@ export default function StudentDiaryWorkspace() {
                 color="text.secondary"
                 sx={{ overflowWrap: 'anywhere' }}
               >
-                {[student?.name, student?.admissionNumber, student?.standardName, student?.divisionName]
+                {[
+                  student?.name,
+                  student?.admissionNumber,
+                  student?.standardName,
+                  student?.divisionName,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </Typography>
@@ -748,28 +820,88 @@ export default function StudentDiaryWorkspace() {
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {editor?.mode !== 'withdraw' && <Alert severity="info">{canSend
-              ? `Save draft keeps this remark staff-only. Post remark makes it immediately visible in ${(editor?.mode === 'create' ? editor.student.name : student?.name) || 'this student'}’s linked family and student apps.`
-              : 'You can save a staff-only draft. An employee with publish access can post it later.'}</Alert>}
+            {editor?.mode !== 'withdraw' && (
+              <Alert severity="info">
+                {canSend
+                  ? `Save draft keeps this remark staff-only. Post remark makes it immediately visible in ${(editor?.mode === 'create' ? editor.student.name : student?.name) || 'this student'}’s linked family and student apps.`
+                  : 'You can save a staff-only draft. An employee with publish access can post it later.'}
+              </Alert>
+            )}
             {editor?.mode === 'withdraw' && (
               <Alert severity="warning">
                 The family has already acted on this remark. The original record and its follow-up
                 will stay in staff history.
               </Alert>
             )}
-            {editor?.mode !== 'withdraw' && <>
-            <TextField label="Incident date" type="date" value={incidentDate} onChange={(event) => setIncidentDate(event.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: new Date().toISOString().slice(0, 10), required: true }} />
-            <TextField select label="Category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required disabled={categoriesQuery.isLoading}>
-              {categories.map((item) => <MenuItem value={item.id} key={item.id}>{item.name}</MenuItem>)}
-            </TextField>
-            {categoriesQuery.isError && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => categoriesQuery.refetch()}>Retry</Button>}>
-              Remark categories could not be loaded. Retry or check the Student Diary API before saving.
-            </Alert>}
-            {!categoriesQuery.isLoading && !categoriesQuery.isError && categories.length === 0 && <Alert severity="warning" action={<Button color="inherit" size="small" href="/academic/curriculumSetting/remarkCategories">Remark Settings</Button>}>
-              No active categories are configured. Open Curriculum → Settings → Remark Settings to add one.
-            </Alert>}
-            <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} inputProps={{ maxLength: 160 }} required />
-            </>}
+            {editor?.mode !== 'withdraw' && (
+              <>
+                <TextField
+                  label="Incident date"
+                  type="date"
+                  value={incidentDate}
+                  onChange={(event) => setIncidentDate(event.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{ max: new Date().toISOString().slice(0, 10), required: true }}
+                />
+                <TextField
+                  select
+                  label="Category"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                  required
+                  disabled={categoriesQuery.isLoading}
+                >
+                  {categories.map((item) => (
+                    <MenuItem value={item.id} key={item.id}>
+                      {item.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                {categoriesQuery.isError && (
+                  <Alert
+                    severity="error"
+                    action={
+                      <Button
+                        color="inherit"
+                        size="small"
+                        onClick={() => categoriesQuery.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    }
+                  >
+                    Remark categories could not be loaded. Retry or check the Student Diary API
+                    before saving.
+                  </Alert>
+                )}
+                {!categoriesQuery.isLoading &&
+                  !categoriesQuery.isError &&
+                  categories.length === 0 && (
+                    <Alert
+                      severity="warning"
+                      action={
+                        <Button
+                          color="inherit"
+                          size="small"
+                          href="/academic/curriculumSetting/remarkCategories"
+                        >
+                          Remark Settings
+                        </Button>
+                      }
+                    >
+                      No active categories are configured. Open Curriculum → Settings → Remark
+                      Settings to add one.
+                    </Alert>
+                  )}
+                <TextField
+                  label="Title"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  inputProps={{ maxLength: 160 }}
+                  required
+                />
+              </>
+            )}
             <TextField
               multiline
               minRows={4}
@@ -788,25 +920,63 @@ export default function StudentDiaryWorkspace() {
           <Button onClick={closeEditor} disabled={busy}>
             Cancel
           </Button>
-          {canSend && editor?.mode === 'edit' && editor.remark && !editor.remark.isSent && <LoadingButton variant="contained" onClick={() => save(true)} loading={savingAction === 'post'} disabled={busy && savingAction !== 'post'}>
-            {savingAction === 'post' ? 'Posting…' : 'Post remark'}
-          </LoadingButton>}
-          {editor?.mode === 'create' && canCreateDraft && <LoadingButton onClick={() => save(false, true)} loading={savingAction === 'draft'} disabled={busy && savingAction !== 'draft'}>
-            {savingAction === 'draft' ? 'Saving draft…' : 'Save draft'}
-          </LoadingButton>}
-          {(editor?.mode !== 'create' || canSend) && <LoadingButton
-            variant="contained"
-            color={editor?.mode === 'withdraw' ? 'warning' : 'primary'}
-            onClick={() => save()}
-            loading={savingAction === (editor?.mode === 'create' ? 'post' : editor?.mode === 'withdraw' ? 'withdraw' : 'save')}
-            disabled={busy && savingAction !== (editor?.mode === 'create' ? 'post' : editor?.mode === 'withdraw' ? 'withdraw' : 'save')}
-          >
-            {savingAction === 'post' ? 'Posting…' : savingAction === 'withdraw' ? 'Withdrawing…' : savingAction === 'save' ? 'Saving changes…' : editor?.mode === 'withdraw'
-                ? 'Withdraw and post replacement'
-                : editor?.mode === 'edit'
-                  ? 'Save changes'
-                : editor?.mode === 'create' ? 'Post remark' : 'Save changes'}
-          </LoadingButton>}
+          {canSend && editor?.mode === 'edit' && editor.remark && !editor.remark.isSent && (
+            <LoadingButton
+              variant="contained"
+              onClick={() => save(true)}
+              loading={savingAction === 'post'}
+              disabled={busy && savingAction !== 'post'}
+            >
+              {savingAction === 'post' ? 'Posting…' : 'Post remark'}
+            </LoadingButton>
+          )}
+          {editor?.mode === 'create' && canCreateDraft && (
+            <LoadingButton
+              onClick={() => save(false, true)}
+              loading={savingAction === 'draft'}
+              disabled={busy && savingAction !== 'draft'}
+            >
+              {savingAction === 'draft' ? 'Saving draft…' : 'Save draft'}
+            </LoadingButton>
+          )}
+          {(editor?.mode !== 'create' || canSend) && (
+            <LoadingButton
+              variant="contained"
+              color={editor?.mode === 'withdraw' ? 'warning' : 'primary'}
+              onClick={() => save()}
+              loading={
+                savingAction ===
+                (editor?.mode === 'create'
+                  ? 'post'
+                  : editor?.mode === 'withdraw'
+                    ? 'withdraw'
+                    : 'save')
+              }
+              disabled={
+                busy &&
+                savingAction !==
+                  (editor?.mode === 'create'
+                    ? 'post'
+                    : editor?.mode === 'withdraw'
+                      ? 'withdraw'
+                      : 'save')
+              }
+            >
+              {savingAction === 'post'
+                ? 'Posting…'
+                : savingAction === 'withdraw'
+                  ? 'Withdrawing…'
+                  : savingAction === 'save'
+                    ? 'Saving changes…'
+                    : editor?.mode === 'withdraw'
+                      ? 'Withdraw and post replacement'
+                      : editor?.mode === 'edit'
+                        ? 'Save changes'
+                        : editor?.mode === 'create'
+                          ? 'Post remark'
+                          : 'Save changes'}
+            </LoadingButton>
+          )}
         </DialogActions>
       </Dialog>
     </Box>

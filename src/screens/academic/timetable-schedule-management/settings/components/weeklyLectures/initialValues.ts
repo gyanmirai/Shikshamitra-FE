@@ -1,4 +1,9 @@
-export const getNoOfLectureInitialValues = (editData: any | null, selectedClass?: string): any => {
+import type { ISubjectFormValues } from './type';
+
+export const getNoOfLectureInitialValues = (
+  editData: ISubjectFormValues | null,
+  selectedClass?: string
+): ISubjectFormValues => {
   const subjects =
     editData?.subjects?.map(
       (
@@ -12,8 +17,8 @@ export const getNoOfLectureInitialValues = (editData: any | null, selectedClass?
           subjectType,
           electiveGroupName,
           ...rest
-        }: any,
-        index: any
+        },
+        index: number
       ) => ({
         ...rest,
         id: subjectId || `subject-${index}`,
@@ -27,10 +32,7 @@ export const getNoOfLectureInitialValues = (editData: any | null, selectedClass?
       })
     ) ?? [];
 
-  const totalLectures = subjects.reduce(
-    (sum: any, subj: any) => sum + (Number(subj.noOfLecture) || 0),
-    0
-  );
+  const totalLectures = subjects.reduce((sum, subj) => sum + (Number(subj.noOfLecture) || 0), 0);
 
   return {
     id: editData?.id || '',

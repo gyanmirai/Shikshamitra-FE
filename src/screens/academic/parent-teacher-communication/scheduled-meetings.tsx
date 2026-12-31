@@ -1,6 +1,5 @@
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';

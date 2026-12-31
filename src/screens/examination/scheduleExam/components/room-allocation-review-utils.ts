@@ -1,4 +1,5 @@
-import type { IRoomDetails, IDivisionRoomDetail } from '../type';
+import type { IExamSubject , IRoomDetails, IDivisionRoomDetail } from '../type';
+
 
 export interface ReviewSubjectRoomEntry {
   subjectId: string;
@@ -8,7 +9,7 @@ export interface ReviewSubjectRoomEntry {
 }
 
 export function buildReviewSubjectRoomEntries(
-  subjects: any[],
+  subjects: Partial<IExamSubject>[],
   divisionIds: string[],
   roomDetails: IRoomDetails
 ): ReviewSubjectRoomEntry[] {
@@ -30,9 +31,9 @@ export function buildReviewSubjectRoomEntries(
     }
   };
 
-  subjects.forEach((subject: any) => {
+  subjects.forEach((subject) => {
     if (subject?.electiveGroupId && Array.isArray(subject?.subjects)) {
-      subject.subjects.forEach((nestedSubject: any) => {
+      subject.subjects.forEach((nestedSubject) => {
         if (nestedSubject?.isExamSelectionDisabled) return;
         const subjectId = nestedSubject.subjectId || nestedSubject.id;
         if (!subjectId) return;
@@ -43,7 +44,7 @@ export function buildReviewSubjectRoomEntries(
           nestedSubject.electiveGroupName ||
           (subject.subjectName !== nestedName ? subject.subjectName : undefined);
 
-        addEntry(subjectId, nestedName || subject.subjectName, groupName);
+        addEntry(subjectId, nestedName || subject.subjectName || '', groupName);
       });
       return;
     }

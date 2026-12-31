@@ -2,13 +2,12 @@
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Box, Tab, Card } from '@mui/material';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { useSearchParam } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
-import StudentGroup from './studentGroup';
 import Dashboard from './dashboard/dashboard';
 import DynamicGroupManagement from './dynamicGroup';
 import ActivityManagement from './activityManagement';
@@ -29,18 +28,13 @@ const TABS = [
     label: 'Activity Management',
     component: (props: TabComponentType) => <ActivityManagement {...props} />,
   },
-  {
-    value: 'studentGroup',
-    label: 'Student Group',
-    component: (props: TabComponentType) => <StudentGroup {...props} />,
-  },
 ];
 
 const ActivityManagementScreen = () => {
   const [searchParams, setSearchParams] = useSearchParam({ tab: 'dashboard' });
 
   const currentActiveComponent = useMemo(
-    () => TABS.find((tab) => tab.value === searchParams?.tab),
+    () => TABS.find((tab) => tab.value === searchParams?.tab) ?? TABS[0],
     [searchParams.tab]
   );
 
@@ -62,7 +56,7 @@ const ActivityManagementScreen = () => {
         }}
       >
         <CustomTabs
-          value={searchParams.tab}
+          value={currentActiveComponent.value}
           onChange={(e, value) => setSearchParams({ tab: value })}
           variant="fullWidth"
           slotProps={{ tab: { px: 0 } }}

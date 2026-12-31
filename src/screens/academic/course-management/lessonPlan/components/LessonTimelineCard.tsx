@@ -1,12 +1,17 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
+import type {
+  LessonPlanRow,
+  LessonTimelineSlot,
+} from 'src/screens/academic/course-management/lessonPlan/lessonPlanData';
 
 import React from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
+import { lessonPlanRead } from 'src/screens/academic/course-management/lessonPlan/lessonPlanRead';
 import {
   Box,
   Grid,
@@ -22,16 +27,17 @@ import {
 } from '@mui/material';
 
 import { getLessonStatusConfig } from './lessonTimelineConfig';
+import { toPlanStatus, toDiaryStatus } from '../lessonPlanStatuses';
 
 type LessonTimelineCardProps = {
-  slot: any;
+  slot: LessonTimelineSlot;
   selectedDate: Dayjs;
-  onAddLesson: (date: Dayjs, prefill?: any) => void;
-  onEditLesson: (plan: any) => void;
-  onViewDetails: (plan: any) => void;
-  onSubmitDiary: (plan: any) => void;
+  onAddLesson: (date: Dayjs, prefill?: unknown) => void;
+  onEditLesson: (plan: LessonPlanRow) => void;
+  onViewDetails: (plan: LessonPlanRow) => void;
+  onSubmitDiary: (plan: LessonPlanRow) => void;
   onSubmitPlan: (planId: string) => void;
-  openCardMenu: (event: React.MouseEvent<HTMLElement>, plan: any) => void;
+  openCardMenu: (event: React.MouseEvent<HTMLElement>, plan: LessonPlanRow) => void;
 };
 
 export const LessonTimelineCard: React.FC<LessonTimelineCardProps> = ({
@@ -45,17 +51,19 @@ export const LessonTimelineCard: React.FC<LessonTimelineCardProps> = ({
   openCardMenu,
 }) => {
   const theme = useTheme();
-  const hasPlan = Boolean(slot.lessonPlan);
   const plan = slot.lessonPlan;
+  const hasPlan = plan != null;
 
   const statusConfig = getLessonStatusConfig(slot);
   const planStatus = statusConfig.label;
 
   const normalizedPlan = hasPlan
     ? {
+        ...lessonPlanRead(plan),
         ...plan,
-        status: plan.status || plan.planStatus || planStatus,
-        planStatus: plan.planStatus || plan.status || planStatus,
+        status: toPlanStatus(plan.status ?? plan.planStatus ?? planStatus),
+        planStatus: toPlanStatus(plan.planStatus ?? plan.status ?? planStatus),
+        diaryStatus: toDiaryStatus(plan.diaryStatus, Boolean(plan.teacherDiaryId)),
         className: plan.className || plan.standardName || slot.standardName,
         divisionName: plan.divisionName || slot.divisionName,
         subjectName: plan.subjectName || slot.subjectName,
@@ -334,7 +342,7 @@ export const LessonTimelineCard: React.FC<LessonTimelineCardProps> = ({
                   size="small"
                   color="primary"
                   startIcon={<Iconify icon="solar:plain-bold" width={16} />}
-                  onClick={() => onSubmitPlan(plan.id || plan.Id)}
+                  onClick={() => onSubmitPlan(plan.id || plan.Id || '')}
                 >
                   Submit
                 </Button>

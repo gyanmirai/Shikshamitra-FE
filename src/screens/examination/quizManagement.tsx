@@ -2,7 +2,6 @@
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Tab, Box, Paper } from '@mui/material';
 import { CustomTabs } from 'src/components/custom-tabs';

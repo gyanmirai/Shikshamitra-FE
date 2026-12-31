@@ -68,7 +68,7 @@ export function SubjectDeleteDialog({
                 id: selectedSubject.id,
               }).unwrap();
               shikshaMitraToast.success({ message: 'Subject deleted successfully' });
-            } catch (error: any) {
+            } catch (error) {
               shikshaMitraToast.error({
                 message: error?.data?.message || 'Failed to delete subject.',
               });

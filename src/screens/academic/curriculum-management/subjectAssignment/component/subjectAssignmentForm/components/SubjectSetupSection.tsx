@@ -14,7 +14,7 @@ interface SubjectSetupSectionProps {
     page?: number
   ) => Promise<{ data: TeacherOption[]; hasMore: boolean }>;
   onTeachersChange: (newValues: TeacherOption[]) => void;
-  getError: (field: string) => any;
+  getError: (field: string) => string | undefined;
   onChange: (field: string, value: unknown) => void;
 }
 

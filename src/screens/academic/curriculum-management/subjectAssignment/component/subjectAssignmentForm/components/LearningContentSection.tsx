@@ -3,9 +3,11 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { Box, Grid, Typography, FormHelperText } from '@mui/material';
 import { AcademicLanguageEditor } from 'src/screens/academic/components/language-typing';
 
+import type { ISubjectAssignmentSubject } from '../type';
+
 interface LearningContentSectionProps {
-  subject: any;
-  getError: (field: string) => any;
+  subject: ISubjectAssignmentSubject;
+  getError: (field: string) => string | undefined;
   onChange: (field: string, value: unknown) => void;
 }
 
@@ -54,7 +56,7 @@ export const LearningContentSection: React.FC<LearningContentSectionProps> = ({
             <AcademicLanguageEditor
               editorProps={{ attributes: { 'aria-label': section.label } }}
               onChange={(value) => onChange(section.field, value)}
-              value={(subject[section.field] as string) || ''}
+              value={(subject[section.field as keyof typeof subject] as string) || ''}
               placeholder={section.placeholder}
               error={!!getError(section.field)}
               sx={{

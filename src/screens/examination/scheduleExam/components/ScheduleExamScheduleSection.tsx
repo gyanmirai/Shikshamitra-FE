@@ -6,11 +6,11 @@ import { Box, Stack, Divider, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 export type SubjectRowItem = {
-  endTime?: string | null;
-  examDate?: string | null;
+  endTime?: string | dayjs.Dayjs | null;
+  examDate?: string | dayjs.Dayjs | null;
   groupName?: string;
   name?: string;
-  startTime?: string | null;
+  startTime?: string | dayjs.Dayjs | null;
   subjectId: string;
   subjectName: string;
 };
@@ -27,7 +27,10 @@ type ScheduleExamScheduleSectionProps = {
   subjectCount: number;
 };
 
-const getDurationText = (startTime?: string | null, endTime?: string | null) => {
+const getDurationText = (
+  startTime?: string | dayjs.Dayjs | null,
+  endTime?: string | dayjs.Dayjs | null
+) => {
   if (!startTime || !endTime) return null;
   const start = dayjs(startTime);
   const end = dayjs(endTime);

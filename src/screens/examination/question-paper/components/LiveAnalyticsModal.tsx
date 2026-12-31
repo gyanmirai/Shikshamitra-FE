@@ -1,20 +1,14 @@
 'use client';
 
-import React from 'react';
-import {
-  Box,
-  Card,
-  Grid,
-  Stack,
-  Typography,
-  LinearProgress,
-  DialogActions,
-} from '@mui/material';
-import { alpha, useTheme } from '@mui/material/styles';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import CancelButton from 'src/components/cancel-button';
-import { Scrollbar } from 'src/components/scrollbar';
+import type { LinearProgressProps } from '@mui/material';
+
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
+import { alpha, useTheme } from '@mui/material/styles';
+import CancelButton from 'src/components/cancel-button';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Box, Card, Grid, Stack, Typography, DialogActions, LinearProgress } from '@mui/material';
+
 import type { PaperSection, QuestionItem } from '../types';
 
 interface LiveAnalyticsModalProps {
@@ -49,7 +43,14 @@ export default function LiveAnalyticsModal({
     bloomCounts[q.bloomLevel] = (bloomCounts[q.bloomLevel] || 0) + (q.marks || 0);
   });
 
-  const bloomNames = ['Remembering', 'Understanding', 'Applying', 'Analyzing', 'Evaluating', 'Creating'];
+  const bloomNames = [
+    'Remembering',
+    'Understanding',
+    'Applying',
+    'Analyzing',
+    'Evaluating',
+    'Creating',
+  ];
 
   return (
     <CustomDialog
@@ -71,7 +72,10 @@ export default function LiveAnalyticsModal({
           <Grid container spacing={2}>
             {/* Difficulty Level Breakdown */}
             <Grid size={{ xs: 12, md: 6 }}>
-              <Card elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+              <Card
+                elevation={0}
+                sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
+              >
                 <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
                   Difficulty Level Breakdown
                 </Typography>
@@ -83,7 +87,8 @@ export default function LiveAnalyticsModal({
                   ].map((d) => {
                     const targetPct = difficultyDist[d.level] || 0;
                     const actualMarks = diffCounts[d.level] || 0;
-                    const actualPct = currentMarks > 0 ? Math.round((actualMarks / currentMarks) * 100) : 0;
+                    const actualPct =
+                      currentMarks > 0 ? Math.round((actualMarks / currentMarks) * 100) : 0;
                     return (
                       <Box key={d.level}>
                         <Stack direction="row" justifyContent="space-between" mb={0.5}>
@@ -97,7 +102,7 @@ export default function LiveAnalyticsModal({
                         <LinearProgress
                           variant="determinate"
                           value={actualPct}
-                          color={d.color as any}
+                          color={d.color as LinearProgressProps['color']}
                           sx={{ height: 6, borderRadius: 3 }}
                         />
                       </Box>
@@ -109,7 +114,10 @@ export default function LiveAnalyticsModal({
 
             {/* Bloom Cognitive Depth */}
             <Grid size={{ xs: 12, md: 6 }}>
-              <Card elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+              <Card
+                elevation={0}
+                sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
+              >
                 <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
                   Bloom&apos;s Cognitive Depth
                 </Typography>
@@ -118,7 +126,8 @@ export default function LiveAnalyticsModal({
                     const level = idx + 1;
                     const targetPct = bloomDist[level] || 0;
                     const actualMarks = bloomCounts[level] || 0;
-                    const actualPct = currentMarks > 0 ? Math.round((actualMarks / currentMarks) * 100) : 0;
+                    const actualPct =
+                      currentMarks > 0 ? Math.round((actualMarks / currentMarks) * 100) : 0;
                     return (
                       <Box key={name}>
                         <Stack direction="row" justifyContent="space-between" mb={0.25}>
@@ -144,7 +153,10 @@ export default function LiveAnalyticsModal({
 
             {/* Section Wise Breakdown */}
             <Grid size={{ xs: 12 }}>
-              <Card elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+              <Card
+                elevation={0}
+                sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
+              >
                 <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
                   Section Wise Marks Distribution
                 </Typography>
@@ -166,9 +178,17 @@ export default function LiveAnalyticsModal({
                             {sec.sectionName}
                           </Typography>
                           <Typography variant="h5" fontWeight={700} mt={0.5}>
-                            {secMarks} <Typography component="span" variant="caption" color="text.secondary">Marks</Typography>
+                            {secMarks}{' '}
+                            <Typography component="span" variant="caption" color="text.secondary">
+                              Marks
+                            </Typography>
                           </Typography>
-                          <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            display="block"
+                            mt={0.5}
+                          >
                             {sec.questions?.length || 0} Questions added
                           </Typography>
                         </Box>

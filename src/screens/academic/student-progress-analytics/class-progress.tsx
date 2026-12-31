@@ -5,7 +5,7 @@ import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import { varAlpha } from 'src/theme/styles';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import ThreeDotsActions from 'src/components/three-dots-actions';

@@ -6,26 +6,19 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Alert from '@mui/material/Alert';
 import { LoadingButton } from '@mui/lab';
 import Tooltip from '@mui/material/Tooltip';
-import { GlobalIcons } from 'src/utils/icons';
-import TextField from '@mui/material/TextField';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import DialogActions from '@mui/material/DialogActions';
-import CancelButton from 'src/components/cancel-button';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
 import { ApprovalStatusChip, ConflictSeverityChip } from './RoomStatusChip';
+import { type ReservationDecision, ReservationDecisionDialog } from './ReservationDecisionDialog';
 
 import type { RoomReservation } from '../types';
 
-type PendingAction = { id: string; type: 'approve' | 'reject' } | null;
+type PendingAction = { id: string; type: 'approve' | 'reject' | 'cancel' } | null;
 
 interface RoomApprovalQueueProps {
   tableProps?: Partial<ICustomizableTableProps>;
@@ -45,12 +38,7 @@ export const RoomApprovalQueue = ({
   onReject,
 }: RoomApprovalQueueProps) => {
   const pending = reservations.filter((r) => r.approvalStatus === 'pending');
-  const [approveId, setApproveId] = useState<string | null>(null);
-  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
-  const [rejectTargetId, setRejectTargetId] = useState('');
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectError, setRejectError] = useState('');
-  const [isRejecting, setIsRejecting] = useState(false);
+  const [decision, setDecision] = useState<ReservationDecision | null>(null);
 
   // True only for the specific row + action currently in flight; drives the
   // active action's loading spinner. Sibling/other-row buttons are gated by
@@ -58,28 +46,6 @@ export const RoomApprovalQueue = ({
   const isBusy = (id: string, type: 'approve' | 'reject') =>
     pendingAction?.id === id && pendingAction?.type === type;
   const isAnyActionPending = pendingAction !== null;
-
-  const handleOpenReject = (id: string) => {
-    setRejectTargetId(id);
-    setRejectReason('');
-    setRejectError('');
-    setRejectDialogOpen(true);
-  };
-
-  const handleConfirmReject = async () => {
-    if (!rejectReason.trim()) {
-      setRejectError('Rejection reason is mandatory.');
-      return;
-    }
-    setIsRejecting(true);
-    try {
-      const ok = await onReject?.(rejectTargetId, rejectReason);
-      if (ok === false) return; // parent already showed the error toast
-      setRejectDialogOpen(false);
-    } finally {
-      setIsRejecting(false);
-    }
-  };
 
   return (
     <>
@@ -156,9 +122,7 @@ export const RoomApprovalQueue = ({
                 { label: 'Meeting', value: 'meeting' },
                 { label: 'Other', value: 'other' },
               ],
-              render: (v) => (
-                <Box sx={{ textTransform: 'capitalize', fontSize: 13 }}>{v}</Box>
-              ),
+              render: (v) => <Box sx={{ textTransform: 'capitalize', fontSize: 13 }}>{v}</Box>,
             },
             {
               id: 'conflictStatus',
@@ -175,7 +139,7 @@ export const RoomApprovalQueue = ({
               render: (_v, row) =>
                 row.conflictStatus && row.conflictStatus !== 'none' ? (
                   <Tooltip title={row.conflictReason || ''} arrow>
-                    <ConflictSeverityChip severity={row.conflictStatus as any} />
+                    <ConflictSeverityChip severity={row.conflictStatus} />
                   </Tooltip>
                 ) : (
                   <Typography variant="caption" color="success.main">
@@ -220,7 +184,11 @@ export const RoomApprovalQueue = ({
               stickyPosition: 'right',
               render: (_v, row) => {
                 if (!row.canReview) {
-                  return <Typography variant="caption" color="text.disabled">—</Typography>;
+                  return (
+                    <Typography variant="caption" color="text.disabled">
+                      —
+                    </Typography>
+                  );
                 }
                 return (
                   <Stack direction="row" spacing={1} justifyContent="center" alignItems="center">
@@ -232,7 +200,7 @@ export const RoomApprovalQueue = ({
                           variant="text"
                           loading={isBusy(row.id, 'approve')}
                           disabled={isAnyActionPending && !isBusy(row.id, 'approve')}
-                          onClick={() => setApproveId(row.id)}
+                          onClick={() => setDecision({ id: row.id, type: 'approve' })}
                           aria-label={`Approve ${row.roomName} reservation requested by ${row.requestedBy || 'requester'}`}
                           sx={{
                             minWidth: 32,
@@ -251,7 +219,7 @@ export const RoomApprovalQueue = ({
                           size="small"
                           color="error"
                           disabled={isAnyActionPending}
-                          onClick={() => handleOpenReject(row.id)}
+                          onClick={() => setDecision({ id: row.id, type: 'reject' })}
                           aria-label={`Reject ${row.roomName} reservation requested by ${row.requestedBy || 'requester'}`}
                         >
                           <Iconify icon="mdi:close" width={20} />
@@ -266,98 +234,15 @@ export const RoomApprovalQueue = ({
         />
       </Stack>
 
-      <ConfirmDialog
-        open={!!approveId}
-        onClose={() => setApproveId(null)}
-        title="Approve Reservation"
-        content="Are you sure you want to approve this reservation?"
-        icon="success"
-        action={
-          <LoadingButton
-            size="small"
-            variant="contained"
-            color="success"
-            loading={approveId ? isBusy(approveId, 'approve') : false}
-            onClick={() => {
-              if (approveId && onApprove) {
-                onApprove(approveId);
-              }
-              setApproveId(null);
-            }}
-          >
-            Approve
-          </LoadingButton>
-        }
-      />
-
-      <CustomDialog
-        open={rejectDialogOpen}
-        handleClose={() => setRejectDialogOpen(false)}
-        maxWidth="sm"
-        hasForm
-        title={
-          <Box
-            display="flex"
-            flexDirection="row"
-            gap={1}
-            alignItems="center"
-            component="span"
-            sx={{ fontWeight: 'normal' }}
-          >
-            <Iconify icon="mdi:close-circle" color="error.main" width={22} height={22} />
-            <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
-              Reject Reservation
-            </Box>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="Provide a reason for rejecting this reservation request. The requester will be notified."
-            >
-              <Iconify
-                icon={GlobalIcons.info}
-                sx={{ cursor: 'pointer' }}
-                color="info.main"
-                width={16}
-                height={16}
-              />
-            </CustomTooltip>
-          </Box>
-        }
-      >
-        <DialogScrollContent>
-          <Stack spacing={2} sx={{ pt: 1, pb: 2 }}>
-            <Alert severity="warning">
-              The requester will be notified with your rejection reason.
-            </Alert>
-            <TextField
-              size="small"
-              label="Rejection Reason *"
-              multiline
-              rows={3}
-              fullWidth
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              error={!!rejectError}
-              helperText={rejectError}
-              placeholder="e.g. Clashes with existing timetable. Please choose another slot."
-            />
-          </Stack>
-        </DialogScrollContent>
-
-        <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-          <CancelButton onClick={() => setRejectDialogOpen(false)} />
-          <LoadingButton
-            size="small"
-            variant="contained"
-            color="error"
-            loading={isRejecting}
-            startIcon={<Iconify icon={GlobalIcons.delete} width={16} />}
-            onClick={handleConfirmReject}
-          >
-            Confirm Rejection
-          </LoadingButton>
-        </DialogActions>
-      </CustomDialog>
+      {decision && (
+        <ReservationDecisionDialog
+          decision={decision}
+          approving={isBusy(decision.id, 'approve')}
+          onApprove={onApprove}
+          onReject={onReject}
+          onClose={() => setDecision(null)}
+        />
+      )}
     </>
   );
 };

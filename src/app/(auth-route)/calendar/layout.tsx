@@ -14,7 +14,7 @@ const CalenderLayout: React.FC<{ children: React.ReactNode }> = ({
   const { permissions } = useSelector((state: RootState) => state.auth);
 
   const hasPermission = permissions.find(
-    (perm: any) => perm.name === calendarPermissions.root
+    (perm: { name: string }) => perm.name === calendarPermissions.root
   )?.isGranted;
 
   return hasPermission ? children : <View403 />;

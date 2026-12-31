@@ -1,44 +1,31 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-import type { Medium, Standards, Organization } from 'src/types/school';
+import type { ChapterOption , AssignedSubjectOption } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 
 import dayjs from 'dayjs';
-import { useFormik } from 'formik';
+import React from 'react';
 import { LoadingButton } from '@mui/lab';
-import { useSelector } from 'react-redux';
 import { alpha } from '@mui/material/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
-import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { DayType } from 'src/enums/academic-calendar';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ShakingTextField from 'src/components/shaking-text-field';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import React, { useRef, useMemo, useState, useEffect } from 'react';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { LanguageInputField } from 'src/screens/academic/components/language-typing';
 import DocumentPreviewDialog from 'src/components/preview-document/DocumentPreviewDialog';
 import { learningTaskNow, LEARNING_TASK_TIME_ZONE } from 'src/utils/learning-task-date-time';
 import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
-import { useGetHomeworkTypesQuery } from 'src/redux/academicAPI/HomeworkAssignmentApi/Settings/HomeworkTypesApi';
-import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
-import { useGetChapterLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
-import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   Box,
   Grid,
   Chip,
   Stack,
   Button,
-  Skeleton,
   Checkbox,
   TextField,
   FormLabel,
@@ -46,440 +33,28 @@ import {
   FormControl,
   Autocomplete,
 } from '@mui/material';
-import {
-  RubricStatus,
-  RubricWorkType,
-  useGetRubricsQuery,
-  useCreateRubricFromTemplateMutation,
-} from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/RubricAssessmentApi';
-import {
-  useAddHomeworkMutation,
-  useGetHomeworkByIdQuery,
-  useUpdateHomeworkMutation,
-  useUpdateHomeworkStatusMutation,
-} from 'src/redux/academicAPI/HomeworkAssignmentApi/LearningTasksApi/homework-api';
 
-import { getHomeworkInitialValues } from './homeworkInitialValues';
-import { serializeHomeworkFormData } from './homework-serialization';
-import { homeworkValidationSchema } from './homeworkValidationSchema';
+import { useHomeworkForm } from './useHomeworkForm';
 import { SubmissionTypeCard } from '../../components/SubmissionTypeCard';
 import { ReferenceFileUpload } from '../../components/ReferenceFileUpload';
 import HomeworkTypeForm from '../../setting/homeworkType/homeworkTypeForm';
-import { useReferenceFileUpload } from '../../hooks/useReferenceFileUpload';
-import { useHomeworkRubricTemplateSelection } from '../hooks/useHomeworkRubricTemplateSelection';
+import { LearningTaskFormSkeleton } from '../../components/LearningTaskFormSkeleton';
+import { homeworkSchedulePopper, homeworkDueBlockedDayTypes } from './homework-scheduling';
 import { LearningTaskFormSection as SectionCard } from '../../components/LearningTaskFormSection';
 
 import type { IHomeWorkCreationFormProps } from '../type';
 
-const homeworkDueBlockedDayTypes = [DayType.Holiday, DayType.Vacation, DayType.EmergencyClosure];
-// Tall calendar/time popups must remain inside the viewport when neither side of the field fits.
-const homeworkSchedulePopper = {
-  placement: 'top-start' as const,
-  modifiers: [{ name: 'preventOverflow', options: { altAxis: true, tether: false, padding: 8 } }],
-  sx: { zIndex: 1300 },
-};
+export { cardStyle } from '../../components/LearningTaskFormSkeleton';
+const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = (props) => {
+  const homeworkForm = useHomeworkForm(props);
 
-export const cardStyle = {
-  p: { xs: 1.5, sm: 2 },
-  borderRadius: 2,
-  border: 1,
-  borderColor: 'divider',
-  bgcolor: 'background.paper',
-};
-
-const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
-  classes,
-  subject,
-  dialog,
-  editData,
-  onClose,
-}) => {
-  const [previewDoc, setPreviewDoc] = useState<string | null>(null);
-  const [previewFileState, setPreviewFileState] = useState<any>(null);
-  const [createRubricFromTemplate] = useCreateRubricFromTemplateMutation();
-  const submitModeRef = useRef<'draft' | 'publish' | 'schedule'>('draft');
-  const activeSubmitModeRef = useRef<'draft' | 'publish' | 'schedule' | null>(null);
-  const [activeSubmitMode, setActiveSubmitMode] = useState<'draft' | 'publish' | 'schedule' | null>(
-    null
-  );
-  const overrideDialog = useBoolean();
-  const resolveOverrideRef = useRef<((confirmed: boolean) => void) | null>(null);
-  const resolveOverride = (confirmed: boolean) => {
-    overrideDialog.onFalse();
-    resolveOverrideRef.current?.(confirmed);
-    resolveOverrideRef.current = null;
-  };
-  const setHomeworkSubmitMode = (mode: 'draft' | 'publish' | 'schedule') => {
-    submitModeRef.current = mode;
-  };
-
-  useEffect(() => {
-    // A reopened form must never inherit a previous Publish Now selection.
-    submitModeRef.current = 'draft';
-  }, [editData?.id]);
-
-  const [addHomework] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useAddHomeworkMutation,
-    popupConfig: { error: false },
-  });
-  const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
-
-  const [updateHomework] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateHomeworkMutation,
-    popupConfig: { error: false },
-  });
-  const [updateHomeworkStatus] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateHomeworkStatusMutation,
-    popupConfig: { error: false },
-  });
-  const {
-    data: homeworkData,
-    isLoading: isHomeworkLoading,
-    isFetching: isHomeworkFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetHomeworkByIdQuery,
-    params: { homeworkId: editData?.id, academicMediumId: medium?.id },
-    options: {
-      skip: !editData?.id,
-    },
-  });
-  // Get current academic year from global state for date validation and filtering
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-  // State to control homework type dialog visibility
-  const homeworkTypeDialog = useBoolean();
-
-  const { data: homeworkRubrics, isFetching: isHomeworkRubricFetching } = useGetRubricsQuery(
-    {
-      homeworkId: editData?.id,
-      isTemplate: false,
-      status: RubricStatus.Published,
-    },
-    {
-      skip: !editData?.id,
-    }
-  );
-  const { assignedRubricTemplateId, selectedRubricTemplateId, setSelectedRubricTemplateId } =
-    useHomeworkRubricTemplateSelection(editData?.id, homeworkRubrics);
-
-  const allClass = useMemo<Standards[]>(
-    () =>
-      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
-    [medium?.educationMediumStages]
-  );
-  // Composite key for subject dropdown display (handles elective groups: "assignmentId::subjectId")
-  const [subjectSelectValue, setSubjectSelectValue] = useState<string>('');
-
-  // Initialize formik form with validation and submission handling
-  // Keep fallback schedule dates stable across renders while editing an older homework.
-  const homeworkInitialValues = useMemo(
-    () => getHomeworkInitialValues(homeworkData?.data, classes),
-    [homeworkData?.data, classes]
-  );
-  const formik = useFormik({
-    initialValues: homeworkInitialValues,
-    enableReinitialize: true,
-    validateOnChange: true,
-    validationSchema: homeworkValidationSchema(currentYear),
-    onSubmit: async (values) => {
-      if (referenceUpload.isBlocked()) return;
-      try {
-        const activeClassId = values.classId || values.class;
-
-        const selectedType = activeHomeworkTypes.find((t: any) => t.id === values.homeworkTypeId);
-        const submissionChanged =
-          selectedType?.defaultSubmissionType !== undefined &&
-          selectedType.defaultSubmissionType !== null &&
-          selectedType.defaultSubmissionType !== values.submissionType;
-        const dueDaysChanged =
-          selectedType?.defaultDueDays !== undefined &&
-          selectedType.defaultDueDays !== null &&
-          values.divisions.some((division) => {
-            if (!division.publishDate || !division.dueDate) return false;
-            return (
-              dayjs(division.dueDate).diff(dayjs(division.publishDate), 'day') !==
-              selectedType.defaultDueDays
-            );
-          });
-
-        if (submissionChanged || dueDaysChanged) {
-          const confirmed = await new Promise<boolean>((resolve) => {
-            resolveOverrideRef.current = resolve;
-            overrideDialog.onTrue();
-          });
-          if (!confirmed) return;
-        }
-
-        if (editData) {
-          const updatePayload = {
-            id: editData.id,
-            body: serializeHomeworkFormData({
-              ...values,
-              standardId: values.standardId || activeClassId,
-              subjectId: values.subjectId || values.subject,
-            }),
-          };
-          await updateHomework(updatePayload).unwrap();
-          if (selectedRubricTemplateId && selectedRubricTemplateId !== assignedRubricTemplateId) {
-            await createRubricFromTemplate({
-              templateId: selectedRubricTemplateId,
-              body: {
-                standardId:
-                  values.classId || values.standardId || values.class || activeClassId || '',
-                subjectId: values.subjectId || values.subject,
-                homeworkId: editData.id,
-                title: `${values.title} Rubric`,
-              },
-            }).unwrap();
-          }
-          shikshaMitraToast.success({
-            message: `Homework "${values.title}" has been updated successfully.`,
-          });
-        } else {
-          const formData = serializeHomeworkFormData({
-            ...values,
-            standardId: values.standardId || activeClassId,
-            subjectId: values.subjectId || values.subject,
-          });
-
-          const response = await addHomework({
-            academicMediumId: medium?.id,
-            body: formData,
-          }).unwrap();
-          const createdHomeworkId = response?.data?.id || response?.id;
-          if (selectedRubricTemplateId && createdHomeworkId) {
-            await createRubricFromTemplate({
-              templateId: selectedRubricTemplateId,
-              body: {
-                standardId:
-                  values.classId || values.standardId || values.class || activeClassId || '',
-                subjectId: values.subjectId || values.subject,
-                homeworkId: createdHomeworkId,
-                title: `${values.title} Rubric`,
-              },
-            }).unwrap();
-          }
-          if (submitModeRef.current === 'publish' && createdHomeworkId) {
-            await updateHomeworkStatus({ homeworkId: createdHomeworkId, status: 1 }).unwrap();
-          }
-          shikshaMitraToast.success({
-            message:
-              submitModeRef.current === 'publish'
-                ? `Homework "${values.title}" has been published successfully.`
-                : submitModeRef.current === 'schedule'
-                  ? `Homework "${values.title}" has been scheduled successfully.`
-                  : `Homework "${values.title}" has been saved as draft.`,
-          });
-        }
-        onClose(null, true);
-      } catch (error: any) {
-        shikshaMitraToast.error({
-          message: parseApiProblemDetail(error).detail || 'Failed to save homework.',
-        });
-      }
-    },
-  });
-
-  const referenceUpload = useReferenceFileUpload(async (file) => {
-    await formik.setFieldValue('attachments', file ? [file] : []);
-  }, formik.isSubmitting);
-
-  const submitHomework = async (mode: 'draft' | 'publish' | 'schedule') => {
-    if (activeSubmitModeRef.current) return;
-    activeSubmitModeRef.current = mode;
-    setActiveSubmitMode(mode);
-    setHomeworkSubmitMode(mode);
-    try {
-      await formik.submitForm();
-    } finally {
-      activeSubmitModeRef.current = null;
-      setActiveSubmitMode(null);
-    }
-  };
-
-  const divisionSelectionError =
-    formik.touched.divisions &&
-    formik.values.divisions.length === 0 &&
-    typeof formik.errors.divisions === 'string'
-      ? formik.errors.divisions
-      : undefined;
-
-  const { data: rubricTemplates = [], isFetching: isRubricTemplateFetching } = useGetRubricsQuery(
-    {
-      academicMediumId: medium?.id,
-      homeworkTypeId: formik.values.homeworkTypeId || undefined,
-      isTemplate: true,
-      appliesToWorkType: RubricWorkType.Homework,
-      status: RubricStatus.Published,
-    },
-    {
-      skip: !medium?.id,
-    }
-  );
-
-  const classId = formik.values.classId || formik.values.class;
-  const selectedClass = allClass.find((standard) => standard.id === classId);
-  const allDivision = selectedClass?.divisions || [];
-
-  // Fetch subjects for the selected class
-  const {
-    data: subjectOptionsData,
-    isLoading: isSubjectOptionsLoading,
-    isFetching: isSubjectOptionsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectAssignmentsQuery,
-    params: {
-      standardId: formik.values.classId || formik.values.class,
-      status: SubjectAssignmentStatus.Published,
-    },
-    options: {
-      skip: !(formik.values.classId || formik.values.class),
-    },
-  });
-
-  const {
-    data: chapterResponse,
-    isLoading: isChapterLoading,
-    isFetching: isChapterFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetChapterLookupQuery,
-    params: {
-      standardId: formik.values.classId || formik.values.class,
-      subjectId: formik.values.subjectId,
-    },
-    options: {
-      skip: !formik.values.subjectId || !(formik.values.classId || formik.values.class),
-    },
-  });
-
-  // Initialize subjectSelectValue when editing (resolve composite key from stored subjectId)
-  useEffect(() => {
-    if (editData?.id && formik.values.subjectId && subjectOptionsData?.data?.items) {
-      const { subjectId } = formik.values;
-      let selectValue = '';
-      subjectOptionsData.data.items.forEach((item: any) => {
-        if (item.subjects?.length > 1 && item.electiveGroupName) {
-          const matchedSub = item.subjects.find((sub: any) => sub.subjectId === subjectId);
-          if (matchedSub) selectValue = `${item.id}::${subjectId}`;
-        } else if (item.subjects?.[0]?.subjectId === subjectId) {
-          selectValue = `${item.id}::${subjectId}`;
-        }
-      });
-      setSubjectSelectValue(selectValue);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editData?.id, subjectOptionsData?.data?.items, formik.values.subjectId]);
-
-  const {
-    data: homeworkTypeData,
-    isLoading: isHomeworkTypeLoading,
-    isFetching: isHomeworkTypeFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetHomeworkTypesQuery,
-    params: { academicMediumId: (medium as Medium)?.id, includeArchived: false },
-    options: {
-      skip: !(medium as Medium)?.id,
-      refetchOnMountOrArgChange: 60,
-    },
-  });
-
-  const activeHomeworkTypes = useMemo(() => {
-    const list = (homeworkTypeData?.data || []).filter((t: any) => t.status === 0);
-    if (editData?.homeworkTypeId) {
-      const editType = (homeworkTypeData?.data || []).find(
-        (t: any) => t.id === editData.homeworkTypeId
-      );
-      if (editType && editType.status === 1) {
-        list.push(editType);
-      }
-    }
-    return list;
-  }, [homeworkTypeData?.data, editData?.homeworkTypeId]);
-
-  const isLoadingData = isHomeworkLoading || isHomeworkFetching;
-  const firstPublishDate = formik.values.divisions?.[0]?.publishDate;
-  const shouldSchedule = !!firstPublishDate && dayjs(firstPublishDate).isAfter(dayjs());
-
-  if (isLoadingData) {
-    return (
-      <Box
-        sx={{
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          bgcolor: 'background.neutral',
-        }}
-      >
-        <Scrollbar sx={{ height: '100%', p: 2 }}>
-          <Grid container>
-            {/* Basic Information Skeleton */}
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ ...cardStyle, mb: 2 }}>
-                <Skeleton variant="text" width={180} height={28} sx={{ mb: 0.5 }} />
-                <Skeleton variant="text" width={260} height={20} sx={{ mb: 2 }} />
-                <Grid container spacing={1}>
-                  {[...Array(6)].map((_, i) => (
-                    <Grid size={{ xs: 12, md: 6 }} key={i}>
-                      <Skeleton variant="rounded" height={40} />
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
-            </Grid>
-
-            {/* Description & Attachments Skeleton */}
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ ...cardStyle, mb: 2 }}>
-                <Skeleton variant="text" width={220} height={28} sx={{ mb: 0.5 }} />
-                <Skeleton variant="text" width={300} height={20} sx={{ mb: 2 }} />
-                <Skeleton variant="rounded" height={160} sx={{ mb: 2 }} />
-                <Skeleton variant="rounded" height={80} />
-              </Box>
-            </Grid>
-
-            {/* Submission Type Skeleton */}
-            <Grid size={{ xs: 12 }}>
-              <Box sx={{ ...cardStyle, mb: 2 }}>
-                <Skeleton variant="text" width={160} height={28} sx={{ mb: 0.5 }} />
-                <Skeleton variant="text" width={280} height={20} sx={{ mb: 2 }} />
-                <Grid container spacing={1}>
-                  {[...Array(3)].map((_, i) => (
-                    <Grid size={{ xs: 12, md: 4 }} key={i}>
-                      <Skeleton variant="rounded" height={60} />
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
-            </Grid>
-          </Grid>
-        </Scrollbar>
-
-        {/* Action Buttons Skeleton */}
-        <Box
-          sx={{
-            p: 2,
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: 1,
-            borderTop: (theme) => `1px dashed ${theme.palette.divider}`,
-            bgcolor: 'background.paper',
-          }}
-        >
-          <Skeleton variant="rounded" width={90} height={34} />
-          <Skeleton variant="rounded" width={90} height={34} />
-        </Box>
-      </Box>
-    );
-  }
+  if (homeworkForm.isLoadingData) return <LearningTaskFormSkeleton />;
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+    <BackPopUpChecked
+      initialValues={homeworkForm.formik.initialValues}
+      currentValues={homeworkForm.formik.values}
+    >
       <Box
         component="form"
         sx={{
@@ -488,7 +63,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
           flexDirection: 'column',
           bgcolor: 'background.neutral',
         }}
-        onSubmit={formik.handleSubmit}
+        onSubmit={homeworkForm.formik.handleSubmit}
       >
         <Scrollbar
           sx={{
@@ -505,46 +80,55 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                 description="Select the class, division, subject and curriculum context."
               >
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <ShakingTextField error={!!(formik.touched.class && formik.errors.class)}>
+                  <ShakingTextField
+                    error={
+                      !!(homeworkForm.formik.touched.class && homeworkForm.formik.errors.class)
+                    }
+                  >
                     <CustomSelect
                       label="Class *"
-                      options={allClass}
-                      disabled={!!editData?.id}
-                      value={selectedClass?.id ?? ''}
+                      options={homeworkForm.allClass}
+                      disabled={!!homeworkForm.editData?.id}
+                      value={homeworkForm.selectedClass?.id ?? ''}
                       labelKey="name"
                       valueKey="id"
                       onChange={(val) => {
-                        formik.setFieldValue('class', val);
-                        formik.setFieldValue('classId', val);
-                        formik.setFieldValue('divisions', []);
-                        formik.setFieldValue('subjectId', '');
-                        formik.setFieldValue('subject', '');
-                        formik.setFieldValue('chapter', '');
-                        formik.setFieldValue('chapterId', '');
-                        setSubjectSelectValue('');
+                        homeworkForm.formik.setFieldValue('class', val);
+                        homeworkForm.formik.setFieldValue('classId', val);
+                        homeworkForm.formik.setFieldValue('divisions', []);
+                        homeworkForm.formik.setFieldValue('subjectId', '');
+                        homeworkForm.formik.setFieldValue('subject', '');
+                        homeworkForm.formik.setFieldValue('chapter', '');
+                        homeworkForm.formik.setFieldValue('chapterId', '');
+                        homeworkForm.setSubjectSelectValue('');
                       }}
                       formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
-                      error={!!(formik.touched.class && formik.errors.class)}
-                      helperText={(formik.touched.class && formik.errors.class) || ''}
+                      error={
+                        !!(homeworkForm.formik.touched.class && homeworkForm.formik.errors.class)
+                      }
+                      helperText={
+                        (homeworkForm.formik.touched.class && homeworkForm.formik.errors.class) ||
+                        ''
+                      }
                     />
                   </ShakingTextField>
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <ShakingTextField error={!!divisionSelectionError}>
+                  <ShakingTextField error={!!homeworkForm.divisionSelectionError}>
                     <CustomSelect
                       label="Division *"
                       labelKey="name"
                       valueKey="id"
                       multiple
-                      disabled={!!editData?.id}
-                      options={allDivision}
-                      value={formik.values.divisions.map((d) => d.divisionId)}
+                      disabled={!!homeworkForm.editData?.id}
+                      options={homeworkForm.allDivision}
+                      value={homeworkForm.formik.values.divisions.map((d) => d.divisionId)}
                       onChange={(val) => {
                         const selectedDivs = val as string[];
-                        const existingDivs = formik.values.divisions || [];
-                        const selectedType = activeHomeworkTypes.find(
-                          (t: any) => t.id === formik.values.homeworkTypeId
+                        const existingDivs = homeworkForm.formik.values.divisions || [];
+                        const selectedType = homeworkForm.activeHomeworkTypes.find(
+                          (t: { id: string }) => t.id === homeworkForm.formik.values.homeworkTypeId
                         );
                         const defaultDueDays = selectedType?.defaultDueDays;
 
@@ -564,107 +148,149 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                           );
                         });
 
-                        formik.setFieldValue('divisions', newDivisions);
+                        homeworkForm.formik.setFieldValue('divisions', newDivisions);
                       }}
                       formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
-                      error={!!divisionSelectionError}
-                      helperText={divisionSelectionError}
-                    />
-                  </ShakingTextField>
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <ShakingTextField error={!!(formik.touched.subject && formik.errors.subject)}>
-                    <CustomSelect
-                      label="Subject *"
-                      disabled={
-                        !!editData?.id ||
-                        !formik.values.divisions ||
-                        formik.values.divisions.length === 0
-                      }
-                      options={(() => {
-                        const allOptions: { value: string; label: string }[] = [];
-                        subjectOptionsData?.data?.items?.forEach((item: any) => {
-                          if (item.subjects?.length > 1 && item.electiveGroupName) {
-                            // Elective group — each subject as its own dropdown entry
-                            item.subjects.forEach((sub: any, index: number) => {
-                              const subId = sub.subjectId || String(index);
-                              allOptions.push({
-                                value: `${item.id}::${subId}`,
-                                label: sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
-                              });
-                            });
-                          } else {
-                            // Regular single subject
-                            allOptions.push({
-                              value: `${item.id}::${item.subjects?.[0]?.subjectId || item.id}`,
-                              label:
-                                item.subjects?.[0]?.subject?.name ||
-                                item.subjects?.[0]?.subjectName ||
-                                '',
-                            });
-                          }
-                        });
-                        return allOptions;
-                      })()}
-                      value={subjectSelectValue}
-                      labelKey="label"
-                      valueKey="value"
-                      isLoading={isSubjectOptionsLoading || isSubjectOptionsFetching}
-                      onChange={(val) => {
-                        const strVal = String(val);
-                        // Extract the actual subjectId from composite key "assignmentId::subjectId"
-                        const resolvedSubjectId = strVal.includes('::')
-                          ? strVal.split('::')[1]
-                          : strVal;
-                        setSubjectSelectValue(strVal);
-                        formik.setFieldValue('subjectId', resolvedSubjectId);
-                        formik.setFieldValue('subject', resolvedSubjectId);
-                        formik.setFieldValue('chapter', '');
-                        formik.setFieldValue('chapterId', '');
-                      }}
-                      formControlProps={{ fullWidth: true }}
-                      error={!!(formik.touched.subjectId && formik.errors.subjectId)}
-                      helperText={(formik.touched.subjectId && formik.errors.subjectId) || ''}
+                      error={!!homeworkForm.divisionSelectionError}
+                      helperText={homeworkForm.divisionSelectionError}
                     />
                   </ShakingTextField>
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
                   <ShakingTextField
-                    error={!!(formik.touched.chapterIds && formik.errors.chapterIds)}
+                    error={
+                      !!(homeworkForm.formik.touched.subject && homeworkForm.formik.errors.subject)
+                    }
+                  >
+                    <CustomSelect
+                      label="Subject *"
+                      disabled={
+                        !!homeworkForm.editData?.id ||
+                        !homeworkForm.formik.values.divisions ||
+                        homeworkForm.formik.values.divisions.length === 0
+                      }
+                      options={(() => {
+                        const allOptions: { value: string; label: string }[] = [];
+                        homeworkForm.subjectOptionsData?.data?.items?.forEach(
+                          (item: AssignedSubjectOption) => {
+                            if (
+                              item.subjects &&
+                              item.subjects.length > 1 &&
+                              item.electiveGroupName
+                            ) {
+                              // Elective group — each subject as its own dropdown entry
+                              item.subjects.forEach((sub, index: number) => {
+                                const subId = sub.subjectId || String(index);
+                                allOptions.push({
+                                  value: `${item.id}::${subId}`,
+                                  label:
+                                    sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
+                                });
+                              });
+                            } else {
+                              // Regular single subject
+                              allOptions.push({
+                                value: `${item.id}::${item.subjects?.[0]?.subjectId || item.id}`,
+                                label:
+                                  item.subjects?.[0]?.subject?.name ||
+                                  item.subjects?.[0]?.subjectName ||
+                                  '',
+                              });
+                            }
+                          }
+                        );
+                        return allOptions;
+                      })()}
+                      value={homeworkForm.subjectSelectValue}
+                      labelKey="label"
+                      valueKey="value"
+                      isLoading={
+                        homeworkForm.isSubjectOptionsLoading ||
+                        homeworkForm.isSubjectOptionsFetching
+                      }
+                      onChange={(val) => {
+                        const strVal = String(val);
+                        // Extract the actual subjectId from composite key "assignmentId::subjectId"
+                        const resolvedSubjectId = strVal.includes('::')
+                          ? strVal.split('::')[1]
+                          : strVal;
+                        homeworkForm.setSubjectSelectValue(strVal);
+                        homeworkForm.formik.setFieldValue('subjectId', resolvedSubjectId);
+                        homeworkForm.formik.setFieldValue('subject', resolvedSubjectId);
+                        homeworkForm.formik.setFieldValue('chapter', '');
+                        homeworkForm.formik.setFieldValue('chapterId', '');
+                      }}
+                      formControlProps={{ fullWidth: true }}
+                      error={
+                        !!(
+                          homeworkForm.formik.touched.subjectId &&
+                          homeworkForm.formik.errors.subjectId
+                        )
+                      }
+                      helperText={
+                        (homeworkForm.formik.touched.subjectId &&
+                          homeworkForm.formik.errors.subjectId) ||
+                        ''
+                      }
+                    />
+                  </ShakingTextField>
+                </Grid>
+
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <ShakingTextField
+                    error={
+                      !!(
+                        homeworkForm.formik.touched.chapterIds &&
+                        homeworkForm.formik.errors.chapterIds
+                      )
+                    }
                   >
                     <Autocomplete
                       multiple
                       disableCloseOnSelect
                       options={
-                        Array.isArray(chapterResponse)
-                          ? chapterResponse
-                          : chapterResponse?.data?.items || []
+                        Array.isArray(homeworkForm.chapterResponse)
+                          ? homeworkForm.chapterResponse
+                          : homeworkForm.chapterResponse?.data?.items || []
                       }
-                      disabled={!(formik.values.subjectId || formik.values.subject)}
-                      loading={isChapterLoading || isChapterFetching}
-                      value={(Array.isArray(chapterResponse)
-                        ? chapterResponse
-                        : chapterResponse?.data?.items || []
-                      ).filter((c: any) => formik.values.chapterIds?.includes(c.id))}
-                      onChange={(event, newValue: any[]) => {
-                        const selectedIds = newValue.map((c: any) => c.id);
-                        formik.setFieldValue('chapterIds', selectedIds);
-                        formik.setFieldValue('chapterId', selectedIds[0] || '');
-                        formik.setFieldValue(
+                      disabled={
+                        !(
+                          homeworkForm.formik.values.subjectId || homeworkForm.formik.values.subject
+                        )
+                      }
+                      loading={homeworkForm.isChapterLoading || homeworkForm.isChapterFetching}
+                      value={(Array.isArray(homeworkForm.chapterResponse)
+                        ? homeworkForm.chapterResponse
+                        : homeworkForm.chapterResponse?.data?.items || []
+                      ).filter((c: ChapterOption) =>
+                        homeworkForm.formik.values.chapterIds?.includes(c.id)
+                      )}
+                      onChange={(event, newValue: ChapterOption[]) => {
+                        const selectedIds = newValue.map((c: ChapterOption) => c.id);
+                        homeworkForm.formik.setFieldValue('chapterIds', selectedIds);
+                        homeworkForm.formik.setFieldValue('chapterId', selectedIds[0] || '');
+                        homeworkForm.formik.setFieldValue(
                           'chapter',
-                          newValue.map((c: any) => c.chapterName || c.name || '').join(', ')
+                          newValue
+                            .map((c: ChapterOption) => c.chapterName || c.name || '')
+                            .join(', ')
                         );
                       }}
-                      getOptionLabel={(option: any) => {
+                      getOptionLabel={(option: ChapterOption) => {
                         const no = option.chapterNumber ?? option.chapterNo;
                         const name = option.chapterName || option.name || '';
                         return no !== undefined && no !== null ? `Ch ${no} - ${name}` : name;
                       }}
-                      isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
-                      getOptionKey={(option: any) => option.id}
-                      renderOption={({ key, ...optionProps }, option: any, { selected }) => {
+                      isOptionEqualToValue={(option: ChapterOption, value: ChapterOption) =>
+                        option.id === value.id
+                      }
+                      getOptionKey={(option: ChapterOption) => option.id}
+                      renderOption={(
+                        { key, ...optionProps },
+                        option: ChapterOption,
+                        { selected }
+                      ) => {
                         const no = option.chapterNumber ?? option.chapterNo;
                         const name = option.chapterName || option.name || '';
                         const displayText =
@@ -685,9 +311,13 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                         <TextField
                           {...params}
                           label="Chapter"
-                          error={formik.touched.chapterIds && Boolean(formik.errors.chapterIds)}
+                          error={
+                            homeworkForm.formik.touched.chapterIds &&
+                            Boolean(homeworkForm.formik.errors.chapterIds)
+                          }
                           helperText={
-                            (formik.touched.chapterIds && formik.errors.chapterIds) as string
+                            (homeworkForm.formik.touched.chapterIds &&
+                              homeworkForm.formik.errors.chapterIds) as string
                           }
                           size="small"
                           fullWidth
@@ -704,45 +334,63 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <ShakingTextField error={!!(formik.touched.title && formik.errors.title)}>
+                  <ShakingTextField
+                    error={
+                      !!(homeworkForm.formik.touched.title && homeworkForm.formik.errors.title)
+                    }
+                  >
                     <LanguageInputField
                       fullWidth
                       label="Homework title *"
                       name="title"
                       size="small"
-                      value={formik.values.title}
+                      value={homeworkForm.formik.values.title}
                       onChange={(e) => {
                         const onlyLetters = e.target.value.replace(/[^A-Za-z0-9&()_\-\s]/g, '');
                         const capitalized = onlyLetters.replace(/\b\w/g, (c) => c.toUpperCase());
-                        formik.setFieldValue('title', capitalized);
+                        homeworkForm.formik.setFieldValue('title', capitalized);
                       }}
-                      error={formik.touched.title && Boolean(formik.errors.title)}
-                      helperText={formik.touched.title && formik.errors.title}
+                      error={
+                        homeworkForm.formik.touched.title &&
+                        Boolean(homeworkForm.formik.errors.title)
+                      }
+                      helperText={
+                        homeworkForm.formik.touched.title && homeworkForm.formik.errors.title
+                      }
                     />
                   </ShakingTextField>
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
                   <ShakingTextField
-                    error={!!(formik.touched.homeworkTypeId && formik.errors.homeworkTypeId)}
+                    error={
+                      !!(
+                        homeworkForm.formik.touched.homeworkTypeId &&
+                        homeworkForm.formik.errors.homeworkTypeId
+                      )
+                    }
                   >
                     <CustomSelect
                       label="Homework type *"
-                      options={activeHomeworkTypes}
+                      options={homeworkForm.activeHomeworkTypes}
                       labelKey="homeworkTypeName"
                       valueKey="id"
-                      isLoading={isHomeworkTypeLoading || isHomeworkTypeFetching}
-                      value={formik.values.homeworkTypeId || ''}
+                      isLoading={
+                        homeworkForm.isHomeworkTypeLoading || homeworkForm.isHomeworkTypeFetching
+                      }
+                      value={homeworkForm.formik.values.homeworkTypeId || ''}
                       onChange={(val) => {
-                        formik.setFieldValue('homeworkTypeId', val);
-                        setSelectedRubricTemplateId('');
-                        const selectedType = activeHomeworkTypes.find((t: any) => t.id === val);
+                        homeworkForm.formik.setFieldValue('homeworkTypeId', val);
+                        homeworkForm.setSelectedRubricTemplateId('');
+                        const selectedType = homeworkForm.activeHomeworkTypes.find(
+                          (t: { id: string }) => t.id === val
+                        );
                         if (selectedType) {
                           if (
                             selectedType.defaultSubmissionType !== undefined &&
                             selectedType.defaultSubmissionType !== null
                           ) {
-                            formik.setFieldValue(
+                            homeworkForm.formik.setFieldValue(
                               'submissionType',
                               selectedType.defaultSubmissionType
                             );
@@ -751,35 +399,44 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                             selectedType.defaultDueDays !== undefined &&
                             selectedType.defaultDueDays !== null
                           ) {
-                            const newDivisions = formik.values.divisions.map((d: any) => {
-                              const pubDate = d.publishDate ? dayjs(d.publishDate) : learningTaskNow();
+                            const newDivisions = homeworkForm.formik.values.divisions.map((d) => {
+                              const pubDate = d.publishDate
+                                ? dayjs(d.publishDate)
+                                : learningTaskNow();
                               return {
                                 ...d,
                                 dueDate: pubDate.add(selectedType.defaultDueDays, 'day'),
                               };
                             });
-                            formik.setFieldValue('divisions', newDivisions);
+                            homeworkForm.formik.setFieldValue('divisions', newDivisions);
                           }
                         }
                       }}
                       formControlProps={{ fullWidth: true }}
-                      error={!!(formik.touched.homeworkTypeId && formik.errors.homeworkTypeId)}
+                      error={
+                        !!(
+                          homeworkForm.formik.touched.homeworkTypeId &&
+                          homeworkForm.formik.errors.homeworkTypeId
+                        )
+                      }
                       helperText={
-                        (formik.touched.homeworkTypeId && formik.errors.homeworkTypeId) || ''
+                        (homeworkForm.formik.touched.homeworkTypeId &&
+                          homeworkForm.formik.errors.homeworkTypeId) ||
+                        ''
                       }
                     />
                   </ShakingTextField>
 
                   <CustomDialog
-                    open={homeworkTypeDialog.value}
-                    handleClose={homeworkTypeDialog.onFalse}
+                    open={homeworkForm.homeworkTypeDialog.value}
+                    handleClose={homeworkForm.homeworkTypeDialog.onFalse}
                     title="Add Homework Type"
                     hasForm={false}
                   >
                     <HomeworkTypeForm
-                      onClose={homeworkTypeDialog.onFalse}
+                      onClose={homeworkForm.homeworkTypeDialog.onFalse}
                       editData={null}
-                      open={homeworkTypeDialog}
+                      open={homeworkForm.homeworkTypeDialog}
                     />
                   </CustomDialog>
                 </Grid>
@@ -787,12 +444,14 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                 <Grid size={{ xs: 12, md: 6 }}>
                   <CustomSelect
                     label="Rubric template"
-                    options={rubricTemplates}
+                    options={homeworkForm.rubricTemplates}
                     labelKey="title"
                     valueKey="id"
-                    value={selectedRubricTemplateId}
-                    isLoading={isRubricTemplateFetching || isHomeworkRubricFetching}
-                    onChange={(value) => setSelectedRubricTemplateId(String(value))}
+                    value={homeworkForm.selectedRubricTemplateId}
+                    isLoading={
+                      homeworkForm.isRubricTemplateFetching || homeworkForm.isHomeworkRubricFetching
+                    }
+                    onChange={(value) => homeworkForm.setSelectedRubricTemplateId(String(value))}
                     formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
                   />
                 </Grid>
@@ -808,13 +467,23 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
               >
                 <Grid size={{ xs: 12 }}>
                   <ShakingTextField
-                    error={!!(formik.touched.description && formik.errors.description)}
+                    error={
+                      !!(
+                        homeworkForm.formik.touched.description &&
+                        homeworkForm.formik.errors.description
+                      )
+                    }
                   >
                     <FormLabel
                       component="div"
                       id="homework-instructions-label"
                       required
-                      error={!!(formik.touched.description && formik.errors.description)}
+                      error={
+                        !!(
+                          homeworkForm.formik.touched.description &&
+                          homeworkForm.formik.errors.description
+                        )
+                      }
                       sx={{ display: 'block', mb: 1, typography: 'body2' }}
                     >
                       Task instructions
@@ -827,27 +496,36 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                           'aria-required': 'true',
                         },
                       }}
-                      value={formik.values.description}
-                      onChange={(value) => formik.setFieldValue('description', value)}
+                      value={homeworkForm.formik.values.description}
+                      onChange={(value) => homeworkForm.formik.setFieldValue('description', value)}
                       placeholder="Write a clear description..."
-                      error={!!(formik.touched.description && formik.errors.description)}
-                      helperText={(formik.touched.description && formik.errors.description) || ''}
+                      error={
+                        !!(
+                          homeworkForm.formik.touched.description &&
+                          homeworkForm.formik.errors.description
+                        )
+                      }
+                      helperText={
+                        (homeworkForm.formik.touched.description &&
+                          homeworkForm.formik.errors.description) ||
+                        ''
+                      }
                     />
                   </ShakingTextField>
                 </Grid>
 
                 <Grid size={{ xs: 12 }}>
                   <ReferenceFileUpload
-                    value={formik.values.attachments?.[0]}
-                    upload={referenceUpload}
-                    disabled={formik.isSubmitting}
+                    value={homeworkForm.formik.values.attachments?.[0]}
+                    upload={homeworkForm.referenceUpload}
+                    disabled={homeworkForm.formik.isSubmitting}
                     onPreview={(file) => {
-                      setPreviewFileState(file);
+                      homeworkForm.setPreviewFileState(file);
                       const url =
                         file instanceof File
                           ? URL.createObjectURL(file)
                           : file.url || file.filePath || '';
-                      setPreviewDoc(url);
+                      homeworkForm.setPreviewDoc(url);
                     }}
                   />
                 </Grid>
@@ -855,7 +533,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
             </Grid>
 
             {/* Schedule Homework Section */}
-            {formik.values.divisions.length > 0 && (
+            {homeworkForm.formik.values.divisions.length > 0 && (
               <Grid size={{ xs: 12 }}>
                 <SectionCard
                   title="Publish Settings"
@@ -863,7 +541,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                   description="Save as draft, publish now, or schedule visibility by division."
                 >
                   <Grid container spacing={2} sx={{ width: '100%' }}>
-                    {formik.values.divisions.map((div, idx) => (
+                    {homeworkForm.formik.values.divisions.map((div, idx) => (
                       <Grid size={{ xs: 12 }} key={div.divisionId}>
                         <Box
                           sx={{
@@ -880,7 +558,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                           >
                             <Box sx={{ minWidth: 80 }}>
                               <Chip
-                                label={`Div ${allDivision.find((d) => d.id === div.divisionId)?.name || ''}`}
+                                label={`Div ${homeworkForm.allDivision.find((d) => d.id === div.divisionId)?.name || ''}`}
                                 color="primary"
                                 variant="soft"
                                 size="small"
@@ -892,48 +570,60 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                               <Grid size={{ xs: 12, md: 6 }}>
                                 <ShakingTextField
                                   error={
-                                    typeof formik.errors.divisions?.[idx] === 'object' &&
-                                    !!(formik.errors.divisions?.[idx] as any)?.publishDate &&
-                                    (!!formik.touched.divisions?.[idx]?.publishDate ||
-                                      formik.submitCount > 0)
+                                    typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                      'object' &&
+                                    !!homeworkForm.formik.errors.divisions?.[idx]?.publishDate &&
+                                    (!!homeworkForm.formik.touched.divisions?.[idx]?.publishDate ||
+                                      homeworkForm.formik.submitCount > 0)
                                   }
                                 >
                                   <DateTimePicker
                                     label="Publish date (IST) *"
                                     timezone={LEARNING_TASK_TIME_ZONE}
-                                    academicMediumId={medium?.id}
-                                    standardId={formik.values.classId || formik.values.class}
+                                    academicMediumId={homeworkForm.medium?.id}
+                                    standardId={
+                                      homeworkForm.formik.values.classId ||
+                                      homeworkForm.formik.values.class
+                                    }
                                     divisionId={div.divisionId}
                                     blockedDayTypes={[]}
                                     format="DD/MM/YYYY HH:mm"
-                                    minDate={dayjs(currentYear?.startDate)}
-                                    maxDate={dayjs(currentYear?.endDate)}
+                                    minDate={dayjs(homeworkForm.currentYear?.startDate)}
+                                    maxDate={dayjs(homeworkForm.currentYear?.endDate)}
                                     disablePast
                                     value={div.publishDate ? dayjs(div.publishDate) : null}
                                     onChange={(val) => {
-                                      formik.setFieldValue(`divisions[${idx}].publishDate`, val);
-                                      const selectedType = activeHomeworkTypes.find(
-                                        (t: any) => t.id === formik.values.homeworkTypeId
+                                      homeworkForm.formik.setFieldValue(
+                                        `divisions[${idx}].publishDate`,
+                                        val
+                                      );
+                                      const selectedType = homeworkForm.activeHomeworkTypes.find(
+                                        (t: { id: string }) =>
+                                          t.id === homeworkForm.formik.values.homeworkTypeId
                                       );
                                       if (
                                         val &&
                                         selectedType?.defaultDueDays !== undefined &&
                                         selectedType.defaultDueDays !== null
                                       ) {
-                                        formik.setFieldValue(
+                                        homeworkForm.formik.setFieldValue(
                                           `divisions[${idx}].dueDate`,
                                           dayjs(val).add(selectedType.defaultDueDays, 'day')
                                         );
                                       }
-                                      formik.validateField(`divisions[${idx}].publishDate`);
+                                      homeworkForm.formik.validateField(
+                                        `divisions[${idx}].publishDate`
+                                      );
                                     }}
                                     ampm={false}
                                     helperText={
-                                      typeof formik.errors.divisions?.[idx] === 'object' &&
-                                      (formik.errors.divisions?.[idx] as any)?.publishDate &&
-                                      (!!formik.touched.divisions?.[idx]?.publishDate ||
-                                        formik.submitCount > 0)
-                                        ? (formik.errors.divisions?.[idx] as any)?.publishDate
+                                      typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                        'object' &&
+                                      homeworkForm.formik.errors.divisions?.[idx]?.publishDate &&
+                                      (!!homeworkForm.formik.touched.divisions?.[idx]
+                                        ?.publishDate ||
+                                        homeworkForm.formik.submitCount > 0)
+                                        ? homeworkForm.formik.errors.divisions?.[idx]?.publishDate
                                         : 'When to show this homework to students'
                                     }
                                     slotProps={{
@@ -942,10 +632,13 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                                         fullWidth: true,
                                         size: 'small',
                                         error:
-                                          typeof formik.errors.divisions?.[idx] === 'object' &&
-                                          !!(formik.errors.divisions?.[idx] as any)?.publishDate &&
-                                          (!!formik.touched.divisions?.[idx]?.publishDate ||
-                                            formik.submitCount > 0),
+                                          typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                            'object' &&
+                                          !!homeworkForm.formik.errors.divisions?.[idx]
+                                            ?.publishDate &&
+                                          (!!homeworkForm.formik.touched.divisions?.[idx]
+                                            ?.publishDate ||
+                                            homeworkForm.formik.submitCount > 0),
                                       },
                                     }}
                                   />
@@ -955,34 +648,42 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                               <Grid size={{ xs: 12, md: 6 }}>
                                 <ShakingTextField
                                   error={
-                                    typeof formik.errors.divisions?.[idx] === 'object' &&
-                                    !!(formik.errors.divisions?.[idx] as any)?.dueDate &&
-                                    (!!formik.touched.divisions?.[idx]?.dueDate ||
-                                      formik.submitCount > 0)
+                                    typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                      'object' &&
+                                    !!homeworkForm.formik.errors.divisions?.[idx]?.dueDate &&
+                                    (!!homeworkForm.formik.touched.divisions?.[idx]?.dueDate ||
+                                      homeworkForm.formik.submitCount > 0)
                                   }
                                 >
                                   <DateTimePicker
                                     label="Due date (IST) *"
                                     timezone={LEARNING_TASK_TIME_ZONE}
-                                    academicMediumId={medium?.id}
-                                    standardId={formik.values.classId || formik.values.class}
+                                    academicMediumId={homeworkForm.medium?.id}
+                                    standardId={
+                                      homeworkForm.formik.values.classId ||
+                                      homeworkForm.formik.values.class
+                                    }
                                     divisionId={div.divisionId}
                                     blockedDayTypes={homeworkDueBlockedDayTypes}
                                     format="DD/MM/YYYY HH:mm"
-                                    minDate={dayjs(currentYear?.startDate)}
-                                    maxDate={dayjs(currentYear?.endDate)}
+                                    minDate={dayjs(homeworkForm.currentYear?.startDate)}
+                                    maxDate={dayjs(homeworkForm.currentYear?.endDate)}
                                     value={div.dueDate ? dayjs(div.dueDate) : null}
                                     onChange={(val) =>
-                                      formik.setFieldValue(`divisions[${idx}].dueDate`, val)
+                                      homeworkForm.formik.setFieldValue(
+                                        `divisions[${idx}].dueDate`,
+                                        val
+                                      )
                                     }
                                     disabled={!div.publishDate}
                                     ampm={false}
                                     helperText={
-                                      typeof formik.errors.divisions?.[idx] === 'object' &&
-                                      (formik.errors.divisions?.[idx] as any)?.dueDate &&
-                                      (!!formik.touched.divisions?.[idx]?.dueDate ||
-                                        formik.submitCount > 0)
-                                        ? (formik.errors.divisions?.[idx] as any)?.dueDate
+                                      typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                        'object' &&
+                                      homeworkForm.formik.errors.divisions?.[idx]?.dueDate &&
+                                      (!!homeworkForm.formik.touched.divisions?.[idx]?.dueDate ||
+                                        homeworkForm.formik.submitCount > 0)
+                                        ? homeworkForm.formik.errors.divisions?.[idx]?.dueDate
                                         : 'Must be after the publish date'
                                     }
                                     slotProps={{
@@ -991,10 +692,12 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                                         fullWidth: true,
                                         size: 'small',
                                         error:
-                                          typeof formik.errors.divisions?.[idx] === 'object' &&
-                                          !!(formik.errors.divisions?.[idx] as any)?.dueDate &&
-                                          (!!formik.touched.divisions?.[idx]?.dueDate ||
-                                            formik.submitCount > 0),
+                                          typeof homeworkForm.formik.errors.divisions?.[idx] ===
+                                            'object' &&
+                                          !!homeworkForm.formik.errors.divisions?.[idx]?.dueDate &&
+                                          (!!homeworkForm.formik.touched.divisions?.[idx]
+                                            ?.dueDate ||
+                                            homeworkForm.formik.submitCount > 0),
                                       },
                                     }}
                                   />
@@ -1020,7 +723,12 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                 <Grid size={{ xs: 12 }}>
                   <FormControl
                     component="fieldset"
-                    error={!!(formik.touched.submissionType && formik.errors.submissionType)}
+                    error={
+                      !!(
+                        homeworkForm.formik.touched.submissionType &&
+                        homeworkForm.formik.errors.submissionType
+                      )
+                    }
                     fullWidth
                   >
                     <Grid container spacing={1} alignItems="stretch">
@@ -1060,17 +768,20 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                             label={item.label}
                             description={item.description}
                             icon={item.icon}
-                            selected={formik.values.submissionType === item.value}
-                            onClick={() => formik.setFieldValue('submissionType', item.value)}
+                            selected={homeworkForm.formik.values.submissionType === item.value}
+                            onClick={() =>
+                              homeworkForm.formik.setFieldValue('submissionType', item.value)
+                            }
                           />
                         </Grid>
                       ))}
                     </Grid>
-                    {formik.touched.submissionType && formik.errors.submissionType && (
-                      <Typography variant="caption" color="error" sx={{ mt: 1, ml: 1 }}>
-                        {formik.errors.submissionType}
-                      </Typography>
-                    )}
+                    {homeworkForm.formik.touched.submissionType &&
+                      homeworkForm.formik.errors.submissionType && (
+                        <Typography variant="caption" color="error" sx={{ mt: 1, ml: 1 }}>
+                          {homeworkForm.formik.errors.submissionType}
+                        </Typography>
+                      )}
                   </FormControl>
                 </Grid>
               </SectionCard>
@@ -1096,8 +807,8 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
           <Button
             type="button"
             variant="outlined"
-            disabled={activeSubmitMode !== null}
-            onClick={() => onClose(null, false)}
+            disabled={homeworkForm.activeSubmitMode !== null}
+            onClick={() => homeworkForm.onClose(null, false)}
             color="inherit"
             startIcon={<Iconify icon={GlobalIcons.cancel} />}
             size="small"
@@ -1106,59 +817,73 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
           </Button>
           <LoadingButton
             disabled={
-              (activeSubmitMode !== null && activeSubmitMode !== 'draft') ||
-              referenceUpload.isUploading ||
-              Boolean(referenceUpload.error)
+              (homeworkForm.activeSubmitMode !== null &&
+                homeworkForm.activeSubmitMode !== 'draft') ||
+              homeworkForm.referenceUpload.isUploading ||
+              Boolean(homeworkForm.referenceUpload.error)
             }
             type="button"
             variant="contained"
             size="small"
-            loading={activeSubmitMode === 'draft'}
+            loading={homeworkForm.activeSubmitMode === 'draft'}
             startIcon={
               <Iconify
-                icon={editData ? GlobalIcons.edit : GlobalIcons.submit}
+                icon={homeworkForm.editData ? GlobalIcons.edit : GlobalIcons.submit}
                 width={18}
                 height={18}
               />
             }
-            onClick={() => submitHomework('draft')}
+            onClick={() => homeworkForm.submitHomework('draft')}
           >
-            {editData ? 'Update draft' : 'Save draft'}
+            {homeworkForm.editData ? 'Update draft' : 'Save draft'}
           </LoadingButton>
-          {!editData && (
+          {!homeworkForm.editData && (
             <LoadingButton
               disabled={
-                activeSubmitMode === 'draft' ||
-                referenceUpload.isUploading ||
-                Boolean(referenceUpload.error)
+                homeworkForm.activeSubmitMode === 'draft' ||
+                homeworkForm.referenceUpload.isUploading ||
+                Boolean(homeworkForm.referenceUpload.error)
               }
               type="button"
               variant="contained"
               size="small"
-              loading={activeSubmitMode === 'publish' || activeSubmitMode === 'schedule'}
-              startIcon={
-                <Iconify icon={shouldSchedule ? 'solar:calendar-mark-bold' : 'solar:upload-bold'} />
+              loading={
+                homeworkForm.activeSubmitMode === 'publish' ||
+                homeworkForm.activeSubmitMode === 'schedule'
               }
-              onClick={() => submitHomework(shouldSchedule ? 'schedule' : 'publish')}
+              startIcon={
+                <Iconify
+                  icon={
+                    homeworkForm.shouldSchedule ? 'solar:calendar-mark-bold' : 'solar:upload-bold'
+                  }
+                />
+              }
+              onClick={() =>
+                homeworkForm.submitHomework(homeworkForm.shouldSchedule ? 'schedule' : 'publish')
+              }
             >
-              {shouldSchedule ? 'Schedule publish' : 'Publish now'}
+              {homeworkForm.shouldSchedule ? 'Schedule publish' : 'Publish now'}
             </LoadingButton>
           )}
           <DocumentPreviewDialog
-            open={!!previewDoc}
-            onClose={() => setPreviewDoc(null)}
-            url={previewDoc || ''}
-            documentName={previewFileState ? previewFileState.name : 'Document Preview'}
+            open={!!homeworkForm.previewDoc}
+            onClose={() => homeworkForm.setPreviewDoc(null)}
+            url={homeworkForm.previewDoc || ''}
+            documentName={
+              homeworkForm.previewFileState
+                ? homeworkForm.previewFileState.name
+                : 'Document Preview'
+            }
           />
           <ConfirmDialog
-            open={overrideDialog.value}
+            open={homeworkForm.overrideDialog.value}
             disableBackdropClick
-            onClose={() => resolveOverride(false)}
+            onClose={() => homeworkForm.resolveOverride(false)}
             icon="warning"
             title={
-              submitModeRef.current === 'publish'
+              homeworkForm.submitModeRef.current === 'publish'
                 ? 'Publish homework with your settings?'
-                : submitModeRef.current === 'schedule'
+                : homeworkForm.submitModeRef.current === 'schedule'
                   ? 'Schedule homework with your settings?'
                   : 'Save homework with your settings?'
             }
@@ -1168,14 +893,14 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
               <Button
                 type="button"
                 variant="contained"
-                color={submitModeRef.current === 'publish' ? 'inherit' : 'warning'}
+                color={homeworkForm.submitModeRef.current === 'publish' ? 'inherit' : 'warning'}
                 size="small"
                 startIcon={<Iconify icon={GlobalIcons.submit} />}
-                onClick={() => resolveOverride(true)}
+                onClick={() => homeworkForm.resolveOverride(true)}
               >
-                {submitModeRef.current === 'publish'
+                {homeworkForm.submitModeRef.current === 'publish'
                   ? 'Publish'
-                  : submitModeRef.current === 'schedule'
+                  : homeworkForm.submitModeRef.current === 'schedule'
                     ? 'Schedule homework'
                     : 'Save homework'}
               </Button>

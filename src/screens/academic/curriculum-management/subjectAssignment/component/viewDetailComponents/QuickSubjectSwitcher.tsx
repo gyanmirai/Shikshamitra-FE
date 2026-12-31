@@ -96,6 +96,57 @@ export const QuickSubjectSwitcher: React.FC<QuickSubjectSwitcherProps> = ({
     };
   }, [coreSubjects, electiveGroups, filterText]);
 
+  const renderSubject = (sub: INavigatorSubjectItem, py: number) => {
+    const active = isSelected(sub);
+    return (
+      <MenuItem
+        key={`${sub.assignmentId}-${sub.subjectCode || sub.subjectId}`}
+        onClick={() => handleItemClick(sub)}
+        selected={active}
+        sx={{
+          borderRadius: 1,
+          py,
+          px: 1,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          bgcolor: active ? varAlpha(theme.palette.primary.mainChannel, 0.08) : 'transparent',
+          '&.Mui-selected': {
+            bgcolor: varAlpha(theme.palette.primary.mainChannel, 0.12),
+          },
+        }}
+      >
+        <SubjectColorIndicator color={sub.color} />
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography
+            variant="body2"
+            noWrap
+            sx={{
+              fontWeight: active ? 700 : 500,
+              color: 'text.primary',
+              fontSize: '0.8125rem',
+            }}
+          >
+            {sub.subjectName}
+          </Typography>
+          {sub.subjectCode && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+                fontSize: '0.75rem',
+                fontFamily: 'monospace',
+              }}
+            >
+              {sub.subjectCode}
+            </Typography>
+          )}
+        </Box>
+        {active && <Iconify icon="eva:checkmark-fill" width={16} sx={{ color: 'primary.main' }} />}
+      </MenuItem>
+    );
+  };
+
   return (
     <>
       <ButtonBase
@@ -223,64 +274,7 @@ export const QuickSubjectSwitcher: React.FC<QuickSubjectSwitcherProps> = ({
                   >
                     Core Subjects ({filteredCores.length})
                   </Typography>
-                  {filteredCores.map((sub) => {
-                    const active = isSelected(sub);
-                    return (
-                      <MenuItem
-                        key={`${sub.assignmentId}-${sub.subjectCode || sub.subjectId}`}
-                        onClick={() => handleItemClick(sub)}
-                        selected={active}
-                        sx={{
-                          borderRadius: 1,
-                          py: 0.75,
-                          px: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                          bgcolor: active
-                            ? varAlpha(theme.palette.primary.mainChannel, 0.08)
-                            : 'transparent',
-                          '&.Mui-selected': {
-                            bgcolor: varAlpha(theme.palette.primary.mainChannel, 0.12),
-                          },
-                        }}
-                      >
-                        <SubjectColorIndicator color={sub.color} />
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography
-                            variant="body2"
-                            noWrap
-                            sx={{
-                              fontWeight: active ? 700 : 500,
-                              color: 'text.primary',
-                              fontSize: '0.8125rem',
-                            }}
-                          >
-                            {sub.subjectName}
-                          </Typography>
-                          {sub.subjectCode && (
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                color: 'text.secondary',
-                                fontSize: '0.75rem',
-                                fontFamily: 'monospace',
-                              }}
-                            >
-                              {sub.subjectCode}
-                            </Typography>
-                          )}
-                        </Box>
-                        {active && (
-                          <Iconify
-                            icon="eva:checkmark-fill"
-                            width={16}
-                            sx={{ color: 'primary.main' }}
-                          />
-                        )}
-                      </MenuItem>
-                    );
-                  })}
+                  {filteredCores.map((sub) => renderSubject(sub, 0.75))}
                 </Box>
               )}
 
@@ -320,64 +314,7 @@ export const QuickSubjectSwitcher: React.FC<QuickSubjectSwitcherProps> = ({
                       </Typography>
 
                       <Box sx={{ pl: 1 }}>
-                        {group.subjects.map((sub) => {
-                          const active = isSelected(sub);
-                          return (
-                            <MenuItem
-                              key={`${sub.assignmentId}-${sub.subjectCode || sub.subjectId}`}
-                              onClick={() => handleItemClick(sub)}
-                              selected={active}
-                              sx={{
-                                borderRadius: 1,
-                                py: 0.5,
-                                px: 1,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 1,
-                                bgcolor: active
-                                  ? varAlpha(theme.palette.primary.mainChannel, 0.08)
-                                  : 'transparent',
-                                '&.Mui-selected': {
-                                  bgcolor: varAlpha(theme.palette.primary.mainChannel, 0.12),
-                                },
-                              }}
-                            >
-                              <SubjectColorIndicator color={sub.color} />
-                              <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography
-                                  variant="body2"
-                                  noWrap
-                                  sx={{
-                                    fontWeight: active ? 700 : 500,
-                                    color: 'text.primary',
-                                    fontSize: '0.8125rem',
-                                  }}
-                                >
-                                  {sub.subjectName}
-                                </Typography>
-                                {sub.subjectCode && (
-                                  <Typography
-                                    variant="caption"
-                                    sx={{
-                                      color: 'text.secondary',
-                                      fontSize: '0.75rem',
-                                      fontFamily: 'monospace',
-                                    }}
-                                  >
-                                    {sub.subjectCode}
-                                  </Typography>
-                                )}
-                              </Box>
-                              {active && (
-                                <Iconify
-                                  icon="eva:checkmark-fill"
-                                  width={16}
-                                  sx={{ color: 'primary.main' }}
-                                />
-                              )}
-                            </MenuItem>
-                          );
-                        })}
+                        {group.subjects.map((sub) => renderSubject(sub, 0.5))}
                       </Box>
                     </Box>
                   ))}

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { AttachFile, Visibility } from '@mui/icons-material';
 import { Box, Card, Tooltip, IconButton, Typography } from '@mui/material';

@@ -65,7 +65,8 @@ export const useSubjectAddDrawer = ({ onClose }: UseSubjectAddDrawerProps) => {
    * This permits fast O(1) duplicate checks and avoids traversing the array on every keystroke.
    */
   const existingNames = useMemo(
-    () => new Set((existingSubjects || []).map((s: any) => s.name.trim().toLowerCase())),
+    () =>
+      new Set((existingSubjects || []).map((s: { name: string }) => s.name.trim().toLowerCase())),
     [existingSubjects]
   );
 

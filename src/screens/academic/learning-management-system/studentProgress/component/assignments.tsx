@@ -1,5 +1,8 @@
 'use client';
 
+import type { IData } from 'src/components/customizabaleTable/types';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
+
 import { Label } from 'src/components/label';
 import { useState, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
@@ -13,7 +16,7 @@ const Assignments = () => {
   const uploadAssignmentDialog = useBoolean();
   const [subject, setSubject] = useState('');
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<IData>) => (
       <>
         {' '}
         <MenuList>

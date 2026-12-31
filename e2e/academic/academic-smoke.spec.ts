@@ -107,12 +107,12 @@ test.describe(
       {
         label: 'Homework Types Settings',
         path: '/academic/homeworkSettings/homeworkTypes',
-        expected: /Homework Types/i,
+        expected: /\bHomework Type\b/i,
       },
       {
         label: 'Assignment Types Settings',
         path: '/academic/homeworkSettings/assignmentTypes',
-        expected: /Assignment Types/i,
+        expected: /\bAssignment Type\b/i,
       },
       {
         label: 'Schedule Exam',
@@ -197,14 +197,11 @@ test.describe(
           await page.goto(`${baseUrl()}${route.path}`, { waitUntil: 'domcontentloaded' });
           await expect(page.locator('body')).toBeVisible();
 
-          // Check for common error signatures
-          const bodyText = await page.locator('body').innerText();
-          expect(bodyText).not.toContain('Application Error');
-          expect(bodyText).not.toContain('Failed to load');
-          expect(bodyText).not.toContain('Internal Server Error');
-
-          // Verify page container or content matches expected pattern
-          await expect(page.locator('body')).toContainText(route.expected, { timeout: 15000 });
+          const body = page.locator('body');
+          await expect(body).toContainText(route.expected, { timeout: 15000 });
+          await expect(body).not.toContainText(
+            /Application Error|Failed to load|Internal Server Error|Runtime Error/i
+          );
         }
       );
     }

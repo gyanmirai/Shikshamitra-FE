@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
@@ -28,7 +27,7 @@ const UploadFileUploadForm = ({
   onClose,
 }: {
   event: IEventAnnouncement | null;
-  onClose?: (e: any, isSubmit: boolean) => void;
+  onClose?: (e: unknown, isSubmit: boolean) => void;
 }) => {
   const formik = useFormik({
     initialValues: {
@@ -49,7 +48,7 @@ const UploadFileUploadForm = ({
         <Grid container spacing={2}>
           <Grid size={{ xs: 12 }}>
             <FileUploader
-              value={formik.values.file as any}
+              value={formik.values.file}
               multiple
               showVisibleDocumentCount={3}
               onChange={(value) => formik.setFieldValue('file', value)}

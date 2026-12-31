@@ -392,7 +392,7 @@ const ChapterCard: React.FC<IChapterCardProps> = ({
           multiple
           showVisibleDocumentCount={6}
           onChange={(droppedFiles) => onFileUpload(entry.uid, droppedFiles)}
-          onPreview={(file: any) => {
+          onPreview={(file) => {
             if (onPreviewDocument) {
               const url =
                 file instanceof File
@@ -401,7 +401,7 @@ const ChapterCard: React.FC<IChapterCardProps> = ({
               onPreviewDocument(url);
             }
           }}
-          value={entry.documents?.map((doc: any) => {
+          value={entry.documents?.map((doc) => {
             if (typeof doc === 'string') {
               return {
                 url: doc,

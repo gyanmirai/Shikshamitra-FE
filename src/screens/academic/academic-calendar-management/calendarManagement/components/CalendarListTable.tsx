@@ -27,6 +27,8 @@ import {
   CircularProgress,
 } from '@mui/material';
 
+import type { CalendarRecord } from '../types';
+
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
 const MOCK_CALENDARS = [
@@ -71,13 +73,13 @@ const MOCK_CALENDARS = [
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
-  calendars: any[];
+  calendars: CalendarRecord[];
   isLoading: boolean;
-  onEdit: (cal: any) => void;
-  onDelete: (cal: any) => void;
-  onPublish: (cal: any) => void;
-  onArchive: (cal: any) => void;
-  onView: (cal: any) => void;
+  onEdit: (cal: CalendarRecord) => void;
+  onDelete: (cal: CalendarRecord) => void;
+  onPublish: (cal: CalendarRecord) => void;
+  onArchive: (cal: CalendarRecord) => void;
+  onView: (cal: CalendarRecord) => void;
   canEdit?: boolean;
   canDelete?: boolean;
   canPublish?: boolean;
@@ -369,7 +371,7 @@ const CalendarListTable = ({
                   <TableCell>
                     <Label
                       variant="soft"
-                      color={CALENDAR_STATUS_COLORS[cal.status as CalendarStatus] as any}
+                      color={CALENDAR_STATUS_COLORS[cal.status as CalendarStatus]}
                       sx={{ textTransform: 'uppercase', fontWeight: 600 }}
                     >
                       {CALENDAR_STATUS_LABELS[cal.status as CalendarStatus]}

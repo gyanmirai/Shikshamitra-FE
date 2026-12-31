@@ -59,7 +59,7 @@ const Setting = (props: TabComponentType) => {
     deleteConfirmDialog.onFalse();
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: Pick<TCategory, 'categoryName'>) => {
     if (isEdit && selectedCategory) {
       setCategories((prevActivities) =>
         prevActivities.map((a) =>

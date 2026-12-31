@@ -7,7 +7,12 @@ import { resolveMeetingEventType } from './buildEventPayload';
 
 import type { EventTypeOption, IEventAnnouncement } from '../type';
 
-const parseClockTime = (value?: any) => {
+type EventInput = Partial<Omit<IEventAnnouncement, 'startTime' | 'endTime'>> & {
+  startTime?: dayjs.Dayjs | string | null;
+  endTime?: dayjs.Dayjs | string | null;
+};
+
+const parseClockTime = (value?: unknown) => {
   if (!value) return null;
   if (dayjs.isDayjs(value)) return value.isValid() ? value : null;
 
@@ -15,7 +20,7 @@ const parseClockTime = (value?: any) => {
   return parsed.isValid() ? parsed : null;
 };
 
-const getEventMode = (initialValues: IEventAnnouncement | null) => {
+const getEventMode = (initialValues: EventInput | null) => {
   if (typeof initialValues?.eventMode === 'string' && initialValues.eventMode) {
     return initialValues.eventMode;
   }
@@ -31,17 +36,17 @@ const getEventMode = (initialValues: IEventAnnouncement | null) => {
   return 'offline';
 };
 
-function eventRange(event: IEventAnnouncement | null, yearStart?: string) {
+function eventRange(event: EventInput | null, yearStart?: string) {
   const separate = usesSeparateClocks(event?.startDate, event?.endDate);
   return {
     startDate: event?.startDate
-      ? eventPickerDate(event.startDate, event.startTime, separate)
+      ? eventPickerDate(event.startDate, event.startTime ?? null, separate)
       : dayjs(yearStart),
-    endDate: event?.endDate ? eventPickerDate(event.endDate, event.endTime, separate) : null,
+    endDate: event?.endDate ? eventPickerDate(event.endDate, event.endTime ?? null, separate) : null,
   };
 }
 
-const toFileData = (value?: any) => {
+const toFileData = (value?: string | File | { name: string; url?: string } | null) => {
   if (!value) return null;
   if (value instanceof File) return value;
   if (typeof value === 'object') return isStoredPoster(value.url) ? value : null;
@@ -54,8 +59,8 @@ const toFileData = (value?: any) => {
 };
 
 export const getEventInitialValues = (
-  initialValues: IEventAnnouncement | null,
-  currentYear: any,
+  initialValues: EventInput | null,
+  currentYear: { startDate?: string } | null | undefined,
   defaultType?: EventTypeOption
 ) => {
   const schedule = readSchedule(initialValues);

@@ -1,26 +1,27 @@
-import { describe, expect, it } from 'vitest';
-
+import { it, expect, describe } from 'vitest';
 import { academicType } from 'src/redux/tagTypes';
 
-import { substitutionCreateInvalidationTags } from './substitutionManagementApi';
+import {
+  substitutionCreateInvalidationTags,
+  substitutionStatusInvalidationTags,
+} from './substitutionManagementApi';
 
 describe('substitution management cache invalidation', () => {
-  it('refreshes affected views without refetching create-form metadata', () => {
-    expect(substitutionCreateInvalidationTags).toEqual([
+  it.each([
+    ['create', substitutionCreateInvalidationTags],
+    ['status change', substitutionStatusInvalidationTags],
+  ] as const)('refreshes affected lectures and teacher suggestions after %s', (_, tags) => {
+    expect(tags).toEqual([
       academicType.substitutionList,
       academicType.substitutionDashboard,
       academicType.substitutionDuties,
       academicType.substitutionAvailability,
       academicType.substitutionDailySheet,
       academicType.substitutionAnalytics,
+      academicType.substitutionAffectedLectures,
+      academicType.substitutionSuggestions,
     ]);
-    expect(substitutionCreateInvalidationTags).not.toContain(
-      academicType.substitutionCreateMetadata
-    );
-    expect(substitutionCreateInvalidationTags).not.toContain(academicType.substitutionLectures);
-    expect(substitutionCreateInvalidationTags).not.toContain(
-      academicType.substitutionAffectedLectures
-    );
-    expect(substitutionCreateInvalidationTags).not.toContain(academicType.substitutionSuggestions);
+    expect(tags).not.toContain(academicType.substitutionCreateMetadata);
+    expect(tags).not.toContain(academicType.substitutionLectures);
   });
 });

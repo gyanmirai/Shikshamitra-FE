@@ -46,6 +46,8 @@ import {
   CALENDAR_IMPACT_STATUS_COLORS,
 } from 'src/enums/academic-calendar';
 
+import type { ImpactLog, CalendarRecord } from '../calendarManagement/types';
+
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
 interface StatCardProps {
@@ -136,58 +138,55 @@ const QuickAction = ({
   label: string;
   color: string;
   onClick: () => void;
-}) => {
-  const theme = useTheme();
-  return (
-    <ButtonBase
-      onClick={onClick}
+}) => (
+  <ButtonBase
+    onClick={onClick}
+    sx={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: 0.75,
+      p: 1.5,
+      borderRadius: 2,
+      border: `1.5px solid ${alpha(color, 0.15)}`,
+      cursor: 'pointer',
+      transition: 'all 0.2s',
+      '&.Mui-focusVisible': {
+        outline: '2px solid',
+        outlineColor: 'primary.main',
+        outlineOffset: 2,
+      },
+      '&:hover': {
+        backgroundColor: alpha(color, 0.05),
+        borderColor: alpha(color, 0.4),
+        transform: 'translateY(-2px)',
+      },
+    }}
+  >
+    <Box
       sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 0.75,
-        p: 1.5,
+        width: 40,
+        height: 40,
         borderRadius: 2,
-        border: `1.5px solid ${alpha(color, 0.15)}`,
-        cursor: 'pointer',
-        transition: 'all 0.2s',
-        '&.Mui-focusVisible': {
-          outline: '2px solid',
-          outlineColor: 'primary.main',
-          outlineOffset: 2,
-        },
-        '&:hover': {
-          backgroundColor: alpha(color, 0.05),
-          borderColor: alpha(color, 0.4),
-          transform: 'translateY(-2px)',
-        },
+        backgroundColor: alpha(color, 0.1),
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
     >
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          borderRadius: 2,
-          backgroundColor: alpha(color, 0.1),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Iconify icon={icon} width={22} sx={{ color }} />
-      </Box>
-      <Typography
-        variant="caption"
-        fontWeight={600}
-        textAlign="center"
-        color="text.secondary"
-        sx={{ lineHeight: 1.3 }}
-      >
-        {label}
-      </Typography>
-    </ButtonBase>
-  );
-};
+      <Iconify icon={icon} width={22} sx={{ color }} />
+    </Box>
+    <Typography
+      variant="caption"
+      fontWeight={600}
+      textAlign="center"
+      color="text.secondary"
+      sx={{ lineHeight: 1.3 }}
+    >
+      {label}
+    </Typography>
+  </ButtonBase>
+);
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -212,7 +211,7 @@ const AcademicCalendarDashboard = () => {
     `${academicPermissions.academicCalendar.emergencyClosure}.View`
   );
 
-  const { data: calendarsRaw, isLoading: calendarsLoading } = useQueryAndMutation({
+  const { data: calendarsRaw } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetCalendarsQuery,
     params: { academicMediumId: medium?.id },
@@ -220,7 +219,7 @@ const AcademicCalendarDashboard = () => {
     popupConfig: { error: false },
   });
 
-  const { data: impactRaw, isLoading: impactLoading } = useQueryAndMutation({
+  const { data: impactRaw } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetImpactLogsQuery,
     params: { status: CalendarImpactStatus.Pending, maxResultCount: 5 },
@@ -231,7 +230,7 @@ const AcademicCalendarDashboard = () => {
   const impactLogsData = impactRaw ?? { items: [], totalCount: 0 };
 
   const publishedCalendar = calendarsData?.items?.find(
-    (c: any) => c.status === CalendarStatus.Published
+    (c: CalendarRecord) => c.status === CalendarStatus.Published
   );
 
   // Year progress
@@ -563,7 +562,7 @@ const AcademicCalendarDashboard = () => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {(calendarsData?.items ?? []).slice(0, 5).map((cal: any) => (
+                  {(calendarsData?.items ?? []).slice(0, 5).map((cal: CalendarRecord) => (
                     <TableRow
                       key={cal.id}
                       hover
@@ -629,7 +628,7 @@ const AcademicCalendarDashboard = () => {
                       <TableCell>
                         <Label
                           variant="soft"
-                          color={CALENDAR_STATUS_COLORS[cal.status as CalendarStatus] as any}
+                          color={CALENDAR_STATUS_COLORS[cal.status as CalendarStatus]}
                           sx={{ textTransform: 'uppercase', fontWeight: 600 }}
                         >
                           {CALENDAR_STATUS_LABELS[cal.status as CalendarStatus]}
@@ -693,7 +692,7 @@ const AcademicCalendarDashboard = () => {
                 spacing={0}
                 divider={<Box sx={{ borderBottom: `1px solid`, borderColor: 'divider' }} />}
               >
-                {(impactLogsData?.items ?? []).slice(0, 4).map((log: any) => (
+                {(impactLogsData?.items ?? []).slice(0, 4).map((log: ImpactLog) => (
                   <Box
                     key={log.id}
                     sx={{
@@ -730,9 +729,7 @@ const AcademicCalendarDashboard = () => {
                       </Box>
                       <Label
                         variant="soft"
-                        color={
-                          CALENDAR_IMPACT_STATUS_COLORS[log.status as CalendarImpactStatus] as any
-                        }
+                        color={CALENDAR_IMPACT_STATUS_COLORS[log.status as CalendarImpactStatus]}
                         sx={{ flexShrink: 0, fontWeight: 600 }}
                       >
                         {CALENDAR_IMPACT_STATUS_LABELS[log.status as CalendarImpactStatus]}

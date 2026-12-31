@@ -4,9 +4,9 @@ import type { RootState } from 'src/redux/store';
 import type { RubricEvaluationPanelRef } from 'src/screens/academic/homework-assignment-management/marksAndFeedback/rubricEvaluationPanel';
 
 import React, { useState } from 'react';
+import { Box, Typography } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, Typography } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -52,7 +52,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   activeFilter = 'all',
 }) => {
   const resolveTotalMarks = React.useCallback(
-    (row: any): number => {
+    (row: SubmissionRow): number => {
       const candidates = [
         row?.totalMarks,
         row?.assignmentTotalMarks,
@@ -83,7 +83,12 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
     `${academicPermissions.homework.assessment}.Add`
   );
 
-  const reminder = useLearningTaskReminder('Assignment', selectedAssignment?.id, selectedAssignment?.title ?? 'Assignment', selectedDivision);
+  const reminder = useLearningTaskReminder(
+    'Assignment',
+    selectedAssignment?.id,
+    selectedAssignment?.title ?? 'Assignment',
+    selectedDivision
+  );
   const {
     currentData: assignmentSubmissions,
     error: submissionsError,
@@ -124,7 +129,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   const viewSubmissionDialog = useBoolean();
 
   const normalizedData = React.useMemo(
-    () => dedupeEvaluationRows(assignmentSubmissions?.data || []),
+    () => dedupeEvaluationRows<SubmissionRow>(assignmentSubmissions?.data || []),
     [assignmentSubmissions?.data]
   );
 
@@ -137,7 +142,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   // stable student-specific ID while retaining the real submission ID for actions.
   const tableData = React.useMemo(
     () =>
-      filteredData.map((row: any) => ({
+      filteredData.map((row: SubmissionRow) => ({
         ...row,
         submissionId: row.id,
         id: row.studentId || row.id,
@@ -146,7 +151,8 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   );
 
   const selectedIndex = React.useMemo(
-    () => filteredData.findIndex((row: any) => row.studentId === selectedStudent?.studentId),
+    () =>
+      filteredData.findIndex((row: SubmissionRow) => row.studentId === selectedStudent?.studentId),
     [filteredData, selectedStudent?.studentId]
   );
   const evaluationMethod =
@@ -160,11 +166,11 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   const usesRubric = evaluationMethod === AssignmentEvaluationMethod.Rubric;
   const rubricRows = usesRubric
     ? filteredData.filter(
-        (row: any) => !isRowEvaluationDisabled(row, selectedAssignment?.submissionType)
+        (row) => !isRowEvaluationDisabled(row, selectedAssignment?.submissionType)
       )
     : [];
   const rubricIndex = rubricRows.findIndex(
-    (row: any) => row.studentId === selectedStudent?.studentId
+    (row: SubmissionRow) => row.studentId === selectedStudent?.studentId
   );
   const previousRubricRow = rubricIndex > 0 ? rubricRows[rubricIndex - 1] : null;
   const nextRubricRow = rubricIndex >= 0 ? rubricRows[rubricIndex + 1] : null;
@@ -194,7 +200,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       const response = await updateSubmissionFeedback({
         assignmentId: selectedAssignment.id,
         studentId: selectedStudent.studentId,
-        academicMediumId: (medium as any)?.id,
+        academicMediumId: medium?.id,
         body: {
           marks: null,
           totalMarks: null,
@@ -238,7 +244,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   /**
    * Handles closing the view submission dialog and resetting the selected student
    */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setSelectedStudent(null);
       setRubricFeedback('');
@@ -255,7 +261,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   };
 
   const openStudentForEdit = React.useCallback(
-    (row: any) => {
+    (row: SubmissionRow) => {
       setIsEditMode(true);
       setRubricFeedback(row.feedback || '');
       setSelectedStudent({
@@ -269,7 +275,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   );
 
   const openStudentForView = React.useCallback(
-    (row: any) => {
+    (row: SubmissionRow) => {
       setIsEditMode(false);
       setRubricFeedback(row.feedback || '');
       setSelectedStudent({
@@ -303,7 +309,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
                 await updateSubmissionFeedback({
                   assignmentId,
                   studentId,
-                  academicMediumId: (medium as any)?.id,
+                  academicMediumId: medium?.id,
                   body: { feedback: rubricFeedback, status: 4 },
                 }).unwrap();
               },
@@ -371,8 +377,8 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
             canAdd,
             hasRubric: usesRubric,
             taskSubmissionType: selectedAssignment?.submissionType,
-            onView: openStudentForView,
-            onEdit: openStudentForEdit,
+            onView: (row) => openStudentForView(row as SubmissionRow),
+            onEdit: (row) => openStudentForEdit(row as SubmissionRow),
             onNotify: reminder.onNotify,
           })}
           isLoading={isSubmissionsLoading || (isFetching && !assignmentSubmissions)}
@@ -415,48 +421,58 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
               : "Provide feedback for the student's assignment submission."
         }
       >
-        {(student, isEditing) => usesRubric ? (
-          selectedClass && selectedSubject && selectedAssignment?.id && (
-            <AssignmentRubricEvaluationContent
+        {(student, isEditing) =>
+          usesRubric ? (
+            selectedClass &&
+            selectedSubject &&
+            selectedAssignment?.id && (
+              <AssignmentRubricEvaluationContent
+                key={student.studentId}
+                student={student}
+                standardId={selectedClass}
+                subjectId={selectedSubject}
+                assignmentId={selectedAssignment.id}
+                assignmentTitle={selectedAssignment.title}
+                submissionType={Number(student.submissionType ?? selectedAssignment.submissionType)}
+                feedback={rubricFeedback}
+                onFeedbackChange={setRubricFeedback}
+                ensureSubmissionId={isSelectedInPerson ? ensureInPersonSubmissionId : undefined}
+                rubricRef={rubricEvaluationRef}
+                isEditMode={isEditing}
+                isSaving={isRubricSaving}
+                hasPrevious={Boolean(previousRubricRow)}
+                hasNext={Boolean(nextRubricRow)}
+                onPrevious={() => previousRubricRow && openRubricStudent(previousRubricRow)}
+                onNext={() => nextRubricRow && openRubricStudent(nextRubricRow)}
+                onClose={() => handleClose(null, false)}
+                onSubmit={handleRubricSubmit}
+              />
+            )
+          ) : (
+            <AssignGrade
+              onBusyChange={setIsFeedbackSaving}
               key={student.studentId}
-              student={student}
-              standardId={selectedClass}
-              subjectId={selectedSubject}
-              assignmentId={selectedAssignment.id}
-              assignmentTitle={selectedAssignment.title}
-              submissionType={Number(
-                student.submissionType ?? selectedAssignment.submissionType
-              )}
-              feedback={rubricFeedback}
-              onFeedbackChange={setRubricFeedback}
-              ensureSubmissionId={isSelectedInPerson ? ensureInPersonSubmissionId : undefined}
-              rubricRef={rubricEvaluationRef}
-              isEditMode={isEditing}
-              isSaving={isRubricSaving}
-              hasPrevious={Boolean(previousRubricRow)}
-              hasNext={Boolean(nextRubricRow)}
-              onPrevious={() => previousRubricRow && openRubricStudent(previousRubricRow)}
-              onNext={() => nextRubricRow && openRubricStudent(nextRubricRow)}
-              onClose={() => handleClose(null, false)}
-              onSubmit={handleRubricSubmit}
+              data={student}
+              onClose={handleClose}
+              isEdit={isEditing}
+              assignmentId={selectedAssignment?.id}
+              requiresMarks={requiresMarks}
+              hasPrevious={selectedIndex > 0}
+              hasNext={selectedIndex >= 0 && selectedIndex < filteredData.length - 1}
+              onPrevious={() => moveStudent(-1)}
+              onNext={() => moveStudent(1)}
             />
           )
-        ) : (
-          <AssignGrade
-            onBusyChange={setIsFeedbackSaving}
-            key={student.studentId}
-            data={student}
-            onClose={handleClose}
-            isEdit={isEditing}
-            assignmentId={selectedAssignment?.id}
-            requiresMarks={requiresMarks}
-            hasPrevious={selectedIndex > 0}
-            hasNext={selectedIndex >= 0 && selectedIndex < filteredData.length - 1}
-            onPrevious={() => moveStudent(-1)}
-            onNext={() => moveStudent(1)}
-          />
-        )}
+        }
       </EvaluationSubmissionDetail>
     </>
   );
+};
+
+type SubmissionRow = TStudentGrade & {
+  submissionId?: string;
+  assignmentTotalMarks?: number;
+  maxMarks?: number;
+  isLateJoiner?: boolean;
+  eligibilityReason?: string;
 };

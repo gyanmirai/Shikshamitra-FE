@@ -29,7 +29,7 @@ export type IElectiveSubject = {
 
 export interface IElectiveSubjectFormProps {
   open: UseBooleanReturn;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   editData: IElectiveSubject | null;
 }
 

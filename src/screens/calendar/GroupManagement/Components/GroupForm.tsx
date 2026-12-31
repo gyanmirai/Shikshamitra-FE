@@ -1,46 +1,36 @@
-import type { RootState } from 'src/redux/store';
 import type { FormikErrors } from 'formik';
+import type { Board } from 'src/types/school';
+import type { RootState } from 'src/redux/store';
 import type {
-  GroupAudienceInput,
   GroupAudiencePreview,
   GroupAudienceRosterMember,
 } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
-import * as Yup from 'yup';
+import { isEqual } from 'lodash';
 import { useFormik } from 'formik';
-import { omit, isEqual } from 'lodash';
 import { useSelector } from 'react-redux';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
+import { useTabs } from 'src/hooks/use-tabs';
 import { GlobalIcons } from 'src/utils/icons';
-import { RuleConjunction } from 'src/enums/rule-conjunction';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
-import CloseIcon from '@mui/icons-material/Close';
-import { useTabs } from 'src/hooks/use-tabs';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
+import { CustomTabs } from 'src/components/custom-tabs';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetRolesQuery } from 'src/redux/role/roleApi';
 import { EmptyContent } from 'src/components/empty-content';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
+import { sanitizeFinanceName } from 'src/utils/finance-name';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { CustomTabs } from 'src/components/custom-tabs';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
-import { FormSectionCard } from 'src/components/form-section-card';
 import React, { useId, useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
-import {
-  useGetGroupByIdQuery,
-  useCreateGroupMutation,
-  useUpdateGroupMutation,
-  useValidateGroupDetailsMutation,
-  usePreviewGroupSelectionMutation,
-} from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import {
   Box,
   Tab,
@@ -56,174 +46,42 @@ import {
   Typography,
   FormControlLabel,
 } from '@mui/material';
+import {
+  useGetGroupByIdQuery,
+  useCreateGroupMutation,
+  useUpdateGroupMutation,
+  useValidateGroupDetailsMutation,
+  usePreviewGroupSelectionMutation,
+} from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
-import { AcademicScopeSummary } from './AcademicScopeSummary';
+import { GroupPreview } from './GroupPreview';
 import AcademicFilterDrawer from './AcademicFilterDrawer';
 import { transformApiToTree } from './TransformApiToTree';
+import { pruneTreeBySelectedIds } from './academicTreeUtils';
+import { AcademicScopeSummary } from './AcademicScopeSummary';
 import { getGroupInitialValues } from './getGroupInitialValues';
 import { GroupMatchingMembersTable } from './GroupAudienceTable';
-import { GroupPreview } from './GroupPreview';
-import AdditionalFilters, {
-  useGroupRuleFields,
-  getRuleFieldErrors,
-  isConfiguredFilter,
-  isIncompleteFilter,
-} from './AdditionalFilters';
-import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
+import AdditionalFilters, { useGroupRuleFields, isIncompleteFilter } from './AdditionalFilters';
+import {
+  AUDIENCE_TABS,
+  drawerPadding,
+  getRuleErrors,
+  extractUniqueIds,
+  getAudienceInput,
+  getSelectionInput,
+  type GroupFormProps,
+  getAcademicSelection,
+  GROUP_NAME_MAX_LENGTH,
+  type IGroupFormValues,
+  STEP_VALIDATION_FIELDS,
+  getEditableGroupValues,
+  getGroupValidationSchema,
+  GROUP_NAME_DUPLICATE_ERROR,
+  countRoleAndAttributeFilters,
+} from './group-form-model';
 
-import type { FilterRow } from './AdditionalFilters';
-import type { IGroup, TreeNodeData, ISelectedMember, IAcademicSelection } from './type';
-// import HorizontalTreeView from './HorizonatalTreeView'; // legacy tree view not used in new flow
+import type { ISelectedMember } from './type';
 import type { AcademicFilterDrawerProps } from './AcademicFilterDrawer';
-
-const GROUP_NAME_MAX_LENGTH = 100;
-const GROUP_NAME_LENGTH_ERROR = `Group name must be between 3 and ${GROUP_NAME_MAX_LENGTH} characters`;
-const GROUP_NAME_REQUIRED_ERROR = 'Group name is required';
-const GROUP_NAME_DUPLICATE_ERROR = 'Group name already exists';
-const savedGroupNameSchema = Yup.string().required(GROUP_NAME_REQUIRED_ERROR);
-const groupNameSchema = financeNameSchema('Group name')
-  .trim()
-  .required(GROUP_NAME_REQUIRED_ERROR)
-  .min(3, GROUP_NAME_LENGTH_ERROR)
-  .max(GROUP_NAME_MAX_LENGTH, GROUP_NAME_LENGTH_ERROR);
-
-const getGroupValidationSchema = (savedName?: string) =>
-  Yup.object().shape({
-    // Keep existing names editable without forcing a rename for other group changes.
-    name: Yup.lazy((value) =>
-      savedName && value === savedName ? savedGroupNameSchema : groupNameSchema
-    ),
-    description: Yup.string().nullable(),
-    ruleBased: Yup.object().shape({
-      academicRules: Yup.mixed().nullable(),
-      roles: Yup.array(),
-      studentFilters: Yup.array(),
-      employeeFilters: Yup.array(),
-    }),
-    nameBased: Yup.object().shape({
-      selectedMembers: Yup.array(),
-    }),
-  });
-
-interface GroupFormProps {
-  initialValues?: Partial<IGroup> | null;
-  isEdit?: boolean;
-  onClose: () => void;
-}
-
-const STEP_VALIDATION_FIELDS = [
-  ['name', 'description'],
-  ['ruleBased', 'nameBased', 'selection'],
-] as const;
-
-const AUDIENCE_TABS = [
-  { value: 'student', label: 'Students', icon: GlobalIcons.admissionStudent },
-  { value: 'employee', label: 'Employees', icon: GlobalIcons.assigned },
-] as const;
-
-const drawerPadding = { xs: 2, sm: 3 };
-
-const extractUniqueIds = (rules: IRuleBasedForm['academicRules']): string[] => {
-  if (!rules) return [];
-  if (Array.isArray(rules)) {
-    return Array.from(new Set(rules.flatMap((rule) => rule.divisions || [])));
-  }
-  return rules.divisions || [];
-};
-
-interface IRuleBasedForm {
-  academicRules: IAcademicSelection | IAcademicSelection[] | null;
-  academicTree: TreeNodeData[];
-  roles: string[];
-  studentFilters: FilterRow[];
-  employeeFilters: FilterRow[];
-}
-
-interface INameBasedForm extends IRuleBasedForm {
-  selectedMembers: ISelectedMember[];
-}
-
-interface IGroupFormValues extends Omit<IGroup, 'ruleBased' | 'nameBased'> {
-  excludedStudentIds: string[];
-  excludedEmployeeIds: string[];
-  ruleBased: IRuleBasedForm;
-  nameBased: INameBasedForm;
-  selection: string; // Dummy field for global selection error
-}
-
-function toRuleInputs(filters: FilterRow[]) {
-  return filters.filter(isConfiguredFilter).map(({ field, operator, value, conjunction }, index) => ({
-    field,
-    operator,
-    value: value.trim(),
-    ...(index > 0 && conjunction === RuleConjunction.Or && { conjunction }),
-  }));
-}
-
-function hasIncompleteRules({ studentFilters, employeeFilters }: IRuleBasedForm) {
-  return [...studentFilters, ...employeeFilters].some(isIncompleteFilter);
-}
-
-function getRuleErrors(filters: FilterRow[]) {
-  const errors = filters.map(getRuleFieldErrors);
-  return errors.some(Boolean) ? errors.map((error) => error ?? {}) : undefined;
-}
-
-function getSelectionInput(selection: IRuleBasedForm): GroupAudienceInput['ruleBased'] {
-  return {
-    divisionIds: extractUniqueIds(selection.academicRules),
-    roleIds: selection.roles,
-    studentFilters: toRuleInputs(selection.studentFilters),
-    employeeFilters: toRuleInputs(selection.employeeFilters),
-  };
-}
-
-function getAudienceInput(values: IGroupFormValues): GroupAudienceInput {
-  return {
-    excludedStudentIds: values.excludedStudentIds,
-    excludedEmployeeIds: values.excludedEmployeeIds,
-    ruleBased: getSelectionInput(values.ruleBased),
-    nameBased: {
-      ...getSelectionInput(values.nameBased),
-      selectedMembers: values.nameBased.selectedMembers.map(({ memberType, memberId, userId }) => ({
-        memberType,
-        memberId,
-        userId: userId ?? null,
-      })),
-    },
-  };
-}
-
-function getAcademicSelection(tree: TreeNodeData[]): IAcademicSelection {
-  const nodes = flattenTree(tree);
-  const idsFor = (type: string) => nodes.filter((node) => node.type === type).map(({ id }) => id);
-  return {
-    boards: idsFor('boards'),
-    mediums: idsFor('mediums'),
-    stages: idsFor('organizations'),
-    classes: idsFor('standards'),
-    divisions: idsFor('divisions'),
-  };
-}
-
-function countRoleAndAttributeFilters(values: IRuleBasedForm) {
-  return (
-    (values.roles?.length || 0) +
-    (values.studentFilters?.filter(isConfiguredFilter).length || 0) +
-    (values.employeeFilters?.filter(isConfiguredFilter).length || 0)
-  );
-}
-
-function getEditableGroupValues(values: IGroupFormValues) {
-  return {
-    name: values.name,
-    description: values.description,
-    excludedStudentIds: values.excludedStudentIds,
-    excludedEmployeeIds: values.excludedEmployeeIds,
-    ruleBased: omit(values.ruleBased, 'academicTree'),
-    nameBased: omit(values.nameBased, 'academicTree'),
-  };
-}
 
 const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose }) => {
   const titleId = useId();
@@ -404,7 +262,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
 
   const allBoards = useMemo(() => {
     if (!boardsData?.items) return [];
-    return boardsData.items.filter((board: any) => board.academicYearId === currentYear?.id);
+    return boardsData.items.filter((board: Board) => board.academicYearId === currentYear?.id);
   }, [boardsData, currentYear?.id]);
 
   const fullAcademicTree = useMemo(() => transformApiToTree(allBoards), [allBoards]);
@@ -830,8 +688,8 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
 
   const handleStepperNext = async (
     isLastStep: boolean,
-    _value: any,
-    _stepperFormik: any,
+    _value: unknown,
+    _stepperFormik: unknown,
     setIsLoading: (val: boolean) => void
   ) => {
     if (!currentYear?.id) return;

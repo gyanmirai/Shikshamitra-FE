@@ -2,7 +2,6 @@
 import type { RootState } from 'src/redux/store';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
-import React from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
@@ -108,7 +107,7 @@ const SeatAllocationTable = ({
           render: (value) => {
             const cfg = statusConfig[value as number] ?? {
               label: String(value),
-              color: 'default' as any,
+              color: 'default',
             };
             return <Label color={cfg.color}>{cfg.label}</Label>;
           },
@@ -121,7 +120,7 @@ const SeatAllocationTable = ({
           sticky: true,
           isFilter: false,
           minWidth: '150px',
-          render(value, row: any) {
+          render(value, row) {
             return canAdd ? (
               <Button
                 size="small"
@@ -134,7 +133,7 @@ const SeatAllocationTable = ({
                   />
                 }
                 onClick={() => {
-                  onSeatAllocate(row);
+                  onSeatAllocate(row as IExamAllocation);
                   openSeatAllocation.onTrue();
                 }}
               >

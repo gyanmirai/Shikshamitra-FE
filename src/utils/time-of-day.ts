@@ -22,7 +22,7 @@ dayjs.extend(customParseFormat);
 
 const ISO_TIME_PART = /T(\d{2}:\d{2}(?::\d{2})?)/;
 
-type TimeInput = string | null | undefined;
+type TimeInput = string | Dayjs | null | undefined;
 
 /**
  * Parse an API time string as wall-clock time (no timezone conversion).
@@ -35,6 +35,7 @@ type TimeInput = string | null | undefined;
  */
 export function parseWallClockTime(value: TimeInput): Dayjs | null {
   if (!value) return null;
+  if (dayjs.isDayjs(value)) return value.isValid() ? value : null;
 
   // 1. Strip ISO date/offset wrapper — keep only the clock portion
   const isoMatch = value.match(ISO_TIME_PART);

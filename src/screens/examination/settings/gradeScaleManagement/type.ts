@@ -1,6 +1,6 @@
 export interface IGradeFormProps {
-  onSubmit: (values: any) => void;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onSubmit: (values: unknown) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   data: IGrade | null;
   viewOnly?: boolean;
   onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
@@ -16,7 +16,7 @@ export interface IGradingScale {
 }
 
 export interface IGrade {
-  usageCount: any;
+  usageCount: number;
   id: string;
   name: string;
   totalMarks: number | string;

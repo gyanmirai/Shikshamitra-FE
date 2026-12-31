@@ -40,7 +40,7 @@ export interface AddNewAssessmentProps {
   onSubmit: (values: IAssessment) => void;
   data: IAssessment | null;
   isEdit: boolean;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
 }
 
 /**
@@ -51,7 +51,7 @@ export interface AddNewAssessmentProps {
  */
 export interface AssignGradeProps {
   isBulk: boolean;
-  data?: any;
+  data?: IStudentGrade | null;
   onSubmit: (values: { grade: string; feedback: string }) => void;
 }
 

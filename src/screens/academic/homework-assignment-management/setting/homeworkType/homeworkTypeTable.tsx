@@ -14,14 +14,6 @@ const SUBMISSION_TYPE_MAP: Record<number, string> = {
   3: 'No Submission Required',
 };
 
-const EVALUATION_METHOD_MAP: Record<number, string> = {
-  0: 'Marks',
-  1: 'Grade',
-  2: 'Rubric',
-  3: 'Checklist',
-  4: 'Feedback Only',
-  5: 'No Evaluation',
-};
 
 const enumOptionsFromMap = (options: Record<number, string>) =>
   Object.entries(options).map(([value, label]) => ({ label, value: Number(value) }));

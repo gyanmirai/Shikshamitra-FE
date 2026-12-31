@@ -36,7 +36,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     updateCalendar: builder.mutation({
-      query: ({ id, body }: { id: string; body: any }) => ({
+      query: ({ id, body }: { id: string; body: unknown }) => ({
         url: `/academic/calendars/${id}`,
         method: 'PUT',
         body,
@@ -88,7 +88,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     createCalendarDay: builder.mutation({
-      query: ({ calendarId, body }: { calendarId: string; body: any }) => ({
+      query: ({ calendarId, body }: { calendarId: string; body: unknown }) => ({
         url: `/academic/calendars/${calendarId}/days`,
         method: 'POST',
         body,
@@ -102,7 +102,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     createCalendarDaysBulk: builder.mutation({
-      query: ({ calendarId, body }: { calendarId: string; body: any }) => ({
+      query: ({ calendarId, body }: { calendarId: string; body: unknown }) => ({
         url: `/academic/calendars/${calendarId}/days/bulk`,
         method: 'POST',
         body,
@@ -116,7 +116,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     updateCalendarDay: builder.mutation({
-      query: ({ id, body }: { id: string; body: any }) => ({
+      query: ({ id, body }: { id: string; body: unknown }) => ({
         url: `/academic/calendar-days/${id}`,
         method: 'PUT',
         body,
@@ -153,7 +153,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     createWorkingHour: builder.mutation({
-      query: ({ calendarId, body }: { calendarId: string; body: any }) => ({
+      query: ({ calendarId, body }: { calendarId: string; body: unknown }) => ({
         url: `/academic/calendars/${calendarId}/working-hours`,
         method: 'POST',
         body,
@@ -162,7 +162,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     updateWorkingHour: builder.mutation({
-      query: ({ id, body }: { id: string; body: any }) => ({
+      query: ({ id, body }: { id: string; body: unknown }) => ({
         url: `/academic/calendar-working-hours/${id}`,
         method: 'PUT',
         body,
@@ -242,7 +242,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     updateEmergencyClosure: builder.mutation({
-      query: ({ id, body }: { id: string; body: any }) => ({
+      query: ({ id, body }: { id: string; body: unknown }) => ({
         url: `/academic/calendar-days/${id}/emergency-closure`,
         method: 'PUT',
         body,
@@ -379,7 +379,7 @@ export const academicCalendarApi = academicApi.injectEndpoints({
     }),
 
     updateCalendarSettings: builder.mutation({
-      query: ({ id, body }: { id: string; body: any }) => ({
+      query: ({ id, body }: { id: string; body: unknown }) => ({
         url: `/academic/calendar/settings/${id}`,
         method: 'PUT',
         body,

@@ -3,19 +3,14 @@
 import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
-import { alpha } from '@mui/material/styles';
-import { useSession } from 'next-auth/react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
 import { EmptyContent } from 'src/components/empty-content';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { useMemo, useState, useEffect, useCallback } from 'react';
 import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
-import { useAcademicDiscardGuard } from 'src/screens/academic/components/useAcademicDiscardGuard';
 import {
   Box,
   Chip,
@@ -34,296 +29,45 @@ import {
 } from '@mui/material';
 
 import { RoomStatusChip } from './RoomStatusChip';
+import { useSmartReservation } from './useSmartReservation';
 import { SuggestedRoomBookingButton } from './SuggestedRoomBookingButton';
-import { useRoomSuggestions, useCreateRoomReservation } from '../roomAvailability.hooks';
+import { ALL_ROOM_FILTER_VALUE } from '../services/roomSuggestionFilters';
+import { type SmartRoomReservationDrawerProps } from './smart-room-options';
 import {
-  validateRoomSearchRequirements,
-  validateRoomBookingRequirements,
-} from '../services/roomSuggestionSearch';
+  MatchScoreBadge,
+  CAPACITY_FILTER_OPTIONS,
+  MATCH_SCORE_FILTER_OPTIONS,
+} from './smart-room-options';
 import {
   resolveFacility,
   PRIORITY_OPTIONS,
   SUGGESTION_BADGE_LABELS,
   RESERVATION_TYPE_OPTIONS,
 } from '../roomAvailability.constants';
-import {
-  filterRoomSuggestions,
-  ALL_ROOM_FILTER_VALUE,
-  getRoomSuggestionFilterOptions,
-  hasActiveRoomSuggestionFilters,
-  DEFAULT_ROOM_SUGGESTION_FILTERS,
-} from '../services/roomSuggestionFilters';
 
-import type { RoomSuggestionFilters } from '../services/roomSuggestionFilters';
-import type { SuggestedRoom, RoomReservation, ReservationRequirements } from '../types';
+import type { Priority, RecurringConfig, ReservationType } from '../types';
 
-const MatchScoreBadge = ({ score }: { score: number }) => {
-  const isHigh = score >= 80;
-  const isMedium = score >= 60;
-  const color = isHigh ? 'success.main' : isMedium ? 'warning.main' : 'text.secondary';
-
-  return (
-    <Box
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 0.75,
-        px: 1.25,
-        py: 0.5,
-        borderRadius: 1,
-        bgcolor: (theme) => {
-          if (isHigh) return alpha(theme.palette.success.main, 0.08);
-          if (isMedium) return alpha(theme.palette.warning.main, 0.08);
-          return alpha(theme.palette.text.secondary, 0.08);
-        },
-        border: 1,
-        borderColor: (theme) => {
-          if (isHigh) return alpha(theme.palette.success.main, 0.16);
-          if (isMedium) return alpha(theme.palette.warning.main, 0.16);
-          return alpha(theme.palette.text.secondary, 0.16);
-        },
-      }}
-    >
-      <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: color }} />
-      <Typography sx={{ fontSize: 11, fontWeight: 700, color, lineHeight: 1 }}>
-        {score}% Match
-      </Typography>
-    </Box>
-  );
-};
-
-const defaultRequirements: ReservationRequirements = {
-  reservationType: 'class',
-  purpose: '',
-  date: dayjs().format('YYYY-MM-DD'),
-  startTime: '09:00',
-  endTime: '09:45',
-  lectureSlot: '',
-  requiredCapacity: 0,
-  preferredBuilding: 'all',
-  roomType: 'all',
-  requiredFacilities: [],
-  reservedFor: '',
-  subject: '',
-  teacherName: '',
-  priority: 'normal',
-  isRecurring: false,
-  recurringConfig: {
-    repeatType: 'daily',
-    repeatDays: [],
-    untilDate: dayjs().add(1, 'month').format('YYYY-MM-DD'),
-    excludeHolidays: true,
-    excludeExamDays: false,
-    skipConflictDates: false,
-  },
-  remarks: '',
-  aiCommand: '',
-};
-
-const CAPACITY_FILTER_OPTIONS = [
-  { value: 0, label: 'Any capacity' },
-  { value: 20, label: '20+ seats' },
-  { value: 40, label: '40+ seats' },
-  { value: 60, label: '60+ seats' },
-  { value: 100, label: '100+ seats' },
-];
-
-const MATCH_SCORE_FILTER_OPTIONS = [
-  { value: 0, label: 'Any match score' },
-  { value: 60, label: '60%+ match' },
-  { value: 80, label: '80%+ match' },
-  { value: 90, label: '90%+ match' },
-  { value: 100, label: '100% match' },
-];
-
-interface SmartRoomReservationDrawerProps {
-  open: boolean;
-  prefilledRoom?: { roomId: string; roomName: string } | null;
-  prefillDate?: string;
-  onClose: () => void;
-  onSuccess?: (reservation: RoomReservation) => void;
-}
-
-export const SmartRoomReservationDrawer = ({
-  open,
-  prefilledRoom,
-  prefillDate,
-  onClose,
-  onSuccess,
-}: SmartRoomReservationDrawerProps) => {
-  const { data: session } = useSession() as any;
-  const userRoles = session?.profile?.role || [];
-  const rolesList = Array.isArray(userRoles) ? userRoles : [userRoles];
-  const isAdmin = rolesList.some(
-    (r: string) => r.toLowerCase() === 'administrator' || r.toLowerCase() === 'admin'
-  );
-
-  const [requirements, setRequirements] = useState<ReservationRequirements>({
-    ...defaultRequirements,
-  });
-  const [baseline, setBaseline] = useState<ReservationRequirements>({ ...defaultRequirements });
-  const [searched, setSearched] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [bookingRoomId, setBookingRoomId] = useState<string | null>(null);
-  const [resultFilters, setResultFilters] = useState<RoomSuggestionFilters>({
-    ...DEFAULT_ROOM_SUGGESTION_FILTERS,
-  });
-
-  const suggestions = useRoomSuggestions();
-  const { suggest } = suggestions;
-  const createReservation = useCreateRoomReservation();
-
-  const discardGuard = useAcademicDiscardGuard(
-    open && JSON.stringify(requirements) !== JSON.stringify(baseline),
-    Boolean(bookingRoomId)
-  );
-
-  const buildingOptions = useMemo(
-    () => getRoomSuggestionFilterOptions(suggestions.data, 'buildingName'),
-    [suggestions.data]
-  );
-  const roomsInSelectedBuilding = useMemo(
-    () =>
-      resultFilters.building === ALL_ROOM_FILTER_VALUE
-        ? suggestions.data
-        : suggestions.data.filter((room) => room.buildingName === resultFilters.building),
-    [resultFilters.building, suggestions.data]
-  );
-  const floorOptions = useMemo(
-    () => getRoomSuggestionFilterOptions(roomsInSelectedBuilding, 'floorName'),
-    [roomsInSelectedBuilding]
-  );
-  const filteredSuggestions = useMemo(
-    () => filterRoomSuggestions(suggestions.data, resultFilters),
-    [resultFilters, suggestions.data]
-  );
-  const hasResultFilters = hasActiveRoomSuggestionFilters(resultFilters);
-
-  const patchRequirements = useCallback((patch: Partial<ReservationRequirements>) => {
-    setRequirements((prev) => ({ ...prev, ...patch }));
-    setFieldErrors((prev) => {
-      const updated = { ...prev };
-      Object.keys(patch).forEach((key) => {
-        delete updated[key];
-      });
-      return updated;
-    });
-  }, []);
-
-  const patchResultFilters = useCallback((patch: Partial<RoomSuggestionFilters>) => {
-    setResultFilters((previous) => ({ ...previous, ...patch }));
-  }, []);
-
-  const clearResultFilters = useCallback(() => {
-    setResultFilters({ ...DEFAULT_ROOM_SUGGESTION_FILTERS });
-  }, []);
-
-  // Auto-search if a prefilled room is provided
-  useEffect(() => {
-    if (open) {
-      if (prefilledRoom) {
-        const reqs = {
-          ...defaultRequirements,
-          selectedRoomId: prefilledRoom.roomId,
-          date: prefillDate || dayjs().format('YYYY-MM-DD'),
-        };
-        setRequirements(reqs);
-        setBaseline(reqs);
-        suggest(reqs);
-        setSearched(true);
-      } else {
-        const reqs = { ...defaultRequirements, date: prefillDate || dayjs().format('YYYY-MM-DD') };
-        setRequirements(reqs);
-        setBaseline(reqs);
-        setSearched(false);
-      }
-      setFieldErrors({});
-      clearResultFilters();
-    }
-  }, [open, prefilledRoom, prefillDate, suggest, clearResultFilters]);
-
-  const handleSearch = async () => {
-    const errors = validateRoomSearchRequirements(requirements);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setFieldErrors({});
-    clearResultFilters();
-    setSearched(true);
-    await suggestions.suggest(requirements);
-  };
-
-  const handleBookRoom = async (room: SuggestedRoom) => {
-    if (bookingRoomId) return;
-
-    const errors = validateRoomBookingRequirements(requirements);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setBookingRoomId(room.roomId);
-    try {
-      // Only admins can bypass approval if the room doesn't strictly need it
-      const isApprovalRequired =
-        !isAdmin || room.conflictStatus === 'warning' || room.needsApproval;
-      const statusVal = isApprovalRequired ? 'pendingApproval' : 'active';
-
-      const result = await createReservation.create({
-        roomId: room.roomId,
-        roomName: room.roomName,
-        buildingName: room.buildingName,
-        date: requirements.date,
-        startTime: requirements.startTime,
-        endTime: requirements.endTime,
-        purpose: requirements.purpose,
-        reservationType: requirements.reservationType as any,
-        reservedFor: requirements.reservedFor,
-        requestedBy: requirements.teacherName || 'Current User',
-        teacherName: requirements.teacherName,
-        subject: requirements.subject,
-        approvalStatus: isApprovalRequired ? 'pending' : 'approved',
-        status: statusVal as any,
-        remarks: requirements.remarks,
-        isRecurring: requirements.isRecurring,
-        recurringConfig: requirements.isRecurring
-          ? {
-              repeatType: requirements.recurringConfig?.repeatType || 'daily',
-              repeatDays: requirements.recurringConfig?.repeatDays || [],
-              untilDate: requirements.recurringConfig?.untilDate || requirements.date,
-              excludeHolidays: requirements.recurringConfig?.excludeHolidays ?? true,
-              excludeExamDays: requirements.recurringConfig?.excludeExamDays ?? false,
-              skipConflictDates: requirements.recurringConfig?.skipConflictDates ?? false,
-            }
-          : undefined,
-      } as any);
-
-      if (result) {
-        shikshaMitraToast.success({
-          message: isApprovalRequired
-            ? 'Reservation submitted for admin approval.'
-            : 'Room reserved successfully!',
-        });
-        onSuccess?.(result);
-        closeAndReset();
-      }
-    } catch (err: any) {
-      const errorMsg = err?.data?.error?.message || 'Failed to create reservation.';
-      shikshaMitraToast.error({ message: errorMsg });
-    } finally {
-      setBookingRoomId(null);
-    }
-  };
-
-  const closeAndReset = () => {
-    setRequirements({ ...defaultRequirements });
-    setSearched(false);
-    setFieldErrors({});
-    setBookingRoomId(null);
-    clearResultFilters();
-    suggestions.reset();
-    onClose();
-  };
-
-  const handleClose = () => discardGuard.requestNavigation(closeAndReset);
+export const SmartRoomReservationDrawer = (props: SmartRoomReservationDrawerProps) => {
+  const {
+    open,
+    requirements,
+    searched,
+    fieldErrors,
+    bookingRoomId,
+    resultFilters,
+    suggestions,
+    discardGuard,
+    buildingOptions,
+    floorOptions,
+    filteredSuggestions,
+    hasResultFilters,
+    patchRequirements,
+    patchResultFilters,
+    clearResultFilters,
+    handleSearch,
+    handleBookRoom,
+    handleClose,
+  } = useSmartReservation(props);
 
   return (
     <Drawer
@@ -434,7 +178,9 @@ export const SmartRoomReservationDrawer = ({
                           label: o.label,
                         }))}
                         value={requirements.reservationType}
-                        onChange={(v) => patchRequirements({ reservationType: v as any })}
+                        onChange={(v) =>
+                          patchRequirements({ reservationType: v as ReservationType })
+                        }
                         error={!!fieldErrors.reservationType}
                         helperText={fieldErrors.reservationType}
                       />
@@ -443,7 +189,7 @@ export const SmartRoomReservationDrawer = ({
                       label="Priority"
                       options={PRIORITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
                       value={requirements.priority}
-                      onChange={(v) => patchRequirements({ priority: v as any })}
+                      onChange={(v) => patchRequirements({ priority: v as Priority })}
                     />
                   </Stack>
 
@@ -589,7 +335,7 @@ export const SmartRoomReservationDrawer = ({
                                   excludeExamDays: false,
                                   skipConflictDates: false,
                                 }),
-                                repeatType: v as any,
+                                repeatType: v as RecurringConfig['repeatType'],
                               },
                             });
                           }}

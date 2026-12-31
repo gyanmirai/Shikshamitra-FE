@@ -1,5 +1,5 @@
 'use client';
 
-const AuditSourceBadge = (_props?: any) => null;
+const AuditSourceBadge = (_props?: unknown) => null;
 
 export default AuditSourceBadge;

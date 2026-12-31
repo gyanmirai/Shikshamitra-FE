@@ -2,8 +2,8 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
 import { Box } from '@mui/material';
+import React, { useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -13,9 +13,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import {
-  dedupeEvaluationRows,
-} from 'src/screens/academic/homework-assignment-management/marksAndFeedback/evaluationWorkspaceUi';
+import { dedupeEvaluationRows } from 'src/screens/academic/homework-assignment-management/marksAndFeedback/evaluationWorkspaceUi';
 import { getEvaluationSubmissionColumns } from 'src/screens/academic/homework-assignment-management/marksAndFeedback/evaluationSubmissionColumns';
 import {
   useGetHomeworkSubmissionsQuery,
@@ -35,7 +33,12 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   selectedHomework,
   handleBulkUpdate,
 }) => {
-  const reminder = useLearningTaskReminder('Homework', selectedHomework?.id, selectedHomework?.title ?? 'Homework', selectedDivision);
+  const reminder = useLearningTaskReminder(
+    'Homework',
+    selectedHomework?.id,
+    selectedHomework?.title ?? 'Homework',
+    selectedDivision
+  );
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
   const { permissions } = useSelector((state: RootState) => state.auth);
 
@@ -54,7 +57,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
     type: 'query',
     currentQueryAndMutation: useGetHomeworkSubmissionsQuery,
     params: {
-      academicMediumId: (medium as any)?.id,
+      academicMediumId: medium?.id,
       ClassId: selectedClass,
       DivisionId: selectedDivision,
       SubjectId: selectedSubject,
@@ -82,13 +85,15 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   const viewSubmissionDialog = useBoolean();
 
   const normalizedData = React.useMemo(
-    () => dedupeEvaluationRows(homeworkSubmissions?.data || []),
+    () => dedupeEvaluationRows<SubmissionRow>(homeworkSubmissions?.data || []),
     [homeworkSubmissions?.data]
   );
   const hasRubricAssessment = React.useMemo(
     () =>
       Number(selectedHomework?.defaultEvaluationMethod) === 2 ||
-      normalizedData.some((row: any) => row.totalMarks !== null && row.totalMarks !== undefined),
+      normalizedData.some(
+        (row: SubmissionRow) => row.totalMarks !== null && row.totalMarks !== undefined
+      ),
     [normalizedData, selectedHomework?.defaultEvaluationMethod]
   );
 
@@ -96,7 +101,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   // stable student-specific ID while retaining the real submission ID for actions.
   const tableData = React.useMemo(
     () =>
-      normalizedData.map((row: any) => ({
+      normalizedData.map((row: SubmissionRow) => ({
         ...row,
         submissionId: row.id,
         id: row.studentId || row.id,
@@ -105,7 +110,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   );
 
   const getSubmissionStudent = React.useCallback(
-    (row: any): TStudentGrade => ({
+    (row: SubmissionRow): TStudentGrade => ({
       ...(row as TStudentGrade),
       id: row.submissionId ?? row.id,
     }),
@@ -113,7 +118,10 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   );
 
   const selectedIndex = React.useMemo(
-    () => normalizedData.findIndex((row: any) => row.studentId === selectedStudent?.studentId),
+    () =>
+      normalizedData.findIndex(
+        (row: SubmissionRow) => row.studentId === selectedStudent?.studentId
+      ),
     [normalizedData, selectedStudent?.studentId]
   );
   const selectedSubmissionType =
@@ -138,7 +146,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       const response = await ensureSubmissionFeedback({
         homeworkId: selectedHomework.id,
         studentId: selectedStudent.studentId,
-        academicMediumId: (medium as any)?.id,
+        academicMediumId: medium?.id,
         body: {
           feedback: null,
           remarks: 'Rubric evaluation started.',
@@ -181,7 +189,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   };
 
   // Handles closing the incident form
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetAfterClose = () => {
       setTimeout(() => {
         setSelectedStudent(null);
@@ -199,7 +207,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   };
 
   const openStudentForEdit = React.useCallback(
-    (row: any) => {
+    (row: SubmissionRow) => {
       setIsEditMode(true);
       setSelectedStudent(getSubmissionStudent(row));
       viewSubmissionDialog.onTrue();
@@ -208,7 +216,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
   );
 
   const openStudentForView = React.useCallback(
-    (row: any) => {
+    (row: SubmissionRow) => {
       setIsEditMode(false);
       setSelectedStudent(getSubmissionStudent(row));
       viewSubmissionDialog.onTrue();
@@ -240,8 +248,8 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
             hasRubric: hasRubricAssessment,
             canAdd,
             taskSubmissionType: selectedHomework?.submissionType,
-            onView: openStudentForView,
-            onEdit: openStudentForEdit,
+            onView: (row) => openStudentForView(row as SubmissionRow),
+            onEdit: (row) => openStudentForEdit(row as SubmissionRow),
             onNotify: reminder.onNotify,
           })}
           isLoading={isSubmissionsLoading || (isFetching && !homeworkSubmissions)}
@@ -262,7 +270,9 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
         subjectId={selectedSubject}
         student={selectedStudent}
         hasRubric={hasRubricAssessment}
-        editTitle={isEditMode ? selectedStudent?.feedback ? 'Edit Feedback' : 'Add Feedback' : undefined}
+        editTitle={
+          isEditMode ? (selectedStudent?.feedback ? 'Edit Feedback' : 'Add Feedback') : undefined
+        }
         editTitleInfo="Provide feedback for the student’s homework submission."
       >
         {(student, isEditing) => (
@@ -287,4 +297,12 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       </EvaluationSubmissionDetail>
     </Box>
   );
+};
+
+type SubmissionRow = TStudentGrade & {
+  submissionId?: string;
+  assignmentTotalMarks?: number;
+  maxMarks?: number;
+  isLateJoiner?: boolean;
+  eligibilityReason?: string;
 };

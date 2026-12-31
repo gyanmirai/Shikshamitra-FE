@@ -161,7 +161,6 @@ export default function SeatingReviewPage({
   const isRoomsDataLoading = isRoomsLoading || isRoomsFetching;
   const isStudentsDataLoading = isStudentsLoading || isStudentsFetching;
 
-
   /**
    * Memoization Justification:
    * - Keeps the effective room id array stable for review data loading hooks.
@@ -176,7 +175,9 @@ export default function SeatingReviewPage({
           ? searchRoomIds
           : planDraftData?.roomIds?.length
             ? planDraftData.roomIds
-            : (roomsData?.items || []).map((room: any) => room.id).filter(Boolean),
+            : (roomsData?.items || [])
+                .map((room: { id: string; roomName?: string }) => room.id)
+                .filter(Boolean),
     [drawerRoomIds, searchRoomIds, planDraftData?.roomIds, roomsData]
   );
 
@@ -205,9 +206,11 @@ export default function SeatingReviewPage({
       if (cancelled) return;
       const loadedRooms: SeatingRoomLayout[] = [];
       const loadedAssignments: SeatingAssignment[] = [];
-      results.forEach((seatLayoutData: any, idx: number) => {
+      results.forEach((seatLayoutData, idx: number) => {
         const roomId = roomIds[idx];
-        const roomMeta = (roomsData.items || []).find((r: any) => r.id === roomId);
+        const roomMeta = (roomsData.items || []).find(
+          (r: { id: string; roomName?: string }) => r.id === roomId
+        );
         loadedRooms.push(toSeatingRoomLayout(seatLayoutData, roomId, roomMeta?.roomName ?? roomId));
         loadedAssignments.push(...toSeatingAssignments(seatLayoutData.items, roomId));
       });
@@ -336,7 +339,17 @@ export default function SeatingReviewPage({
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, minHeight: 0, p: { xs: 1, sm: 2 }, overflowY: 'auto' }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        p: { xs: 1, sm: 2 },
+        overflowY: 'auto',
+      }}
+    >
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
         heading="Allocation Review"
@@ -351,7 +364,15 @@ export default function SeatingReviewPage({
       />
 
       {isScopeError && (
-        <Alert sx={{ mb: 2 }} severity="error" action={<Button size="small" color="inherit" onClick={retryScope}>Retry</Button>}>
+        <Alert
+          sx={{ mb: 2 }}
+          severity="error"
+          action={
+            <Button size="small" color="inherit" onClick={retryScope}>
+              Retry
+            </Button>
+          }
+        >
           Could not load the seating plans for this examination.
         </Alert>
       )}
@@ -370,7 +391,11 @@ export default function SeatingReviewPage({
           <SeatingExportActions
             examId={examId}
             seatingPlanId={seatingPlanId}
-            fileName={planDraftData?.examName ? `${planDraftData.examName} seating list` : 'Examination seating list'}
+            fileName={
+              planDraftData?.examName
+                ? `${planDraftData.examName} seating list`
+                : 'Examination seating list'
+            }
             disabled={isPlanDataLoading || !planDraftData}
           />
         </Box>
@@ -380,7 +405,18 @@ export default function SeatingReviewPage({
         Room Summary
       </Typography>
       {layoutError ? (
-        <Alert severity="error" action={<Button size="small" color="inherit" onClick={() => setLayoutAttempt((attempt) => attempt + 1)}>Retry</Button>}>
+        <Alert
+          severity="error"
+          action={
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setLayoutAttempt((attempt) => attempt + 1)}
+            >
+              Retry
+            </Button>
+          }
+        >
           Could not load the seating layout.
         </Alert>
       ) : !isLayoutLoading && !roomIds.length ? (

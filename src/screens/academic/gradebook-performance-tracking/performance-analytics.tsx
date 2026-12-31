@@ -1,8 +1,8 @@
 'use client';
 
+import type { SxProps } from '@mui/material';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { useTheme } from '@mui/material/styles';
 import { fNumber } from 'src/utils/format-number';
 import { Chart, useChart } from 'src/components/chart';
@@ -11,7 +11,6 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import ClassPerformance from './performanceAnalytics/classPerformance';
 import SubjectAnalytics from './performanceAnalytics/subjectAnalytics';
-import StudentGroupCompare from './performanceAnalytics/studentGroupCompare';
 import GradeDistributionChart from './performanceAnalytics/gradeDistribution';
 
 const PerformanceAnalytics = (props: TabComponentType) => (
@@ -29,14 +28,31 @@ const PerformanceAnalytics = (props: TabComponentType) => (
       <ClassPerformance />
       <GradeDistributionChart />
       <SubjectAnalytics />
-      <StudentGroupCompare />
     </Grid>
   </Box>
 );
 
 export default PerformanceAnalytics;
 
-export function GradeDistribution({ title, subheader, chart, selectSeries, ...other }: any) {
+export function GradeDistribution({
+  title,
+  subheader,
+  chart,
+  selectSeries,
+  ...other
+}: {
+  id?: string;
+  sx?: SxProps;
+  title?: string;
+  subheader?: string;
+  selectSeries?: string;
+  chart: {
+    categories?: string[];
+    colors?: string[];
+    series: React.ComponentProps<typeof Chart>['series'];
+    options?: Parameters<typeof useChart>[0];
+  };
+}) {
   const theme = useTheme();
 
   const chartColors = chart.colors ?? [

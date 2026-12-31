@@ -1,6 +1,5 @@
 import type { TimelineType } from 'src/components/timeline-view';
 
-import React from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { CustomizedTimeline } from 'src/components/timeline-view';
 
@@ -55,7 +54,7 @@ const CHAPTER_PROGRESS_TIMELINE: TimelineType[] = [
 ];
 
 interface ViewChapterLogsProps {
-  onClose: (e: any, isSubmit: false) => void;
+  onClose: (e: unknown, isSubmit: false) => void;
   selectedChapter: ICourseDetail | null;
 }
 

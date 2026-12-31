@@ -8,13 +8,20 @@
  * @property {any} allData - Array of all existing room data
  */
 
+export type RoomEntry = {
+  roomNumber: number;
+  buildingName: string;
+  floor: number;
+  capacity: number;
+};
+
 export interface IRoomCreationFormProps {
   dialogValue: boolean;
-  data: any;
-  onSave: (values: any) => void;
-  onClose: (e: any, isSubmit: boolean) => void;
+  data: RoomEntry | null;
+  onSave: (values: IRoomCreationFormikValue) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   isEdit: boolean;
-  allData: any;
+  allData: unknown;
 }
 
 /**

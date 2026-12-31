@@ -1,8 +1,10 @@
+import type { Dayjs } from 'dayjs';
+
 import dayjs from 'dayjs';
 
 interface TimeSlotValue {
-  startTime?: string | null;
-  endTime?: string | null;
+  startTime?: string | Dayjs | null;
+  endTime?: string | Dayjs | null;
 }
 
 interface SlotConfigurationValue {
