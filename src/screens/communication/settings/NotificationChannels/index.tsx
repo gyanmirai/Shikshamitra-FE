@@ -43,7 +43,7 @@ const channels = [
   {
     id: CommunicationChannelType.Sms,
     icon: 'mdi:message-text-outline',
-    description: 'Text messages to mobile numbers.',
+    description: 'SMS delivery is currently unavailable.',
   },
   {
     id: CommunicationChannelType.InApp,
@@ -77,7 +77,12 @@ export default function NotificationChannelsSettings() {
   const { currentData, isLoading, isError, refetch } = useGetNotificationChannelSettingsQuery();
   const [updateChannels] = useUpdateNotificationChannelSettingsMutation();
   // Keep the last successful save as the reset baseline while the query refetches.
-  const initialValues = useMemo(() => ({ channels: currentData ?? [] }), [currentData]);
+  const initialValues = useMemo(
+    () => ({
+      channels: (currentData ?? []).filter((channel) => channel !== CommunicationChannelType.Sms),
+    }),
+    [currentData]
+  );
   const formik = useFormik({
     initialValues,
     validationSchema,
@@ -85,8 +90,13 @@ export default function NotificationChannelsSettings() {
     onSubmit: async (values, { resetForm }) => {
       if (!currentData || !canSave) return;
       try {
-        const saved = await updateChannels(values.channels).unwrap();
-        resetForm({ values: { channels: saved } });
+        const selected = values.channels.filter(
+          (channel) => channel !== CommunicationChannelType.Sms
+        );
+        const saved = await updateChannels(selected).unwrap();
+        resetForm({
+          values: { channels: saved.filter((channel) => channel !== CommunicationChannelType.Sms) },
+        });
         shikshaMitraToast.success({ message: 'Notification channels saved.' });
       } catch {
         shikshaMitraToast.error({ message: 'Could not save notification channels. Try again.' });
@@ -198,7 +208,8 @@ export default function NotificationChannelsSettings() {
                       ))}
                     {currentData &&
                       channels.map(({ id, icon, description }) => {
-                        const checked = formik.values.channels.includes(id);
+                        const unavailable = id === CommunicationChannelType.Sms;
+                        const checked = !unavailable && formik.values.channels.includes(id);
                         const labelId = `${fieldId}-${id}`;
                         const descriptionId = `${labelId}-description`;
                         return (
@@ -263,7 +274,7 @@ export default function NotificationChannelsSettings() {
                                 name="channels"
                                 size="small"
                                 checked={checked}
-                                disabled={readOnly}
+                                disabled={readOnly || unavailable}
                                 slotProps={{
                                   input: {
                                     'aria-labelledby': labelId,
@@ -272,8 +283,10 @@ export default function NotificationChannelsSettings() {
                                   },
                                 }}
                                 onChange={(_, nextChecked) => {
+                                  if (unavailable || readOnly) return;
                                   const selected = channels
                                     .map((channel) => channel.id)
+                                    .filter((channel) => channel !== CommunicationChannelType.Sms)
                                     .filter((channel) =>
                                       channel === id
                                         ? nextChecked

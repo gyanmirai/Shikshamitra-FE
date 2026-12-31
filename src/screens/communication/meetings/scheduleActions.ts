@@ -47,7 +47,7 @@ export function scheduleActions(
     actions.push(action('edit', 'Edit', GlobalIcons.edit), {
       ...action(
         'cancel',
-        item.state === 'Draft' ? 'Delete draft' : 'Cancel schedule',
+        item.state === 'Draft' ? 'Cancel draft' : 'Cancel schedule',
         GlobalIcons.delete
       ),
       color: 'error.main',

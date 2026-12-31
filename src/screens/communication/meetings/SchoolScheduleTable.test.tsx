@@ -78,7 +78,7 @@ it('keeps the row and its edit and delete buttons clickable during a same-scope 
   const view = renderWithProviders(workspace());
   const row = screen.getByRole('row', { name: 'View Parent teacher meeting' });
   const edit = within(row).getByRole('button', { name: 'Edit Parent teacher meeting' });
-  const remove = within(row).getByRole('button', { name: 'Delete draft Parent teacher meeting' });
+  const remove = within(row).getByRole('button', { name: 'Cancel draft Parent teacher meeting' });
 
   fireEvent.mouseDown(row);
   mocks.list.mockReturnValue({ currentData: data, fulfilledTimeStamp: 1, isFetching: true });

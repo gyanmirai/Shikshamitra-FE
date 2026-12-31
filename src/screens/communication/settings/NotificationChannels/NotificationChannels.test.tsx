@@ -40,7 +40,7 @@ beforeEach(() => {
   update.mockImplementation((channels) => ({ unwrap: async () => channels }));
 });
 
-it('shows four independent switches and saves the selected channels together from the header', async () => {
+it('shows SMS as unavailable and saves the selected supported channels together from the header', async () => {
   render(<NotificationChannelsSettings />);
 
   expect(screen.getByRole('heading', { name: 'Notification Channels' })).toBeInTheDocument();
@@ -51,13 +51,16 @@ it('shows four independent switches and saves the selected channels together fro
   expect(screen.getAllByRole('switch')).toHaveLength(4);
   expect(screen.getByRole('switch', { name: 'In-App' })).toBeChecked();
   expect(screen.getByRole('switch', { name: 'WhatsApp' })).not.toBeChecked();
-  fireEvent.click(screen.getByRole('switch', { name: 'SMS' }));
+  const sms = screen.getByRole('switch', { name: 'SMS' });
+  expect(sms).toBeDisabled();
+  expect(sms).not.toBeChecked();
+  expect(sms).toHaveAccessibleDescription('SMS delivery is currently unavailable.');
   fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
   expect(update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-  await waitFor(() => expect(update).toHaveBeenCalledWith([1, 3, 2]));
-  expect(screen.getByRole('switch', { name: 'SMS' })).toBeChecked();
+  await waitFor(() => expect(update).toHaveBeenCalledWith([3, 2]));
+  expect(sms).not.toBeChecked();
   expect(screen.getByRole('switch', { name: 'Email' })).toBeChecked();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
@@ -67,29 +70,41 @@ it('resets the draft to the latest saved selection without making another reques
   render(<NotificationChannelsSettings />);
 
   const reset = screen.getByRole('button', { name: 'Reset' });
-  const sms = screen.getByRole('switch', { name: 'SMS' });
+  const whatsApp = screen.getByRole('switch', { name: 'WhatsApp' });
   const email = screen.getByRole('switch', { name: 'Email' });
 
   expect(reset).toBeDisabled();
-  await user.click(sms);
+  await user.click(whatsApp);
   expect(reset).toBeEnabled();
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith([1, 3]));
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith([3, 0]));
   await waitFor(() => {
-    expect(sms).toBeEnabled();
+    expect(whatsApp).toBeEnabled();
     expect(reset).toBeDisabled();
   });
 
-  await user.click(sms);
+  await user.click(whatsApp);
   await user.click(email);
   expect(reset).toBeEnabled();
   await user.click(reset);
 
-  expect(sms).toBeChecked();
+  expect(whatsApp).toBeChecked();
   expect(email).not.toBeChecked();
   expect(reset).toBeDisabled();
-  expect(update).toHaveBeenCalledExactlyOnceWith([1, 3]);
+  expect(update).toHaveBeenCalledExactlyOnceWith([3, 0]);
+});
+
+it('does not carry a legacy enabled SMS selection into a settings save', async () => {
+  query.mockReturnValue({ currentData: [1, 3], refetch });
+  render(<NotificationChannelsSettings />);
+
+  const sms = screen.getByRole('switch', { name: 'SMS' });
+  expect(sms).toBeDisabled();
+  expect(sms).not.toBeChecked();
+  fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith([3, 2]));
 });
 
 it('requires at least one notification channel before saving', async () => {

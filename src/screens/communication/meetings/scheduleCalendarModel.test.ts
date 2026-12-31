@@ -91,7 +91,7 @@ describe('meeting calendar actions', () => {
     expect(scheduleActions({ ...meeting, canManage: false }, vi.fn())).toEqual([]);
     expect(
       scheduleActions({ ...meeting, state: 'Draft' }, vi.fn()).map((action) => action.label)
-    ).toEqual(['Edit', 'Delete draft']);
+    ).toEqual(['Edit', 'Cancel draft']);
     for (const state of ['Ongoing', 'Completed', 'Cancelled'] as const) {
       expect(scheduleActions({ ...meeting, state }, vi.fn())).toEqual([]);
     }

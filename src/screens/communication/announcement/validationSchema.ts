@@ -1,5 +1,7 @@
 import * as Yup from 'yup';
 import dayjs, { type ConfigType } from 'dayjs';
+import { toChannelValue } from 'src/redux/communication/communicationMappers';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 
 import { announcementPriorityOptions } from './announcementPriority';
 import {
@@ -14,6 +16,9 @@ import {
 
 import type { ISchoolWiseAnnouncement } from './type';
 import type { AnnouncementAcademicYearDates } from './announcementDateTime';
+
+export const SMS_UNAVAILABLE_MESSAGE =
+  'SMS delivery is currently unavailable. Remove SMS and choose another notification channel.';
 
 export const schoolWiseValidationSchema = (
   academicYear: AnnouncementAcademicYearDates | null | undefined,
@@ -133,6 +138,12 @@ export const schoolWiseValidationSchema = (
     notification_preferences: Yup.array()
       .of(Yup.string())
       .min(1, 'Select at least one delivery channel')
+      .test(
+        'sms-available',
+        SMS_UNAVAILABLE_MESSAGE,
+        (channels) =>
+          !channels?.some((channel) => toChannelValue(channel) === CommunicationChannelType.Sms)
+      )
       .required('Select at least one delivery channel'),
   });
 };

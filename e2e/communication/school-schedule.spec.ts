@@ -254,8 +254,7 @@ async function workspace(
           occurrenceKey?: string;
         };
         cancellations.push(cancellation);
-        if (entry.state === 'Draft') rows.delete(match[1]);
-        else if (cancellation.scope === 'Series') entry.state = 'Cancelled';
+        if (entry.state === 'Draft' || cancellation.scope === 'Series') entry.state = 'Cancelled';
         else {
           entry.dates
             .filter((date) =>
@@ -516,7 +515,7 @@ test('01 staff briefing appears in the Announcements-style Scheduled tab', async
   await expect(page.getByRole('combobox', { name: 'Division' })).toBeDisabled();
 });
 
-test('02 online parent meeting validates, saves a draft, and deletes with a silent refresh', async ({
+test('02 online parent meeting validates, saves a draft, and cancels with a silent refresh', async ({
   page,
 }) => {
   const refresh = Promise.withResolvers<void>();
@@ -541,20 +540,26 @@ test('02 online parent meeting validates, saves a draft, and deletes with a sile
     form: { locationMode: 'Online', audienceMode: 'AutoGroup', autoGroup: { roles: ['Parents'] } },
   });
 
-  await page.getByRole('button', { name: 'Delete draft Parent–teacher appointment' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete Draft?' });
-  await expect(dialog.getByRole('heading', { name: 'Draft Details' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel draft Parent–teacher appointment' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Draft?' });
+  await expect(dialog.getByRole('heading', { name: 'Draft Details' })).toHaveCount(0);
+  await expect(dialog.getByText('Parent–teacher appointment', { exact: true })).toBeVisible();
   const table = page.getByRole('table', { name: 'Meetings and events table' });
   delayRefresh = true;
   try {
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cancel draft', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(table).toHaveAttribute('aria-busy', 'true');
     await expect(table.getByText('Parent–teacher appointment', { exact: true })).toBeVisible();
   } finally {
     refresh.resolve();
   }
-  await expect(table.getByText('Parent–teacher appointment', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Cancelled 1' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(table.getByText('Parent–teacher appointment', { exact: true })).toBeVisible();
+  await expect(table.getByRole('cell', { name: 'Cancelled' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Draft 0' })).toBeVisible();
 });
 
@@ -976,13 +981,14 @@ test('10 a recurring school fair can be cancelled from the shared table workflow
     .click();
   await pick(page, 'Apply to', 'Entire series');
   const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
-  await expect(dialog.getByRole('heading', { name: 'Cancellation Details' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Cancellation Details' })).toHaveCount(0);
+  await expect(dialog.getByText('School fair planning', { exact: true })).toBeVisible();
   try {
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel schedule', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
     await expect(dialog.getByRole('progressbar')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
-    await expect(dialog.getByRole('button', { name: 'Close delete dialog' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Close cancellation dialog' })).toBeDisabled();
   } finally {
     deletion.resolve();
   }
@@ -1120,7 +1126,7 @@ test('calendar edits the series, displays every occurrence, and cancels the sele
     day('2026-12-09').getByRole('button', { name: /^Edit|^Cancel schedule/ })
   ).toHaveCount(0);
   await expect(
-    day('2026-12-22').getByRole('button', { name: 'Delete draft Workshop draft' })
+    day('2026-12-22').getByRole('button', { name: 'Cancel draft Workshop draft' })
   ).toBeVisible();
   await expect.poll(() => flow.calendarQueries.at(-1)?.searchParams.get('status')).toBe('All');
   expect(flow.calendarQueries[0].searchParams.get('academicYearId')).toBe(yearId);
@@ -1171,7 +1177,7 @@ test('calendar edits the series, displays every occurrence, and cancels the sele
   await expect(cancellation.getByRole('combobox', { name: 'Apply to' })).toHaveText(
     /This occurrence/
   );
-  await cancellation.getByRole('button', { name: 'Delete', exact: true }).click();
+  await cancellation.getByRole('button', { name: 'Cancel schedule', exact: true }).click();
   await expect
     .poll(() => flow.cancellations.at(-1))
     .toMatchObject({ scope: 'Occurrence', occurrenceKey: '2026-12-27' });
@@ -1198,6 +1204,182 @@ test('calendar edits the series, displays every occurrence, and cancels the sele
     'true'
   );
   await expect.poll(() => flow.pageQueries.at(-1)?.searchParams.get('divisionId')).toBe(divisionId);
+});
+
+test('calendar fullscreen preserves the selected date, view and filters without an empty alert', async ({
+  page,
+}) => {
+  const flow = await workspace(page);
+  await page.getByRole('tab', { name: 'Calendar View' }).click();
+  await expect(page.getByRole('tab', { name: 'All 0' })).toBeVisible();
+  await expect(page.getByText('No meetings or events in this date range.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add meeting/event' })).toHaveCount(1);
+
+  await pick(page, 'Board', 'CBSE');
+  await page.getByRole('tab', { name: 'Scheduled 0' }).click();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  const date = page.getByRole('button', { name: 'Choose date, January 2027' });
+  await expect(date).toBeVisible();
+
+  const expand = page.getByRole('button', { name: 'Full screen', exact: true });
+  await expand.click();
+  const fullscreen = page.getByRole('dialog', { name: 'Meetings & Events Calendar' });
+  await expect(fullscreen).toBeVisible();
+  await expect(fullscreen.getByRole('button', { name: 'Choose date, January 2027' })).toBeVisible();
+  await expect(fullscreen.getByRole('tab', { name: 'Scheduled 0' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(fullscreen.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.locator('.fc')).toHaveCount(1);
+
+  await fullscreen.getByRole('button', { name: 'Week', exact: true }).click();
+  const dateControl = fullscreen.getByRole('button', { name: /^Choose date,/ });
+  await expect(dateControl).toHaveAttribute('aria-label', /[–-]/);
+  const previousHeading = await dateControl.getAttribute('aria-label');
+  await fullscreen.getByRole('button', { name: 'Next week' }).click();
+  await expect(dateControl).not.toHaveAttribute('aria-label', previousHeading!);
+  const heading = await dateControl.getAttribute('aria-label');
+  await page.keyboard.press('Escape');
+  await expect(fullscreen).toBeHidden();
+  await expect(page.getByRole('button', { name: heading! })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Week', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(expand).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Scheduled 0' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(page.getByRole('combobox', { name: 'Board' })).toHaveText('CBSE');
+  await expect.poll(() => flow.calendarQueries.at(-1)?.searchParams.get('boardId')).toBe(boardId);
+
+  await expand.click();
+  await fullscreen.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(fullscreen).toBeHidden();
+  await expect(page.getByRole('button', { name: heading! })).toBeVisible();
+});
+
+test('cancellation confirms seeded schedules without a section and preserves the requested scope', async ({
+  page,
+}) => {
+  const form: ScheduleInput = {
+    id: '00000000-0000-0000-0000-000000000044',
+    academicYearId: yearId,
+    version: 'cancel-v1',
+    kind: 'Meeting',
+    title: 'Weekly planning',
+    category: categoryId,
+    audienceMode: 'CustomGroup',
+    groupIds: [groupId],
+    people: [],
+    coOrganizerIds: [],
+    optionalGroup: false,
+    startLocal: '2026-12-20T09:00',
+    endLocal: '2026-12-20T10:00',
+    timeZone: 'Asia/Kolkata',
+    allDay: false,
+    repeat: {
+      frequency: 'Weekly',
+      interval: 1,
+      days: [0],
+      monthPattern: 'Date',
+      ordinal: 1,
+      weekday: 0,
+      endMode: 'After',
+      count: 3,
+    },
+    locationMode: 'InPerson',
+    venue: 'Seminar Hall',
+    joinLink: '',
+    description: '',
+    agenda: '',
+    programme: '',
+    responseMode: 'CalendarOnly',
+    collectGuests: false,
+    showAs: 'Busy',
+    private: false,
+    reminders: [],
+    channels: [],
+    attachments: [],
+  };
+  const record: ScheduleDetail = {
+    form,
+    seriesForm: form,
+    state: 'Scheduled',
+    canManage: true,
+    dates: slots(form),
+    occurrence: firstDate(form),
+    invitees: 2,
+    myResponse: null,
+    accepted: 0,
+    tentative: 0,
+    declined: 0,
+    registered: 0,
+    canRespond: false,
+    resources: null,
+    resourceFiles: [],
+  };
+  const draftForm = {
+    ...form,
+    id: '00000000-0000-0000-0000-000000000045',
+    title: 'Planning draft',
+    repeat: null,
+  };
+  const draft: ScheduleDetail = {
+    ...record,
+    form: draftForm,
+    seriesForm: draftForm,
+    state: 'Draft',
+    dates: slots(draftForm),
+    occurrence: firstDate(draftForm),
+  };
+  const flow = await workspace(page, undefined, [record, draft]);
+
+  await page.getByRole('button', { name: 'Cancel draft Planning draft' }).click();
+  const draftDialog = page.getByRole('dialog', { name: 'Cancel Draft?' });
+  await expect(draftDialog.getByText(draftForm.title, { exact: true })).toBeVisible();
+  await expect(draftDialog.getByRole('heading', { name: 'Draft Details' })).toHaveCount(0);
+  await draftDialog.getByRole('button', { name: 'Cancel draft', exact: true }).click();
+  await expect(draftDialog).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Cancelled 1' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(page.getByRole('row', { name: `View ${draftForm.title}` })).toBeVisible();
+  expect(flow.cancellations[0]).toMatchObject({ version: form.version, scope: 'Series' });
+
+  await page.getByRole('tab', { name: 'Calendar View' }).click();
+  await expect(page.getByRole('tab', { name: 'Scheduled 3' })).toBeVisible();
+  await expect(
+    page
+      .locator('.fc-daygrid-day[data-date="2026-12-27"]')
+      .getByRole('button', { name: 'Cancel schedule Weekly planning' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  const fullscreen = page.getByRole('dialog', { name: 'Meetings & Events Calendar' });
+  await expect(fullscreen).toBeVisible();
+  const occurrence = fullscreen.locator('.fc-daygrid-day[data-date="2026-12-27"]');
+  await occurrence.getByRole('button', { name: 'Cancel schedule Weekly planning' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
+  await expect(dialog.getByText(form.title, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Cancellation Details' })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: 'Apply to' })).toHaveText(/This occurrence/);
+  await dialog.getByRole('button', { name: 'Cancel schedule', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(fullscreen).toBeVisible();
+  await expect.poll(() => flow.cancellations.at(-1)).toMatchObject({
+    version: form.version,
+    scope: 'Occurrence',
+    occurrenceKey: '2026-12-27',
+  });
+  await expect(occurrence.getByRole('button', { name: 'Cancel schedule Weekly planning' })).toHaveCount(
+    0
+  );
 });
 
 test('status tabs keep the newest counts when returning to a cached tab', async ({ page }) => {
@@ -1373,15 +1555,19 @@ test('edit and cancel open immediately with skeletons while the selected schedul
     const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole('status', { name: 'Loading schedule for deletion' })
+      dialog.getByRole('status', { name: 'Loading schedule for cancellation' })
     ).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Cancel schedule', exact: true })
+    ).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     cancelDetails.resolve();
     await expect(dialog.getByText(form.title, { exact: true })).toBeVisible();
     await expect(dialog.getByRole('combobox', { name: 'Apply to' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Cancel schedule', exact: true })
+    ).toBeEnabled();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     await page.getByRole('button', { name: 'Edit Weekly staff meeting', exact: true }).click();
