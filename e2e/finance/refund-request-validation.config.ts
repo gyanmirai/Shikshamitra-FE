@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4225',
     browserName: 'chromium',
-    channel: 'msedge',
+    channel: process.env.REFUND_BROWSER_CHANNEL ?? 'msedge',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

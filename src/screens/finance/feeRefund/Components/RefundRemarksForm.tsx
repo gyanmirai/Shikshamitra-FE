@@ -91,9 +91,20 @@ const mapDtoToStudentFeeData = (dto: FeeRefundRequestDto): IStudentFeeData => ({
     : '',
   reasonOfRefund: dto.reason ?? '',
   refundMethod: dto.refundMethod ?? '',
+  requestOrigin: dto.requestOrigin ?? 'Staff',
   reason: dto.reason ?? '',
   remarks: dto.approverNotes ?? '',
 });
+
+const toMaskedApprovalDetails = (details: FeeRefundRequestDto['paymentDetails']) => {
+  if (!details) return undefined;
+  return Object.fromEntries(Object.entries(details).map(([key, value]) => {
+    if (['beneficiaryAccountNumber', 'upiId'].includes(key) && typeof value === 'string' && value) {
+      return [key, value.length <= 4 ? '****' : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`];
+    }
+    return [key, value];
+  }));
+};
 
 const RefundRemarksForm: React.FC<IRefundFormProps> = ({
   open,
@@ -122,6 +133,8 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
   const loading = isLoading || isFetching;
   const dto = refundDetail as FeeRefundRequestDto | undefined;
   const displayStudent = dto ? mapDtoToStudentFeeData(dto) : student;
+  const status = dto?.status ?? student.status;
+  const awaitingApproval = status === FeeRefundStatusType.Pending || status === FeeRefundStatusType.UnderReview;
 
   const currentRequestAmount = dto?.lines?.reduce((sum, l) => sum + (l.amount ?? 0), 0) ?? 0;
 
@@ -163,8 +176,17 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
     },
     {
       label: 'Refund Method',
-      value: displayStudent?.refundMethod || 'N/A',
+      value:
+        displayStudent?.refundMethod ||
+        (displayStudent.requestOrigin === 'Parent' && awaitingApproval ? 'To be assigned' : 'N/A'),
     },
+    {
+      label: 'Requested by',
+      value: displayStudent.requestOrigin ?? 'Staff',
+    },
+    ...(displayStudent.requestOrigin === 'Parent'
+      ? [{ label: 'Reason', value: displayStudent.reason || (awaitingApproval ? 'Awaiting staff review' : 'N/A'), fullWidth: true }]
+      : []),
     {
       label: 'Policy payment methods',
       value: dto?.allowedPayoutMethods?.join(', ') || 'No payment methods available',
@@ -172,7 +194,6 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
     },
   ];
 
-  const status = dto?.status ?? student.status;
   const statusOption = FeeRefundStatusOptions.find((option) => option.value === status);
   const closeView = () => {
     receiptPreview.onFalse();
@@ -467,7 +488,19 @@ const RefundRemarksForm: React.FC<IRefundFormProps> = ({
           <Button
             variant="soft"
             color="success"
-            onClick={onApprove}
+            onClick={() => onApprove(dto?.requestOrigin === 'Parent' ? {
+              ...student,
+              ...displayStudent,
+              id: student.id,
+              requestOrigin: 'Parent',
+              refundMethod: dto.refundMethod ?? '',
+              _refundMethod: dto.refundMethod ?? undefined,
+              reason: dto.reason ?? undefined,
+              paymentDetails: toMaskedApprovalDetails(dto.paymentDetails),
+              _allowedPayoutMethods: dto.allowedPayoutMethods,
+              _defaultExpenseCategoryId: dto.defaultExpenseCategoryId ?? undefined,
+              _expenseCategoryId: dto.expenseCategoryId ?? undefined,
+            } : undefined)}
             size="small"
             disabled={loading || isError}
             startIcon={<Iconify icon={GlobalIcons.tick} />}

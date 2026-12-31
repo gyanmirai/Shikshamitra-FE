@@ -87,6 +87,9 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     totalPendingFees: 0,
     refundAmount: item.approvedAmount || item.calculatedAmount,
     refundMethod: item.refundMethod ?? '',
+    requestOrigin: item.requestOrigin ?? 'Staff',
+    reason: item.reason ?? undefined,
+    paymentDetails: item.paymentDetails ?? undefined,
     status: item.status,
     requestDate: item.submittedAt || item.creationTime,
     _refundRequestId: item.id,
@@ -345,6 +348,20 @@ export default function RefundWorklist({
                 filterType: 'string',
                 isFilter: true,
                 isSort: false,
+                render: (value, row) =>
+                  value || (row.requestOrigin === 'Parent' &&
+                    [FeeRefundStatusType.Pending, FeeRefundStatusType.UnderReview].includes(row.status)
+                    ? 'To be assigned' : '—'),
+              },
+              {
+                id: 'requestOrigin',
+                label: 'Requested by',
+                minWidth: 120,
+                isFilter: false,
+                isSort: false,
+                render: (value) => (
+                  <Label color={value === 'Parent' ? 'info' : 'default'}>{value}</Label>
+                ),
               },
               {
                 id: 'requestDate',

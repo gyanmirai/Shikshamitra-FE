@@ -173,8 +173,9 @@ const FeeRefundFormComponent = ({
     refetchOnMountOrArgChange: true,
   });
 
+  const parentAllocationEdit = isEdit && editRefundDetail?.requestOrigin === 'Parent';
   const canAutoApproveSubmission =
-    isAdminCreator && (!isEdit || editRefundDetail?.status === FeeRefundStatusType.Draft);
+    !parentAllocationEdit && isAdminCreator && (!isEdit || editRefundDetail?.status === FeeRefundStatusType.Draft);
   const canCompleteCashOnSubmission = canAutoApproveSubmission && !isEdit;
   const [cashRouting, setCashRouting] = React.useState<CashRefundRoutingValues | null>(null);
 
@@ -377,9 +378,10 @@ const FeeRefundFormComponent = ({
       isEdit
         ? {
             method: normalizeRefundMethod(editRefundDetail?.refundMethod ?? ''),
-            paymentDetails: editRefundDetail?.paymentDetails,
+            paymentDetails: editRefundDetail?.paymentDetails ?? undefined,
           }
-        : undefined
+        : undefined,
+      parentAllocationEdit
     ),
     enableReinitialize: true,
     validateOnBlur: true,
@@ -428,7 +430,7 @@ const FeeRefundFormComponent = ({
         isEdit || (replacementRefundId && editRefundDetail?.concessionRequestId)
           ? editRefundDetail?.allowedPayoutMethods
           : refundEligibility.currentData?.allowedPayoutMethods;
-      if (!isAllowedRefundMethod(values.refundMethod, allowedMethods)) {
+      if (!parentAllocationEdit && !isAllowedRefundMethod(values.refundMethod, allowedMethods)) {
         helpers.setFieldError(
           'refundMethod',
           'Choose a payment method allowed by the linked refund policy.'
@@ -455,7 +457,7 @@ const FeeRefundFormComponent = ({
           shikshaMitraToast.error({ message: 'Enter a refund amount for at least one month.' });
           return;
         }
-        if (!(replacementRefundId && editRefundDetail?.concessionRequestId)) {
+        if (!parentAllocationEdit && !(replacementRefundId && editRefundDetail?.concessionRequestId)) {
           const fingerprint = JSON.stringify(payload);
           const latest = await previewFeeRefund({
             ...payload,
@@ -522,7 +524,11 @@ const FeeRefundFormComponent = ({
         if (isEdit && editRefundId) {
           const updated = await updateFeeRefund({
             id: editRefundId,
-            body: { ...payload, concurrencyStamp: editRefundDetail?.concurrencyStamp },
+            body: {
+              ...payload,
+              ...(parentAllocationEdit ? { refundMethod: undefined, reason: undefined, paymentDetails: undefined } : {}),
+              concurrencyStamp: editRefundDetail?.concurrencyStamp,
+            },
           }).unwrap();
           if (updated.status === FeeRefundStatusType.Draft && submitIntent.current === 'submit') {
             const submitted = await submitFeeRefund(editRefundId).unwrap();
@@ -780,6 +786,7 @@ const FeeRefundFormComponent = ({
                   ) : (
                     <FeeRefundDetailsForm
                       formik={formik}
+                      deferPaymentDetails={parentAllocationEdit}
                       allowedPayoutMethods={
                         isEdit || (replacementRefundId && editRefundDetail?.concessionRequestId)
                           ? editRefundDetail?.allowedPayoutMethods

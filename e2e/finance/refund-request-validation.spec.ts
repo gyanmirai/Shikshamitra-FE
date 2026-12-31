@@ -29,6 +29,50 @@ test('shows the formatted GR number in the refund list, approval and request det
   await expect(request.getByText('Synthetic Student (GR-00029)', { exact: true })).toBeVisible();
 });
 
+test('requires method, beneficiary and reason for a parent refund review', async ({ page }) => {
+  await page.goto('/?view=worklist&parentRefund');
+  const row = page.getByRole('row', { name: 'Open refund for Synthetic Student' });
+  await expect(row.getByText('Parent', { exact: true })).toBeVisible();
+  await expect(row.getByText('To be assigned', { exact: true })).toBeVisible();
+  await row.getByRole('button', { name: 'Approve for Synthetic Student' }).click();
+
+  const approval = page.getByRole('dialog', { name: 'Approve Request' });
+  await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+  await approval.getByRole('combobox', { name: /Refund method/i }).press('Space');
+  await page.getByRole('option', { name: 'Cheque', exact: true }).click();
+  await approval.getByRole('textbox', { name: /Student \/ Parent Name/i }).fill('Synthetic Parent');
+  await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+  await approval.getByRole('textbox', { name: /Reason/i }).fill('  ');
+  await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+  await approval.getByRole('textbox', { name: /Reason/i }).fill('Duplicate payment verified');
+  await approval.getByRole('button', { name: 'Approve', exact: true }).click();
+  const payload = JSON.parse(await page.getByLabel('Submitted approval payload').innerText());
+  expect(payload).toMatchObject({
+    method: 'Cheque',
+    reason: 'Duplicate payment verified',
+    paymentDetails: { payeeName: 'Synthetic Parent' },
+  });
+  expect(payload.expenseCategoryId).toBeUndefined();
+});
+
+test('prefills existing parent cash refund details and retains cash routing', async ({ page }) => {
+  await page.goto('/?view=worklist&parentRefund&existingDetails');
+  await page.getByRole('button', { name: 'Approve for Synthetic Student' }).click();
+  const approval = page.getByRole('dialog', { name: 'Approve Request' });
+  await expect(approval.getByRole('combobox', { name: /Refund method/i })).toContainText('Cash');
+  await expect(approval.getByRole('textbox', { name: /Received by/i })).toHaveValue('Synthetic Parent');
+  await expect(approval.getByRole('textbox', { name: /Reason/i })).toHaveValue('Duplicate payment verified');
+  await expect(approval.getByText('Cash expense routing')).toBeVisible();
+  await approval.getByRole('button', { name: 'Approve and pay cash' }).click();
+  const payload = JSON.parse(await page.getByLabel('Submitted approval payload').innerText());
+  expect(payload).toMatchObject({
+    method: 'Cash',
+    reason: 'Duplicate payment verified',
+    paymentDetails: { receivedBy: 'Synthetic Parent' },
+    expenseCategoryId: 'synthetic-expense',
+  });
+});
+
 test('distributes a partial refund total by fee head and across fee heads', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?paidSources=1');

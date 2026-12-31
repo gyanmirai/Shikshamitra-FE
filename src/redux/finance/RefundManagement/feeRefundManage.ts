@@ -28,6 +28,7 @@ export interface FeeRefundLineDto {
 
 export interface FeeRefundRequestDto {
   id: string;
+  requestOrigin?: 'Parent' | 'Staff';
   concurrencyStamp?: string;
   studentId: string | null;
   employeeId?: string | null;
@@ -83,7 +84,7 @@ export interface FeeRefundRequestDto {
   availableActions: string[];
   settlements: FeeRefundSettlementDto[];
   lines: FeeRefundLineDto[];
-  paymentDetails?: Record<string, any>;
+  paymentDetails?: Record<string, unknown> | null;
 
   // Student snapshot populated by the backend
   studentName: string;
@@ -260,7 +261,8 @@ export interface UpdateFeeRefundStatusInput {
 
 export interface UpdateFeeRefundInput {
   id: string;
-  body: IFeeRefundApiPayload & { concurrencyStamp?: string };
+  body: Omit<IFeeRefundApiPayload, 'refundMethod' | 'reason'> &
+    Partial<Pick<IFeeRefundApiPayload, 'refundMethod' | 'reason'>> & { concurrencyStamp?: string };
 }
 
 type FeeRefundCreationPayload = IFeeRefundApiPayload & { idempotencyKey: string };
@@ -372,6 +374,8 @@ export const feeRefundApi = financeModuleApi.injectEndpoints({
         expenseCategoryId?: string;
         bankAccountId?: string;
         method?: string;
+        reason?: string;
+        paymentDetails?: Record<string, unknown>;
       }
     >({
       query: ({ id, ...body }) => ({

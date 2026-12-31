@@ -220,6 +220,10 @@ export const refundDetail = {
   processedAmount: 10829,
   reversedAmount: 0,
   refundMethod: 'Bank Transfer (NEFT/RTGS/IMPS)',
+  requestOrigin: 'Staff' as 'Parent' | 'Staff',
+  reason: null as string | null,
+  paymentDetails: null as Record<string, unknown> | null,
+  defaultExpenseCategoryId: 'synthetic-expense',
   allowedPayoutMethods: [
     'Cash',
     'Cheque',
@@ -242,6 +246,19 @@ export const refundDetail = {
     },
   ],
 };
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('parentRefund')) {
+  const existing = new URLSearchParams(window.location.search).has('existingDetails');
+  Object.assign(refundDetail, {
+    requestOrigin: 'Parent',
+    status: 0,
+    approvedAmount: 0,
+    processedAmount: 0,
+    refundMethod: existing ? 'Cash' : null,
+    reason: existing ? 'Duplicate payment verified' : null,
+    paymentDetails: existing ? { receivedBy: 'Synthetic Parent' } : null,
+    availableActions: ['approve', 'reject'],
+  });
+}
 if (
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('view') === 'approved'

@@ -48,6 +48,7 @@ function Fixture() {
   const [saved, setSaved] = React.useState(false);
   const [viewRefund, setViewRefund] = React.useState(requestView);
   const [approval, setApproval] = React.useState<IStudentFeeData | null>(null);
+  const [confirmedApproval, setConfirmedApproval] = React.useState<unknown>(null);
   return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -66,6 +67,11 @@ function Fixture() {
                 : 'Add Refund Request'}
           </Typography>
           <Button onClick={() => setViewRefund(true)}>View synthetic refund request</Button>
+          {confirmedApproval !== null && (
+            <output aria-label="Submitted approval payload">
+              {JSON.stringify(confirmedApproval)}
+            </output>
+          )}
           {saved && (
             <>
               <Alert severity="success">
@@ -134,14 +140,27 @@ function Fixture() {
               <FeeRefundReasonApprovalForm
                 mode="Approve"
                 student={approval}
-                onClose={() => setApproval(null)}
+                academicYearId="year"
+                defaultExpenseCategoryId={approval._defaultExpenseCategoryId}
+                cashRefund={approval.requestOrigin !== 'Parent' && approval.refundMethod === 'Cash'}
+                parentRequest={approval.requestOrigin === 'Parent' ? {
+                  method: approval.refundMethod,
+                  reason: approval.reason,
+                  paymentDetails: approval.paymentDetails,
+                  allowedPayoutMethods: approval._allowedPayoutMethods,
+                  canPayCash: true,
+                } : undefined}
+                onClose={(_, submitted, notes, routing, parentDetails) => {
+                  if (submitted) setConfirmedApproval({ notes, ...routing, ...parentDetails });
+                  setApproval(null);
+                }}
               />
             )}
           </CustomDialog>
           <RefundRemarksForm
             open={{ value: viewRefund } as any}
             onClose={() => setViewRefund(false)}
-            onApprove={() => undefined}
+            onApprove={(row) => row && setApproval(row)}
             onReject={() => undefined}
             student={{
               id: 1,

@@ -44,6 +44,15 @@ describe('refund edit validation', () => {
     expect(buildRefundInitialValues().refundType).toBe('full');
   });
 
+  it('allows allocation-only parent edits while retaining staff payment requirements', async () => {
+    const parentValues = { ...values(), refundMethod: '', notes: '', paymentDetails: {} };
+    await expect(buildRefundValidationSchema({}, undefined, true).validate(parentValues)).resolves.toMatchObject({
+      refundMethod: '', notes: '', paymentDetails: {},
+    });
+    await expect(buildRefundValidationSchema({}).validate(parentValues)).rejects.toThrow();
+    await expect(buildRefundValidationSchema({}, undefined, true).validate({ ...parentValues, feeHeadRefunds: [] })).rejects.toThrow();
+  });
+
   it('accepts an unchanged masked account only for the same saved payment method', async () => {
     await expect(
       buildRefundValidationSchema({}, { method, paymentDetails: details }).validate(values())

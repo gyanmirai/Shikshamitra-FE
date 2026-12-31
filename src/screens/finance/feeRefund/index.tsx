@@ -298,7 +298,8 @@ const FeeRefund = () => {
             setSelectedFeeRefund(null);
           }}
           student={selectedFeeRefund as IStudentFeeData}
-          onApprove={() => {
+          onApprove={(refund) => {
+            if (refund) setSelectedFeeRefund(refund);
             onConfirmDialg.onTrue();
             setSelectedMode('Approve');
             // Handle approve logic
@@ -322,7 +323,9 @@ const FeeRefund = () => {
         }
         titleInfo={
           selectedMode === 'Approve'
-            ? 'Add optional remarks before approving the refund request.'
+            ? selectedFeeRefund?.requestOrigin === 'Parent'
+              ? 'Confirm the refund method, recipient details and reason before approving this parent request.'
+              : 'Add optional remarks before approving the refund request.'
             : selectedMode === 'Cancel'
               ? 'Cancel this request and release any amount reserved during approval.'
               : 'Record the reason for rejecting the refund request.'
@@ -337,7 +340,7 @@ const FeeRefund = () => {
           <FeeRefundReasonApprovalForm
             key={selectedFeeRefund?._refundRequestId}
             student={selectedFeeRefund}
-            onClose={async (e, isSubmit, notes, routing) => {
+            onClose={async (e, isSubmit, notes, routing, parentDetails) => {
               if (isSubmit && selectedFeeRefund) {
                 try {
                   const refundId = (selectedFeeRefund as any)._refundRequestId;
@@ -347,6 +350,7 @@ const FeeRefund = () => {
                       id: refundId,
                       notes: notes ?? undefined,
                       ...routing,
+                      ...parentDetails,
                     }).unwrap();
                     cashCompleted = approved.status === FeeRefundStatusType.Processed;
                   } else if (selectedMode === 'Reject') {
@@ -383,7 +387,16 @@ const FeeRefund = () => {
               selectedFeeRefund?.refundMethod === 'Cash'
             }
             academicYearId={currentYear?.id}
-            defaultExpenseCategoryId={selectedFeeRefund?._defaultExpenseCategoryId}
+            defaultExpenseCategoryId={selectedFeeRefund?.requestOrigin === 'Parent'
+              ? selectedFeeRefund._expenseCategoryId ?? selectedFeeRefund._defaultExpenseCategoryId
+              : selectedFeeRefund?._defaultExpenseCategoryId}
+            parentRequest={selectedFeeRefund?.requestOrigin === 'Parent' ? {
+              method: selectedFeeRefund.refundMethod,
+              reason: selectedFeeRefund.reason,
+              paymentDetails: selectedFeeRefund.paymentDetails,
+              allowedPayoutMethods: selectedFeeRefund._allowedPayoutMethods,
+              canPayCash: hasGrantedPermission(permissions, financePermissions.fees.refundActions.process),
+            } : undefined}
             loading={isApproving || isRejecting || isCancelling}
           />
         )}

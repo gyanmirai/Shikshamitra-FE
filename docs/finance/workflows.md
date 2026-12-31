@@ -152,8 +152,11 @@ The refund worklist omits the Actions column on Completed, Rejected and Failed t
 The worklist sends the selected board, medium, class and division with the global academic year. Historical refund rows show the student's placement from that refund year after promotion.
 The [backend request-detail contract](../../../Shikshamitra-BE/docs/modules/finance/references/fee-refund-payout-workflow.md#edit-a-pending-request) owns the saved amount semantics.
 
+Refund worklist rows and details show **Requested by** as Parent or Staff separately from the lifecycle status. Pending parent requests awaiting staff review display an unassigned method. Opening Approve from the worklist or detail presents the policy-allowed refund method, required reason and relevant recipient details for parent requests. Previously saved parent details are prefilled for confirmation. Cash uses the existing routing fields and permission-aware cash approval; other methods retain the ordinary approval and later payout flow. Staff-created requests keep their current approval dialog. The [backend parent request contract](../../../Shikshamitra-BE/docs/modules/finance/references/fee-refund-payout-workflow.md#parent-origin-requests) defines validation and settlement rules.
+
 Pending refund rows expose Edit only when the server returns the `edit` action.
 Editing opens the existing request form with its saved allocations, partial amounts, beneficiary details and reason.
+Parent-origin allocation edits defer payment details to approval and preserve previously saved values. The update revalidates the edited allocations on the server.
 Board, Medium, Class, Division and Student stay disabled in Student Information, and allocation selection stays on the original receipt.
 Saving updates the same request and keeps it Pending, including for administrators; it does not submit again or approve the request.
 A changed or approved request must be reopened before editing can continue.
