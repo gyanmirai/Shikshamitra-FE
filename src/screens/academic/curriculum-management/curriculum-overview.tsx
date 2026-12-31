@@ -1,9 +1,10 @@
 'use client';
 
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Add } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -47,7 +48,7 @@ const CurriculumOverview = (props: TabComponentType) => {
    * Prevents re-creating table column definitions on every render.
    * Ensures stable render functions for cells, avoiding unexpected switch/chip resets.
    */
-  const columns = useMemo(
+  const columns = useMemo<IColumn[]>(
     () => [
       { id: 'className', label: 'Class', minWidth: '100px', align: 'left' as const },
       { id: 'curriculumName', label: 'Curriculum Name', minWidth: '200px', align: 'left' as const },
@@ -56,7 +57,7 @@ const CurriculumOverview = (props: TabComponentType) => {
         label: 'Start Date',
         minWidth: '130px',
         align: 'left' as const,
-        render: (value: any) => (
+        render: (value) => (
           <Typography fontSize="12px" gutterBottom>
             {dayjs(value).format('DD MMM YYYY')}
           </Typography>
@@ -67,7 +68,7 @@ const CurriculumOverview = (props: TabComponentType) => {
         label: 'End Date',
         minWidth: '130px',
         align: 'left' as const,
-        render: (value: any) => (
+        render: (value) => (
           <Typography fontSize="12px" gutterBottom>
             {dayjs(value).format('DD MMM YYYY')}
           </Typography>
@@ -76,8 +77,8 @@ const CurriculumOverview = (props: TabComponentType) => {
       {
         id: 'subjects',
         label: 'Subjects',
-        render: (value: any, row: any) =>
-          row.subjects.map((subj: any, index: number) => (
+        render: (value, row) =>
+          row.subjects.map((subj: { name: string }, index: number) => (
             <Chip
               key={`${subj.name}-${index}`}
               size="small"
@@ -90,7 +91,7 @@ const CurriculumOverview = (props: TabComponentType) => {
       {
         id: 'status',
         label: 'Publish',
-        render: (value: string, row: any) => (
+        render: (value: string, row) => (
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Switch
               size="small"
@@ -104,14 +105,15 @@ const CurriculumOverview = (props: TabComponentType) => {
         id: 'action',
         label: 'Actions',
         isSort: false,
-        render: (value: any, row: any) => (
+        render: (value, row) => (
           <AdaptiveThreeDotsActions
             actions={[
               {
                 id: 'edit',
                 label: 'Edit curriculum',
                 icon: GlobalIcons.edit,
-                onClick: () => handleEditCurriculum(row),
+                onClick: () =>
+                  handleEditCurriculum(row as Parameters<typeof handleEditCurriculum>[0]),
               },
             ]}
             placement="right-top"

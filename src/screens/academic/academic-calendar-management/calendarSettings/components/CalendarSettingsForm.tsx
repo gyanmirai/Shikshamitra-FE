@@ -140,9 +140,42 @@ const ToggleRow = ({ name, label, description, checked, onChange }: ToggleRowPro
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+export type CalendarSettings = {
+  weekendRule: number;
+  allowClassSpecificHolidays: boolean;
+  allowDivisionSpecificHolidays: boolean;
+  enableHolidayCategories: boolean;
+  enableVacationRanges: boolean;
+  enableHalfDayRules: boolean;
+  blockTimetableOnHoliday: boolean;
+  blockTimetableOnVacation: boolean;
+  blockTimetableOnEmergencyClosure: boolean;
+  blockHomeworkDueDateOnHoliday: boolean;
+  blockHomeworkDueDateOnVacation: boolean;
+  blockExamScheduleOnHoliday: boolean;
+  blockExamScheduleOnVacation: boolean;
+  allowExamOnHalfDay: boolean;
+  blockLessonPlanOnHoliday: boolean;
+  blockLessonPlanOnVacation: boolean;
+  blockOnlineClassOnHoliday: boolean;
+  blockOnlineClassOnEventDay: boolean;
+  autoExemptAttendanceOnHoliday: boolean;
+  autoExemptAttendanceOnVacation: boolean;
+  enableEmergencyClosure: boolean;
+  emergencyClosureRequiresPrincipalApproval: boolean;
+  autoScanImpactedActivities: boolean;
+  rescheduleMode: number;
+  notifyTeachersOnCalendarChange: boolean;
+  notifyParentsOnCalendarChange: boolean;
+  notifyStudentsOnCalendarChange: boolean;
+  notifyStaffOnCalendarChange: boolean;
+  calendarVisibility: number;
+  requireReasonForPublishedCalendarChange: boolean;
+};
+
 interface Props {
-  settingsData?: any;
-  onSave: (values: any) => Promise<void>;
+  settingsData?: Partial<CalendarSettings> | null;
+  onSave: (values: CalendarSettings) => Promise<void>;
   isSaving: boolean;
 }
 

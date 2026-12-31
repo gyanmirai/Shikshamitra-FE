@@ -1,13 +1,12 @@
 'use client';
 
-import React from 'react';
+import { LoadingButton } from '@mui/lab';
 import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
-import { LoadingButton } from '@mui/lab';
 import { Box, Stack, Paper, Typography } from '@mui/material';
 
 import { STATUS_LABEL } from '../../constants';
-import type { CheckResult } from './StepCheckValidate';
+
 import type { QuestionPaperMetadata } from '../../types';
 
 interface StepSubmitProps {
@@ -110,7 +109,9 @@ export default function StepSubmit({
           />
           <Box>
             <Typography variant="subtitle2" fontWeight={700}>
-              {canSubmit ? 'Your paper is ready for submission' : 'You cannot submit this paper yet'}
+              {canSubmit
+                ? 'Your paper is ready for submission'
+                : 'You cannot submit this paper yet'}
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {canSubmit

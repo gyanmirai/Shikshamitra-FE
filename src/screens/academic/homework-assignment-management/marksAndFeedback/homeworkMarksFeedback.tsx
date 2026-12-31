@@ -2,9 +2,10 @@
 
 import type { RootState } from 'src/redux/store';
 import type { Medium, Division, Standards, Organization } from 'src/types/school';
+import type { AssignedSubjectOption } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 
 import { useSelector } from 'react-redux';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
@@ -17,6 +18,7 @@ import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumM
 import { StudentSubmissions } from '../homeworkCreation/studentSubmission/homeworkStudentSubmission';
 
 import type { MarksFeedbackTabProps } from './index';
+import type { IHomework } from '../homeworkCreation/type';
 
 const HomeworkMarksAndFeedback = (props: MarksFeedbackTabProps) => {
   // State to store selected subject
@@ -33,7 +35,9 @@ const HomeworkMarksAndFeedback = (props: MarksFeedbackTabProps) => {
   const [division, setDivision] = useState<string>('');
   // State to store homework title
   const [homeworkTitle, setHomeworkTitle] = useState('');
-  const [selectedHomework, setSelectedHomework] = useState<any>(null);
+  const [selectedHomework, setSelectedHomework] = useState<(IHomework & { label: string }) | null>(
+    null
+  );
 
   // Get current board and medium from global state
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
@@ -73,8 +77,8 @@ const HomeworkMarksAndFeedback = (props: MarksFeedbackTabProps) => {
 
   const homeworkOptions =
     (homeworkData?.items || [])
-      .filter((hw: any) => isPublishedTask(hw))
-      .map((hw: any) => ({
+      .filter((hw: IHomework) => isPublishedTask(hw))
+      .map((hw: IHomework) => ({
         id: hw.id,
         label: `${hw.title} · ${submissionTypeLabels[Number(hw.submissionType)] || 'Submission'}`,
         title: hw.title,
@@ -90,11 +94,11 @@ const HomeworkMarksAndFeedback = (props: MarksFeedbackTabProps) => {
 
   const subjectOptions = (() => {
     const allOptions: { value: string; label: string }[] = [];
-    subjectOptionsData?.data?.items?.forEach((item: any) => {
+    subjectOptionsData?.data?.items?.forEach((item: AssignedSubjectOption) => {
       if (item.status === SubjectAssignmentStatus.Draft) return;
-      if (item.subjects?.length > 1 && item.electiveGroupName) {
+      if (item.subjects && item.subjects.length > 1 && item.electiveGroupName) {
         // Elective group — each subject as its own dropdown entry
-        item.subjects.forEach((sub: any, index: number) => {
+        item.subjects.forEach((sub, index: number) => {
           const subId = sub.subjectId || String(index);
           allOptions.push({
             value: `${item.id}::${subId}`,
@@ -208,9 +212,9 @@ const HomeworkMarksAndFeedback = (props: MarksFeedbackTabProps) => {
           <Autocomplete
             sx={{ minWidth: 0, width: 1 }}
             options={homeworkOptions}
-            getOptionLabel={(option: any) => option.label || ''}
+            getOptionLabel={(option) => option.label || ''}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            value={homeworkOptions.find((opt: any) => opt.id === homeworkTitle) || null}
+            value={homeworkOptions.find((opt: { id: string }) => opt.id === homeworkTitle) || null}
             onChange={(event, newValue) => {
               setHomeworkTitle(newValue?.id || '');
               setSelectedHomework(newValue || null);
@@ -253,5 +257,5 @@ const submissionTypeLabels: Record<number, string> = {
   3: 'No Submission Required',
 };
 
-const isPublishedTask = (task: any) =>
+const isPublishedTask = (task: { status?: string | number }) =>
   Number(task?.status) === 1 || String(task?.status || '').toLowerCase() === 'published';

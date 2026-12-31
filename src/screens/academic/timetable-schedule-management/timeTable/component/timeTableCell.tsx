@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -17,6 +16,8 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import AssignRoom from './assignRoomDialog';
 import AssignTeacher from './assignTeacherDialog';
 
+import type { ITimeTableCellProps } from './type';
+
 const TimeTableCell = ({
   isTeacherVisible = true,
   isRoomVisible = true,
@@ -24,7 +25,6 @@ const TimeTableCell = ({
   isDivisionVisible = false,
   timeSlot,
   day,
-  isDraggable = true,
   slotData,
   isBreak,
   colSpan,
@@ -37,7 +37,7 @@ const TimeTableCell = ({
   onRoomSelect,
   onDeleteSlot,
   showThreeDots = true,
-}: any) => {
+}: ITimeTableCellProps) => {
   /**
    * Dialog state hooks for managing teacher and room assignment dialogs
    */
@@ -49,18 +49,11 @@ const TimeTableCell = ({
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
 
   /**
-   * Unique key for identifying the time slot based on time and day
-   * @type {string}
-   */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const slotKey = `${timeSlot}-${day}`;
-
-  /**
    * Handles the drag over event for the timetable cell
    * Prevents default behavior to allow dropping only if the cell is empty and not a break slot
    * @param e - The drag over event object
    */
-  const handleDragOver = (e: any) => {
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     if (slotData?.slotType === 'period' && isDrag) {
       e.preventDefault();
     }
@@ -72,14 +65,14 @@ const TimeTableCell = ({
    * Calls the onDrop callback with the event and cell location data
    * @param e - The drop event object
    */
-  const handleDrop = (e: any) => {
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     if (slotData?.slotType === 'period' && isDrag && (!slotData || !slotData.subjects?.length)) {
       e.preventDefault();
-      onDrop(e, item, rowIndex, colIndex);
+      onDrop?.(e, item, rowIndex, colIndex);
     }
   };
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       teacherDialog.onFalse();
       roomDialog.onFalse();
@@ -100,7 +93,7 @@ const TimeTableCell = ({
    * Only allows dragging if the cell has data and is not a break slot
    * @param e - The drag start event object
    */
-  const handleDragStart = (e: any) => {
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>) => {
     if (slotData?.slotType === 'period' && isDrag && slotData?.subjects?.length) {
       e.dataTransfer.setData('subject', JSON.stringify(slotData));
       e.dataTransfer.setData('rowIndex', rowIndex.toString());
@@ -197,7 +190,7 @@ const TimeTableCell = ({
                 placement="top"
                 title={
                   <Box>
-                    {slotData.subjects.map((sub: any, index: number) => (
+                    {slotData.subjects.map((sub, index: number) => (
                       <Typography key={index} variant="caption">
                         {sub.name || sub.subjectName || sub.subject} ({sub.subjectCode || sub.code})
                         {index < slotData.subjects.length - 1 && <br />}
@@ -210,7 +203,7 @@ const TimeTableCell = ({
                   {slotData.electiveGroupId && slotData.subjects.length > 1
                     ? slotData.electiveGroupName
                     : slotData.subjects
-                        .map((sub: any) => sub.name || sub.subjectName || sub.subject)
+                        .map((sub) => sub.name || sub.subjectName || sub.subject)
                         .join(' / ')}
                 </Typography>
               </CustomTooltip>
@@ -260,7 +253,7 @@ const TimeTableCell = ({
                 <Typography variant="caption" color="text.secondary">
                   {slotData?.subjects?.length
                     ? slotData.subjects
-                        .map((sub: any) => sub?.room || sub?.roomName || 'No Room')
+                        .map((sub) => sub?.room || sub?.roomName || 'No Room')
                         .join('/')
                     : 'No Room'}
                 </Typography>
@@ -273,7 +266,7 @@ const TimeTableCell = ({
                     title={
                       <Box>
                         {slotData?.subjects?.length
-                          ? slotData.subjects.map((sub: any, index: number) => (
+                          ? slotData.subjects.map((sub, index: number) => (
                               <Typography key={index} variant="caption">
                                 {sub?.teacher || sub?.teacherName || 'No Teacher'}
                                 {index < slotData.subjects.length - 1 && <br />}
@@ -285,7 +278,7 @@ const TimeTableCell = ({
                   >
                     <Typography variant="caption" color="text.secondary">
                       {slotData?.subjects?.length
-                        ? slotData.subjects.map((sub: any, index: number) => {
+                        ? slotData.subjects.map((sub, index: number) => {
                             const teacherName = sub?.teacher || sub?.teacherName || 'No Teacher';
                             const nameParts = teacherName.split(' ');
                             const shortName =
@@ -303,7 +296,7 @@ const TimeTableCell = ({
                 <Typography variant="caption" color="text.secondary">
                   {slotData?.subjects?.length
                     ? slotData.subjects
-                        .map((sub: any) => {
+                        .map((sub) => {
                           const className = sub?.class || 'No Class';
                           const divisionName = sub?.division || 'No Division';
                           return `${className}-${divisionName}`;
@@ -326,7 +319,7 @@ const TimeTableCell = ({
               slotData={slotData}
               teacherDialog={teacherDialog}
               onTeacherSelect={(value) => {
-                onTeacherSelect(value, rowIndex, colIndex);
+                onTeacherSelect?.(value, rowIndex, colIndex);
                 handleClose(null, true);
               }}
               onClose={handleClose}
@@ -356,7 +349,7 @@ const TimeTableCell = ({
               slotData={slotData}
               onClose={handleClose}
               onRoomSelect={(value) => {
-                onRoomSelect(value, rowIndex, colIndex);
+                onRoomSelect?.(value, rowIndex, colIndex);
                 handleClose(null, true);
               }}
             />
@@ -373,7 +366,7 @@ const TimeTableCell = ({
                 Are you sure you want to remove{' '}
                 <strong>
                   {slotData?.subjects
-                    ?.map((sub: any) => sub.name || sub.subjectName || sub.subject)
+                    ?.map((sub) => sub.name || sub.subjectName || sub.subject)
                     .join(', ')}
                 </strong>{' '}
                 ?
@@ -385,7 +378,7 @@ const TimeTableCell = ({
                 color="error"
                 size="small"
                 onClick={() => {
-                  onDeleteSlot(rowIndex, colIndex);
+                  onDeleteSlot?.(rowIndex, colIndex);
                   deleteDialog.onFalse();
                 }}
                 // startIcon={<Iconify icon={GlobalIcons.delete} />}

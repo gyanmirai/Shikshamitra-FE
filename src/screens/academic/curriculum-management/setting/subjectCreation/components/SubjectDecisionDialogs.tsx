@@ -79,7 +79,7 @@ export function SubjectDecisionDialogs({
             shikshaMitraToast.success({ message: 'Subject archived successfully.' });
             onCloseArchive();
             setSelectedSubject(null);
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to archive subject.',
             });

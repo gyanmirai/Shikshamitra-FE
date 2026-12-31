@@ -118,12 +118,19 @@ export type ClassTeacherAssignmentHistory = {
 
 export const classTeacherAssignmentApi = classManagementApi.injectEndpoints({
   endpoints: (builder) => ({
-    getClassTeacherWorkspace: builder.query<{
-      items: ClassTeacherAssignmentRowDto[];
-      summary: ClassTeacherSummary;
-      eligibleTeachers: ClassTeacherEligibleTeacher[];
-    }, { organizationId: string }>({
-      query: (params) => ({ url: 'class-management/class-teacher-assignments/workspace', method: 'GET', params }),
+    getClassTeacherWorkspace: builder.query<
+      {
+        items: ClassTeacherAssignmentRowDto[];
+        summary: ClassTeacherSummary;
+        eligibleTeachers: ClassTeacherEligibleTeacher[];
+      },
+      { organizationId: string }
+    >({
+      query: (params) => ({
+        url: 'class-management/class-teacher-assignments/workspace',
+        method: 'GET',
+        params,
+      }),
       providesTags: [classManagementType.classTeacherAssignment],
     }),
     getClassTeacherAssignments: builder.query<
@@ -137,7 +144,10 @@ export const classTeacherAssignmentApi = classManagementApi.injectEndpoints({
       }),
       providesTags: [classManagementType.classTeacherAssignment],
     }),
-    getClassTeacherAssignmentSummary: builder.query<ClassTeacherSummary, { organizationId: string }>({
+    getClassTeacherAssignmentSummary: builder.query<
+      ClassTeacherSummary,
+      { organizationId: string }
+    >({
       query: (params) => ({
         url: 'class-management/class-teacher-assignments/summary',
         method: 'GET',
@@ -177,7 +187,7 @@ export const classTeacherAssignmentApi = classManagementApi.injectEndpoints({
         body,
       }),
     }),
-    updateClassTeacherAssignments: builder.mutation<any, SaveClassTeacherAssignmentsPayload>({
+    updateClassTeacherAssignments: builder.mutation<unknown, SaveClassTeacherAssignmentsPayload>({
       query: (body) => ({
         url: 'class-management/class-teacher-assignments',
         method: 'PUT',

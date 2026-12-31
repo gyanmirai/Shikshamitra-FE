@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Typography } from '@mui/material';
 import { PerformanceOverTime } from 'src/screens/academic/gradebook-performance-tracking/progress-report';

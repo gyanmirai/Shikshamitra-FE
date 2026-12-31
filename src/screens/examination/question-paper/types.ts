@@ -1,4 +1,8 @@
 export interface QuestionItem {
+  questionPaperSectionId?: string;
+  paperSectionId?: string;
+  sectionId?: string;
+  section?: { id: string };
   id: string;
   questionNumber?: number;
   questionText: string;
@@ -79,7 +83,7 @@ export interface AISuggestion {
   title: string;
   description: string;
   actionText: string;
-  payload?: any;
+  payload?: unknown;
 }
 
 export interface QuestionPaperMetadata {
@@ -104,7 +108,7 @@ export interface QuestionPaperMetadata {
   createdAt?: string;
   updatedAt?: string;
   questions?: QuestionItem[];
-  sections?: PaperSection[];
+  sections?: SectionPattern[];
 }
 
 export interface QuestionLibraryFilters {

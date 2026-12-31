@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Switch, Button } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 
@@ -20,7 +20,7 @@ const PermissionAccess = () => {
           {
             id: 'canSubmit',
             label: 'Can Submit',
-            render: (value: any, row: any) => (
+            render: (value, row) => (
               <Switch
                 size="small"
                 checked={value}
@@ -40,7 +40,7 @@ const PermissionAccess = () => {
           {
             id: 'canEdit',
             label: 'Can Edit',
-            render: (value: any, row: any) => (
+            render: (value, row) => (
               <Switch
                 size="small"
                 checked={value}
@@ -60,7 +60,7 @@ const PermissionAccess = () => {
           {
             id: 'canView',
             label: 'Can View',
-            render: (value: any, row: any) => (
+            render: (value, row) => (
               <Switch
                 size="small"
                 checked={value}

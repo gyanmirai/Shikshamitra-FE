@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Add } from '@mui/icons-material';
 import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
@@ -30,7 +30,7 @@ const TABS = [
   {
     value: 'scheduleExam',
     label: 'Schedule Exam',
-    component: (props?: any) => <ScheduleExam {...props} />,
+    component: () => <ScheduleExam />,
   },
   {
     value: 'gradeEntry',

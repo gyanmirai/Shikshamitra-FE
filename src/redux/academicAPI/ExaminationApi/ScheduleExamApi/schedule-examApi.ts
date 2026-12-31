@@ -106,7 +106,7 @@ export const scheduleExamApi = academicApi.injectEndpoints({
       providesTags: [academicType.exam],
     }),
 
-    getExamSubjectsLookup: builder.query<any[], { classId: string; divisionIds: string[] }>({
+    getExamSubjectsLookup: builder.query<unknown[], { classId: string; divisionIds: string[] }>({
       query: ({ classId, divisionIds }) => {
         const queryParams = new URLSearchParams();
         queryParams.append('classId', classId);

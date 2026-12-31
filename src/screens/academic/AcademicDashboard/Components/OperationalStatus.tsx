@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';

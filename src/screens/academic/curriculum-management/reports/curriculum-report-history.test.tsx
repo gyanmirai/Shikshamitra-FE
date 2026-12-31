@@ -43,10 +43,12 @@ beforeEach(() => {
   clearCachedAuthSession();
   mswServer.use(
     ...iconApiHandlers,
-    http.get('*/api/auth/session', () => HttpResponse.json({
-      accessToken: 'report-history-test-token',
-      profile: { sub: 'user-A', tenantid: 'school-A' },
-    })),
+    http.get('*/api/auth/session', () =>
+      HttpResponse.json({
+        accessToken: 'report-history-test-token',
+        profile: { sub: 'user-A', tenantid: 'school-A' },
+      })
+    ),
     http.get('*/api/app/academic-report/exports', () => HttpResponse.json([summary]))
   );
 });
@@ -54,6 +56,15 @@ afterEach(() => {
   clearCachedAuthSession();
   vi.restoreAllMocks();
 });
+
+async function dismissHistoryNotification(message: string) {
+  await act(async () => {
+    shikshaMitraToast.dismiss();
+  });
+  await waitFor(() => expect(screen.queryAllByText(message)).toHaveLength(0), {
+    timeout: 5000,
+  });
+}
 
 function mountHistory() {
   const store = configureStore({
@@ -142,10 +153,7 @@ it.each(['camelCase', 'PascalCase'])(
         '/api/academic-reports/saved-pdf/download'
       );
     } finally {
-      shikshaMitraToast.dismiss();
-      await waitFor(() =>
-        expect(screen.queryAllByText('Failed to parse report parameters.')).toHaveLength(0)
-      );
+      await dismissHistoryNotification('Failed to parse report parameters.');
       view.unmount();
       view.store.dispatch(api.util.resetApiState());
     }
@@ -171,12 +179,7 @@ it.each([403, 500])(
       await screen.findByText('Failed to load report parameters. Please try again.');
       expect(previews).toBe(0);
     } finally {
-      shikshaMitraToast.dismiss();
-      await waitFor(() =>
-        expect(
-          screen.queryAllByText('Failed to load report parameters. Please try again.')
-        ).toHaveLength(0)
-      );
+      await dismissHistoryNotification('Failed to load report parameters. Please try again.');
       view.unmount();
       view.store.dispatch(api.util.resetApiState());
     }
@@ -320,10 +323,7 @@ it.each([null, '{}', '{invalid', '{"reportType":"Chapter Progress Report","filte
       await screen.findByText('Failed to parse report parameters.');
       expect(previews).toBe(0);
     } finally {
-      shikshaMitraToast.dismiss();
-      await waitFor(() =>
-        expect(screen.queryAllByText('Failed to parse report parameters.')).toHaveLength(0)
-      );
+      await dismissHistoryNotification('Failed to parse report parameters.');
       view.unmount();
       view.store.dispatch(api.util.resetApiState());
     }

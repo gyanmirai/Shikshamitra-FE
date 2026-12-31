@@ -88,10 +88,10 @@ const studentTableInitialData = [
 ];
 export const StudentSubmissions = () => {
   // State to track the currently selected student for individual actions
-  const [, setSelectedStudent] = useState<any | null>(null);
+  const [, setSelectedStudent] = useState<unknown | null>(null);
 
   // State to store and update the table data, initialized with dummy student data
-  const [tableData] = useState<any[]>(studentTableInitialData);
+  const [tableData] = useState(studentTableInitialData);
 
   // Dialog control for viewing student answers modal
   const viewAnsweresDialog = useBoolean();

@@ -1,6 +1,5 @@
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';

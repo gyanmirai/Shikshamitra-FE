@@ -1,7 +1,7 @@
 import * as Yup from 'yup';
 
-import { SubjectType, SubjectAssignmentStatus } from '../../enum/subjectType';
 import { getUnifiedTeachers } from './teacherOptions';
+import { SubjectType, SubjectAssignmentStatus } from '../../enum/subjectType';
 
 import type { ISubjectAssignmentSubject, ISubjectAssignmentFormValues } from './type';
 
@@ -27,7 +27,13 @@ export const validationSchema = Yup.object().shape({
 });
 
 export const getSubjectAssignmentInitialValues = (
-  data: any,
+  data: {
+    subjectType?: number;
+    status?: number;
+    electiveGroupName?: string;
+    electiveGroupId?: string;
+    subjects?: (ISubjectAssignmentSubject & { learningGoals?: string; color?: string })[];
+  },
   selectedClass: string,
   classId: string
 ): ISubjectAssignmentFormValues => {
@@ -41,10 +47,10 @@ export const getSubjectAssignmentInitialValues = (
       selectedSubjects: [],
     };
   }
-  const overallSubjectType = data.subjects?.some((s: any) => s.subjectType === 1) ? 1 : 0;
+  const overallSubjectType = data.subjects?.some((s) => s.subjectType === 1) ? 1 : 0;
   const flattenedSubjects: ISubjectAssignmentSubject[] = [];
   const subjectNames: string[] = [];
-  data.subjects?.forEach((item: any, index: number) => {
+  data.subjects?.forEach((item, index: number) => {
     subjectNames.push(item.subjectName);
     const teachers = getUnifiedTeachers<{
       id: string;
@@ -55,7 +61,7 @@ export const getSubjectAssignmentInitialValues = (
     flattenedSubjects.push({
       subjectId: item.subjectId,
       subjectType: item.subjectType,
-      electiveGroupId: item.electiveGroupId || null,
+      electiveGroupId: item.electiveGroupId || undefined,
       subjectName: item.subjectName,
       subjectCode: item.subjectCode,
       teachers,
@@ -74,13 +80,13 @@ export const getSubjectAssignmentInitialValues = (
     data?.subjectType === SubjectType.Elective
       ? [
           {
-            label: data.electiveGroupName,
-            value: data.electiveGroupId,
+            label: data.electiveGroupName || '',
+            value: data.electiveGroupId || '',
             type: 1,
             color: '#FFA726',
           },
         ]
-      : data.subjects?.map((sub: any) => ({
+      : data.subjects?.map((sub) => ({
           label: sub.subjectName,
           value: sub.subjectId,
           type: 0,

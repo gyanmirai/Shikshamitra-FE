@@ -1,3 +1,13 @@
+export interface SubjectChoice {
+  teacherIds?: string[];
+  label: string;
+  value: string;
+  type: number;
+  code?: string;
+  color?: string;
+  subjects?: { id: string; name: string; code: string; color?: string }[];
+}
+
 export interface ISubjectAssignmentSubject {
   subjectId: string;
   subjectType: number; // 0: Core, 1: Elective
@@ -28,16 +38,16 @@ export interface ISubjectAssignmentFormValues {
   className?: string;
   subjectName?: string; // For the autocomplete display
   subjectType?: number; // For the top-level toggle/chips
-  selectedSubjects?: any[]; // For the autocomplete selected values
+  selectedSubjects?: SubjectChoice[]; // For the autocomplete selected values
 }
 
 export interface ISubjectAssignmentFormProps {
-  onClose: (data: any, isSuccess: boolean) => void;
-  data?: any;
+  onClose: (data: unknown, isSuccess: boolean) => void;
+  data?: { id?: string | number; status?: number } | null;
   isEdit?: boolean;
   selectedClass: string;
   classId: string;
-  subjectTableData: any[];
+  subjectTableData: unknown[];
 }
 
 // export interface ISubjectCardProps {

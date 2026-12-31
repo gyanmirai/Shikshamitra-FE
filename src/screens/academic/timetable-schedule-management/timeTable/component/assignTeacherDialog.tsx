@@ -20,8 +20,8 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
   // Generate initial values with subjectCode as key
   const initialValues = React.useMemo(() => {
     const teachers: Record<string, string> = {};
-    slotData.subjects.forEach((sub: any) => {
-      teachers[sub.subjectCode] = sub.teacher || '';
+    slotData.subjects.forEach((sub) => {
+      teachers[sub.subjectCode ?? sub.subject] = sub.teacher || '';
     });
     return { teachers };
   }, [slotData]);
@@ -29,8 +29,8 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
   const validationSchema = Yup.object().shape({
     teachers: Yup.object().shape(
       Object.fromEntries(
-        slotData.subjects.map((sub: any) => [
-          sub.subjectCode,
+        slotData.subjects.map((sub) => [
+          sub.subjectCode ?? sub.subject,
           Yup.string().required('Teacher is required'),
         ])
       )
@@ -42,9 +42,9 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
     validationSchema,
     enableReinitialize: true,
     onSubmit: (values) => {
-      const updatedSubjects = slotData.subjects.map((sub: any) => ({
+      const updatedSubjects = slotData.subjects.map((sub) => ({
         ...sub,
-        teacher: values.teachers[sub.subjectCode],
+        teacher: values.teachers[sub.subjectCode ?? sub.subject],
       }));
       onTeacherSelect({ ...slotData, subjects: updatedSubjects });
     },
@@ -53,9 +53,9 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
   return (
     <BackPopUpChecked
       initialValues={slotData.subjects}
-      currentValues={slotData.subjects.map((s: any) => ({
+      currentValues={slotData.subjects.map((s) => ({
         ...s,
-        teacher: formik.values.teachers[s.subjectCode],
+        teacher: formik.values.teachers[s.subjectCode ?? s.subject],
       }))}
     >
       <DialogScrollContent>
@@ -80,11 +80,11 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
               minWidth: '200px',
               align: 'left',
               isFilter: false,
-              render: (value, row: any) => {
-                const fieldName = `teachers.${row.subjectCode}`;
+              render: (value, row) => {
+                const fieldName = `teachers.${row.subjectCode ?? row.subject}`;
                 const hasError =
-                  formik.touched.teachers?.[row.subjectCode] &&
-                  formik.errors.teachers?.[row.subjectCode];
+                  formik.touched.teachers?.[row.subjectCode ?? row.subject] &&
+                  formik.errors.teachers?.[row.subjectCode ?? row.subject];
 
                 return (
                   <CustomSelect
@@ -98,7 +98,7 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
                       { id: 'Gupta Neha Anil', name: 'Gupta Neha Anil' },
                       { id: 'Kumar Suresh Mohan', name: 'Kumar Suresh Mohan' },
                     ]}
-                    value={formik.values.teachers[row.subjectCode]}
+                    value={formik.values.teachers[row.subjectCode ?? row.subject]}
                     onChange={(val) => {
                       formik.setFieldValue(fieldName, val);
                     }}
@@ -132,8 +132,9 @@ const AssignTeacher: React.FC<IAssignTeacherProps> = ({
           Cancel
         </Button>
         <Button
-          onClick={(e: any) => {
-            formik.handleSubmit(e);
+          onClick={(e) => {
+            e.preventDefault();
+            formik.handleSubmit();
           }}
           size="small"
           startIcon={<Iconify icon={GlobalIcons.submit} />}

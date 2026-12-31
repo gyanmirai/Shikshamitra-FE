@@ -13,15 +13,15 @@ import type { IExamFormValues } from '../type';
 /**
  * Flattens the formik subjects array into review rows.
  */
-function buildReviewRows(subjects: any[]): any[] {
-  const rows: any[] = [];
+function buildReviewRows(subjects: IExamFormValues['subjects']) {
+  const rows: Partial<IExamFormValues['subjects'][number]>[] = [];
   subjects.forEach((sub) => {
     if (!sub.electiveGroupId) {
       // Core subject
       rows.push(sub);
     } else if (sub.schedulingMode === 'separate' && Array.isArray(sub.subjects)) {
       // Separate-mode elective: expand into individual subject rows
-      (sub.subjects as any[]).forEach((s) => {
+      (sub.subjects ?? []).forEach((s) => {
         if (s.isExamSelectionDisabled) return;
         const sName = s.subjectName || s.name || '';
         const groupName =

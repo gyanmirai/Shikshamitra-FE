@@ -1,5 +1,5 @@
-import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
+import type { Medium , Division, Standards } from 'src/types/school';
 
 import { useSelector } from 'react-redux';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -16,14 +16,19 @@ export function useExamBasicReviewData(values: IExamFormValues) {
     options: { skip: !(medium as Medium)?.id },
   });
 
-  const gradeScalings: any[] = gradeScalingsData?.data ?? [];
+  const gradeScalings = gradeScalingsData?.data ?? [];
   const gradingScaleName = values.gradingScaleId
-    ? gradeScalings.find((item: any) => item.id === values.gradingScaleId)?.name || '-'
+    ? gradeScalings.find((item: { id: string; name: string }) => item.id === values.gradingScaleId)
+        ?.name || '-'
     : '-';
   const classes =
-    medium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [];
-  const selectedClass = classes.find((schoolClass: any) => schoolClass.id === values.className);
-  const divisions = (selectedClass?.divisions || []).filter((division: any) =>
+    medium?.educationMediumStages?.flatMap(
+      (stage: { standards?: Standards[] }) => stage.standards || []
+    ) || [];
+  const selectedClass = classes.find(
+    (schoolClass: Standards) => schoolClass.id === values.className
+  );
+  const divisions = (selectedClass?.divisions || []).filter((division: Division) =>
     values.divisions.includes(division.id)
   );
   const statusConfig =

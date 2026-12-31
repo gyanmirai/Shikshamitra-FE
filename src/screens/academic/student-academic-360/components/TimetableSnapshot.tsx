@@ -2,7 +2,7 @@
 
 import type { Subject, TimeSlot, DayOfWeek } from 'src/components/timetable/types';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import TimetableBoard from 'src/components/timetable/TimetableBoard';
 import { Box, Card, Chip, Stack, CircularProgress } from '@mui/material';
@@ -66,21 +66,68 @@ const DAY_MAP: Record<string, DayOfWeek> = {
   sat: 'SATURDAY',
 };
 
-const ALL_DAYS: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-
-const getDaysMap = (payload: unknown): Record<string, any[]> | null => {
+type SlotSubject = Partial<
+  Record<
+    | 'id'
+    | 'name'
+    | 'subjectId'
+    | 'subjectAssignmentId'
+    | 'subjectName'
+    | 'subject'
+    | 'subjectCode'
+    | 'code'
+    | 'subjectColor'
+    | 'color'
+    | 'room'
+    | 'roomId'
+    | 'roomName'
+    | 'teacher'
+    | 'teacherName'
+    | 'teacherId',
+    string
+  >
+>;
+type SlotCounts = { totalSlots?: number; occupiedSlots?: number; unoccupiedSlots?: number };
+type IncomingSlot = SlotSubject &
+  SlotCounts & {
+    day: string;
+    type: string | number;
+    isBreak?: boolean;
+    breakType?: string | number;
+    sequence?: number;
+    startTime: string;
+    endTime: string;
+    subjectType?: number;
+    subjects?: SlotSubject[];
+    electiveGroupId?: string;
+    electiveGroupName?: string;
+    electiveGroupColor?: string;
+  };
+type IncomingTimetable = SlotCounts & {
+  days?: Record<string, IncomingSlot[]>;
+  timetable?: IncomingTimetable;
+  data?: unknown;
+  items?: IncomingSlot[];
+  slots?: IncomingSlot[];
+  subjectSummary?: (IncomingSlot & { subjectAssignmentId: string })[];
+};
+const getDaysMap = (payload: unknown): Record<string, IncomingSlot[]> | null => {
   if (!payload || typeof payload !== 'object') return null;
-  const p = payload as Record<string, any>;
+  const p = payload as IncomingTimetable;
 
   if (p.days && typeof p.days === 'object' && !Array.isArray(p.days)) {
-    return p.days as Record<string, any[]>;
+    return p.days as Record<string, IncomingSlot[]>;
   }
   if (p.timetable && typeof p.timetable === 'object') {
-    if (p.timetable.days && typeof p.timetable.days === 'object' && !Array.isArray(p.timetable.days)) {
-      return p.timetable.days as Record<string, any[]>;
+    if (
+      p.timetable.days &&
+      typeof p.timetable.days === 'object' &&
+      !Array.isArray(p.timetable.days)
+    ) {
+      return p.timetable.days as Record<string, IncomingSlot[]>;
     }
     if (!Array.isArray(p.timetable)) {
-      return p.timetable as Record<string, any[]>;
+      return p.timetable as Record<string, IncomingSlot[]>;
     }
   }
   if (p.data && typeof p.data === 'object') {
@@ -89,7 +136,7 @@ const getDaysMap = (payload: unknown): Record<string, any[]> | null => {
 
   const keys = Object.keys(p);
   if (keys.some((k) => DAY_MAP[k])) {
-    return p as Record<string, any[]>;
+    return p as Record<string, IncomingSlot[]>;
   }
 
   return null;
@@ -117,13 +164,13 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
     };
   }
 
-  const rawObj = payload as Record<string, any>;
+  const rawObj = payload as IncomingTimetable;
   const daysMap = getDaysMap(payload);
 
   if (!daysMap) {
     // Check if flat array of slots or items
-    const flatList: any[] = Array.isArray(payload)
-      ? (payload as any[])
+    const flatList: IncomingSlot[] = Array.isArray(payload)
+      ? (payload as IncomingSlot[])
       : Array.isArray(rawObj.items)
         ? rawObj.items
         : Array.isArray(rawObj.slots)
@@ -154,16 +201,18 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
     flatList.forEach((slot, index) => {
       const canonicalDay = DAY_MAP[slot.day] || 'MONDAY';
       const isBreak = slot.type === 1 || slot.type === 'BREAK' || slot.isBreak === true;
-      const subjectsList = (slot.subjects ?? (slot.subjectName || slot.subject ? [slot] : [])).map((s: any) => ({
-        subjectId: s.subjectId || s.id || '',
-        subjectAssignmentId: s.subjectAssignmentId || '',
-        name: s.name || s.subjectName || s.subject || '',
-        color: s.color || s.subjectColor || slot.electiveGroupColor || '#2563EB',
-        teacherId: s.teacherId || '',
-        teacherName: s.teacherName || s.teacher || '',
-        roomId: s.roomId || '',
-        roomName: s.roomName || s.room || '',
-      }));
+      const subjectsList = (slot.subjects ?? (slot.subjectName || slot.subject ? [slot] : [])).map(
+        (s) => ({
+          subjectId: s.subjectId || s.id || '',
+          subjectAssignmentId: s.subjectAssignmentId || '',
+          name: s.name || s.subjectName || s.subject || '',
+          color: s.color || s.subjectColor || slot.electiveGroupColor || '#2563EB',
+          teacherId: s.teacherId || '',
+          teacherName: s.teacherName || s.teacher || '',
+          roomId: s.roomId || '',
+          roomName: s.roomName || s.room || '',
+        })
+      );
 
       boardSlots[canonicalDay].push({
         id: slot.id || `slot-${canonicalDay}-${slot.sequence ?? index + 1}`,
@@ -182,7 +231,9 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
 
     const totalCount = Object.values(boardSlots).reduce((acc, list) => acc + list.length, 0);
     const occupiedCount = Object.values(boardSlots).reduce(
-      (acc, list) => acc + list.filter((s) => s.type === 'LECTURE' && s.subjects && s.subjects.length > 0).length,
+      (acc, list) =>
+        acc +
+        list.filter((s) => s.type === 'LECTURE' && s.subjects && s.subjects.length > 0).length,
       0
     );
 
@@ -211,9 +262,9 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
     const canonicalDay = DAY_MAP[rawDayKey];
     if (!canonicalDay || !Array.isArray(daySlots)) return;
 
-    boardSlots[canonicalDay] = daySlots.map((slot: any, index: number) => {
+    boardSlots[canonicalDay] = daySlots.map((slot, index: number) => {
       const isBreak = slot.type === 1 || slot.type === 'BREAK' || slot.isBreak === true;
-      const subjectsList = (slot.subjects ?? []).map((s: any) => ({
+      const subjectsList = (slot.subjects ?? []).map((s) => ({
         subjectId: s.subjectId || s.id || '',
         subjectAssignmentId: s.subjectAssignmentId || '',
         name: s.name || s.subjectName || s.subject || '',
@@ -250,7 +301,7 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
       : [];
 
   if (rawSummaryList.length > 0) {
-    rawSummaryList.forEach((item: any) => {
+    rawSummaryList.forEach((item) => {
       const sub0 = item.subjects?.[0];
       const name =
         item.electiveGroupName ||
@@ -288,7 +339,17 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
     });
   } else {
     // Derive from slots
-    const subjectMap = new Map<string, { count: number; color: string; code: string; isElective: boolean; teacherName?: string; roomName?: string }>();
+    const subjectMap = new Map<
+      string,
+      {
+        count: number;
+        color: string;
+        code: string;
+        isElective: boolean;
+        teacherName?: string;
+        roomName?: string;
+      }
+    >();
     Object.values(boardSlots).forEach((daySlots) => {
       daySlots.forEach((slot) => {
         if (slot.type === 'BREAK') return;
@@ -342,7 +403,9 @@ export const transformToBoardTimetable = (payload: unknown): TransformedBoardTim
     rawObj.occupiedSlots ??
     rawObj.timetable?.occupiedSlots ??
     Object.values(boardSlots).reduce(
-      (acc, list) => acc + list.filter((s) => s.type === 'LECTURE' && s.subjects && s.subjects.length > 0).length,
+      (acc, list) =>
+        acc +
+        list.filter((s) => s.type === 'LECTURE' && s.subjects && s.subjects.length > 0).length,
       0
     );
 
@@ -391,7 +454,12 @@ export function TimetableSnapshot({ timetable, isLoading, student }: TimetableSn
         {hasSlots && (
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
             <Chip size="small" variant="outlined" label={`Total Slots: ${totalSlots}`} />
-            <Chip size="small" color="primary" variant="soft" label={`Lectures: ${occupiedSlots}`} />
+            <Chip
+              size="small"
+              color="primary"
+              variant="soft"
+              label={`Lectures: ${occupiedSlots}`}
+            />
             {unoccupiedSlots > 0 && (
               <Chip
                 size="small"

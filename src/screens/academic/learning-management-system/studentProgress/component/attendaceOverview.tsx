@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Card, Grid } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { AppCurrentDownload } from 'src/screens/hr/dashboard/app-current-download';

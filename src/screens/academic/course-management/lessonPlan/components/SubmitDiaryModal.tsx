@@ -32,10 +32,7 @@ import { DiaryEvidenceFields } from './DiaryEvidenceFields';
 import { TeacherDiaryPlanContext } from './TeacherDiaryPlanContext';
 import { getPrimaryTeachingMethod } from '../lessonPlanTeachingMethods';
 import { useDiaryEvidenceDraft } from '../hooks/use-diary-evidence-draft';
-import {
-  type TeacherDiaryStep,
-  TeacherDiaryStepNavigation,
-} from './TeacherDiaryStepNavigation';
+import { type TeacherDiaryStep, TeacherDiaryStepNavigation } from './TeacherDiaryStepNavigation';
 import {
   todayIso,
   missedReasonOptions,
@@ -106,7 +103,7 @@ export const defaultDiaryForm: DiaryFormState = {
 
 export const createDraftDiaryForm = (plan: LessonPlanRow): DiaryFormState => ({
   ...defaultDiaryForm,
-  lessonPlanId: plan.id || (plan as any).Id,
+  lessonPlanId: plan.id || plan.Id || '',
   actualDate: dayjs(plan.plannedDate),
   actualTopicCovered: plan.topic,
   actualCompletionPercentage: plan.plannedCompletionPercentage,
@@ -231,7 +228,8 @@ const SubmitDiaryModal = ({
   const errorRef = useRef<HTMLDivElement>(null);
   const busy = loading || isSubmitting;
   const { requestNavigation, confirmation } = useUnsavedNavigation(
-    open && (evidenceDraft.files.length > 0 || JSON.stringify(form) !== JSON.stringify(initialForm)),
+    open &&
+      (evidenceDraft.files.length > 0 || JSON.stringify(form) !== JSON.stringify(initialForm)),
     { guardContextChanges: true, blockNavigation: open && busy, onNavigationApproved: onClose }
   );
   const requestClose = () => requestNavigation(() => {});
@@ -240,23 +238,19 @@ const SubmitDiaryModal = ({
   }, [error, tab]);
 
   const mediumMinDate = useMemo(() => {
-    const startStr = (currentMedium as any)?.startDate || (currentYear as any)?.startDate;
+    const startStr = currentMedium?.startDate || currentYear?.startDate;
     return startStr ? dayjs(startStr) : undefined;
   }, [currentMedium, currentYear]);
 
   const mediumMaxDate = useMemo(() => {
-    const endStr = (currentMedium as any)?.endDate || (currentYear as any)?.endDate;
+    const endStr = currentMedium?.endDate || currentYear?.endDate;
     return endStr ? dayjs(endStr) : undefined;
   }, [currentMedium, currentYear]);
 
-  const set = useCallback(
-    <K extends keyof DiaryFormState>(key: K, value: DiaryFormState[K]) =>
-      {
-      setForm((prev) => ({ ...prev, [key]: value }));
-      setError('');
-    },
-    []
-  );
+  const set = useCallback(<K extends keyof DiaryFormState>(key: K, value: DiaryFormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setError('');
+  }, []);
 
   const validate = (): string => {
     if (!form.actualDate || !form.actualDate.isValid()) return 'Actual date is required.';
@@ -298,7 +292,7 @@ const SubmitDiaryModal = ({
       plan.planStatus !== 'Approved' &&
       plan.approvalStatus !== 'Approved' &&
       plan.status !== 'Approved' &&
-      (plan.status as any) !== 2
+      Number(plan.status) !== 2
     ) {
       const businessErr = 'Teacher diary can be submitted only against an approved lesson plan.';
       setError(businessErr);
@@ -312,7 +306,9 @@ const SubmitDiaryModal = ({
     try {
       await onSave(form, submit, evidenceDraft.files.length > 0 ? evidenceDraft.save : undefined);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save the diary. Try again.');
+      setError(
+        saveError instanceof Error ? saveError.message : 'Could not save the diary. Try again.'
+      );
     } finally {
       submitLock.current = false;
       setIsSubmitting(false);
@@ -401,7 +397,8 @@ const SubmitDiaryModal = ({
                     Backdated Entry Notice
                   </Typography>
                   <Typography variant="caption">
-                    This diary is being submitted after the scheduled date. Please provide a reason for the delayed entry.
+                    This diary is being submitted after the scheduled date. Please provide a reason
+                    for the delayed entry.
                   </Typography>
                   <TextField
                     size="small"
@@ -462,7 +459,9 @@ const SubmitDiaryModal = ({
                       onChange={(v) => set('actualDate', v)}
                       minDate={mediumMinDate}
                       maxDate={mediumMaxDate}
-                      slotProps={{ textField: { size: 'small', sx: { maxWidth: 220, width: '100%' } } }}
+                      slotProps={{
+                        textField: { size: 'small', sx: { maxWidth: 220, width: '100%' } },
+                      }}
                     />
                     <FormControlLabel
                       control={
@@ -499,7 +498,11 @@ const SubmitDiaryModal = ({
                           placeholder="Describe what was taught in detail..."
                           helperText="Summarize the concepts, examples and activities actually covered"
                         />
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="flex-start">
+                        <Stack
+                          direction={{ xs: 'column', sm: 'row' }}
+                          spacing={2}
+                          alignItems="flex-start"
+                        >
                           <Box sx={{ flex: 1, width: '100%' }}>
                             <Stack
                               direction="row"
@@ -507,7 +510,10 @@ const SubmitDiaryModal = ({
                               alignItems="center"
                               sx={{ mb: 0.5 }}
                             >
-                              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                              <Typography
+                                variant="caption"
+                                sx={{ color: 'text.secondary', fontWeight: 600 }}
+                              >
                                 Actual Completion (%)
                               </Typography>
                               <Typography variant="subtitle2" fontWeight={700} color="text.primary">
@@ -517,7 +523,9 @@ const SubmitDiaryModal = ({
                             <Box sx={{ px: 0.5, pt: 0.5 }}>
                               <Slider
                                 value={form.actualCompletionPercentage}
-                                onChange={(_, val) => set('actualCompletionPercentage', val as number)}
+                                onChange={(_, val) =>
+                                  set('actualCompletionPercentage', val as number)
+                                }
                                 valueLabelDisplay="auto"
                                 min={0}
                                 max={100}
@@ -551,7 +559,9 @@ const SubmitDiaryModal = ({
                             label="Class Understanding Level"
                             options={understandingLevelOptions}
                             value={form.classUnderstandingLevel}
-                            onChange={(v) => set('classUnderstandingLevel', v as UnderstandingLevel)}
+                            onChange={(v) =>
+                              set('classUnderstandingLevel', v as UnderstandingLevel)
+                            }
                             formControlProps={{ sx: { flex: 1 } }}
                           />
                           <CustomSelect
@@ -586,7 +596,8 @@ const SubmitDiaryModal = ({
                   <SectionCard title="Missed Class Details" icon="mdi:alert-outline">
                     <Stack spacing={2}>
                       <Alert severity="warning" icon={<Iconify icon="mdi:alert-outline" />}>
-                        Class was not conducted. Please select a reason and reschedule date if applicable.
+                        Class was not conducted. Please select a reason and reschedule date if
+                        applicable.
                       </Alert>
                       <CustomSelect
                         label="Missed Reason *"
@@ -601,7 +612,9 @@ const SubmitDiaryModal = ({
                         onChange={(v) => set('rescheduledToDate', v)}
                         minDate={mediumMinDate}
                         maxDate={mediumMaxDate}
-                        slotProps={{ textField: { size: 'small', sx: { maxWidth: 240, width: '100%' } } }}
+                        slotProps={{
+                          textField: { size: 'small', sx: { maxWidth: 240, width: '100%' } },
+                        }}
                       />
                     </Stack>
                   </SectionCard>

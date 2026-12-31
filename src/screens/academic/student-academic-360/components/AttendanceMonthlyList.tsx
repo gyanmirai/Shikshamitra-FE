@@ -6,19 +6,19 @@ import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
-import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
-import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
-import React, { useMemo, useState, useEffect } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import { useMemo, useState, useEffect } from 'react';
+import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
+import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { Stack, Typography, IconButton } from '@mui/material';
+import CustomizableTable from 'src/components/customizabaleTable';
 
 import { readOptionalText } from '../types';
 
-import type { Academic360Attendance, Academic360Record } from '../types';
+import type { Academic360Record, Academic360Attendance } from '../types';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
@@ -28,7 +28,8 @@ type AttendanceMonthlyListProps = {
   isLoading?: boolean;
 };
 
-type DayStatus = 'Present' | 'Absent' | 'Leave' | 'Half Day' | 'Holiday' | 'Weekend' | 'Upcoming' | 'No Record';
+type DayStatus =
+  'Present' | 'Absent' | 'Leave' | 'Half Day' | 'Holiday' | 'Weekend' | 'Upcoming' | 'No Record';
 
 const STATUS_COLOR_MAP: Record<DayStatus, LabelColor> = {
   Present: 'success',
@@ -52,7 +53,10 @@ const STATUS_OPTIONS = [
   { label: 'No Record', value: 'No Record' },
 ];
 
-export function AttendanceMonthlyList({ attendance, isLoading = false }: AttendanceMonthlyListProps) {
+export function AttendanceMonthlyList({
+  attendance,
+  isLoading = false,
+}: AttendanceMonthlyListProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const minDate = useMemo(
@@ -96,7 +100,7 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
     return selectedMonth.add(1, 'month').isSameOrBefore(maxDate, 'month');
   }, [maxDate, selectedMonth]);
 
-  const records = attendance?.recentHistory || [];
+  const records = useMemo(() => attendance?.recentHistory ?? [], [attendance?.recentHistory]);
 
   // Generate complete day-wise rows for the selected month
   const tableData = useMemo(() => {
@@ -125,7 +129,9 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
       let remarks = '-';
 
       if (rec) {
-        const rawStatus = readOptionalText(rec.status ?? rec.attendanceStatus ?? rec.attendance).toLowerCase();
+        const rawStatus = readOptionalText(
+          rec.status ?? rec.attendanceStatus ?? rec.attendance
+        ).toLowerCase();
         const isPresent = rec.isPresent === true || rawStatus === 'present' || rawStatus === 'p';
         remarks = readOptionalText(rec.remarks) || '-';
 
@@ -197,7 +203,7 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
         label: 'Date',
         sticky: true,
         minWidth: 140,
-        render: (_val, row: any) => (
+        render: (_val, row) => (
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {row.displayDate}
           </Typography>
@@ -207,7 +213,7 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
         id: 'day',
         label: 'Day',
         minWidth: 120,
-        render: (val: any, row: any) => (
+        render: (val, row) => (
           <Typography
             variant="body2"
             color={row.isSunday ? 'error.main' : 'text.primary'}
@@ -221,7 +227,7 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
         id: 'remarks',
         label: 'Remarks',
         minWidth: 200,
-        render: (val: any) => (
+        render: (val) => (
           <Typography variant="body2" color="text.secondary">
             {val || '-'}
           </Typography>
@@ -235,7 +241,7 @@ export function AttendanceMonthlyList({ attendance, isLoading = false }: Attenda
         minWidth: 120,
         filterType: 'enum',
         enumOptions: STATUS_OPTIONS,
-        render: (_val: any, row: any) => (
+        render: (_val: unknown, row) => (
           <Label color={row.statusColor} variant="soft">
             {row.status}
           </Label>

@@ -6,21 +6,18 @@ import type { Medium, Division, Standards, Organization } from 'src/types/school
 import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { useSelector } from 'react-redux';
-import { Iconify } from 'src/components/iconify';
+import { Box, Grid, Card } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
-import { Box, Grid, Card, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
-import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
+import { useReportSubjects } from 'src/screens/academic/components/useReportSubjects';
+import { ReportSubmitActions } from 'src/screens/academic/components/ReportSubmitActions';
 import { useCreateAcademicReportExportMutation } from 'src/redux/academicAPI/AcademicReportApi';
-import { useGetSubjectLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Setting/Core-SubjectApi';
-import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
 import CurriculumReportPreviewDrawer from 'src/screens/academic/curriculum-management/reports/CurriculumReportPreviewDrawer';
-import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import { useTeacherSelection } from 'src/screens/academic/curriculum-management/subjectAssignment/component/subjectAssignmentForm/hooks/useTeacherSelection';
 import {
   HomeworkAssignmentAnalyticReportTitle,
@@ -28,6 +25,7 @@ import {
   HomeworkAssignmentAnalyticReportTitleOptions,
 } from 'src/enums/homeworkAssignmentAnalytic-report';
 
+import { ReportTeacherField } from '../ReportTeacherField';
 import { getHomeworkAssignmentAnalyticsValidationSchema } from './AnalyticsReportsValidation';
 
 type EmployeeOption = { id: string; label: string };
@@ -137,7 +135,8 @@ const HomeworkAssignmentAnalyticsReports = ({
 
   // ── Drawer & request state ──
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [reportRequest, setReportRequest] = useState<any>(null);
+  const [reportRequest, setReportRequest] =
+    useState<React.ComponentProps<typeof CurriculumReportPreviewDrawer>['reportRequest']>(null);
   const [submitType, setSubmitType] = useState<'preview' | 'export'>('preview');
 
   const [dynamicSchema, setDynamicSchema] = useState(
@@ -224,77 +223,11 @@ const HomeworkAssignmentAnalyticsReports = ({
 
   const withRequired = (label: string, field: string) => `${label}${isRequired(field) ? ' *' : ''}`;
 
-  const classId = formik.values.class || '';
-
-  // ── Subject API ──────────────────────────────────────────────────────────────
-  const { data: coreSubjectData, isLoading: isCoreSubjectLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectLookupQuery,
-    params: { academicMediumId: (medium as Medium)?.id, includeArchived: false },
-    options: {
-      skip: !showField('subjects') || !(medium as Medium)?.id || !!classId,
-    },
-  });
-
-  const {
-    data: subjectOptionsData,
-    isLoading: isSubjectOptionsLoading,
-    isFetching: isSubjectOptionsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectAssignmentsQuery,
-    params: {
-      academicMediumId: medium?.id,
-      standardId: classId,
-      status: SubjectAssignmentStatus.Published,
-    },
-    options: {
-      skip: !showField('subjects') || !medium?.id || !classId,
-    },
-  });
-
-  const subjectOptions: any[] = useMemo(() => {
-    if (classId) {
-      const allOptions: { id: string; name: string }[] = [];
-      subjectOptionsData?.data?.items?.forEach((item: any) => {
-        if (item.status === SubjectAssignmentStatus.Draft) return;
-
-        if (item.subjects?.length > 1 && item.electiveGroupName) {
-          item.subjects.forEach((sub: any, index: number) => {
-            const subId = sub.subjectId || String(index);
-            if (!allOptions.some((opt) => opt.id === subId)) {
-              allOptions.push({
-                id: subId,
-                name: sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
-              });
-            }
-          });
-        } else {
-          const sub = item.subjects?.[0];
-          const subId = sub?.subjectId || item.id;
-          const subName = sub?.subject?.name || sub?.subjectName || '';
-          if (subId && !allOptions.some((opt) => opt.id === subId)) {
-            allOptions.push({
-              id: subId,
-              name: subName,
-            });
-          }
-        }
-      });
-      return allOptions;
-    }
-
-    const coreItems =
-      coreSubjectData?.data?.items ??
-      coreSubjectData?.items ??
-      coreSubjectData?.records ??
-      (Array.isArray(coreSubjectData) ? coreSubjectData : []);
-
-    return coreItems.map((item: any) => ({
-      id: item?.id ?? '',
-      name: item?.name ?? '',
-    }));
-  }, [classId, subjectOptionsData, coreSubjectData]);
+  const { subjectOptions, isSubjectLoading, isSubjectFetching } = useReportSubjects(
+    medium?.id,
+    formik.values.class || '',
+    showField('subjects') && Boolean(medium?.id)
+  );
 
   const { fetchTeacherOptions } = useTeacherSelection({ teacherIds: [] });
 
@@ -305,10 +238,12 @@ const HomeworkAssignmentAnalyticsReports = ({
 
   const studentOptions = useMemo(
     () =>
-      studentsData?.items?.map((item: any) => ({
-        id: item.id,
-        name: [item.firstName, item.middleName, item.lastName].filter(Boolean).join(' '),
-      })) || [],
+      studentsData?.items?.map(
+        (item: { id: string; firstName?: string; middleName?: string; lastName?: string }) => ({
+          id: item.id,
+          name: [item.firstName, item.middleName, item.lastName].filter(Boolean).join(' '),
+        })
+      ) || [],
     [studentsData?.items]
   );
 
@@ -364,7 +299,7 @@ const HomeworkAssignmentAnalyticsReports = ({
       return;
     }
 
-    const validStudentIds = new Set(studentOptions.map((item: any) => item.id));
+    const validStudentIds = new Set(studentOptions.map((item: { id: string }) => item.id));
     const nextStudents = formik.values.students.filter((id) => validStudentIds.has(id));
 
     if (nextStudents.length !== formik.values.students.length) {
@@ -482,16 +417,12 @@ const HomeworkAssignmentAnalyticsReports = ({
                       label={withRequired('Subject', 'subjects')}
                       options={subjectOptions}
                       value={formik.values.subjects}
-                      getOptionLabel={(opt: any) => opt?.name ?? ''}
-                      getOptionValue={(opt: any) => opt?.id ?? ''}
+                      getOptionLabel={(opt: { id: string; name: string }) => opt?.name ?? ''}
+                      getOptionValue={(opt: { id: string; name: string }) => opt?.id ?? ''}
                       disabled={
                         !formik.values.organization || (showField('class') && !formik.values.class)
                       }
-                      isLoading={
-                        classId
-                          ? isSubjectOptionsLoading || isSubjectOptionsFetching
-                          : isCoreSubjectLoading
-                      }
+                      isLoading={isSubjectLoading || isSubjectFetching}
                       onChange={(selectedValues) => {
                         formik.setFieldValue('subjects', selectedValues);
                       }}
@@ -503,36 +434,13 @@ const HomeworkAssignmentAnalyticsReports = ({
               )}
 
               {showField('teachers') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!(formik.touched.teachers && formik.errors.teachers)}>
-                    <PaginatedSearchSelect
-                      multiple
-                      disableCloseOnSelect
-                      label={withRequired('Teacher', 'teachers')}
-                      fetchOptions={fetchTeacherOptions}
-                      value={teacherObjs}
-                      onChange={(_: unknown, newValues: EmployeeOption[]) => {
-                        const values = newValues || [];
-                        setTeacherObjs(values);
-                        formik.setFieldValue(
-                          'teachers',
-                          values.map((item) => item.id)
-                        );
-                      }}
-                      onBlur={() => formik.setFieldTouched('teachers', true)}
-                      getOptionLabel={(option: EmployeeOption) => option?.label || ''}
-                      isOptionEqualToValue={(option: EmployeeOption, val: EmployeeOption) =>
-                        option.id === val.id
-                      }
-                      debounceMs={400}
-                      minChars={0}
-                      size="small"
-                      fullWidth
-                      error={formik.touched.teachers && Boolean(formik.errors.teachers)}
-                      helperText={(formik.touched.teachers && formik.errors.teachers) as string}
-                    />
-                  </ShakingTextField>
-                </Grid>
+                <ReportTeacherField
+                  label={withRequired('Teacher', 'teachers')}
+                  formik={formik}
+                  teacherObjs={teacherObjs}
+                  setTeacherObjs={setTeacherObjs}
+                  fetchTeacherOptions={fetchTeacherOptions}
+                />
               )}
 
               {showField('students') && (
@@ -542,8 +450,8 @@ const HomeworkAssignmentAnalyticsReports = ({
                       label={withRequired('Student', 'students')}
                       options={studentOptions}
                       value={formik.values.students}
-                      getOptionLabel={(opt: any) => opt?.name ?? ''}
-                      getOptionValue={(opt: any) => opt?.id ?? ''}
+                      getOptionLabel={(opt: { id: string; name: string }) => opt?.name ?? ''}
+                      getOptionValue={(opt: { id: string; name: string }) => opt?.id ?? ''}
                       disabled={!formik.values.class}
                       isLoading={isStudentsLoading}
                       onChange={(selectedValues) => {
@@ -556,27 +464,10 @@ const HomeworkAssignmentAnalyticsReports = ({
                 </Grid>
               )}
 
-              <Grid size={12} display="flex" justifyContent="flex-end" gap={1}>
-                <Button
-                  startIcon={<Iconify icon="mdi:eye-outline" />}
-                  type="submit"
-                  variant="outlined"
-                  size="small"
-                  onClick={() => setSubmitType('preview')}
-                >
-                  Preview
-                </Button>
-                <Button
-                  startIcon={<Iconify icon="mdi:tray-arrow-down" />}
-                  variant="contained"
-                  size="small"
-                  type="submit"
-                  loading={isExportCreating}
-                  onClick={() => setSubmitType('export')}
-                >
-                  Queue Export
-                </Button>
-              </Grid>
+              <ReportSubmitActions
+                setSubmitType={setSubmitType}
+                isExportCreating={isExportCreating}
+              />
             </Grid>
           </Box>
         </form>

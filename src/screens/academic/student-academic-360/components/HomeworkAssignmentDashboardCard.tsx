@@ -2,9 +2,9 @@ import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -31,6 +31,7 @@ import {
 
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
+import { formatDueInfo, normalizeStatus, type TaskStatusCategory } from './learning-task-status';
 
 import type { Academic360LearningTask, Academic360LearningTasks } from '../types';
 import type { Academic360DetailFilters } from '../hooks/useStudentAcademic360Detail';
@@ -43,139 +44,6 @@ type HomeworkAssignmentDashboardCardProps = {
   onFilterChange?: (filters: Partial<Academic360DetailFilters>) => void;
 };
 
-type TaskStatusCategory =
-  | 'ALL'
-  | 'PENDING'
-  | 'LATE'
-  | 'SUBMITTED'
-  | 'EVALUATION_PENDING'
-  | 'EVALUATED'
-  | 'RESUBMISSION_REQUIRED';
-
-type TaskStatusInfo = {
-  key: TaskStatusCategory;
-  label: string;
-  color: 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning';
-  icon: string;
-  priority: number;
-};
-
-function normalizeStatus(task: Academic360LearningTask): TaskStatusInfo {
-  const statusStr = (task.status || '').toLowerCase().trim();
-  const titleStr = (task.title || '').toLowerCase();
-
-  if (
-    task.resubmissionRequired ||
-    statusStr.includes('resubmi') ||
-    titleStr.includes('resubmi')
-  ) {
-    return {
-      key: 'RESUBMISSION_REQUIRED',
-      label: 'Resubmission Required',
-      color: 'error',
-      icon: 'mdi:keyboard-return',
-      priority: 1,
-    };
-  }
-
-  if (
-    task.isOverdue ||
-    statusStr.includes('late') ||
-    statusStr.includes('overdue')
-  ) {
-    return {
-      key: 'LATE',
-      label: 'Late',
-      color: 'error',
-      icon: 'mdi:alert-circle-outline',
-      priority: 2,
-    };
-  }
-
-  if (
-    statusStr.includes('evaluation') ||
-    statusStr.includes('review') ||
-    (statusStr === 'submitted' && (task.marks === null || task.marks === undefined))
-  ) {
-    return {
-      key: 'EVALUATION_PENDING',
-      label: 'Evaluation Pending',
-      color: 'info',
-      icon: 'mdi:clock-outline',
-      priority: 5,
-    };
-  }
-
-  if (
-    statusStr.includes('evaluated') ||
-    statusStr.includes('graded') ||
-    (typeof task.marks === 'number' && task.marks >= 0)
-  ) {
-    return {
-      key: 'EVALUATED',
-      label: 'Evaluated',
-      color: 'success',
-      icon: 'mdi:check-decagram-outline',
-      priority: 6,
-    };
-  }
-
-  if (statusStr.includes('submitted')) {
-    return {
-      key: 'SUBMITTED',
-      label: 'Submitted',
-      color: 'success',
-      icon: 'mdi:check-circle-outline',
-      priority: 4,
-    };
-  }
-
-  return {
-    key: 'PENDING',
-    label: 'Pending',
-    color: 'warning',
-    icon: 'mdi:timer-sand',
-    priority: 3,
-  };
-}
-
-function formatDueInfo(dueDateStr?: string): { text: string; isOverdue: boolean } {
-  if (!dueDateStr) return { text: 'No due date', isOverdue: false };
-
-  const parsed = new Date(dueDateStr);
-  if (Number.isNaN(parsed.getTime())) {
-    return { text: dueDateStr, isOverdue: false };
-  }
-
-  const now = new Date();
-  const diffMs = parsed.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays < 0) {
-    const daysAgo = Math.abs(diffDays);
-    return {
-      text: daysAgo === 1 ? '1 day overdue' : `${daysAgo} days overdue`,
-      isOverdue: true,
-    };
-  }
-
-  if (diffDays === 0) {
-    return { text: 'Due today', isOverdue: false };
-  }
-
-  if (diffDays === 1) {
-    return { text: 'Due tomorrow', isOverdue: false };
-  }
-
-  if (diffDays <= 7) {
-    return { text: `Due in ${diffDays} days`, isOverdue: false };
-  }
-
-  const day = parsed.getDate();
-  const month = parsed.toLocaleString('en-US', { month: 'short' });
-  return { text: `Due: ${day} ${month}`, isOverdue: false };
-}
-
 export function HomeworkAssignmentDashboardCard({
   learningTasks,
   isLoading = false,
@@ -186,13 +54,11 @@ export function HomeworkAssignmentDashboardCard({
   const router = useRouter();
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
   const [localFilter, setLocalFilter] = useState<TaskStatusCategory>('ALL');
-  const [localSubject, setLocalSubject] = useState<string>('ALL');
+  const [localSubject] = useState<string>('ALL');
   const selectedFilter = filters?.taskStatus ?? localFilter;
   const selectedSubject = filters?.taskSubject ?? localSubject;
-  const setSelectedFilter = (taskStatus: TaskStatusCategory) => onFilterChange
-    ? onFilterChange({ taskStatus }) : setLocalFilter(taskStatus);
-  const setSelectedSubject = (taskSubject: string) => onFilterChange
-    ? onFilterChange({ taskSubject }) : setLocalSubject(taskSubject);
+  const setSelectedFilter = (taskStatus: TaskStatusCategory) =>
+    onFilterChange ? onFilterChange({ taskStatus }) : setLocalFilter(taskStatus);
   const [selectedTask, setSelectedTask] = useState<Academic360LearningTask | null>(null);
   const [viewHomeworkId, setViewHomeworkId] = useState<string | null>(null);
   const [viewAssignmentId, setViewAssignmentId] = useState<string | null>(null);
@@ -234,8 +100,8 @@ export function HomeworkAssignmentDashboardCard({
     const isHw =
       (task.type || '').toLowerCase().includes('homework') ||
       (task.type || '').toLowerCase().includes('home_work') ||
-      (Boolean((task as any).homeworkId) && !(task as any).assignmentId);
-    const taskId = task.id || (isHw ? (task as any).homeworkId : (task as any).assignmentId) || '';
+      (Boolean(task.homeworkId) && !task.assignmentId);
+    const taskId = task.id || (isHw ? task.homeworkId : task.assignmentId) || '';
 
     setSelectedTask(task);
     if (isHw) {
@@ -248,34 +114,37 @@ export function HomeworkAssignmentDashboardCard({
   };
 
   const tasks = useMemo(
-    () => learningTasks?.tasks || learningTasks?.recentTasks || [],
-    [learningTasks],
+    () =>
+      (learningTasks?.tasks || learningTasks?.recentTasks || []).map((task) => ({
+        ...task,
+        statusInfo: normalizeStatus(task),
+      })),
+    [learningTasks]
   );
-
-  const subjects = useMemo(() => {
-    if (learningTasks?.subjectNames) return learningTasks.subjectNames;
-    const set = new Set<string>();
-    tasks.forEach((t) => {
-      if (t.subjectName) set.add(t.subjectName);
-    });
-    return Array.from(set);
-  }, [tasks, learningTasks?.subjectNames]);
 
   const metrics = useMemo(() => {
     const total = learningTasks?.totalAssigned ?? tasks.length;
-    const submitted = learningTasks?.submitted ?? tasks.filter((t) => {
-      const st = normalizeStatus(t).key;
-      return st === 'SUBMITTED' || st === 'EVALUATED' || st === 'EVALUATION_PENDING';
-    }).length;
+    const submitted =
+      learningTasks?.submitted ??
+      tasks.filter((t) => {
+        const st = t.statusInfo.key;
+        return st === 'SUBMITTED' || st === 'EVALUATED' || st === 'EVALUATION_PENDING';
+      }).length;
 
-    const pending = learningTasks?.pending ?? tasks.filter((t) => normalizeStatus(t).key === 'PENDING').length;
-    const late = learningTasks?.late ?? tasks.filter((t) => normalizeStatus(t).key === 'LATE').length;
-    const evalPending = learningTasks?.pendingEvaluation ?? tasks.filter((t) => normalizeStatus(t).key === 'EVALUATION_PENDING').length;
-    const resubmitCount = learningTasks?.resubmissionRequired ?? tasks.filter((t) => normalizeStatus(t).key === 'RESUBMISSION_REQUIRED').length;
+    const pending =
+      learningTasks?.pending ?? tasks.filter((t) => t.statusInfo.key === 'PENDING').length;
+    const late = learningTasks?.late ?? tasks.filter((t) => t.statusInfo.key === 'LATE').length;
+    const evalPending =
+      learningTasks?.pendingEvaluation ??
+      tasks.filter((t) => t.statusInfo.key === 'EVALUATION_PENDING').length;
+    const resubmitCount =
+      learningTasks?.resubmissionRequired ??
+      tasks.filter((t) => t.statusInfo.key === 'RESUBMISSION_REQUIRED').length;
 
     const submittedOnTime = learningTasks?.submittedOnTime ?? Math.max(0, submitted - late);
     const submissionRate = total > 0 ? Math.min(100, Math.round((submitted / total) * 100)) : 0;
-    const onTimeRate = submitted > 0 ? Math.min(100, Math.round((submittedOnTime / submitted) * 100)) : 100;
+    const onTimeRate =
+      submitted > 0 ? Math.min(100, Math.round((submittedOnTime / submitted) * 100)) : 100;
 
     let healthStatus: 'ON_TRACK' | 'MONITOR' | 'NEEDS_ATTENTION' = 'ON_TRACK';
     if (late > 0 || resubmitCount > 0 || submissionRate < 60) {
@@ -297,26 +166,47 @@ export function HomeworkAssignmentDashboardCard({
     };
   }, [learningTasks, tasks]);
 
-  const needsAttentionTasks = useMemo(() => tasks
-      .filter((t) => {
-        const st = normalizeStatus(t).key;
-        return st === 'RESUBMISSION_REQUIRED' || st === 'LATE' || st === 'PENDING' || st === 'EVALUATION_PENDING';
-      })
-      .sort((a, b) => normalizeStatus(a).priority - normalizeStatus(b).priority)
-      .slice(0, 3), [tasks]);
+  const needsAttentionTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => {
+          const st = t.statusInfo.key;
+          return (
+            st === 'RESUBMISSION_REQUIRED' ||
+            st === 'LATE' ||
+            st === 'PENDING' ||
+            st === 'EVALUATION_PENDING'
+          );
+        })
+        .sort((a, b) => a.statusInfo.priority - b.statusInfo.priority)
+        .slice(0, 3),
+    [tasks]
+  );
 
-  const filteredTasks = useMemo(() => filters ? tasks : tasks.filter((t) => {
-      const st = normalizeStatus(t).key;
-      const matchFilter = selectedFilter === 'ALL' || st === selectedFilter;
-      const matchSubject = selectedSubject === 'ALL' || t.subjectName === selectedSubject;
-      return matchFilter && matchSubject;
-    }), [tasks, selectedFilter, selectedSubject, filters]);
+  const filteredTasks = useMemo(
+    () =>
+      filters
+        ? tasks
+        : tasks.filter((t) => {
+            const st = t.statusInfo.key;
+            const matchFilter = selectedFilter === 'ALL' || st === selectedFilter;
+            const matchSubject = selectedSubject === 'ALL' || t.subjectName === selectedSubject;
+            return matchFilter && matchSubject;
+          }),
+    [tasks, selectedFilter, selectedSubject, filters]
+  );
 
-  const upcomingTasks = useMemo(() => tasks.filter((t) => {
-      const st = normalizeStatus(t).key;
-      const dueInfo = formatDueInfo(t.dueDate);
-      return st === 'PENDING' && !dueInfo.isOverdue;
-    }).slice(0, 3), [tasks]);
+  const upcomingTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => {
+          const st = t.statusInfo.key;
+          const dueInfo = formatDueInfo(t.dueDate);
+          return st === 'PENDING' && !dueInfo.isOverdue;
+        })
+        .slice(0, 3),
+    [tasks]
+  );
 
   const handleNavigateAll = () => {
     if (onViewAll) {
@@ -360,19 +250,27 @@ export function HomeworkAssignmentDashboardCard({
     >
       <Stack spacing={2}>
         {/* CARD HEADER */}
-        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+        <Stack
+          direction="row"
+          justifyContent="space-between"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={1}
+        >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Academic360SectionHeader
               icon={GlobalIcons.notebook}
               title="Homework & Assignment"
               description="Assignment performance, submissions and pending tasks."
-              action={<Chip
+              action={
+                <Chip
                   size="small"
                   variant="soft"
                   color="default"
                   label={`${metrics.total} Assigned`}
                   sx={{ fontWeight: 600, height: 24 }}
-                />}
+                />
+              }
             />
           </Box>
 
@@ -489,8 +387,21 @@ export function HomeworkAssignmentDashboardCard({
         {/* SUBMISSION PROGRESS & HEALTH ROW */}
         <Grid container spacing={2} alignItems="center">
           <Grid size={{ xs: 12, md: 8 }}>
-            <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.neutral' }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.75 }}>
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: 1.5,
+                border: '1px solid',
+                borderColor: 'divider',
+                bgcolor: 'background.neutral',
+              }}
+            >
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                sx={{ mb: 0.75 }}
+              >
                 <Typography variant="body2" fontWeight={600}>
                   Submission Progress
                 </Typography>
@@ -502,7 +413,13 @@ export function HomeworkAssignmentDashboardCard({
               <LinearProgress
                 variant="determinate"
                 value={metrics.submissionRate}
-                color={metrics.submissionRate >= 80 ? 'success' : metrics.submissionRate >= 50 ? 'warning' : 'error'}
+                color={
+                  metrics.submissionRate >= 80
+                    ? 'success'
+                    : metrics.submissionRate >= 50
+                      ? 'warning'
+                      : 'error'
+                }
                 sx={{ height: 8, borderRadius: 1, mb: 0.75 }}
               />
 
@@ -545,7 +462,12 @@ export function HomeworkAssignmentDashboardCard({
                 justifyContent: 'center',
               }}
             >
-              <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 0.5 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={600}
+                sx={{ mb: 0.5 }}
+              >
                 Assignment Health
               </Typography>
               <Stack direction="row" spacing={1} alignItems="center">
@@ -595,7 +517,7 @@ export function HomeworkAssignmentDashboardCard({
 
             <Grid container spacing={1.5}>
               {needsAttentionTasks.map((task) => {
-                const statusInfo = normalizeStatus(task);
+                const { statusInfo } = task;
                 const dueInfo = formatDueInfo(task.dueDate);
 
                 return (
@@ -620,12 +542,18 @@ export function HomeworkAssignmentDashboardCard({
                         transition: 'all 0.2s ease',
                         '&:hover': {
                           borderColor: 'primary.main',
-                          boxShadow: (theme) => theme.customShadows?.z4 || '0 2px 8px 0 rgba(0,0,0,0.1)',
+                          boxShadow: (theme) =>
+                            theme.customShadows?.z4 || '0 2px 8px 0 rgba(0,0,0,0.1)',
                         },
                       }}
                     >
                       <Stack spacing={1}>
-                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+                        <Stack
+                          direction="row"
+                          justifyContent="space-between"
+                          alignItems="flex-start"
+                          gap={1}
+                        >
                           <Typography variant="subtitle2" noWrap fontWeight={600}>
                             {task.title || 'Untitled Task'}
                           </Typography>
@@ -646,7 +574,11 @@ export function HomeworkAssignmentDashboardCard({
                           <Typography
                             variant="caption"
                             fontWeight={600}
-                            color={dueInfo.isOverdue || statusInfo.key === 'LATE' ? 'error.main' : 'warning.dark'}
+                            color={
+                              dueInfo.isOverdue || statusInfo.key === 'LATE'
+                                ? 'error.main'
+                                : 'warning.dark'
+                            }
                           >
                             {dueInfo.text}
                           </Typography>
@@ -675,7 +607,13 @@ export function HomeworkAssignmentDashboardCard({
 
         {/* RECENT ASSIGNMENTS SECTION WITH FILTERING */}
         <Stack spacing={1.5}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            flexWrap="wrap"
+            gap={1}
+          >
             <Typography variant="subtitle2" fontWeight={700}>
               Recent Assignments
             </Typography>
@@ -688,7 +626,7 @@ export function HomeworkAssignmentDashboardCard({
                   { key: 'PENDING', label: 'Pending' },
                   { key: 'LATE', label: 'Late' },
                   { key: 'SUBMITTED', label: 'Submitted' },
-                  { key: 'EVALUATION_PENDING', label: 'Evaluation' }
+                  { key: 'EVALUATION_PENDING', label: 'Evaluation' },
                 ] as const
               ).map((f) => (
                 <Chip
@@ -714,10 +652,14 @@ export function HomeworkAssignmentDashboardCard({
             <Scrollbar sx={{ maxHeight: 320, pr: 1 }}>
               <Stack spacing={1}>
                 {filteredTasks.map((task) => {
-                  const statusInfo = normalizeStatus(task);
+                  const { statusInfo } = task;
                   const dueInfo = formatDueInfo(task.dueDate);
-                  const hasMarks = typeof task.marks === 'number' && typeof task.totalMarks === 'number';
-                  const percentage = hasMarks && task.totalMarks! > 0 ? Math.round((task.marks! / task.totalMarks!) * 100) : null;
+                  const hasMarks =
+                    typeof task.marks === 'number' && typeof task.totalMarks === 'number';
+                  const percentage =
+                    hasMarks && task.totalMarks! > 0
+                      ? Math.round((task.marks! / task.totalMarks!) * 100)
+                      : null;
                   const hasFeedback = Boolean(task.feedback && task.feedback.trim());
 
                   return (
@@ -738,7 +680,13 @@ export function HomeworkAssignmentDashboardCard({
                         },
                       }}
                     >
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1.5} flexWrap="wrap">
+                      <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        gap={1.5}
+                        flexWrap="wrap"
+                      >
                         {/* Left Details */}
                         <Box sx={{ minWidth: 200, flex: 1 }}>
                           <Stack direction="row" spacing={1} alignItems="center">
@@ -765,7 +713,11 @@ export function HomeworkAssignmentDashboardCard({
                             <Typography
                               component="span"
                               variant="caption"
-                              color={dueInfo.isOverdue || statusInfo.key === 'LATE' ? 'error.main' : 'text.secondary'}
+                              color={
+                                dueInfo.isOverdue || statusInfo.key === 'LATE'
+                                  ? 'error.main'
+                                  : 'text.secondary'
+                              }
                               fontWeight={dueInfo.isOverdue ? 600 : 400}
                             >
                               {dueInfo.text}
@@ -781,7 +733,11 @@ export function HomeworkAssignmentDashboardCard({
                                 {task.marks} / {task.totalMarks}
                               </Typography>
                               {percentage !== null && (
-                                <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                  fontWeight={600}
+                                >
                                   {percentage}%
                                 </Typography>
                               )}
@@ -797,7 +753,11 @@ export function HomeworkAssignmentDashboardCard({
                             sx={{ fontWeight: 600 }}
                           />
 
-                          <Iconify icon="mdi:chevron-right" width={18} sx={{ color: 'text.secondary' }} />
+                          <Iconify
+                            icon="mdi:chevron-right"
+                            width={18}
+                            sx={{ color: 'text.secondary' }}
+                          />
                         </Stack>
                       </Stack>
                     </Box>
@@ -824,7 +784,13 @@ export function HomeworkAssignmentDashboardCard({
                 <Typography variant="subtitle2" fontWeight={700}>
                   Upcoming Assignments
                 </Typography>
-                <Chip size="small" variant="soft" color="info" label={upcomingTasks.length} sx={{ height: 18, fontSize: 10 }} />
+                <Chip
+                  size="small"
+                  variant="soft"
+                  color="info"
+                  label={upcomingTasks.length}
+                  sx={{ height: 18, fontSize: 10 }}
+                />
               </Stack>
 
               <Grid container spacing={1}>
@@ -893,7 +859,7 @@ export function HomeworkAssignmentDashboardCard({
         maxWidth="md"
       >
         <ViewHomeworkDetails
-          homework={homeworkDetailData?.data ?? (selectedTask as any)}
+          homework={homeworkDetailData?.data ?? selectedTask}
           isLoading={isHomeworkDetailLoading || isHomeworkDetailFetching}
         />
       </CustomDialog>
@@ -924,7 +890,7 @@ export function HomeworkAssignmentDashboardCard({
         maxWidth="md"
       >
         <ViewAssignmentDetails
-          assignment={assignmentDetailData?.data ?? (selectedTask as any)}
+          assignment={assignmentDetailData?.data ?? selectedTask}
           isLoading={isAssignmentDetailLoading || isAssignmentDetailFetching}
         />
       </CustomDialog>

@@ -28,9 +28,15 @@ import {
 } from '@mui/material';
 
 interface RecurringScheduleFormProps {
-  initialValues: any;
-  onSubmit: (values: any) => void;
-  onClose: (e: any, isSubmit: boolean) => void;
+  initialValues: Partial<
+    ReturnType<typeof import('./getEventInitialValues').getEventInitialValues>
+  > & { meetingTime?: dayjs.Dayjs | null };
+  onSubmit: (
+    values: Partial<ReturnType<typeof import('./getEventInitialValues').getEventInitialValues>> & {
+      meetingTime?: dayjs.Dayjs | null;
+    }
+  ) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
 }
 
 dayjs.extend(isSameOrAfter);
@@ -39,7 +45,9 @@ dayjs.extend(isSameOrBefore);
 const formatDate = (value: dayjs.Dayjs | null) =>
   value && value.isValid() ? value.format('DD/MM/YYYY') : '-';
 
-const getValidationSchema = (currentYear: any) => {
+const getValidationSchema = (
+  currentYear: { startDate?: string; endDate?: string } | null | undefined
+) => {
   const academicStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
   const academicEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
 
@@ -64,8 +72,11 @@ const getValidationSchema = (currentYear: any) => {
           .test('is-after-start-time', 'End time must be after start time', function (value) {
             const { meetingTime } = this.parent;
             if (!value || !meetingTime) return true;
-            return dayjs(value as Dayjs).isValid() && dayjs(meetingTime).isValid() &&
-              dayjs(value as Dayjs).format('HH:mm') > dayjs(meetingTime).format('HH:mm');
+            return (
+              dayjs(value as Dayjs).isValid() &&
+              dayjs(meetingTime).isValid() &&
+              dayjs(value as Dayjs).format('HH:mm') > dayjs(meetingTime).format('HH:mm')
+            );
           }),
       otherwise: (schema) => schema.nullable(),
     }),
@@ -191,7 +202,9 @@ const getValidationSchema = (currentYear: any) => {
 
     onTheWeek: Yup.string().when(['repeatFrequency', 'customInterval', 'monthlyOption'], {
       is: (repeatFrequency: string, customInterval: string, monthlyOption: string) =>
-        (repeatFrequency === 'Monthly' || (repeatFrequency === 'Custom' && customInterval === 'months')) && monthlyOption === 'onThe',
+        (repeatFrequency === 'Monthly' ||
+          (repeatFrequency === 'Custom' && customInterval === 'months')) &&
+        monthlyOption === 'onThe',
       then: (schema) =>
         schema
           .oneOf(['First', 'Second', 'Third', 'Fourth', 'Last'])
@@ -201,7 +214,9 @@ const getValidationSchema = (currentYear: any) => {
 
     onTheDay: Yup.string().when(['repeatFrequency', 'customInterval', 'monthlyOption'], {
       is: (repeatFrequency: string, customInterval: string, monthlyOption: string) =>
-        (repeatFrequency === 'Monthly' || (repeatFrequency === 'Custom' && customInterval === 'months')) && monthlyOption === 'onThe',
+        (repeatFrequency === 'Monthly' ||
+          (repeatFrequency === 'Custom' && customInterval === 'months')) &&
+        monthlyOption === 'onThe',
       then: (schema) =>
         schema
           .oneOf(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
@@ -270,52 +285,120 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
     </ShakingTextField>
   );
 
+  const renderMeetingTimes = () => (
+    <>
+      <Grid size={{ xs: 12, md: 6 }}>
+        <ShakingTextField error={!!(formik.touched.meetingTime && formik.errors.meetingTime)}>
+          <TimePicker
+            label="Start Time *"
+            format="HH:mm"
+            name="meetingTime"
+            value={formik.values.meetingTime}
+            onChange={(newValue) => formik.setFieldValue('meetingTime', newValue)}
+            views={['hours', 'minutes']}
+            slotProps={{
+              textField: {
+                fullWidth: true,
+                size: 'small',
+                error: formik.touched.meetingTime && Boolean(formik.errors.meetingTime),
+                helperText: formik.touched.meetingTime && (formik.errors.meetingTime as string),
+              },
+            }}
+          />
+        </ShakingTextField>
+      </Grid>
+      <Grid size={{ xs: 12, md: 6 }}>
+        <ShakingTextField error={!!(formik.touched.endTime && formik.errors.endTime)}>
+          <TimePicker
+            label="End Time *"
+            format="HH:mm"
+            name="endTime"
+            value={formik.values.endTime}
+            onChange={(newValue) => formik.setFieldValue('endTime', newValue)}
+            views={['hours', 'minutes']}
+            slotProps={{
+              textField: {
+                fullWidth: true,
+                size: 'small',
+                error: formik.touched.endTime && Boolean(formik.errors.endTime),
+                helperText: formik.touched.endTime && (formik.errors.endTime as string),
+              },
+            }}
+          />
+        </ShakingTextField>
+      </Grid>
+    </>
+  );
+
+  const renderCustomDays = () => (
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderRadius: 2,
+      }}
+    >
+      {[
+        { short: 'S', value: 'Sunday' },
+        { short: 'M', value: 'Monday' },
+        { short: 'T', value: 'Tuesday' },
+        { short: 'W', value: 'Wednesday' },
+        { short: 'T', value: 'Thursday' },
+        { short: 'F', value: 'Friday' },
+        { short: 'S', value: 'Saturday' },
+      ].map((day, idx) => {
+        const isSelected = formik.values.customDays?.includes(day.value);
+        return (
+          <Box
+            key={idx}
+            onClick={() => {
+              const newValue = isSelected
+                ? formik.values.customDays.filter((d) => d !== day.value)
+                : [...(formik.values.customDays || []), day.value];
+              formik.setFieldValue('customDays', newValue);
+            }}
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              bgcolor: isSelected ? theme.palette.primary.main : 'transparent',
+              color: isSelected ? '#fff' : 'black',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <Typography variant="body2" fontWeight={500}>
+              {day.short}
+            </Typography>
+          </Box>
+        );
+      })}
+      {formik.touched.customDays && formik.errors.customDays && (
+        <FormHelperText
+          error
+          sx={{
+            fontSize: '10px !important',
+            marginBottom: 23,
+            marginLeft: ' 10px !important',
+            bottom: 0,
+          }}
+        >
+          {String(formik.errors.customDays)}
+        </FormHelperText>
+      )}
+    </Box>
+  );
+
   const renderRecurringFields = () => {
     switch (formik.values.repeatFrequency) {
       case 'Daily':
         return (
           <Grid container spacing={3}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.meetingTime && formik.errors.meetingTime)}>
-                <TimePicker
-                  label="Start Time *"
-                  format="HH:mm"
-                  name="meetingTime"
-                  value={formik.values.meetingTime}
-                  onChange={(newValue) => formik.setFieldValue('meetingTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.meetingTime && Boolean(formik.errors.meetingTime),
-                      helperText:
-                        formik.touched.meetingTime && (formik.errors.meetingTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.endTime && formik.errors.endTime)}>
-                <TimePicker
-                  label="End Time *"
-                  format="HH:mm"
-                  name="endTime"
-                  value={formik.values.endTime}
-                  onChange={(newValue) => formik.setFieldValue('endTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.endTime && Boolean(formik.errors.endTime),
-                      helperText: formik.touched.endTime && (formik.errors.endTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            {renderMeetingTimes()}
             <Grid size={{ xs: 12, md: 6 }}>{seriesStart}</Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <ShakingTextField error={!!(formik.touched.repeatUntil && formik.errors.repeatUntil)}>
@@ -348,111 +431,11 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
             <Grid size={{ xs: 12 }}>{seriesStart}</Grid>
             <Grid size={{ xs: 12 }}>
               <ShakingTextField error={!!(formik.touched.day && formik.errors.day)}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderRadius: 2,
-                  }}
-                >
-                  {[
-                    { short: 'S', value: 'Sunday' },
-                    { short: 'M', value: 'Monday' },
-                    { short: 'T', value: 'Tuesday' },
-                    { short: 'W', value: 'Wednesday' },
-                    { short: 'T', value: 'Thursday' },
-                    { short: 'F', value: 'Friday' },
-                    { short: 'S', value: 'Saturday' },
-                  ].map((day, idx) => {
-                    const isSelected = formik.values.customDays?.includes(day.value);
-                    return (
-                      <Box
-                        key={idx}
-                        onClick={() => {
-                          const newValue = isSelected
-                            ? formik.values.customDays.filter((d: any) => d !== day.value)
-                            : [...(formik.values.customDays || []), day.value];
-                          formik.setFieldValue('customDays', newValue);
-                        }}
-                        sx={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: '50%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          bgcolor: isSelected ? theme.palette.primary.main : 'transparent',
-                          color: isSelected ? '#fff' : 'black',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <Typography variant="body2" fontWeight={500}>
-                          {day.short}
-                        </Typography>
-                      </Box>
-                    );
-                  })}
-                  {formik.touched.customDays && formik.errors.customDays && (
-                    <FormHelperText
-                      error
-                      sx={{
-                        fontSize: '10px !important',
-                        marginBottom: 23,
-                        marginLeft: ' 10px !important',
-                        bottom: 0,
-                      }}
-                    >
-                      {String(formik.errors.customDays)}
-                    </FormHelperText>
-                  )}
-                </Box>
+                {renderCustomDays()}
               </ShakingTextField>
             </Grid>
 
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.meetingTime && formik.errors.meetingTime)}>
-                <TimePicker
-                  label="Start Time *"
-                  format="HH:mm"
-                  name="meetingTime"
-                  value={formik.values.meetingTime}
-                  onChange={(newValue) => formik.setFieldValue('meetingTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.meetingTime && Boolean(formik.errors.meetingTime),
-                      helperText:
-                        formik.touched.meetingTime && (formik.errors.meetingTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.endTime && formik.errors.endTime)}>
-                <TimePicker
-                  label="End Time *"
-                  format="HH:mm"
-                  name="endTime"
-                  value={formik.values.endTime}
-                  onChange={(newValue) => formik.setFieldValue('endTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.endTime && Boolean(formik.errors.endTime),
-                      helperText: formik.touched.endTime && (formik.errors.endTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            {renderMeetingTimes()}
 
             <Grid size={{ xs: 12, md: 6 }}>
               <ShakingTextField error={!!(formik.touched.repeatUntil && formik.errors.repeatUntil)}>
@@ -563,47 +546,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
                 />
               </ShakingTextField>
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.meetingTime && formik.errors.meetingTime)}>
-                <TimePicker
-                  label="Start Time *"
-                  format="HH:mm"
-                  name="meetingTime"
-                  value={formik.values.meetingTime}
-                  onChange={(newValue) => formik.setFieldValue('meetingTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.meetingTime && Boolean(formik.errors.meetingTime),
-                      helperText:
-                        formik.touched.meetingTime && (formik.errors.meetingTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField error={!!(formik.touched.endTime && formik.errors.endTime)}>
-                <TimePicker
-                  label="End Time *"
-                  format="HH:mm"
-                  name="endTime"
-                  value={formik.values.endTime}
-                  onChange={(newValue) => formik.setFieldValue('endTime', newValue)}
-                  views={['hours', 'minutes']}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: formik.touched.endTime && Boolean(formik.errors.endTime),
-                      helperText: formik.touched.endTime && (formik.errors.endTime as string),
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            {renderMeetingTimes()}
 
             {/* Repeat Until */}
             <Grid size={{ xs: 12, md: 6 }}>
@@ -689,68 +632,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
 
               {/* For weekly custom, show days */}
               {formik.values.customInterval === 'weeks' && (
-                <Grid size={{ xs: 12 }}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      borderRadius: 2,
-                    }}
-                  >
-                    {[
-                      { short: 'S', value: 'Sunday' },
-                      { short: 'M', value: 'Monday' },
-                      { short: 'T', value: 'Tuesday' },
-                      { short: 'W', value: 'Wednesday' },
-                      { short: 'T', value: 'Thursday' },
-                      { short: 'F', value: 'Friday' },
-                      { short: 'S', value: 'Saturday' },
-                    ].map((day, idx) => {
-                      const isSelected = formik.values.customDays?.includes(day.value);
-                      return (
-                        <Box
-                          key={idx}
-                          onClick={() => {
-                            const newValue = isSelected
-                              ? formik.values.customDays.filter((d: any) => d !== day.value)
-                              : [...(formik.values.customDays || []), day.value];
-                            formik.setFieldValue('customDays', newValue);
-                          }}
-                          sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            bgcolor: isSelected ? theme.palette.primary.main : 'transparent',
-                            color: isSelected ? '#fff' : 'black',
-                            transition: 'all 0.2s ease',
-                          }}
-                        >
-                          <Typography variant="body2" fontWeight={500}>
-                            {day.short}
-                          </Typography>
-                        </Box>
-                      );
-                    })}
-                    {formik.touched.customDays && formik.errors.customDays && (
-                      <FormHelperText
-                        error
-                        sx={{
-                          fontSize: '10px !important',
-                          marginBottom: 23,
-                          marginLeft: ' 10px !important',
-                          bottom: 0,
-                        }}
-                      >
-                        {String(formik.errors.customDays)}
-                      </FormHelperText>
-                    )}
-                  </Box>
-                </Grid>
+                <Grid size={{ xs: 12 }}>{renderCustomDays()}</Grid>
               )}
 
               {/* For monthly custom, show "On day" OR "On the" */}
@@ -959,7 +841,8 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
         <Button
           startIcon={<Iconify icon={GlobalIcons.cancel} />}
           onClick={() => {
-            if (!formik.dirty || window.confirm('Discard your schedule changes?')) onClose(null, false);
+            if (!formik.dirty || window.confirm('Discard your schedule changes?'))
+              onClose(null, false);
           }}
           variant="outlined"
           size="small"
@@ -971,7 +854,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
           type="button"
           variant="contained"
           size="small"
-          onClick={(e: any) => formik.handleSubmit(e)}
+          onClick={() => formik.handleSubmit()}
         >
           Submit
         </Button>

@@ -171,7 +171,7 @@ it.each(['Weekly', 'Custom'])(
       startTime: '09:15',
       endTime: '10:00',
     });
-    expect(JSON.parse(payload.recurrenceJson)).toMatchObject({
+    expect(JSON.parse(payload.recurrenceJson ?? '')).toMatchObject({
       repeatFrequency,
       customDays: ['Wednesday'],
       customIntervalCount: 2,

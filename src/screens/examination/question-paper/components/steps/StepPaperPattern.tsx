@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { varAlpha } from 'src/theme/styles';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -13,11 +12,11 @@ import {
   Paper,
   Stack,
   Button,
-  LinearProgress,
-  Typography,
-  IconButton,
   TextField,
   Accordion,
+  Typography,
+  IconButton,
+  LinearProgress,
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
@@ -25,7 +24,7 @@ import {
 import BlueprintLeftPanel from '../BlueprintLeftPanel';
 import { QUESTION_TYPE_LABELS, QUESTION_TYPE_OPTIONS } from '../../constants';
 
-import type { SectionPattern, PaperRulesState, ValidationIssue } from '../../types';
+import type { SectionPattern, ValidationIssue } from '../../types';
 
 interface StepPaperPatternProps {
   totalMarks: number;
@@ -38,8 +37,6 @@ interface StepPaperPatternProps {
   onUpdateDifficulty: (level: number, pct: number) => void;
   bloomDist: Record<number, number>;
   onUpdateBloom: (level: number, pct: number) => void;
-  paperRules: PaperRulesState;
-  onUpdatePaperRule: (ruleKey: keyof PaperRulesState, value: boolean) => void;
   validationIssues: ValidationIssue[];
   readOnly?: boolean;
 }
@@ -71,8 +68,6 @@ export default function StepPaperPattern({
   onUpdateDifficulty,
   bloomDist,
   onUpdateBloom,
-  paperRules,
-  onUpdatePaperRule,
   validationIssues,
   readOnly = false,
 }: StepPaperPatternProps) {
@@ -274,7 +269,8 @@ export default function StepPaperPattern({
               </Stack>
             ) : remaining > 0 ? (
               <Typography variant="caption" color="warning.main" fontWeight={600}>
-                {remaining} marks are still unallocated. Add another section or increase an existing section.
+                {remaining} marks are still unallocated. Add another section or increase an existing
+                section.
               </Typography>
             ) : (
               <Stack direction="row" spacing={0.5} alignItems="center">
@@ -318,17 +314,13 @@ export default function StepPaperPattern({
               bgcolor: (t) => varAlpha(t.vars.palette.primary.mainChannel, 0.02),
             }}
           >
-            <Iconify
-              icon="mdi:view-list-outline"
-              width={32}
-              color="primary.main"
-              opacity={0.7}
-            />
+            <Iconify icon="mdi:view-list-outline" width={32} color="primary.main" opacity={0.7} />
             <Typography variant="subtitle2" fontWeight={700} sx={{ mt: 1 }}>
               No sections added yet
             </Typography>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
-              Define the sections of your question paper.<br/>
+              Define the sections of your question paper.
+              <br />
               Example: Section A — MCQ — 10 × 1 = 10 marks
             </Typography>
             {!readOnly && (
@@ -413,14 +405,20 @@ export default function StepPaperPattern({
                         {section.sectionName}
                       </Typography>
                       {section.instructions && (
-                        <Typography variant="body2" color="text.secondary" fontStyle="italic" noWrap>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          fontStyle="italic"
+                          noWrap
+                        >
                           {section.instructions}
                         </Typography>
                       )}
                     </Stack>
                     <Box sx={{ mb: 1 }}>
                       <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                        {section.questionCount ?? section.questions?.length ?? 0} Questions × {section.marksPerQuestion ?? 1} Mark = {section.marks} Marks
+                        {section.questionCount ?? section.questions?.length ?? 0} Questions ×{' '}
+                        {section.marksPerQuestion ?? 1} Mark = {section.marks} Marks
                       </Typography>
                     </Box>
                     <Typography variant="caption" color="text.secondary">
@@ -513,9 +511,6 @@ export default function StepPaperPattern({
             onUpdateDifficulty={onUpdateDifficulty}
             bloomDist={bloomDist}
             onUpdateBloom={onUpdateBloom}
-            paperRules={paperRules}
-            onUpdatePaperRule={onUpdatePaperRule}
-            validationIssues={validationIssues}
           />
         </AccordionDetails>
       </Accordion>
@@ -526,9 +521,10 @@ export default function StepPaperPattern({
         sx={{
           p: 2,
           borderRadius: 2,
-          borderColor: (patternComplete && errorIssues.length === 0) ? 'success.light' : 'warning.main',
+          borderColor:
+            patternComplete && errorIssues.length === 0 ? 'success.light' : 'warning.main',
           bgcolor: (t) =>
-            (patternComplete && errorIssues.length === 0)
+            patternComplete && errorIssues.length === 0
               ? varAlpha(t.vars.palette.success.mainChannel, 0.04)
               : varAlpha(t.vars.palette.warning.mainChannel, 0.04),
         }}
@@ -539,18 +535,18 @@ export default function StepPaperPattern({
 
         <Stack spacing={2} direction={{ xs: 'column', md: 'row' }}>
           <Box flex={1}>
-            <Typography variant="caption" color="text.secondary" fontWeight={700} display="block" mb={1}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              display="block"
+              mb={1}
+            >
               Required
             </Typography>
             <Stack spacing={0.75}>
-              <ValidationLine
-                ok={sections.length > 0}
-                label="Sections configured"
-              />
-              <ValidationLine
-                ok={Math.abs(remaining) < 0.01}
-                label="Total marks configured"
-              />
+              <ValidationLine ok={sections.length > 0} label="Sections configured" />
+              <ValidationLine ok={Math.abs(remaining) < 0.01} label="Total marks configured" />
               <ValidationLine
                 ok={sections.length > 0 && sections.every((sec) => (sec.questionCount ?? 0) > 0)}
                 label="Question count configured"
@@ -562,7 +558,13 @@ export default function StepPaperPattern({
             </Stack>
           </Box>
           <Box flex={1}>
-            <Typography variant="caption" color="text.secondary" fontWeight={700} display="block" mb={1}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              display="block"
+              mb={1}
+            >
               Optional
             </Typography>
             <Stack spacing={0.75}>
@@ -619,7 +621,15 @@ export default function StepPaperPattern({
   );
 }
 
-function ValidationLine({ ok, label, optional }: { ok: boolean; label: string; optional?: boolean }) {
+function ValidationLine({
+  ok,
+  label,
+  optional,
+}: {
+  ok: boolean;
+  label: string;
+  optional?: boolean;
+}) {
   return (
     <Stack direction="row" spacing={1} alignItems="flex-start">
       {optional ? (

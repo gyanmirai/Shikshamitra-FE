@@ -1,6 +1,7 @@
-import type { IExamType } from './type';
+import type { IExamType , IAssessmentType } from './type';
 
-export const getExamTypeInitialValues = (editData: IExamType) => ({
+
+export const getExamTypeInitialValues = (editData?: IExamType | null) => ({
   examType: editData?.examType || '',
   description: editData?.description || '',
   category: editData?.category || '',
@@ -16,7 +17,9 @@ export const getExamTypeInitialValues = (editData: IExamType) => ({
   defaultGradeScaleId: editData?.defaultGradeScaleId || '',
 });
 
-export const getAssessmentTypeInitialValues = (editData: any) => ({
+export const getAssessmentTypeInitialValues = (
+  editData: Partial<IAssessmentType> | null | undefined
+) => ({
   assessmentType: editData?.assessmentType || '',
   description: editData?.description || '',
 });

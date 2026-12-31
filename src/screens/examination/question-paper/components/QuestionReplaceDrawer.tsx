@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import {
@@ -40,7 +39,6 @@ export default function QuestionReplaceDrawer({
   bankQuestions,
   onReplace,
 }: QuestionReplaceDrawerProps) {
-  const theme = useTheme();
   const [allowDifferentDifficulty, setAllowDifferentDifficulty] = useState(false);
   const [allowDifferentTopic, setAllowDifferentTopic] = useState(false);
 

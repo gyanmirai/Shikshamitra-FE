@@ -1,8 +1,9 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { useSelector, useDispatch } from 'react-redux';
@@ -16,6 +17,8 @@ import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import RoomCreationForm from './addRoomForm';
+
+import type { RoomEntry, IRoomCreationFormikValue } from './type';
 
 const tableData = [
   {
@@ -38,12 +41,12 @@ const tableData = [
   },
 ];
 
-const RoomDetails = ({ addRoomDialog }: any) => {
+const RoomDetails = ({ addRoomDialog }: { addRoomDialog: UseBooleanReturn }) => {
   // addRoomDialog state to control the visibility of the addRoomDialog
   // const addRoomDialog = useBoolean();
 
   // State to store the selected entry for editing
-  const [selectedEntry, setSelectedEntry] = useState<any>(tableData);
+  const [selectedEntry, setSelectedEntry] = useState<RoomEntry | null>(null);
 
   // State to track whether we are in edit mode
   const [isEdit, setIsEdit] = useState(false);
@@ -71,8 +74,11 @@ const RoomDetails = ({ addRoomDialog }: any) => {
    * 4. Updates the roomData state with new/modified entry
    * 5. Closes the addRoomDialog after successful operation
    */
-  const handleSave = (dataFromaddRoomDialog: any) => {
-    const { roomNumber, buildingName, floor, capacity } = dataFromaddRoomDialog;
+  const handleSave = (dataFromaddRoomDialog: IRoomCreationFormikValue) => {
+    const { buildingName } = dataFromaddRoomDialog;
+    const roomNumber = Number(dataFromaddRoomDialog.roomNumber);
+    const floor = Number(dataFromaddRoomDialog.floor);
+    const capacity = Number(dataFromaddRoomDialog.capacity);
 
     if (dataFromaddRoomDialog) {
       const existingEntryIndex = roomData.findIndex(
@@ -108,7 +114,7 @@ const RoomDetails = ({ addRoomDialog }: any) => {
     shikshaMitraToast.success({ message: 'Room added successfully' });
   };
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetAfterClose = () => {
       setTimeout(() => {
         setIsEdit(false);
@@ -191,7 +197,12 @@ const RoomDetails = ({ addRoomDialog }: any) => {
                             icon: 'solar:pen-bold',
                             onClick: () => {
                               setIsEdit(true);
-                              setSelectedEntry(row);
+                              setSelectedEntry({
+                                roomNumber: row.roomNumber,
+                                buildingName: row.buildingName,
+                                floor: row.floor,
+                                capacity: row.capacity,
+                              });
                               addRoomDialog.onTrue();
                             },
                           },

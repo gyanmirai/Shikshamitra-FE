@@ -4,9 +4,10 @@ import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Button, DialogActions } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
+import { Box, Button, DialogActions } from '@mui/material';
+import { academicErrorText } from 'src/utils/academic-error';
+import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import UploadDocument from 'src/components/upload-document/uploadDocument';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useUploadCurriculumFileMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
@@ -41,8 +42,8 @@ export const SubmitHomeworkFile = ({
           ? values.submission[0]
           : values.submission;
         const file = document?.file;
-        const studentId = (selectedHomework as any)?.studentId;
-        const homeworkId = selectedHomework?.id || (selectedHomework as any)?.homeworkId;
+        const studentId = selectedHomework?.studentId;
+        const homeworkId = selectedHomework?.id || selectedHomework?.homeworkId;
 
         if (!file || !studentId || !homeworkId) {
           shikshaMitraToast.error({ message: 'Student, homework, and file are required.' });
@@ -67,9 +68,9 @@ export const SubmitHomeworkFile = ({
         await submitHomeworkFile(submitBody).unwrap();
         shikshaMitraToast.success({ message: 'Homework submitted successfully.' });
         onClose(values, true);
-      } catch (error: any) {
+      } catch (error: unknown) {
         shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to submit homework file.',
+          message: academicErrorText(error, 'data', 'message') || 'Failed to submit homework file.',
         });
       }
     },

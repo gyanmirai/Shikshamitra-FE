@@ -7,8 +7,8 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
+import { useState, useEffect, useCallback } from 'react';
 import { useGetClassQuery } from 'src/redux/class/classApi';
-import React, { useState, useEffect, useCallback } from 'react';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -19,10 +19,7 @@ import ViewAssignmentData from './component/assignmentData';
 import { subjectTempData } from '../../course-management/subjectsData';
 import { AddNewChapter } from '../../course-management/syllabusManagement/addChapterForm';
 
-import type {
-  IDocument,
-  IChapterFormValues,
-} from '../../course-management/syllabusManagement/type';
+import type { IChapter } from '../../course-management/syllabusManagement/type';
 
 interface TableRow {
   subjectName: string;
@@ -42,10 +39,10 @@ const Course = (props: TabComponentType) => {
   const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
   const addChapterDialog = useBoolean();
   const viewAssignmentDialog = useBoolean();
-  const [subjectData] = useState<any>(subjectTempData);
+  const [subjectData] = useState(subjectTempData);
   const [, setSelectedSubject] = useState<string>('');
   const [subjectTableData, setSubjectTableData] = useState<TableRow[]>([]);
-  const [selectedChapter, setSelectedChapter] = useState<any>(null);
+  const [selectedChapter, setSelectedChapter] = useState<IChapter | null>(null);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
 
   const { data: classData } = useQueryAndMutation({
@@ -64,13 +61,13 @@ const Course = (props: TabComponentType) => {
         }
 
         const selectedClassData = subjectData.classes.find(
-          (cls: any) => cls.name === selectedClass?.name
+          (cls) => cls.name === selectedClass?.name
         );
         if (selectedClassData) {
           const divisionData = selectedClassData.divisions;
           const firstDivisionSubjects = divisionData[0]?.subjects || [];
 
-          const subjects = firstDivisionSubjects.map((subject: any) => ({
+          const subjects = firstDivisionSubjects.map((subject) => ({
             subjectName: subject.name,
             primaryTeacher: subject.primaryTeacher,
             secondaryTeacher: subject.secondaryTeacher,
@@ -93,14 +90,12 @@ const Course = (props: TabComponentType) => {
           setDivision(firstClass.divisions[0].id);
         }
 
-        const selectedClassData = subjectData.classes.find(
-          (cls: any) => cls.name === firstClass?.name
-        );
+        const selectedClassData = subjectData.classes.find((cls) => cls.name === firstClass?.name);
         if (selectedClassData) {
           const divisionData = selectedClassData.divisions;
           const firstDivisionSubjects = divisionData[0]?.subjects || [];
 
-          const subjects = firstDivisionSubjects.map((subject: any) => ({
+          const subjects = firstDivisionSubjects.map((subject) => ({
             subjectName: subject.name,
             primaryTeacher: subject.primaryTeacher,
             secondaryTeacher: subject.secondaryTeacher,
@@ -117,30 +112,19 @@ const Course = (props: TabComponentType) => {
   }, [classData, classes, setSearchParams, subjectData.classes]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleDocumentUpload = async (files: File[]): Promise<IDocument[]> =>
-    files.map((file) => ({
-      id: Math.random().toString(36).substr(2, 9),
-      name: file.name,
-      url: URL.createObjectURL(file),
-      file,
-    }));
 
-  const handleChapterSubmit = async (values: IChapterFormValues) => {
-    const updatedSubjectData = { ...subjectData };
+  const handleChapterSubmit = async () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const selectedClass = updatedSubjectData.classes.find(
-      (cls: { name: string }) => cls.name === classes
-    );
 
     // if (selectedClass) {
     //   // Handle document uploads first
     //   let newDocuments: IDocument[] = [];
     //   if (values.documents) {
-    //     const filesToUpload = values.documents.filter((doc: any) => doc.file) as IDocument[];
+    //     const filesToUpload = values.documents.filter((doc) => doc.file) as IDocument[];
     //     if (filesToUpload.length > 0) {
     //       const uploadedDocs = await handleDocumentUpload(filesToUpload.map((doc) => doc.file!));
     //       newDocuments = [
-    //         ...values.documents.filter((doc: any) => !doc.file), // Keep existing documents
+    //         ...values.documents.filter((doc) => !doc.file), // Keep existing documents
     //         ...uploadedDocs, // Add newly uploaded documents
     //       ];
     //     } else {
@@ -150,8 +134,8 @@ const Course = (props: TabComponentType) => {
 
     //   if (isEditMode && selectedChapter) {
     //     // Update existing chapter
-    //     selectedClass.divisions.forEach((div: any) => {
-    //       const subject = div.subjects.find((sub: any) => sub.name === selectedSubject);
+    //     selectedClass.divisions.forEach((div) => {
+    //       const subject = div.subjects.find((sub) => sub.name === selectedSubject);
     //       if (subject) {
     //         const chapterIndex = subject.chapters.findIndex(
     //           (ch: any) => ch.id === selectedChapter.id
@@ -175,8 +159,8 @@ const Course = (props: TabComponentType) => {
     //     const newChapter = {
     //       id:
     //         Math.max(
-    //           ...selectedClass.divisions.flatMap((div: any) =>
-    //             div.subjects.flatMap((sub: any) => sub.chapters.map((ch: any) => ch.id))
+    //           ...selectedClass.divisions.flatMap((div) =>
+    //             div.subjects.flatMap((sub) => sub.chapters.map((ch) => ch.id))
     //           ),
     //           0
     //         ) + 1,
@@ -189,8 +173,8 @@ const Course = (props: TabComponentType) => {
     //       assignments: [],
     //     };
 
-    //     selectedClass.divisions.forEach((div: any) => {
-    //       const subject = div.subjects.find((sub: any) => sub.name === selectedSubject);
+    //     selectedClass.divisions.forEach((div) => {
+    //       const subject = div.subjects.find((sub) => sub.name === selectedSubject);
     //       if (subject) {
     //         subject.chapters.push({ ...newChapter });
     //       }
@@ -198,11 +182,11 @@ const Course = (props: TabComponentType) => {
     //   }
 
     //   setSubjectData(updatedSubjectData);
-    //   const updatedDialogData = selectedClass.divisions.map((div: any) => ({
+    //   const updatedDialogData = selectedClass.divisions.map((div) => ({
     //     divisionName: div.name,
     //     chapters: div.subjects
-    //       .filter((subject: any) => subject.name === selectedSubject)
-    //       .flatMap((subject: any) => subject.chapters),
+    //       .filter((subject) => subject.name === selectedSubject)
+    //       .flatMap((subject) => subject.chapters),
     //   }));
 
     //   setDialogData(updatedDialogData);
@@ -211,7 +195,7 @@ const Course = (props: TabComponentType) => {
   };
 
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    (row: TableRow) => (
       <>
         {' '}
         <MenuList>
@@ -306,7 +290,7 @@ const Course = (props: TabComponentType) => {
           {
             id: 'progress',
             label: 'Progress',
-            render(value, row) {
+            render(value) {
               return (
                 <Box sx={{ position: 'relative', display: 'inline-flex' }}>
                   <CircularProgress variant="determinate" value={value} />
@@ -334,10 +318,10 @@ const Course = (props: TabComponentType) => {
             id: 'actions',
             label: 'Actions',
             isSort: false,
-            render(value, row) {
+            render(row) {
               return (
                 <ThreeDotsActions
-                  actions={(prop) => actions({ ...prop, row })}
+                  actions={() => actions(row as TableRow)}
                   placement="right-top"
                 />
               );
@@ -348,7 +332,7 @@ const Course = (props: TabComponentType) => {
       />
 
       <CustomDialog
-        title={isEditMode ? `Edit ${selectedChapter.chapterName} Chapter` : 'Add New Chapter'}
+        title={isEditMode ? `Edit ${selectedChapter?.chapterName} Chapter` : 'Add New Chapter'}
         open={addChapterDialog.value}
         handleClose={addChapterDialog.onFalse}
         maxWidth="sm"

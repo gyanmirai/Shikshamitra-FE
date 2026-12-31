@@ -68,12 +68,16 @@ export const useSubjectCard = ({
     );
   }, [formik.errors, formik.touched, index]);
 
-  const handleDropzoneChange = async (droppedFiles: any[]) => {
+  const handleDropzoneChange = async (
+    droppedFiles: (File | string | { url?: string; filePath?: string; name?: string })[]
+  ) => {
     // Filter to only new File objects (not already-uploaded strings/objects)
     const newFiles = droppedFiles.filter((f): f is File => f instanceof File);
     const existingFiles = droppedFiles
       .filter((f) => !(f instanceof File))
-      .map((f) => (typeof f === 'string' ? f : f?.url || f?.filePath || ''))
+      .map((f) =>
+        typeof f === 'string' ? f : f instanceof File ? '' : f?.url || f?.filePath || ''
+      )
       .filter(Boolean);
 
     if (newFiles.length === 0) {

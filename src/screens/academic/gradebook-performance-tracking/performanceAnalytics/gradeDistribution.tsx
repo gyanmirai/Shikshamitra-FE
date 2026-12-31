@@ -2,7 +2,7 @@
 
 import type { Division, Standards } from 'src/types/school';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Typography } from '@mui/material';
 import { useGetClassQuery } from 'src/redux/class/classApi';

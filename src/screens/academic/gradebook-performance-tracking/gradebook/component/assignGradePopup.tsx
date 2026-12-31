@@ -7,7 +7,7 @@ import CustomSelect from 'src/components/custom-select';
 import { Box, Grid, Button, TextField, DialogActions } from '@mui/material';
 
 interface AssignGradeProps {
-  data?: any;
+  data?: { grade?: string; feedback?: string } | null;
   onSubmit: (values: { grade: string; feedback: string }) => void;
 }
 

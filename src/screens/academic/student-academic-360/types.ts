@@ -75,6 +75,8 @@ export type Academic360Attendance = {
 };
 
 export type Academic360LearningTask = {
+  homeworkId?: string;
+  assignmentId?: string;
   id?: string;
   type?: string;
   title?: string;
@@ -131,7 +133,8 @@ export type Academic360ExamResult = {
 
 export function getRecordedExamPercentage(exam: Academic360ExamResult): number | null {
   return exam.resultAvailable === false || exam.resultStatus?.toLowerCase() === 'absent'
-    ? null : exam.percentage ?? null;
+    ? null
+    : (exam.percentage ?? null);
 }
 
 export type Academic360SubjectPerformance = {

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Grid, Switch, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';

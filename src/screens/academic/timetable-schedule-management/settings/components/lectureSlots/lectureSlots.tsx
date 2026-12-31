@@ -11,10 +11,10 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { Box, Card, Stack, Button, Typography } from '@mui/material';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { Box, Card, Stack, Button, Typography } from '@mui/material';
 import { useGetLectureSlotsQuery } from 'src/redux/academicAPI/timetableApi/lectureSlotsApi';
 import { TimetableStatusChip } from 'src/components/timetable-status-chip/TimetableStatusChip';
 import { TIMETABLE_STATUS_LABEL, normalizeTimetableStatus } from 'src/utils/timetable-capacity';
@@ -32,6 +32,8 @@ import ViewCreateSlots from './ViewCreateSlots';
 import AssignSlots from './assignSlotsComponent';
 import CreateSlotsForm, { getDayLabel } from './createSlotsForm';
 
+import type { SlotRecord, SlotConfiguration } from './type';
+
 const TIMETABLE_SETTING_STATUS_FILTER_OPTIONS = Object.values(TIMETABLE_STATUS_LABEL).map(
   (label) => ({ value: label, label })
 );
@@ -44,7 +46,7 @@ const LectureSlots = () => {
   const [formState, setFormState] = useState({ dirty: false, busy: false });
   const navigation = useLectureSlotsNavigation(formState, router.push);
 
-  const [editData, setEditData] = useState<any>(null);
+  const [editData, setEditData] = useState<SlotRecord | null>(null);
   useAcademicSetupStandard(editData?.standardId);
   const [disabled, setDisabled] = useState(false);
   const addLectureSlotDialog = useBoolean(false);
@@ -107,11 +109,11 @@ const LectureSlots = () => {
 
   const tableData = useMemo(
     () =>
-      lectureSlotsData?.items?.map((item: any) => {
+      lectureSlotsData?.items?.map((item: SlotRecord) => {
         const normalizedStatus = normalizeTimetableStatus(item.status);
         const slotConfigurationSummary =
           item.slotConfigurations
-            ?.map((config: any) => {
+            ?.map((config) => {
               const fromDay = getDayLabel(config.fromDay);
               const toDay = getDayLabel(config.toDay);
               const daySelection = config.activeDays?.length
@@ -135,13 +137,13 @@ const LectureSlots = () => {
   const summaryCards = useMemo(() => {
     const total = tableData.length;
     const configured = tableData.filter(
-      (item: any) => normalizeTimetableStatus(item.status) !== 'PendingSlotSetup'
+      (item: SlotRecord) => normalizeTimetableStatus(item.status) !== 'PendingSlotSetup'
     ).length;
     const ready = tableData.filter(
-      (item: any) => normalizeTimetableStatus(item.status) === 'Balanced'
+      (item: SlotRecord) => normalizeTimetableStatus(item.status) === 'Balanced'
     ).length;
     const capacityIssues = tableData.filter(
-      (item: any) => normalizeTimetableStatus(item.status) === 'OverCapacity'
+      (item: SlotRecord) => normalizeTimetableStatus(item.status) === 'OverCapacity'
     ).length;
 
     return [
@@ -178,7 +180,7 @@ const LectureSlots = () => {
     ];
   }, [tableData]);
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (!isSubmit && formState.busy) return;
     const resetState = () => {
       addLectureSlotDialog.onFalse();
@@ -244,9 +246,9 @@ const LectureSlots = () => {
         isSort: false,
         filterType: 'string',
         align: 'left',
-        render: (_: any, row: any) => (
+        render: (_: unknown, row) => (
           <Box sx={{ display: 'inline-flex', flexDirection: 'column', gap: 1 }}>
-            {row?.slotConfigurations?.map((item: any, index: number) => {
+            {row?.slotConfigurations?.map((item: SlotConfiguration, index: number) => {
               const { fromDay, toDay, totalSlots } = item;
               const startLabel = getDayLabel(fromDay);
               const endLabel = getDayLabel(toDay);
@@ -332,7 +334,7 @@ const LectureSlots = () => {
                       viewSlotsDialog.onTrue();
                       setDisabled(true);
                       setIsEdit(false);
-                      setEditData(row as any);
+                      setEditData(row);
                       router.push(
                         lectureSlotActionLocation(pathname, searchParams.toString(), 'view')
                       );
@@ -349,7 +351,7 @@ const LectureSlots = () => {
                     onClick: () => {
                       setDisabled(false);
                       setIsEdit(true);
-                      setEditData(row as any);
+                      setEditData(row);
                       addLectureSlotDialog.onTrue();
                       router.push(
                         lectureSlotActionLocation(pathname, searchParams.toString(), 'edit')
@@ -418,7 +420,11 @@ const LectureSlots = () => {
         <CustomBreadcrumbs
           sx={{ mb: 1 }}
           heading={`${isEdit ? 'Update' : 'Add'} Lecture Slot`}
-          description={isEdit ? 'Update the active days, periods, and breaks for this class.' : 'Configure active days, periods, and breaks for a class.'}
+          description={
+            isEdit
+              ? 'Update the active days, periods, and breaks for this class.'
+              : 'Configure active days, periods, and breaks for a class.'
+          }
           links={[
             { name: 'Academics', href: '/academic/dashboard' },
             { name: 'Timetable', href: '/academic/newTimetable' },
@@ -485,7 +491,16 @@ const LectureSlots = () => {
 
       {/* Conditional Card/Table Rendering */}
       {addLectureSlotDialog.value ? (
-        <Card sx={{ display: 'flex', flexDirection: 'column', flex: embedded ? '0 1 auto' : 1, minHeight: 0, overflow: embedded ? 'auto' : 'hidden', boxShadow: 'var(--shadows-4)' }}>
+        <Card
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: embedded ? '0 1 auto' : 1,
+            minHeight: 0,
+            overflow: embedded ? 'auto' : 'hidden',
+            boxShadow: 'var(--shadows-4)',
+          }}
+        >
           <CreateSlotsForm
             disabled={disabled}
             handleClose={handleClose}
@@ -499,7 +514,15 @@ const LectureSlots = () => {
           <ViewCreateSlots data={editData} />
         </Card>
       ) : assignSlotsDialog.value ? (
-        <Card sx={{ display: 'flex', flexDirection: 'column', flexShrink: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Card
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            flexShrink: 1,
+            minHeight: 0,
+            overflow: 'hidden',
+          }}
+        >
           <AssignSlots
             onClose={handleClose}
             lectureSlotId={editData?.id}

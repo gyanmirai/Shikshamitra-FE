@@ -11,7 +11,7 @@ export interface IResourceData {
 // Interface for props used in CreateLearningResources component
 export interface ICreateLearningResourcesProps {
   onSave: (values: IResourceData) => void | Promise<void>;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   data: IResourceData | null;
   isEdit: boolean;
   isSaving?: boolean;

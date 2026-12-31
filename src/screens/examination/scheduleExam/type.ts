@@ -21,6 +21,10 @@ export interface IScheduledExam {
  * Never duplicated into a separate array.
  */
 export interface IExamSubject {
+  id?: string;
+  name?: string;
+  code?: string;
+  color?: string;
   subjectId: string;
   subjectName: string;
   subjectColor: string;
@@ -33,12 +37,12 @@ export interface IExamSubject {
   examDate: Dayjs | null;
   startTime: Dayjs | null;
   endTime: Dayjs | null;
-  totalMarks: number | '';
-  passingMarks: number | '';
+  totalMarks: number | string;
+  passingMarks: number | string;
   notes: string;
   gradeScalingId?: string | null;
   /** For elective group entries: raw individual subjects from API (used in Separate mode) */
-  subjects?: any[];
+  subjects?: Partial<IExamSubject>[];
   assignedStudentCount?: number;
   isExamSelectionDisabled?: boolean;
 }
@@ -51,7 +55,37 @@ export interface IDivisionRoomDetail {
   capacity: number;
 }
 
+export type ScheduleSubject = Omit<
+  Partial<IExamSubject>,
+  'examDate' | 'startTime' | 'endTime' | 'subjects' | 'notes' | 'totalMarks' | 'passingMarks'
+> & {
+  notes?: string | null;
+  totalMarks?: number | string | null;
+  passingMarks?: number | string | null;
+  electiveGroupSubjects?: ScheduleSubject[];
+  subjects?: ScheduleSubject[];
+  electiveGroupColor?: string;
+  examDate?: string | Dayjs | null;
+  startTime?: string | Dayjs | null;
+  endTime?: string | Dayjs | null;
+  date?: string;
+  scheduleDate?: string;
+  fromTime?: string;
+  toTime?: string;
+  start?: string;
+  end?: string;
+  marks?: number;
+  passingMark?: number;
+};
+
 export interface IExamFormValues {
+  id?: string;
+  createdBy?: string;
+  createdByName?: string;
+  standardId?: string;
+  standard?: string;
+  divisionIds?: string[];
+  lastUpdatedAt?: string;
   examId: string;
   examType: string;
   examTypeName: string;
@@ -91,6 +125,17 @@ export interface ISubjectRoomDetail {
   examDate: string | Dayjs | null;
 }
 
+export type ExamPreview = Omit<
+  Partial<IExamFormValues>,
+  'subjects' | 'status' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
+> & {
+  status?: number | string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+};
+
 export interface IScheduledExamTableProps {
   isScheduleExamButton?: boolean;
   isAction?: boolean;
@@ -101,7 +146,21 @@ export interface IScheduledExamTableProps {
   setEditData?: (value: IExamFormValues | null) => void;
   onDelete: (data: IExamFormValues) => void;
   onViewTimetable: (data: IExamFormValues) => void;
-  getExams: any;
+  getExams: {
+    data?: {
+      items?: IScheduledExam[];
+      ongoingCount?: number;
+      publishedCount?: number;
+      completedCount?: number;
+      pendingCount?: number;
+      totalCount?: number;
+    };
+    isFetching?: boolean;
+    isLoading?: boolean;
+    isError?: boolean;
+    error?: { status: number };
+    refetch: () => unknown;
+  };
   activeStatus?: number;
   onStatusChange?: (status: number) => void;
   selectedClass?: string;
@@ -120,5 +179,5 @@ export interface IScheduledExamTableProps {
 export interface INewExamFormProps {
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
-  editData?: IScheduledExam | null;
+  editData?: Pick<IExamFormValues, 'examId'> | null;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Tab,
@@ -134,9 +134,6 @@ export function StudentAcademic360Drawer({
     if (canGoNext) moveStudent('next');
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
 
   return (
     <Drawer

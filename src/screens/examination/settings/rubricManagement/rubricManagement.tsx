@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Box, Switch, Button } from '@mui/material';
@@ -14,7 +14,7 @@ const RubricManagement = () => {
   const dialog = useBoolean();
   const deleteDialog = useBoolean();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [rubricData, setRubricData] = useState(rubricTableData);
+  const [rubricData] = useState(rubricTableData);
   return (
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', mb: 2 }}>
@@ -71,7 +71,7 @@ const RubricManagement = () => {
           {
             id: 'status',
             label: 'Publish',
-            render: (value: boolean, row: any) => (
+            render: (value: boolean) => (
               <Box sx={{ display: 'flex', alignItems: 'center' }}>
                 <Switch
                   size="small"
@@ -93,7 +93,7 @@ const RubricManagement = () => {
             isSort: false,
             isFilter: false,
 
-            render(value, row) {
+            render() {
               return (
                 <AdaptiveThreeDotsActions
                   actions={[

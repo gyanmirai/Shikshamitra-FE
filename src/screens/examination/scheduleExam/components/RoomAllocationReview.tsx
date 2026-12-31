@@ -1,6 +1,6 @@
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
-import type { Division } from 'src/types/school';
+import type { Division , Standards } from 'src/types/school';
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -41,18 +41,23 @@ const RoomAllocationReview = ({
   const roomLabelById = useMemo(
     () =>
       new Map(
-        (roomsApiData?.items ?? []).map((room: any) => {
-          const labelParts = [room.buildingName, room.floorName, room.roomName].filter(Boolean);
-          return [room.id, labelParts.length ? labelParts.join(' › ') : room.id];
-        })
+        (roomsApiData?.items ?? []).map(
+          (room: { id: string; buildingName?: string; roomName?: string; floorName?: string }) => {
+            const labelParts = [room.buildingName, room.floorName, room.roomName].filter(Boolean);
+            return [room.id, labelParts.length ? labelParts.join(' › ') : room.id];
+          }
+        )
       ),
     [roomsApiData]
   );
 
   const classes =
-    medium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [];
+    medium?.educationMediumStages?.flatMap(
+      (stage: { standards?: Standards[] }) => stage.standards || []
+    ) || [];
   const divisions =
-    classes.find((schoolClass: any) => schoolClass.id === formik.values.className)?.divisions || [];
+    classes.find((schoolClass: Standards) => schoolClass.id === formik.values.className)
+      ?.divisions || [];
 
   /**
    * Memoization Justification:

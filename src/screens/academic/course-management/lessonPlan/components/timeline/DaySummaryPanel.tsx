@@ -1,30 +1,18 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
+import type { LessonTimelineSlot } from 'src/screens/academic/course-management/lessonPlan/lessonPlanData';
 
 import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
 import { varAlpha } from 'src/theme/styles';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
-import {
-  Box,
-  Stack,
-  Paper,
-  Button,
-  Divider,
-  Typography,
-  LinearProgress,
-} from '@mui/material';
+import { Box, Stack, Paper, Button, Divider, Typography, LinearProgress } from '@mui/material';
 
-import {
-  getLessonStatusConfig,
-  parseSlotTime,
-  isSlotCurrentlyActive,
-} from '../lessonTimelineConfig';
+import { parseSlotTime, getLessonStatusConfig } from '../lessonTimelineConfig';
 
 type Props = {
-  slots: any[];
+  slots: LessonTimelineSlot[];
   selectedDate: Dayjs;
   onAddLesson: (date: Dayjs) => void;
   onOpenQuickDiary?: () => void;
@@ -38,8 +26,6 @@ export const DaySummaryPanel: React.FC<Props> = ({
   onOpenQuickDiary,
   onViewTimetable,
 }) => {
-  const theme = useTheme();
-
   // Compute stats
   const {
     total,
@@ -57,7 +43,7 @@ export const DaySummaryPanel: React.FC<Props> = ({
     let totalProgressSum = 0;
     let plansCount = 0;
 
-    let foundNext: any = null;
+    let foundNext: LessonTimelineSlot | null = null;
     const now = dayjs();
     const isToday = selectedDate.isSame(now, 'day');
 
@@ -75,16 +61,22 @@ export const DaySummaryPanel: React.FC<Props> = ({
       }
 
       if (config.stateKey === 'completed') {
-        completedCount++;
+        completedCount += 1;
       } else if (config.stateKey === 'needsChanges' || config.stateKey === 'rejected') {
-        needsAttnCount++;
-      } else if (config.stateKey === 'scheduled' || config.stateKey === 'draft' || config.stateKey === 'unplanned') {
-        upcomingCount++;
+        needsAttnCount += 1;
+      } else if (
+        config.stateKey === 'scheduled' ||
+        config.stateKey === 'draft' ||
+        config.stateKey === 'unplanned'
+      ) {
+        upcomingCount += 1;
       }
 
       if (plan) {
-        plansCount++;
-        const pct = Number(plan.plannedCompletionPercentage ?? plan.actualCompletionPercentage ?? 0);
+        plansCount += 1;
+        const pct = Number(
+          plan.plannedCompletionPercentage ?? plan.actualCompletionPercentage ?? 0
+        );
         totalProgressSum += pct;
       }
 
@@ -99,8 +91,7 @@ export const DaySummaryPanel: React.FC<Props> = ({
     });
 
     const slotCount = slots.length;
-    const completionRate =
-      slotCount > 0 ? Math.round((completedCount / slotCount) * 100) : 0;
+    const completionRate = slotCount > 0 ? Math.round((completedCount / slotCount) * 100) : 0;
 
     return {
       total: slotCount,
@@ -137,8 +128,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Stack direction="row" spacing={1} alignItems="center">
             <Iconify icon="solar:chart-square-bold" width={20} sx={{ color: 'primary.main' }} />
-            <Typography variant="subtitle2" fontWeight={800} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Today's Summary
+            <Typography
+              variant="subtitle2"
+              fontWeight={800}
+              sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+            >
+              Today&apos;s Summary
             </Typography>
           </Stack>
           <Typography variant="caption" color="text.secondary" fontWeight={600}>
@@ -168,7 +163,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
             <Typography variant="h5" fontWeight={800} color="text.primary" sx={{ lineHeight: 1 }}>
               {total}
             </Typography>
-            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mt: 0.5, display: 'block' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={600}
+              sx={{ mt: 0.5, display: 'block' }}
+            >
               Total Periods
             </Typography>
           </Box>
@@ -185,7 +185,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
             <Typography variant="h5" fontWeight={800} color="success.dark" sx={{ lineHeight: 1 }}>
               {completed}
             </Typography>
-            <Typography variant="caption" color="success.dark" fontWeight={600} sx={{ mt: 0.5, display: 'block' }}>
+            <Typography
+              variant="caption"
+              color="success.dark"
+              fontWeight={600}
+              sx={{ mt: 0.5, display: 'block' }}
+            >
               Completed
             </Typography>
           </Box>
@@ -202,7 +207,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
             <Typography variant="h5" fontWeight={800} color="warning.dark" sx={{ lineHeight: 1 }}>
               {needsAttention}
             </Typography>
-            <Typography variant="caption" color="warning.dark" fontWeight={600} sx={{ mt: 0.5, display: 'block' }}>
+            <Typography
+              variant="caption"
+              color="warning.dark"
+              fontWeight={600}
+              sx={{ mt: 0.5, display: 'block' }}
+            >
               Needs Attention
             </Typography>
           </Box>
@@ -219,7 +229,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
             <Typography variant="h5" fontWeight={800} color="info.dark" sx={{ lineHeight: 1 }}>
               {upcoming}
             </Typography>
-            <Typography variant="caption" color="info.dark" fontWeight={600} sx={{ mt: 0.5, display: 'block' }}>
+            <Typography
+              variant="caption"
+              color="info.dark"
+              fontWeight={600}
+              sx={{ mt: 0.5, display: 'block' }}
+            >
               Upcoming
             </Typography>
           </Box>
@@ -237,7 +252,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
           </Stack>
 
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              sx={{ mb: 0.5 }}
+            >
               <Typography variant="caption" color="text.secondary" fontWeight={700}>
                 Daily Completion
               </Typography>
@@ -265,7 +285,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
               border: (t) => `1px dashed ${t.palette.divider}`,
             }}
           >
-            <Typography variant="caption" color="text.disabled" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Typography
+              variant="caption"
+              color="text.disabled"
+              fontWeight={700}
+              sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+            >
               Next Up
             </Typography>
             <Typography variant="subtitle2" fontWeight={800} color="text.primary" sx={{ mt: 0.25 }}>
@@ -283,7 +308,12 @@ export const DaySummaryPanel: React.FC<Props> = ({
 
         {/* Quick Actions */}
         <Stack spacing={1}>
-          <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            fontWeight={700}
+            sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+          >
             Quick Actions
           </Typography>
 

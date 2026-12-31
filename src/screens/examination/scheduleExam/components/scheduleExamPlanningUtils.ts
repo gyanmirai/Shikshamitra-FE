@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import type { IExamSubject, IExamFormValues } from '../type';
+
 export type ExamIssueSeverity = 'blocking' | 'warning';
 
 export type ExamPlanningIssue = {
@@ -10,11 +12,11 @@ export type ExamPlanningIssue = {
   description?: string;
 };
 
-const flattenScheduledSubjects = (subjects: any[]) => {
-  const rows: any[] = [];
+const flattenScheduledSubjects = (subjects: IExamSubject[]) => {
+  const rows: (Partial<IExamSubject> & { parentSubjectName?: string })[] = [];
   subjects.forEach((subject) => {
     if (subject?.electiveGroupId && subject?.schedulingMode === 'separate') {
-      (subject.subjects || []).forEach((nested: any) => {
+      (subject.subjects || []).forEach((nested) => {
         if (nested.isExamSelectionDisabled) return;
         rows.push({
           ...nested,
@@ -29,7 +31,7 @@ const flattenScheduledSubjects = (subjects: any[]) => {
   return rows;
 };
 
-export const buildExamPlanningIssues = (values: any): ExamPlanningIssue[] => {
+export const buildExamPlanningIssues = (values: IExamFormValues): ExamPlanningIssue[] => {
   const issues: ExamPlanningIssue[] = [];
   const selectedDivisionIds = (values.divisions || []).filter((id: string) => id !== 'all');
   const subjectRows = flattenScheduledSubjects(values.subjects || []);
@@ -114,7 +116,9 @@ export const buildExamPlanningIssues = (values: any): ExamPlanningIssue[] => {
     subjectRows.forEach((subject, subjectIndex) => {
       selectedDivisionIds.forEach((divisionId: string) => {
         const subjectId = subject.subjectId || subject.id;
-        const roomIds = values.roomDetails?.[subjectId]?.[divisionId]?.roomIds || [];
+        const roomIds = subjectId
+          ? values.roomDetails?.[subjectId]?.[divisionId]?.roomIds || []
+          : [];
         if (!roomIds.length) {
           issues.push({
             id: `room-missing-${subjectId || subjectIndex}-${divisionId}`,

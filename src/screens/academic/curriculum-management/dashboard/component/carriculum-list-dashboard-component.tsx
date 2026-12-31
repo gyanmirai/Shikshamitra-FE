@@ -2,9 +2,10 @@
 
 import type { Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { alpha, useTheme } from '@mui/material/styles';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
@@ -47,7 +48,7 @@ const CarriculumListDashboardComponent = (props: TabComponentType) => {
    * Memoizes table column configurations to prevent useless re-computation
    * and preserves stable Switch checked handlers across render boundaries.
    */
-  const columns = useMemo(
+  const columns = useMemo<IColumn[]>(
     () => [
       { id: 'curriculumName', label: 'Curriculum Name' },
       { id: 'className', label: 'Class' },
@@ -55,7 +56,7 @@ const CarriculumListDashboardComponent = (props: TabComponentType) => {
       {
         id: 'lastUpdated',
         label: 'Last Updated',
-        render: (value: any) => (
+        render: (value) => (
           <Typography fontSize="12px" gutterBottom>
             {dayjs(value).format('DD MMM YYYY')}
           </Typography>
@@ -64,7 +65,7 @@ const CarriculumListDashboardComponent = (props: TabComponentType) => {
       {
         id: 'status',
         label: 'Publish',
-        render: (value: PublishUnpublishStatusType, row: any) => (
+        render: (value: PublishUnpublishStatusType, row) => (
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Switch
               size="small"

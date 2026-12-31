@@ -327,7 +327,7 @@ const WeeklyPlannerTab = ({
                               {plan.plannedCompletionPercentage}%
                             </Typography>
                             <Label
-                              color={diaryColor(plan.diaryStatus) as any}
+                              color={diaryColor(plan.diaryStatus)}
                               variant="soft"
                               sx={{ height: 18, fontSize: 10 }}
                             >

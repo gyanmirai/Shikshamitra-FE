@@ -1,12 +1,14 @@
 import dayjs from 'dayjs';
 
-export const getInitialValues = (classes: string, editData?: any) => {
+import type { SlotRecord } from './type';
+
+export const getInitialValues = (classes: string, editData?: SlotRecord | null) => {
   if (editData) {
     return {
       className: editData.standardId || classes || '',
       previousClassSlots: editData.previousStandardId || '',
       slotConfigurations: editData.slotConfigurations
-        ? editData.slotConfigurations.map((config: any, configIndex: number) => ({
+        ? editData.slotConfigurations.map((config, configIndex: number) => ({
             id: config.id || configIndex,
             totalSlots: config.totalSlots || '',
             weekRange:
@@ -19,7 +21,7 @@ export const getInitialValues = (classes: string, editData?: any) => {
                     )
                   : [0, 1, 2, 3, 4, 5],
             timeSlots: config.timeSlots
-              ? config.timeSlots.map((slot: any, index: number) => ({
+              ? config.timeSlots.map((slot, index: number) => ({
                   id: slot.id || index,
                   startTime: slot.startTime ? dayjs(slot.startTime, 'HH:mm:ss') : null,
                   endTime: slot.endTime ? dayjs(slot.endTime, 'HH:mm:ss') : null,
@@ -40,7 +42,7 @@ export const getInitialValues = (classes: string, editData?: any) => {
               totalSlots: editData.totalSlots || '',
               weekRange: [0, 1, 2, 3, 4, 5],
               timeSlots: editData.timeSlots
-                ? editData.timeSlots.map((slot: any, index: number) => ({
+                ? editData.timeSlots.map((slot, index: number) => ({
                     id: `1-${index}`,
                     startTime: slot.startTime ? dayjs(slot.startTime) : null,
                     endTime: slot.endTime ? dayjs(slot.endTime) : null,

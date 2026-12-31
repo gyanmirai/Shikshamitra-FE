@@ -1,11 +1,11 @@
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import CustomTooltip from 'src/components/custom-tooltip';
 import CancelButton from 'src/components/cancel-button';
 import SubmitButton from 'src/components/submit-button';
-import { GlobalIcons } from 'src/utils/icons';
 import React, { useRef, useMemo, useState } from 'react';
+import CustomTooltip from 'src/components/custom-tooltip';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   Box,
   Tab,
@@ -16,15 +16,12 @@ import {
   Stack,
   Alert,
   Button,
-  Dialog,
   TableRow,
   TextField,
   TableBody,
   TableCell,
   TableHead,
   Typography,
-  DialogTitle,
-  DialogContent,
   DialogActions,
   TableContainer,
 } from '@mui/material';
@@ -32,8 +29,20 @@ import {
 interface ImportMarksPreviewDialogProps {
   open: boolean;
   onClose: () => void;
-  studentList: Array<{ studentId: string; studentName: string; rollNo: string; totalMarks: number }>;
-  onImport: (data: Array<{ studentId: string; attendanceStatus: number; obtainedMarks: number | null; feedback: string }>) => void;
+  studentList: Array<{
+    studentId: string;
+    studentName: string;
+    rollNo: string;
+    totalMarks: number;
+  }>;
+  onImport: (
+    data: Array<{
+      studentId: string;
+      attendanceStatus: number;
+      obtainedMarks: number | null;
+      feedback: string;
+    }>
+  ) => void;
   isLoading?: boolean;
 }
 
@@ -64,8 +73,8 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const studentLookup = useMemo(() => {
-    const rollDict: Record<string, typeof studentList[0]> = {};
-    const nameDict: Record<string, typeof studentList[0]> = {};
+    const rollDict: Record<string, (typeof studentList)[0]> = {};
+    const nameDict: Record<string, (typeof studentList)[0]> = {};
     studentList.forEach((s) => {
       if (s.rollNo) rollDict[s.rollNo.toString().trim().toLowerCase()] = s;
       if (s.studentName) nameDict[s.studentName.trim().toLowerCase()] = s;
@@ -183,10 +192,14 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
     }
 
     const payload = validRows.map((r) => {
-      const attStatus = r.attendance.toLowerCase() === 'absent' ? 1
-        : r.attendance.toLowerCase() === 'medicalleave' ? 2
-          : r.attendance.toLowerCase() === 'exempted' ? 3
-            : 0; // Default present
+      const attStatus =
+        r.attendance.toLowerCase() === 'absent'
+          ? 1
+          : r.attendance.toLowerCase() === 'medicalleave'
+            ? 2
+            : r.attendance.toLowerCase() === 'exempted'
+              ? 3
+              : 0; // Default present
       return {
         studentId: r.matchedStudentId!,
         attendanceStatus: attStatus,
@@ -206,7 +219,14 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
       open={open}
       handleClose={onClose}
       title={
-        <Box display="flex" flexDirection="row" gap={1} alignItems="center" component="span" sx={{ fontWeight: 'normal' }}>
+        <Box
+          display="flex"
+          flexDirection="row"
+          gap={1}
+          alignItems="center"
+          component="span"
+          sx={{ fontWeight: 'normal' }}
+        >
           <Iconify icon="solar:file-send-bold" width={24} sx={{ color: 'primary.main' }} />
           <Box component="span" sx={{ fontWeight: 700, fontSize: '1.15rem' }}>
             Import Marks from Spreadsheet
@@ -216,7 +236,13 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
             placement="right"
             title="Import marks by copying and pasting spreadsheet rows or uploading a CSV file."
           >
-            <Iconify icon={GlobalIcons.info} sx={{ cursor: 'pointer' }} color="info.main" width={16} height={16} />
+            <Iconify
+              icon={GlobalIcons.info}
+              sx={{ cursor: 'pointer' }}
+              color="info.main"
+              width={16}
+              height={16}
+            />
           </CustomTooltip>
         </Box>
       }
@@ -232,7 +258,8 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
         {tabValue === 0 ? (
           <Box sx={{ mb: 2 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Copy columns directly from your Excel spreadsheet (e.g. <b>Roll No</b>, <b>Obtained Marks</b>, <b>Attendance</b>, <b>Remarks</b>) and paste them below:
+              Copy columns directly from your Excel spreadsheet (e.g. <b>Roll No</b>,{' '}
+              <b>Obtained Marks</b>, <b>Attendance</b>, <b>Remarks</b>) and paste them below:
             </Typography>
             <TextField
               multiline
@@ -304,7 +331,10 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
             <Typography variant="overline" display="block" sx={{ mb: 1, color: 'text.secondary' }}>
               Import Validation Preview
             </Typography>
-            <TableContainer component={Paper} sx={{ maxHeight: 280, border: (theme) => `1px solid ${theme.palette.divider}` }}>
+            <TableContainer
+              component={Paper}
+              sx={{ maxHeight: 280, border: (theme) => `1px solid ${theme.palette.divider}` }}
+            >
               <Scrollbar>
                 <Table size="small" stickyHeader>
                   <TableHead>
@@ -318,7 +348,18 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
                   </TableHead>
                   <TableBody>
                     {parsedData.map((row, idx) => (
-                      <TableRow key={idx} hover sx={{ bgcolor: row.status === 'invalid' ? 'rgba(255, 0, 0, 0.04)' : row.status === 'unmatched' ? 'rgba(255, 165, 0, 0.04)' : 'inherit' }}>
+                      <TableRow
+                        key={idx}
+                        hover
+                        sx={{
+                          bgcolor:
+                            row.status === 'invalid'
+                              ? 'rgba(255, 0, 0, 0.04)'
+                              : row.status === 'unmatched'
+                                ? 'rgba(255, 165, 0, 0.04)'
+                                : 'inherit',
+                        }}
+                      >
                         <TableCell>
                           <Typography variant="body2">{row.rollNo}</Typography>
                         </TableCell>
@@ -326,7 +367,9 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
                           {row.matchedStudentName ? (
                             <Box>
                               <Typography variant="body2">{row.matchedStudentName}</Typography>
-                              <Typography variant="caption" color="text.secondary">Roll: {row.rollNo}</Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                Roll: {row.rollNo}
+                              </Typography>
                             </Box>
                           ) : (
                             <Typography color="text.disabled">—</Typography>
@@ -338,7 +381,12 @@ export const ImportMarksPreviewDialog: React.FC<ImportMarksPreviewDialogProps> =
                           {row.status === 'matched' ? (
                             <Chip label="Ready" size="small" color="success" variant="soft" />
                           ) : (
-                            <Chip label={row.error || 'Error'} size="small" color="error" variant="soft" />
+                            <Chip
+                              label={row.error || 'Error'}
+                              size="small"
+                              color="error"
+                              variant="soft"
+                            />
                           )}
                         </TableCell>
                       </TableRow>

@@ -74,6 +74,8 @@ export interface IExamMarksQueryParams {
 
 /** Single student marks item returned by the API */
 export interface IExamMarkItem {
+  obtainedMarks?: number | null;
+  grNo?: string;
   id: string;
   studentId: string;
   lateEnrollmentDate?: string | null;
@@ -114,13 +116,13 @@ export interface IAssignGradeProps {
   data?: IStudentExamGradeEntry | null;
   className?: string;
   divisionName?: string;
-  onClose?: (e: any, isSubmit: boolean) => void;
+  onClose?: (e: unknown, isSubmit: boolean) => void;
 }
 
 export interface IGradeEntryTableProps {
   selectedStudents: string[];
   handleSelectStudent: (id: string) => void;
-  actions: (props: any) => any;
+  actions: (props: { row: IExamMarkItem; isLocked: boolean }) => React.ReactNode;
   classId: string;
   divisionId: string;
   subjectId: string;

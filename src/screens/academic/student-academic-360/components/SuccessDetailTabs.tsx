@@ -3,7 +3,7 @@
 import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';

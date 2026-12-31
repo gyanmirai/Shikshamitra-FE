@@ -1,12 +1,8 @@
 import dayjs from 'dayjs';
 
-export interface IGeneratedSlot {
-  id: string;
-  startTime: dayjs.Dayjs;
-  endTime: dayjs.Dayjs;
-  slotType: 'period' | 'break' | string;
-  breakType: '' | 'short' | 'lunch' | string;
-}
+import type { ITimeSlot } from '../../type';
+
+export type IGeneratedSlot = ITimeSlot;
 
 export const DEFAULT_SLOT_DURATION_MIN = 30;
 export const DEFAULT_START_HOUR = 7;

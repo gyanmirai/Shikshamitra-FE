@@ -1,4 +1,5 @@
 import type { RootState } from 'src/redux/store';
+import type { Standards } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
@@ -35,22 +36,25 @@ import {
   ScheduleExamScheduleSection,
 } from './ScheduleExamScheduleSection';
 
+import type { ExamPreview, IExamSubject } from '../type';
+
 type ScheduleExamPreviewDrawerProps = {
   open: boolean;
-  exam: any;
+  exam: ExamPreview | null;
   canEdit?: boolean;
   onClose: () => void;
-  onEdit?: (exam: any) => void;
-  onViewTimetable?: (exam: any) => void;
-  onPublish?: (exam: any) => void;
+  onEdit?: (exam: ExamPreview) => void;
+  onViewTimetable?: (exam: ExamPreview) => void;
+  onPublish?: (exam: ExamPreview) => void;
 };
 
-const getSubjectRows = (subjects: any[] = []): SubjectRowItem[] =>
-  subjects.flatMap((subject) => {
+const getSubjectRows = (subjects: IExamSubject[] = []): SubjectRowItem[] =>
+  subjects.flatMap<SubjectRowItem>((subject) => {
     if (subject.electiveGroupId && Array.isArray(subject.subjects)) {
-      return subject.subjects.map((item: any) => ({
+      return subject.subjects.map((item) => ({
         ...item,
-        subjectName: item.subjectName || item.name,
+        subjectName: item.subjectName || item.name || '',
+        subjectId: item.subjectId || item.id || '',
         groupName: subject.electiveGroupName || item.electiveGroupName || subject.subjectName,
       }));
     }
@@ -68,7 +72,7 @@ const ScheduleExamPreviewDrawer = ({
 }: ScheduleExamPreviewDrawerProps) => {
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
   const { permissions } = useSelector((state: RootState) => state.auth);
-  const examId = exam?.examId || exam?.id;
+  const examId = exam?.examId || exam?.id || '';
   const canViewSeating = hasGrantedPermission(
     permissions,
     `${academicPermissions.examination.seatAllocation}.View`
@@ -81,14 +85,14 @@ const ScheduleExamPreviewDrawer = ({
   const { data: examTypeData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExaminationTypesQuery,
-    params: { academicMediumId: (medium as any)?.id },
-    options: { skip: !open || !(medium as any)?.id },
+    params: { academicMediumId: medium?.id },
+    options: { skip: !open || !medium?.id },
   });
   const { data: gradeScalingsData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetGradeScalingsQuery,
-    params: { academicMediumId: (medium as any)?.id },
-    options: { skip: !open || !(medium as any)?.id },
+    params: { academicMediumId: medium?.id },
+    options: { skip: !open || !medium?.id },
   });
   const {
     currentData: basicDetails,
@@ -269,16 +273,18 @@ const ScheduleExamPreviewDrawer = ({
 
   const dateRange = formatExamDateRange(previewExam?.startDate, previewExam?.endDate);
 
-  const allStandards: any[] = useMemo(
+  const allStandards = useMemo<Standards[]>(
     () =>
-      (medium as any)?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [],
+      medium?.educationMediumStages?.flatMap(
+        (stage: { standards: Standards[] }) => stage.standards || []
+      ) || [],
     [medium]
   );
 
   const allDivisionsInMedium = useMemo(() => {
     const map = new Map<string, string>();
     allStandards.forEach((std) => {
-      (std.divisions || []).forEach((div: any) => {
+      (std.divisions || []).forEach((div) => {
         if (div.id && div.name) {
           map.set(div.id, div.name);
         }
@@ -314,9 +320,13 @@ const ScheduleExamPreviewDrawer = ({
       exam?.divisions ||
       exam?.divisionIds ||
       [];
-    const list = Array.isArray(rawDivisions) ? rawDivisions : rawDivisions ? [rawDivisions] : [];
+    const list: (string | { name: string })[] = Array.isArray(rawDivisions)
+      ? rawDivisions
+      : rawDivisions
+        ? [rawDivisions]
+        : [];
     return list
-      .map((item: any): string => {
+      .map((item): string => {
         if (!item) return '';
         if (typeof item === 'object' && item.name) return item.name;
         const str = String(item);
@@ -358,7 +368,8 @@ const ScheduleExamPreviewDrawer = ({
   const gradingScaleId = previewExam?.gradingScaleId || exam?.gradingScaleId;
   const gradeScalingsList = gradeScalingsData?.items ?? gradeScalingsData?.data ?? [];
   const gradingScaleName = gradingScaleId
-    ? gradeScalingsList.find((item: any) => item.id === gradingScaleId)?.name || '-'
+    ? gradeScalingsList.find((item: { id: string; name: string }) => item.id === gradingScaleId)
+        ?.name || '-'
     : '-';
 
   return (
@@ -452,7 +463,7 @@ const ScheduleExamPreviewDrawer = ({
         </Box>
       </Box>
 
-      {!isDetailsLoading && !detailsError && (
+      {!isDetailsLoading && !detailsError && previewExam && (
         <ScheduleExamPreviewActions
           canEdit={canEdit}
           exam={previewExam}

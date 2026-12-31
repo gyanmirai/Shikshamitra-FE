@@ -6,8 +6,6 @@ import { buildEventPayload } from './buildEventPayload';
 import { getEventInitialValues } from './getEventInitialValues';
 import { eventAnnouncementValidationSchema } from './getValidationEventSchema';
 
-import type { IEventAnnouncement } from '../type';
-
 const year = { id: 'year', startDate: '2026-04-01', endDate: '2027-03-31' };
 const values = {
   ...getEventInitialValues(null, year),
@@ -26,7 +24,7 @@ const reopen = (input: typeof values, isMeeting = false) =>
     {
       ...buildEventPayload(input, year.id),
       eventType: { isMeeting, name: isMeeting ? 'Meeting' : 'Activity' },
-    } as IEventAnnouncement,
+    },
     year
   );
 
@@ -87,7 +85,7 @@ it('reopens old UTC date-picker timestamps on the original India school day', ()
     year
   );
   expect(edit.repeatUntil?.format('YYYY-MM-DD')).toBe('2026-12-30');
-  expect(JSON.parse(buildEventPayload(edit, year.id).recurrenceJson).repeatUntil).toBe('2026-12-30');
+  expect(JSON.parse(buildEventPayload(edit, year.id).recurrenceJson ?? '').repeatUntil).toBe('2026-12-30');
 });
 it('rejects empty and unsupported new files and allows clearing a saved poster', () => {
   expect(valid({ ...values, attachment: new File([], 'school.png', { type: 'image/png' }) })).toBe(false);
@@ -102,7 +100,7 @@ it.each(['Weekly', 'Monthly'])(
         meetingDate: '2026-12-23T00:00:00+14:00',
         isRecurring: true,
         recurrenceJson: JSON.stringify({ repeatFrequency, repeatUntil: '2027-01-30' }),
-      } as IEventAnnouncement,
+      },
       year
     );
     const expected =
@@ -127,7 +125,7 @@ it.each(['Weekly', 'Custom'])('restores %s recurrence on edit', (repeatFrequency
     repeatUntil: dayjs('2027-01-28'),
   };
   const saved = buildEventPayload(meeting, year.id);
-  expect(JSON.parse(saved.recurrenceJson)).toMatchObject({
+  expect(JSON.parse(saved.recurrenceJson ?? '')).toMatchObject({
     repeatFrequency,
     repeatUntil: '2027-01-28',
   });
@@ -143,7 +141,7 @@ it.each(['Weekly', 'Custom'])('restores %s recurrence on edit', (repeatFrequency
 });
 it('keeps an existing poster reference without requiring local file metadata', () => {
   const stored = getEventInitialValues(
-    { ...buildEventPayload(values, year.id), poster: 'school.png' } as IEventAnnouncement,
+    { ...buildEventPayload(values, year.id), poster: 'school.png' },
     year
   );
   expect(valid(stored)).toBe(true);

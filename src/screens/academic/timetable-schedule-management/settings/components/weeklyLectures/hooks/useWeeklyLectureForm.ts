@@ -125,7 +125,7 @@ export function useWeeklyLectureForm({
       }));
 
       const classSlot = (lectureSlotsData?.items ?? []).find(
-        (item: any) => item.standardId === values.classId
+        (item: { standardId: string }) => item.standardId === values.classId
       );
       const totalRequired = subjectsPayload.reduce((sum, s) => sum + s.weeklyLectures, 0);
 
@@ -251,32 +251,43 @@ export function useWeeklyLectureForm({
 
     const rows: ISubject[] = subjectTableData.data.items
       .filter((item: { status: number }) => item.status === 1)
-      .map((item: any): ISubject => {
-        if (item.subjectType === SubjectType.Elective) {
+      .map(
+        (item: {
+          id: string;
+          name: string;
+          color: string;
+          status: number;
+          subjectType: number;
+          electiveGroupId: string;
+          electiveGroupName: string;
+          subjects: NonNullable<ISubject['subjects']>;
+        }): ISubject => {
+          if (item.subjectType === SubjectType.Elective) {
+            return {
+              id: item.id,
+              name: `${item?.electiveGroupName}`,
+              subjectCode: '',
+              subjectColor: item.color,
+              noOfLecture: '',
+              subjectId: item.subjects?.[0]?.subjectId,
+              electiveGroupId: item.electiveGroupId,
+              subjectType: item.subjectType,
+              subjects: item.subjects,
+              subjectCount: item.subjects?.length ?? 0,
+            };
+          }
           return {
-            id: item.id,
-            name: `${item?.electiveGroupName}`,
-            subjectCode: '',
+            id: item.subjects[0]?.subjectId,
+            name: item.subjects[0]?.subjectName,
+            subjectCode: item.subjects[0]?.subjectCode,
             subjectColor: item.color,
             noOfLecture: '',
-            subjectId: item.subjects?.[0]?.subjectId,
-            electiveGroupId: item.electiveGroupId,
+            subjectId: item.subjects[0]?.subjectId,
+            electiveGroupId: null,
             subjectType: item.subjectType,
-            subjects: item.subjects,
-            subjectCount: item.subjects?.length ?? 0,
           };
         }
-        return {
-          id: item.subjects[0]?.subjectId,
-          name: item.subjects[0]?.subjectName,
-          subjectCode: item.subjects[0]?.subjectCode,
-          subjectColor: item.color,
-          noOfLecture: '',
-          subjectId: item.subjects[0]?.subjectId,
-          electiveGroupId: null,
-          subjectType: item.subjectType,
-        };
-      });
+      );
 
     formik.setFieldValue('subjects', rows);
     formik.setFieldValue('totalLectures', 0);

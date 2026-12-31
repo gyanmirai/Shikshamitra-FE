@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { BarChart } from '@mui/icons-material';
 import { Box, Grid, Paper, Typography } from '@mui/material';
 

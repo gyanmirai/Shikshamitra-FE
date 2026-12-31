@@ -2,7 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Add } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -64,10 +64,10 @@ const ElectiveSubjectSetting = () => {
 
   const { data: usageData, isFetching: isUsageFetching } = useGetElectiveGroupUsageQuery(
     {
-      academicMediumId: (currentMedium as any)?.id,
+      academicMediumId: (currentMedium)?.id,
       id: selected?.id,
     },
-    { skip: !(currentMedium as any)?.id || !selected?.id || !usageDrawer.value }
+    { skip: !(currentMedium)?.id || !selected?.id || !usageDrawer.value }
   );
 
   return (
@@ -133,11 +133,11 @@ const ElectiveSubjectSetting = () => {
         onRestore={async (data) => {
           try {
             await restoreElectiveGroup({
-              academicMediumId: (currentMedium as any)?.id,
+              academicMediumId: (currentMedium)?.id,
               id: data.id,
             }).unwrap();
             shikshaMitraToast.success({ message: 'Elective group restored successfully.' });
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to restore elective group.',
             });
@@ -217,14 +217,14 @@ const ElectiveSubjectSetting = () => {
         onConfirm={async () => {
           try {
             await archiveElectiveGroup({
-              academicMediumId: (currentMedium as any)?.id,
+              academicMediumId: (currentMedium)?.id,
               id: selected?.id,
               body: { reason: archiveReason },
             }).unwrap();
             shikshaMitraToast.success({ message: 'Elective group archived successfully.' });
             archiveDialog.onFalse();
             setSelected(null);
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to archive elective group.',
             });
@@ -265,13 +265,13 @@ const ElectiveSubjectSetting = () => {
             onClick={async () => {
               try {
                 await deleteElectiveGroup({
-                  academicMediumId: (currentMedium as any)?.id,
-                  id: (selected as any)?.id,
+                  academicMediumId: (currentMedium)?.id,
+                  id: (selected)?.id,
                 }).unwrap();
                 shikshaMitraToast.success({
                   message: 'Elective subject group deleted successfully',
                 });
-              } catch (error: any) {
+              } catch (error) {
                 shikshaMitraToast.error({
                   message: error?.data?.message || 'Failed to delete elective subject group.',
                 });

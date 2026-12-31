@@ -3,23 +3,24 @@
 import type { RootState } from 'src/redux/store';
 import type { Standards, Organization } from 'src/types/school';
 
-import { useRouter } from 'next/navigation';
 import { LoadingButton } from '@mui/lab';
+import { useSelector } from 'react-redux';
+import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useSelector } from 'react-redux';
-import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import { academicErrorText } from 'src/utils/academic-error';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { Box, Card, Stack, Button, MenuItem, MenuList } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   useDeleteChapterMutation,
@@ -27,11 +28,10 @@ import {
 } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
 import { AddNewChapter } from './addChapterForm';
-import { clearChapterDraft, readChapterDraft } from './chapterDraft';
-import type { ChapterDraft } from './chapterDraft';
 import { subjectTempData } from '../subjectsData';
 import ChapterTable from './components/chapterTable';
 import ChapterDocuments from './components/chapterDocuments';
+import { readChapterDraft, clearChapterDraft } from './chapterDraft';
 import BulkChapterForm from './components/bulkChapterForm/BulkChapterForm';
 import { SubjectAssignmentStatus } from '../../curriculum-management/subjectAssignment/enum/subjectType';
 import {
@@ -40,6 +40,7 @@ import {
   type SyllabusAssignmentItem,
 } from './subjectOptions';
 
+import type { ChapterDraft } from './chapterDraft';
 import type { IChapter, SubjectOption } from './type';
 
 const Subjects = () => {
@@ -197,7 +198,6 @@ const Subjects = () => {
     currentData: chapterResponse,
     isLoading: isChapterLoading,
     isFetching: isChapterFetching,
-    refetch: refetchChapters,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetChaptersByStandardQuery,
@@ -468,16 +468,17 @@ const Subjects = () => {
                         // Composite key: "assignmentId::subjectId"
                         const [groupId, subId] = strVal.split('::');
                         const groupItem = subjectOptionsData?.data?.items?.find(
-                          (item: any) => item.id === groupId
+                          (item: { id: string }) => item.id === groupId
                         );
                         const matchedSub = groupItem?.subjects?.find(
-                          (sub: any, idx: number) => (sub.subjectId || String(idx)) === subId
+                          (sub: { subjectId?: string }, idx: number) =>
+                            (sub.subjectId || String(idx)) === subId
                         );
                         return matchedSub?.subjectName || '';
                       }
                       // Regular subject — value is item.id (assignment record)
                       const selected = subjectOptionsData?.data?.items?.find(
-                        (item: any) => item.id === strVal
+                        (item: { id: string }) => item.id === strVal
                       );
                       return (
                         selected?.subjects?.[0]?.subject?.name ||
@@ -593,11 +594,13 @@ const Subjects = () => {
             size="small"
             onClick={async () => {
               try {
-                await deleteChapter((selectedChapter as any).id).unwrap();
+                if (!selectedChapter) return;
+                await deleteChapter(selectedChapter.id).unwrap();
                 shikshaMitraToast.success({ message: 'Chapter deleted successfully' });
-              } catch (error: any) {
+              } catch (error: unknown) {
                 shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to delete chapter.',
+                  message:
+                    academicErrorText(error, 'data', 'message') || 'Failed to delete chapter.',
                 });
               }
               deleteDialog.onFalse();

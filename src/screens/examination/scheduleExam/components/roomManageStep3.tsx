@@ -1,7 +1,7 @@
 import type { FormikProps } from 'formik';
 import type { Variants } from 'framer-motion';
-import type { Division } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
+import type { Division , Standards } from 'src/types/school';
 import type { RoomOption } from 'src/components/room-selection/roomOptions';
 
 import dayjs from 'dayjs';
@@ -102,9 +102,9 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
             exit="exit"
           >
             <Grid container spacing={2}>
-              {(formik.values.subjects ?? []).flatMap((subject: any) => {
+              {(formik.values.subjects ?? []).flatMap((subject) => {
                 if (subject.electiveGroupId && Array.isArray(subject.subjects)) {
-                  return subject.subjects.flatMap((s: any, sIdx: number) => {
+                  return subject.subjects.flatMap((s, sIdx: number) => {
                     if (s.isExamSelectionDisabled || !s.examDate || !s.startTime || !s.endTime)
                       return [];
                     const resolvedElectiveGroupName =
@@ -121,7 +121,7 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
                         <motion.div variants={cardItemVariants} style={{ width: '100%' }}>
                           <RoomAssignmentCard
                             subject={{
-                              subjectId: s.subjectId,
+                              subjectId: s.subjectId ?? s.id ?? '',
                               subjectName: s.subjectName || s.name || '',
                               examDate: s.examDate || null,
                               startTime: s.startTime || null,
@@ -131,7 +131,7 @@ const RoomDetails = (props: FormikProps<IExamFormValues>) => {
                             formik={formik}
                             roomOptions={roomOptions}
                             isRoomsLoading={isRoomsLoading}
-                            requiredSeats={capacity?.requiredSeats[s.subjectId]}
+                            requiredSeats={capacity?.requiredSeats[s.subjectId ?? s.id ?? '']}
                           />
                         </motion.div>
                       </Grid>
@@ -187,12 +187,15 @@ const RoomAssignmentCard = ({
   const [bulkAnchorEl, setBulkAnchorEl] = useState<null | HTMLElement>(null);
 
   const allClass = useMemo(
-    () => medium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [],
+    () =>
+      medium?.educationMediumStages?.flatMap(
+        (stage: { standards?: Standards[] }) => stage.standards || []
+      ) || [],
     [medium]
   );
 
   const classDivisions = useMemo(
-    () => allClass.find((cls: any) => cls.id === formik.values.className)?.divisions || [],
+    () => allClass.find((cls: Standards) => cls.id === formik.values.className)?.divisions || [],
     [allClass, formik.values.className]
   );
 

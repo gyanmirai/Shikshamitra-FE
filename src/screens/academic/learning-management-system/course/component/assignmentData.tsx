@@ -1,7 +1,6 @@
 'use client';
 
 import dayjs from 'dayjs';
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -93,7 +92,7 @@ const ViewAssignmentData = () => {
               label: 'Due Date',
               minWidth: '130px',
               align: 'left',
-              render: (value: any, row: any) => (
+              render: (value, row) => (
                 <Typography fontSize="12px" gutterBottom>
                   {value ? dayjs(value).format('DD MMM YYYY') : '-'}
                 </Typography>
@@ -102,7 +101,7 @@ const ViewAssignmentData = () => {
             {
               id: 'dueTime',
               label: 'Time',
-              render: (value: any, row: any) => (
+              render: (value, row) => (
                 <Typography fontSize="12px" gutterBottom>
                   {value ? dayjs(value).format('HH:mm') : '-'}
                 </Typography>
@@ -127,7 +126,7 @@ const ViewAssignmentData = () => {
             {
               id: 'action',
               label: 'Action',
-              render(value: any, row: any) {
+              render(value: unknown, row: unknown) {
                 return (
                   <ThreeDotsActions
                     placement="right-top"

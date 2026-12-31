@@ -34,7 +34,7 @@ const TeacherSelectionFields = ({
       isOptionEqualToValue={(option: TeacherOption, value: TeacherOption) =>
         option?.id === value?.id
       }
-      renderOption={(props: any, option: TeacherOption, { selected }: { selected: boolean }) => {
+      renderOption={(props, option: TeacherOption, { selected }: { selected: boolean }) => {
         const { key, ...rest } = props;
         return (
           <li key={key} {...rest}>
@@ -51,7 +51,7 @@ const TeacherSelectionFields = ({
           </li>
         );
       }}
-      renderTags={(values: TeacherOption[], getTagProps: (params: { index: number }) => any) =>
+      renderTags={(values: TeacherOption[], getTagProps) =>
         values.map((teacher, index) => {
           const { key, ...tagProps } = getTagProps({ index });
           return (

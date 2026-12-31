@@ -1,3 +1,5 @@
+import type { Dayjs } from 'dayjs';
+
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 
@@ -17,13 +19,13 @@ export const getBulkChapterValidationSchema = (currentYear?: AcademicYearRange) 
       .required('Chapter Name is required')
       .typeError('minimum 3 character required')
       .min(3, 'minimum 3 character required'),
-    startDate: Yup.mixed()
+    startDate: Yup.mixed<string | Date | Dayjs>()
       .nullable()
       .required('Start Date is required')
       .test(
         'is-valid-dayjs',
         'Expected Start Date for all Division must be a valid date',
-        (value) => !value || dayjs(value as any).isValid()
+        (value) => !value || dayjs(value).isValid()
       )
       .test(
         'min-date',
@@ -34,7 +36,7 @@ export const getBulkChapterValidationSchema = (currentYear?: AcademicYearRange) 
         (value) =>
           !value ||
           !currentYear?.startDate ||
-          !dayjs(value as any).isBefore(dayjs(currentYear.startDate), 'day')
+          !dayjs(value).isBefore(dayjs(currentYear.startDate), 'day')
       )
       .test(
         'max-date',
@@ -45,31 +47,31 @@ export const getBulkChapterValidationSchema = (currentYear?: AcademicYearRange) 
         (value) =>
           !value ||
           !currentYear?.endDate ||
-          !dayjs(value as any).isAfter(dayjs(currentYear.endDate), 'day')
+          !dayjs(value).isAfter(dayjs(currentYear.endDate), 'day')
       )
       .test(
         'no-past-date',
         'Start Date cannot be in the past',
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(), 'day')
+        (value) => !value || !dayjs(value).isBefore(dayjs(), 'day')
       ),
-    endDate: Yup.mixed()
+    endDate: Yup.mixed<string | Date | Dayjs>()
       .nullable()
       .required('End Date is required')
       .test(
         'is-valid-dayjs',
         'Expected End Date for all Division must be a valid date',
-        (value) => !value || dayjs(value as any).isValid()
+        (value) => !value || dayjs(value).isValid()
       )
       // eslint-disable-next-line func-names
       .test('is-after-start-date', 'End Date cannot be before Start Date', function (value) {
         const { startDate } = this.parent;
         if (!value || !startDate) return true;
-        return !dayjs(value as any).isBefore(dayjs(startDate), 'day');
+        return !dayjs(value).isBefore(dayjs(startDate), 'day');
       })
       .test(
         'no-past-date',
         'End Date cannot be in the past',
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(), 'day')
+        (value) => !value || !dayjs(value).isBefore(dayjs(), 'day')
       )
       .test(
         'min-date',
@@ -80,7 +82,7 @@ export const getBulkChapterValidationSchema = (currentYear?: AcademicYearRange) 
         (value) =>
           !value ||
           !currentYear?.startDate ||
-          !dayjs(value as any).isBefore(dayjs(currentYear.startDate), 'day')
+          !dayjs(value).isBefore(dayjs(currentYear.startDate), 'day')
       )
       .test(
         'max-date',
@@ -91,7 +93,7 @@ export const getBulkChapterValidationSchema = (currentYear?: AcademicYearRange) 
         (value) =>
           !value ||
           !currentYear?.endDate ||
-          !dayjs(value as any).isAfter(dayjs(currentYear.endDate), 'day')
+          !dayjs(value).isAfter(dayjs(currentYear.endDate), 'day')
       ),
   });
 

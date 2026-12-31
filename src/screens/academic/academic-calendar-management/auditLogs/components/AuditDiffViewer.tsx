@@ -1,7 +1,7 @@
 'use client';
 
-import { Iconify } from 'src/components/iconify';
 import dayjs from 'dayjs';
+import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
   Box,
@@ -188,8 +188,8 @@ const AuditDiffViewer = ({ diff, variant = 'full', title }: Props) => {
                   letterSpacing: 0.5,
                   py: 1,
                 }}
-                >
-                  Field
+              >
+                Field
               </TableCell>
               <TableCell
                 sx={{
@@ -199,8 +199,8 @@ const AuditDiffViewer = ({ diff, variant = 'full', title }: Props) => {
                   letterSpacing: 0.5,
                   py: 1,
                 }}
-                >
-                  Before
+              >
+                Before
               </TableCell>
               <TableCell
                 sx={{
@@ -210,8 +210,8 @@ const AuditDiffViewer = ({ diff, variant = 'full', title }: Props) => {
                   letterSpacing: 0.5,
                   py: 1,
                 }}
-                >
-                  After
+              >
+                After
               </TableCell>
             </TableRow>
           </TableHead>
@@ -310,7 +310,7 @@ const AuditDiffViewer = ({ diff, variant = 'full', title }: Props) => {
                 borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
-                bgcolor: (t: any) => alpha(t.palette.background.neutral, 0.4),
+                bgcolor: (t) => alpha(t.palette.background.neutral, 0.4),
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',

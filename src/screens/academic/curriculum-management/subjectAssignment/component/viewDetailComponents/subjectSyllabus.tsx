@@ -41,7 +41,7 @@ const SubjectSyllabus: React.FC<SubjectSyllabusProps> = ({ subject }) => {
     options: { skip: !subject?.classId || !subject?.subjectId },
   });
 
-  const chapters: any[] =
+  const chapters =
     chaptersData?.data?.items ??
     chaptersData?.items ??
     chaptersData?.records ??
@@ -66,7 +66,11 @@ const SubjectSyllabus: React.FC<SubjectSyllabusProps> = ({ subject }) => {
             bgcolor: (theme) => varAlpha(theme.palette.error.mainChannel, 0.04),
           }}
         >
-          <Iconify icon="solar:danger-triangle-bold" width={48} sx={{ color: 'error.main', mb: 1.5 }} />
+          <Iconify
+            icon="solar:danger-triangle-bold"
+            width={48}
+            sx={{ color: 'error.main', mb: 1.5 }}
+          />
           <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary', mb: 0.5 }}>
             Unable to load syllabus
           </Typography>
@@ -127,87 +131,100 @@ const SubjectSyllabus: React.FC<SubjectSyllabusProps> = ({ subject }) => {
       <Scrollbar sx={{ height: '100%', pb: 2, pr: 0.5 }}>
         {chapters.length > 0 ? (
           <Stack spacing={1.25}>
-            {chapters.map((chapter: any) => (
-              <Accordion
-                key={chapter.id || chapter.chapterNumber}
-                sx={{
-                  borderRadius: 1.5,
-                  boxShadow: 'none',
-                  border: (theme) => `1px solid ${theme.palette.divider}`,
-                  '&:before': { display: 'none' },
-                  '&.Mui-expanded': {
-                    margin: 0,
-                    boxShadow: 'var(--shadows-2)',
-                    borderColor: 'primary.light',
-                  },
-                }}
-              >
-                <AccordionSummary
-                  expandIcon={<Iconify icon="eva:arrow-ios-downward-fill" />}
+            {chapters.map(
+              (chapter: {
+                id: string;
+                chapterNumber: number;
+                chapterName: string;
+                description: string;
+              }) => (
+                <Accordion
+                  key={chapter.id || chapter.chapterNumber}
                   sx={{
-                    minHeight: 56,
-                    px: 2,
-                    '& .MuiAccordionSummary-content': { my: 0.5 },
+                    borderRadius: 1.5,
+                    boxShadow: 'none',
+                    border: (theme) => `1px solid ${theme.palette.divider}`,
+                    '&:before': { display: 'none' },
                     '&.Mui-expanded': {
-                      minHeight: 56,
-                      bgcolor: (theme) => varAlpha(theme.palette.primary.mainChannel, 0.04),
+                      margin: 0,
+                      boxShadow: 'var(--shadows-2)',
+                      borderColor: 'primary.light',
                     },
                   }}
                 >
-                  <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
-                    <Box
-                      sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 1,
-                        bgcolor: (theme) => varAlpha(theme.palette.primary.mainChannel, 0.08),
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'primary.main',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Iconify icon="mdi:book-open-page-variant" width={20} />
-                    </Box>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography
-                        variant="caption"
+                  <AccordionSummary
+                    expandIcon={<Iconify icon="eva:arrow-ios-downward-fill" />}
+                    sx={{
+                      minHeight: 56,
+                      px: 2,
+                      '& .MuiAccordionSummary-content': { my: 0.5 },
+                      '&.Mui-expanded': {
+                        minHeight: 56,
+                        bgcolor: (theme) => varAlpha(theme.palette.primary.mainChannel, 0.04),
+                      },
+                    }}
+                  >
+                    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+                      <Box
                         sx={{
-                          color: 'text.disabled',
-                          fontWeight: 700,
-                          letterSpacing: 0.5,
-                          textTransform: 'uppercase',
+                          width: 36,
+                          height: 36,
+                          borderRadius: 1,
+                          bgcolor: (theme) => varAlpha(theme.palette.primary.mainChannel, 0.08),
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: 'primary.main',
+                          flexShrink: 0,
                         }}
                       >
-                        Chapter {chapter.chapterNumber}
-                      </Typography>
-                      <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, color: 'text.primary' }}>
-                        {chapter.chapterName}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                </AccordionSummary>
+                        <Iconify icon="mdi:book-open-page-variant" width={20} />
+                      </Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'text.disabled',
+                            fontWeight: 700,
+                            letterSpacing: 0.5,
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          Chapter {chapter.chapterNumber}
+                        </Typography>
+                        <Typography
+                          variant="subtitle2"
+                          noWrap
+                          sx={{ fontWeight: 600, color: 'text.primary' }}
+                        >
+                          {chapter.chapterName}
+                        </Typography>
+                      </Box>
+                    </Stack>
+                  </AccordionSummary>
 
-                <AccordionDetails sx={{ pt: 1, pb: 2.5, px: 2.5 }}>
-                  <Divider sx={{ borderStyle: 'dashed', mb: 1.5 }} />
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    component="div"
-                    sx={{
-                      lineHeight: 1.7,
-                      '& p, & ul, & ol': { margin: 0, lineHeight: 1.7 },
-                      '& p:not(:last-child)': { marginBottom: 1 },
-                      '& ul, & ol': { paddingLeft: 2 },
-                    }}
-                    dangerouslySetInnerHTML={{
-                      __html: sanitizeHtml(chapter.description) || 'No description provided for this chapter.',
-                    }}
-                  />
-                </AccordionDetails>
-              </Accordion>
-            ))}
+                  <AccordionDetails sx={{ pt: 1, pb: 2.5, px: 2.5 }}>
+                    <Divider sx={{ borderStyle: 'dashed', mb: 1.5 }} />
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      component="div"
+                      sx={{
+                        lineHeight: 1.7,
+                        '& p, & ul, & ol': { margin: 0, lineHeight: 1.7 },
+                        '& p:not(:last-child)': { marginBottom: 1 },
+                        '& ul, & ol': { paddingLeft: 2 },
+                      }}
+                      dangerouslySetInnerHTML={{
+                        __html:
+                          sanitizeHtml(chapter.description) ||
+                          'No description provided for this chapter.',
+                      }}
+                    />
+                  </AccordionDetails>
+                </Accordion>
+              )
+            )}
           </Stack>
         ) : null}
       </Scrollbar>

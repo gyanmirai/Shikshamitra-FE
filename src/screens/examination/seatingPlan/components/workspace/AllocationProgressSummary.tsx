@@ -115,7 +115,7 @@ export default function AllocationProgressSummary({
           <LinearProgress
             variant="determinate"
             value={Math.min(100, Math.max(0, progress))}
-            color={progressColor as any}
+            color={progressColor}
             sx={{ height: 6, borderRadius: 3 }}
           />
         </Box>

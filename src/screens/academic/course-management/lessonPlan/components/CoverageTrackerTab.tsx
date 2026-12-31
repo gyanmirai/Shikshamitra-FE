@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -199,7 +198,7 @@ const CoverageTrackerTab = ({ lessonPlans, coverageData = initialCoverageData }:
             label: 'Planned %',
             filterType: 'number' as const,
             minWidth: 110,
-            render: (v: any) => (
+            render: (v) => (
               <Stack spacing={1}>
                 <Typography variant="body2">{v}%</Typography>
                 <LinearProgress
@@ -215,7 +214,7 @@ const CoverageTrackerTab = ({ lessonPlans, coverageData = initialCoverageData }:
             label: 'Actual %',
             filterType: 'number' as const,
             minWidth: 110,
-            render: (v: any) => (
+            render: (v) => (
               <Stack spacing={1}>
                 <Typography variant="body2">{v}%</Typography>
                 <LinearProgress
@@ -232,7 +231,7 @@ const CoverageTrackerTab = ({ lessonPlans, coverageData = initialCoverageData }:
             label: 'Gap',
             filterType: 'number' as const,
             minWidth: 100,
-            render: (v: any) => (
+            render: (v) => (
               <Typography
                 variant="body2"
                 fontWeight={600}
@@ -247,7 +246,7 @@ const CoverageTrackerTab = ({ lessonPlans, coverageData = initialCoverageData }:
             id: 'status',
             label: 'Status',
             minWidth: 120,
-            render: (v: any) => {
+            render: (v) => {
               const cfg = statusConfig[v as keyof typeof statusConfig];
               return (
                 <Label color={cfg?.color || 'default'} variant="soft">

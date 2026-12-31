@@ -4,7 +4,6 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import React, { useState } from 'react';
 import { Add } from '@mui/icons-material';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -12,6 +11,7 @@ import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import {
   Box,
   Grid,
@@ -22,13 +22,15 @@ import {
   MenuList,
   MenuItem,
   Checkbox,
-  TextField,
   Typography,
   DialogContent,
   DialogActions,
   LinearProgress,
   DialogContentText,
 } from '@mui/material';
+
+import { GradeRangeFields } from './settingsScreen/GradeRangeFields';
+import { NotificationCards } from './settingsScreen/notificationAlert';
 
 interface Grade {
   id: number;
@@ -67,7 +69,11 @@ const Setting = (props: TabComponentType) => {
     }
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: {
+    grade: string;
+    startRange: string | number;
+    endRange: string | number;
+  }) => {
     const startRange = Number(values.startRange);
     const endRange = Number(values.endRange);
 
@@ -148,7 +154,7 @@ const Setting = (props: TabComponentType) => {
                     <MenuList>
                       <MenuItem
                         onClick={() => {
-                          setSelectedGrade(row as any);
+                          setSelectedGrade(row as Grade);
                           setIsEdit(true);
                           dialog.onTrue();
                         }}
@@ -158,7 +164,7 @@ const Setting = (props: TabComponentType) => {
                       </MenuItem>
                       <MenuItem
                         onClick={() => {
-                          setSelectedGrade(row as any);
+                          setSelectedGrade(row as Grade);
                           deleteConfirmDialog.onTrue();
                           pop.onClose();
                         }}
@@ -312,77 +318,7 @@ const Setting = (props: TabComponentType) => {
         </Typography>
         <Divider sx={{ my: 1 }} />
       </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <Card sx={{ p: 2, height: '100%' }}>
-          <Typography variant="subtitle1">Missing Grades Alert</Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, mb: 1 }}>
-            <Checkbox onChange={() => {}} inputProps={{ 'aria-label': 'controlled' }} />
-            <Typography>Missing grades</Typography>
-          </Box>
-          <CustomSelect
-            formControlProps={{ sx: { maxWidth: '250px', width: '100%', my: 1 } }}
-            options={[
-              { value: 'homework', label: 'Homework' },
-              { value: 'quiz', label: 'Quiz' },
-              { value: 'exam', label: 'Exam' },
-              { value: 'project', label: 'Project' },
-            ]}
-            value="homework"
-            onChange={() => {}}
-            label="Frequency"
-          />
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-            <Button variant="outlined">Reset</Button>
-            <Button variant="contained">Save</Button>
-          </Box>
-        </Card>
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <Card sx={{ p: 2, height: '100%' }}>
-          <Typography variant="subtitle1">Overdue Assessments Alert</Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, mb: 1 }}>
-            <Checkbox onChange={() => {}} inputProps={{ 'aria-label': 'controlled' }} />
-            <Typography>Overdue assessments</Typography>
-          </Box>
-          <CustomSelect
-            formControlProps={{ sx: { maxWidth: '250px', width: '100%', my: 1 } }}
-            options={[
-              { value: 'homework', label: 'Homework' },
-              { value: 'quiz', label: 'Quiz' },
-              { value: 'exam', label: 'Exam' },
-              { value: 'project', label: 'Project' },
-            ]}
-            value="homework"
-            onChange={() => {}}
-            label="Time-based alerts"
-          />
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-            <Button variant="outlined">Reset</Button>
-            <Button variant="contained">Save</Button>
-          </Box>
-        </Card>
-      </Grid>
-
-      <Grid size={{ xs: 12, md: 6 }}>
-        <Card sx={{ p: 2, height: '100%' }}>
-          <Typography variant="subtitle1">Performance Alerts</Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', mt: 2 }}>
-            <Checkbox onChange={() => {}} inputProps={{ 'aria-label': 'controlled' }} />
-            <Typography>Low-performance alerts</Typography>
-          </Box>
-          <TextField
-            label="alert if students drop below 60%"
-            size="small"
-            sx={{ maxWidth: '250px', width: '100%', my: 1 }}
-          />
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 4 }}>
-            <Button variant="outlined">Reset</Button>
-            <Button variant="contained">Save</Button>
-          </Box>
-        </Card>
-      </Grid>
+      <NotificationCards />
 
       <Grid size={{ xs: 12, md: 6 }}>
         <Card sx={{ p: 2, height: '100%' }}>
@@ -414,7 +350,11 @@ const Setting = (props: TabComponentType) => {
 export default Setting;
 
 interface GradeFormProps {
-  onSubmit: (values: any) => void;
+  onSubmit: (values: {
+    grade: string;
+    startRange: string | number;
+    endRange: string | number;
+  }) => void;
   onClose: () => void;
   data: Grade | null;
   isEdit: boolean;
@@ -444,41 +384,7 @@ const GradeForm: React.FC<GradeFormProps> = ({ onSubmit, onClose, data, isEdit }
       <form onSubmit={formik.handleSubmit}>
         <Scrollbar sx={{ p: 2, bgcolor: 'background.neutral', height: '150px' }}>
           <Grid container spacing={1}>
-            <Grid size={{ xs: 12 }}>
-              <TextField
-                fullWidth
-                label="Grade"
-                name="grade"
-                size="small"
-                value={formik.values.grade}
-                onChange={formik.handleChange}
-                error={formik.touched.grade && Boolean(formik.errors.grade)}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                label="Start Range"
-                name="startRange"
-                size="small"
-                value={formik.values.startRange}
-                onChange={formik.handleChange}
-                error={formik.touched.startRange && Boolean(formik.errors.startRange)}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                fullWidth
-                label="End Range"
-                name="endRange"
-                size="small"
-                value={formik.values.endRange}
-                onChange={formik.handleChange}
-                error={formik.touched.endRange && Boolean(formik.errors.endRange)}
-              />
-            </Grid>
+            <GradeRangeFields formik={formik} />
           </Grid>
         </Scrollbar>
         <DialogActions>

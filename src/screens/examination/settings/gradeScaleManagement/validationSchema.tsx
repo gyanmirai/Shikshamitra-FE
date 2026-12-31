@@ -39,7 +39,10 @@ export const gradeRangesSchema = Yup.object().shape({
           .required('Min Marks is Required')
           .min(0, 'Min Marks must be at least 0')
           .test('min-marks-limit', 'Cannot exceed total marks', function (val) {
-            const totalMarksVal = Number((this.options as any).from?.[1]?.value?.totalMarks);
+            const totalMarksVal = Number(
+              (this.options as { from?: { value?: { totalMarks?: number } }[] }).from?.[1]?.value
+                ?.totalMarks
+            );
             if (!Number.isNaN(totalMarksVal) && val > totalMarksVal) {
               return false;
             }
@@ -56,7 +59,10 @@ export const gradeRangesSchema = Yup.object().shape({
           .required('Max Marks is Required')
           .min(0, 'Max Marks must be at least 0')
           .test('max-marks-limit', 'Cannot exceed total marks', function (val) {
-            const totalMarksVal = Number((this.options as any).from?.[1]?.value?.totalMarks);
+            const totalMarksVal = Number(
+              (this.options as { from?: { value?: { totalMarks?: number } }[] }).from?.[1]?.value
+                ?.totalMarks
+            );
             if (!Number.isNaN(totalMarksVal) && val > totalMarksVal) {
               return false;
             }
@@ -174,11 +180,7 @@ export const fullValidationSchema = basicDetailsSchema.concat(gradeRangesSchema)
 
 // Per-step schemas consumed by the stepper. The last entry is the full schema
 // so the final submission validates the entire form.
-export const stepValidationSchemas = [
-  basicDetailsSchema,
-  gradeRangesSchema,
-  fullValidationSchema,
-];
+export const stepValidationSchemas = [basicDetailsSchema, gradeRangesSchema, fullValidationSchema];
 
 // Backward-compatible default export (the complete schema).
 export const validationSchema = fullValidationSchema;

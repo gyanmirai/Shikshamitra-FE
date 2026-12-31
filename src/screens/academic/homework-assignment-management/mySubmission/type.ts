@@ -3,10 +3,10 @@ import type { IAssignment } from '../assignmentCreation/type';
 
 export interface IHomeworkSubmissiontFormProps {
   selectedHomework: IHomework | null;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
 }
 
 export interface IAssignmentSubmissiontFormProps {
   selectedAssignment: IAssignment | null;
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
 }

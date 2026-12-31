@@ -1,34 +1,16 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
-import type { RootState } from 'src/redux/store';
-
 import dayjs from 'dayjs';
-import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { parseDateOnly, formatDateOnly } from 'src/utils/date-only';
-import { datePickerToDateTimeOffset } from 'src/utils/dateConvertor';
-import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { useGetMyEmployeesUnderManagerQuery } from 'src/redux/hr/employeeApi';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { academicPaths, academicPermissions } from 'src/constants/academic-menu';
-import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
-import { useGetHomeworkTypesQuery } from 'src/redux/academicAPI/HomeworkAssignmentApi/Settings/HomeworkTypesApi';
-import { useUpdateHomeworkStatusMutation } from 'src/redux/academicAPI/HomeworkAssignmentApi/LearningTasksApi/homework-api';
 import {
   Box,
   Chip,
@@ -39,1592 +21,28 @@ import {
   TextField,
   Typography,
   DialogActions,
-  LinearProgress,
 } from '@mui/material';
-import {
-  useCreateLessonPlanMutation,
-  useUpdateLessonPlanMutation,
-  useSubmitLessonPlanMutation,
-  useRejectLessonPlanMutation,
-  useApproveLessonPlanMutation,
-  useGetLessonPlanTimelineQuery,
-  useCreateTeacherDiaryMutation,
-  useUpdateTeacherDiaryMutation,
-  useSubmitTeacherDiaryMutation,
-  useRequestPlanChangesMutation,
-  useCreateHomeworkFromLessonPlanMutation,
-} from 'src/redux/academicAPI/CurriculumManagementApi/LessonPlanApi/lesson-plan-api';
 
-import { toPlanStatus } from './lessonPlanStatuses';
+import { todayIso } from './lessonPlanData';
+import { useLessonColumns } from './useLessonColumns';
 import { LessonLogsTab } from './components/LessonLogsTab';
 import { ReviewQueueTab } from './components/ReviewQueueTab';
 import DailyTimelineTab from './components/DailyTimelineTab';
 import TeachingKpiCards from './components/TeachingKpiCards';
 import SubmitDiaryModal from './components/SubmitDiaryModal';
 import AddLessonPlanModal from './components/AddLessonPlanModal';
-import { reconcileTimelineSlots } from './reconcileTimelineSlots';
-import { canRoleReviewLessonPlans } from './lessonPlanReviewAccess';
-import { getLessonPlanTableActions } from './lessonPlanTableActions';
 import { LessonLogHeatmapTab } from './components/LessonLogHeatmapTab';
 import AiLessonBuilderDrawer from './components/AiLessonBuilderDrawer';
-import { usePendingReviewCount } from './hooks/use-pending-review-count';
-import { useLessonPlanWorkspace } from './hooks/use-lesson-plan-workspace';
 import LessonDiaryDetailsDrawer from './components/LessonDiaryDetailsDrawer';
-import { initialReviewWorkspaceCriteria } from './hooks/use-review-queue-filters';
-import { canEditLessonPlan, getLessonPlanEditLockMessage } from './lessonPlanEditability';
-import { readLessonPlanClassScope, readWeeklyLessonPlanScope, readOverdueLessonPlanScope } from './lesson-plan-class-links';
+import { getPlannedSlotTime, QUICK_FILTER_LABELS } from './lesson-presentation';
 import {
-  getLessonPlanTabQueryState,
-  getLessonPlanTabLoadingState,
-  shouldSkipLessonPlanListQuery,
-} from './lessonPlanTabQueries';
-import { LESSON_PLAN_TABS, canShowLessonPlanTab, canViewLessonLogHeatmap, LessonPlanNavigationTabs } from './components/LessonPlanNavigationTabs';
-import {
-  todayIso,
-  weekStartIso,
-  classOptions,
-  teacherOptions,
-  chapterOptions,
-  subjectOptions,
-  divisionOptions,
-  initialHealthScore,
-} from './lessonPlanData';
-
-import type { DiaryFormState } from './components/SubmitDiaryModal';
-import type { LessonFormState } from './components/AddLessonPlanModal';
-import type { ReviewStatusFilter } from './components/ReviewStatusTabs';
-import type { LessonPlanTabValue as TabValue } from './components/LessonPlanNavigationTabs';
-import type {
-  PlanStatus,
-  DiaryStatus,
-  LessonPlanRow,
-  TeachingHealthScore,
-} from './lessonPlanData';
-
-type ReviewTarget = { type: 'plan' | 'diary'; id: string };
-
-type HomeworkFromPlanForm = {
-  homeworkTypeId: string;
-  title: string;
-  description: string;
-  submissionType: number;
-  publishAt: Dayjs | null;
-  dueAt: Dayjs | null;
-};
-
-const planStatusColor: Record<
-  PlanStatus,
-  'default' | 'primary' | 'success' | 'error' | 'warning' | 'info'
-> = {
-  Draft: 'default',
-  Submitted: 'warning',
-  Approved: 'success',
-  Rejected: 'error',
-  NeedsChanges: 'warning',
-  Missed: 'error',
-  Rescheduled: 'info',
-  Cancelled: 'default',
-  AutoCreated: 'info',
-  AiGenerated: 'secondary' as any,
-};
-
-const diaryStatusColor: Record<
-  DiaryStatus,
-  'default' | 'primary' | 'success' | 'error' | 'warning' | 'info'
-> = {
-  NotSubmitted: 'default',
-  Draft: 'default',
-  Submitted: 'warning',
-  Backdated: 'info',
-  EvidenceMissing: 'error',
-};
-
-const QUICK_FILTER_LABELS: Record<string, string> = {
-  today: 'Today',
-  this_week: 'This Week',
-  pending_diary: 'Pending Diary',
-  pending_approval: 'Pending Approval',
-  missed_lessons: 'Missed Lessons',
-  delayed_progress: 'Delayed Progress',
-  no_evidence: 'No Evidence',
-  backdated: 'Backdated',
-  my_lessons: 'My Lessons',
-  my_reviews: 'My Reviews',
-};
-
-const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isGuidLike = (value: unknown) => typeof value === 'string' && GUID_PATTERN.test(value);
-
-const normalizeSlotTime = (value: unknown) => {
-  if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-
-  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?$/i);
-  if (!match) return trimmed;
-
-  const hour = Number(match[1]);
-  const minute = match[2];
-  const meridiem = match[3]?.toUpperCase();
-
-  if (meridiem) {
-    return `${hour.toString().padStart(2, '0')}:${minute} ${meridiem}`;
-  }
-
-  const displayHour = hour % 12 || 12;
-  const displayMeridiem = hour >= 12 ? 'PM' : 'AM';
-  return `${displayHour.toString().padStart(2, '0')}:${minute} ${displayMeridiem}`;
-};
-
-const getPlannedSlotTime = (plan: any) => {
-  const start = normalizeSlotTime(
-    plan.startTime ||
-      plan.slotStartTime ||
-      plan.timetableSlot?.startTime ||
-      plan.timetableSlot?.slotStartTime
-  );
-  const end = normalizeSlotTime(
-    plan.endTime ||
-      plan.slotEndTime ||
-      plan.timetableSlot?.endTime ||
-      plan.timetableSlot?.slotEndTime
-  );
-
-  return start && end ? `${start} - ${end}` : '';
-};
-
-const getCurrentEmployeeName = (employee: any, user: any) =>
-  employee?.employeeName ||
-  employee?.fullName ||
-  [employee?.firstName, employee?.lastName].filter(Boolean).join(' ').trim() ||
-  [user?.given_name, user?.family_name].filter(Boolean).join(' ').trim() ||
-  user?.name ||
-  user?.preferred_username ||
-  user?.unique_name ||
-  user?.email ||
-  '';
-
-const readRoleNames = (employee: any, user: any): string[] => {
-  const roleValues = [
-    employee?.role?.name,
-    employee?.roleName,
-    employee?.designation,
-    user?.role,
-    user?.roles,
-    user?.roleNames,
-  ];
-
-  return roleValues
-    .flatMap((value) => (Array.isArray(value) ? value : [value]))
-    .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
-    .map((value) => value.trim().toLowerCase());
-};
-
-const allClassOptions = [{ value: 'all', label: 'All Classes' }, ...classOptions];
-const allDivisionOptions = [{ value: 'all', label: 'All Divisions' }, ...divisionOptions];
-const allSubjectOptions = [{ value: 'all', label: 'All Subjects' }, ...subjectOptions];
-const allChapterOptions = [{ value: 'all', label: 'All Chapters' }, ...chapterOptions];
-const allTeacherOptions = [{ value: 'all', label: 'All Teachers' }, ...teacherOptions];
-
-const PlanStatusHeaderTooltip = (
-  <Box sx={{ p: 1, minWidth: 250 }}>
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '90px 1fr',
-        rowGap: 0.75,
-        columnGap: 1,
-        alignItems: 'center',
-      }}
-    >
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.75rem' }}
-      >
-        Draft :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Saved internally & editable
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'info.main', fontSize: '0.75rem' }}
-      >
-        Submitted :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Awaiting reviewer approval
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'success.main', fontSize: '0.75rem' }}
-      >
-        Approved :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Locked and ready for class execution
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'error.main', fontSize: '0.75rem' }}
-      >
-        Rejected :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Locked; create a new plan
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'warning.main', fontSize: '0.75rem' }}
-      >
-        Cancelled :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Withdrawn or cancelled
-      </Typography>
-    </Box>
-  </Box>
-);
-
-const DiaryStatusHeaderTooltip = (
-  <Box sx={{ p: 1, minWidth: 250 }}>
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '90px 1fr',
-        rowGap: 0.75,
-        columnGap: 1,
-        alignItems: 'center',
-      }}
-    >
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'warning.main', fontSize: '0.75rem' }}
-      >
-        Pending :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Entry not yet submitted
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.75rem' }}
-      >
-        Draft :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Saved internally & editable
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'info.main', fontSize: '0.75rem' }}
-      >
-        Submitted :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Completed for period
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'success.main', fontSize: '0.75rem' }}
-      >
-        Approved :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Reviewed and approved
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'error.main', fontSize: '0.75rem' }}
-      >
-        Rejected :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Returned for corrections
-      </Typography>
-    </Box>
-  </Box>
-);
-
-const PLAN_STATUS_DESCRIPTIONS: Record<string, string> = {
-  Draft: 'Draft: Saved internally and editable before submission',
-  Submitted: 'Submitted: Submitted and awaiting coordinator/HOD approval',
-  Approved: 'Approved: Locked and ready for class execution',
-  Rejected: 'Rejected: Locked; create a new lesson plan instead',
-  Cancelled: 'Cancelled: Lesson plan is withdrawn or cancelled',
-  Pending: 'Pending: Awaiting submission or approval action',
-};
-
-const DIARY_STATUS_DESCRIPTIONS: Record<string, string> = {
-  Draft: 'Draft: Saved internally and editable',
-  Submitted: 'Submitted: Completed teacher diary entry for the conducted period',
-  NotSubmitted: 'Pending: Teacher diary entry has not been submitted yet',
-  Pending: 'Pending: Teacher diary entry has not been submitted yet',
-  Approved: 'Approved: Teacher diary entry reviewed and approved',
-  Rejected: 'Rejected: Returned for corrections',
-};
-
-const renderPlanStatus = (status: PlanStatus) => {
-  const tooltipText = PLAN_STATUS_DESCRIPTIONS[status] || `${status} status`;
-  return (
-    <CustomTooltip title={tooltipText} placement="top" arrow>
-      <Box component="span" sx={{ display: 'inline-flex', cursor: 'help' }}>
-        <Label color={planStatusColor[status] ?? 'default'} variant="soft">
-          {status}
-        </Label>
-      </Box>
-    </CustomTooltip>
-  );
-};
-
-const renderDiaryStatus = (status: DiaryStatus) => {
-  const displayLabel = status === 'NotSubmitted' ? 'Pending' : status;
-  const tooltipText = DIARY_STATUS_DESCRIPTIONS[status] || `${displayLabel} status`;
-  return (
-    <CustomTooltip title={tooltipText} placement="top" arrow>
-      <Box component="span" sx={{ display: 'inline-flex', cursor: 'help' }}>
-        <Label color={diaryStatusColor[status] ?? 'default'} variant="soft">
-          {displayLabel}
-        </Label>
-      </Box>
-    </CustomTooltip>
-  );
-};
+  LESSON_PLAN_TABS,
+  canShowLessonPlanTab,
+  LessonPlanNavigationTabs,
+} from './components/LessonPlanNavigationTabs';
 
 const LessonPlanScreen = () => {
-  const tabIds = useId();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { employee, user, permissions } = useSelector((state: RootState) => state.auth);
-  const lessonPlanPermission = academicPermissions.curriculum.lessonPlan;
-  const canView = hasGrantedPermission(permissions, `${lessonPlanPermission}.View`);
-  const canAdd = hasGrantedPermission(permissions, `${lessonPlanPermission}.Add`);
-  const { currentData: mySubordinates } = useGetMyEmployeesUnderManagerQuery(undefined, {
-    skip: !(employee?.id || employee?.employeeId),
-    refetchOnMountOrArgChange: true,
-  });
-
-  const hasSubordinates = Boolean(mySubordinates?.employees?.length);
-  const canViewHeatmap = canViewLessonLogHeatmap(permissions, hasSubordinates);
-
-  const canReviewSubmissions = useMemo(() => {
-    const roleBasedCheck = readRoleNames(employee, user).some(canRoleReviewLessonPlans);
-    return roleBasedCheck || hasSubordinates;
-  }, [employee, user, hasSubordinates]);
-  const pendingReviewCount = usePendingReviewCount({
-    academicYearId: currentYear?.id,
-    enabled: canReviewSubmissions,
-  });
-  const requestedTab = LESSON_PLAN_TABS.find(({ value }) => value === searchParams.get('view'))?.value;
-  const activeTab = requestedTab && canShowLessonPlanTab(requestedTab, canView, canReviewSubmissions, canViewHeatmap)
-    ? requestedTab
-    : 'dailyTimeline';
-  const wantsOverduePlans = activeTab === 'lessonList' && searchParams.get('overdue') === '1';
-  const overdueScope = wantsOverduePlans ? readOverdueLessonPlanScope(searchParams) : undefined;
-  const wantsWeeklyPlans = activeTab === 'lessonList' && searchParams.has('weekOf');
-  const weeklyScope = wantsWeeklyPlans ? readWeeklyLessonPlanScope(searchParams) : undefined;
-  const classPlanScope = wantsOverduePlans && wantsWeeklyPlans ? undefined : overdueScope ?? weeklyScope;
-  const hasClassPlanLink = wantsOverduePlans || wantsWeeklyPlans;
-  const wantsClassLogs = activeTab === 'lessonLogHeatmap' && searchParams.has('standardId');
-  const linkedLogScope = wantsClassLogs ? readLessonPlanClassScope(searchParams) : undefined;
-  const classLogScope = linkedLogScope &&
-    linkedLogScope.academicYearId === currentYear?.id &&
-    linkedLogScope.academicMediumId === currentMedium?.id ? linkedLogScope : undefined;
-  const planYearId = classPlanScope?.academicYearId ?? currentYear?.id;
-  const isLessonLogTab = activeTab === 'lessonLogs' || activeTab === 'lessonLogHeatmap';
-  const logDateParam = searchParams.get('logDate');
-  const parsedLogDate = parseDateOnly(logDateParam);
-  const logDate = parsedLogDate && parsedLogDate.format('YYYY-MM-DD') === logDateParam
-    ? parsedLogDate
-    : dayjs().startOf('day');
-
-  const getWorkspaceHref = (tab: TabValue, nextLogDate?: Dayjs) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (tab === 'dailyTimeline') params.delete('view');
-    else params.set('view', tab);
-    if (nextLogDate) params.set('logDate', nextLogDate.format('YYYY-MM-DD'));
-    const query = params.toString();
-    const path = academicPaths.curriculum.lessonPlan;
-    return query ? `${path}?${query}` : path;
-  };
-
-  const setActiveTab = (tab: TabValue) => router.push(getWorkspaceHref(tab), { scroll: false });
-  const clearClassPlanFilter = () => router.push(`${academicPaths.curriculum.lessonPlan}?view=lessonList`, { scroll: false });
-  const clearClassLogFilter = () => router.push(`${academicPaths.curriculum.lessonPlan}?view=lessonLogHeatmap&logDate=${logDate.format('YYYY-MM-DD')}`, { scroll: false });
-  const activeTabQueries = getLessonPlanTabQueryState(activeTab);
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<ReviewStatusFilter>('pending');
-  const [reviewCriteria, setReviewCriteria] = useState(initialReviewWorkspaceCriteria);
-  const [healthScore] = useState<TeachingHealthScore>(initialHealthScore);
-
-  /**
-   * Memoization Justification:
-   * - Keeps the employee identifier stable for timeline and lesson-plan queries.
-   * - Prevents an authenticated user ID from being sent as a teacher/employee ID when
-   *   the employee profile has not loaded or the IDs differ.
-   */
-  const currentTeacherId = useMemo(() => employee?.id || employee?.employeeId || '', [employee]);
-
-  // ─── Queries & Mutations via useQueryAndMutation ─────────────────────────────
-  const [selectedDate, setSelectedDate] = useState<Dayjs>(() => dayjs().startOf('day'));
-
-  const timelineDateParam = useMemo(
-    () => datePickerToDateTimeOffset(selectedDate) || '',
-    [selectedDate]
-  );
-
-  const {
-    data: timelineData,
-    isLoading: isTimelineLoading,
-    isFetching: isTimelineFetching,
-    isUninitialized: isTimelineUninitialized,
-    isError: isTimelineError,
-    refetch: refetchTimeline,
-  } = useGetLessonPlanTimelineQuery(
-    {
-      date: timelineDateParam,
-      academicMediumId: currentMedium?.id,
-      teacherId: !canReviewSubmissions && currentTeacherId ? currentTeacherId : undefined,
-    },
-    {
-      skip: !timelineDateParam || !activeTabQueries.timeline,
-      // Reuse a recently loaded day when returning to this screen. A new date
-      // still has a distinct query key, and lesson-plan mutations invalidate it.
-      refetchOnMountOrArgChange: 60,
-    }
-  );
-
-  const isTimelineOwner = useMemo(
-    () => !timelineData?.teacherId || timelineData.teacherId === currentTeacherId,
-    [timelineData, currentTeacherId]
-  );
-
-  // Filter state
-  const [academicYearFilter, setAcademicYearFilter] = useState('2026-27');
-  const [teacherFilter, setTeacherFilter] = useState('all');
-  const [classFilter, setClassFilter] = useState('all');
-  const [divisionFilter, setDivisionFilter] = useState('all');
-  const [subjectFilter, setSubjectFilter] = useState('all');
-  const [chapterFilter, setChapterFilter] = useState('all');
-  const [planStatusFilter, setPlanStatusFilter] = useState('all');
-  const [diaryStatusFilter, setDiaryStatusFilter] = useState('all');
-  const [approvalStatusFilter, setApprovalStatusFilter] = useState('all');
-  const [fromDate, setFromDate] = useState<Dayjs | null>(null);
-  const [toDate, setToDate] = useState<Dayjs | null>(null);
-  const [quickFilter, setQuickFilter] = useState<string | null>(null);
-
-  const workspace = useLessonPlanWorkspace(classPlanScope ? {
-    ...classPlanScope, view: 'lessonList', overdueOnly: wantsOverduePlans || undefined,
-    uiCriteria: JSON.stringify({ todayIso, weekStartIso }),
-  } : {
-    academicYearId: currentYear?.id,
-    academicMediumId: currentMedium?.id,
-    teacherId: !canReviewSubmissions && currentTeacherId ? currentTeacherId : undefined,
-    view: activeTab,
-    status: activeTab === 'reviewQueue' && reviewStatusFilter !== 'all'
-      ? ({ pending: 1, approved: 2, rejected: 3, changes: 4 } as const)[reviewStatusFilter] : undefined,
-    uiCriteria: JSON.stringify(activeTab === 'reviewQueue' ? { ...reviewCriteria, todayIso, weekStartIso } : {
-      academicYearFilter, teacherFilter, classFilter, divisionFilter, subjectFilter, chapterFilter,
-      planStatusFilter, diaryStatusFilter, approvalStatusFilter, fromDate: fromDate?.format('YYYY-MM-DD'),
-      toDate: toDate?.format('YYYY-MM-DD'), quickFilter, todayIso, weekStartIso,
-    }),
-  }, hasClassPlanLink ? Boolean(classPlanScope) :
-    !shouldSkipLessonPlanListQuery(activeTab, { academicYearId: currentYear?.id, academicMediumId: currentMedium?.id }));
-  const isPlansLoading = workspace.isLoading;
-  const isPlansFetching = workspace.isFetching;
-  const linkedClassName = classPlanScope ? workspace.summary?.options?.classes?.[0] : undefined;
-  const classPlanLabel = weeklyScope ? `Week of ${formatDateOnly(weeklyScope.weekOf, 'D MMM YYYY')}` : 'Overdue lesson plans';
-  const tabLoadingState = getLessonPlanTabLoadingState({
-    timeline: { isLoading: isTimelineLoading, isFetching: isTimelineFetching },
-    lessonPlans: { isLoading: isPlansLoading, isFetching: isPlansFetching },
-    teacherDiaries: { isLoading: false, isFetching: false },
-    reviewQueue: { isLoading: false, isFetching: false },
-  });
-  const [homeworkPlan, setHomeworkPlan] = useState<LessonPlanRow | null>(null);
-  const { data: homeworkTypeData, isLoading: isHomeworkTypesLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetHomeworkTypesQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id || !homeworkPlan, refetchOnMountOrArgChange: 60 },
-  });
-
-  const [createLessonPlan, { isLoading: isCreatingLesson }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCreateLessonPlanMutation,
-    popupConfig: { error: false },
-  });
-  const [updateLessonPlan, { isLoading: isUpdatingLesson }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateLessonPlanMutation,
-    popupConfig: { error: false },
-  });
-  const [submitLessonPlan, { isLoading: isSubmittingLesson }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useSubmitLessonPlanMutation,
-    popupConfig: { error: false },
-  });
-  const isSavingLesson = isCreatingLesson || isUpdatingLesson || isSubmittingLesson;
-  const [approveLessonPlan, { isLoading: isApproving }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useApproveLessonPlanMutation,
-  });
-  const [rejectLessonPlan, { isLoading: isRejecting }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useRejectLessonPlanMutation,
-  });
-  const [requestChanges, { isLoading: isRequestingPlanChanges }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useRequestPlanChangesMutation,
-  });
-  const [createHomeworkFromLessonPlan, { isLoading: isCreatingHomeworkFromPlan }] =
-    useQueryAndMutation({
-      type: 'mutation',
-      currentQueryAndMutation: useCreateHomeworkFromLessonPlanMutation,
-    });
-  const [updateHomeworkStatus, { isLoading: isPublishingHomeworkFromPlan }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateHomeworkStatusMutation,
-  });
-  const [createTeacherDiary, { isLoading: isCreatingDiary }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCreateTeacherDiaryMutation,
-    popupConfig: { error: false },
-  });
-  const [updateTeacherDiary, { isLoading: isUpdatingDiary }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateTeacherDiaryMutation,
-    popupConfig: { error: false },
-  });
-  const [submitTeacherDiary, { isLoading: isSubmittingDiary }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useSubmitTeacherDiaryMutation,
-    popupConfig: { error: false },
-  });
-  const isSavingDiary = isCreatingDiary || isUpdatingDiary || isSubmittingDiary;
-
-  const lessonPlans = workspace.items;
-  const reviewQueuePlans = lessonPlans;
-
-  /**
-   * Memoization Justification:
-   * - Reconciles two API datasets and prevents repeated O(slots × plans) work during screen renders.
-   * - Keeps the timeline slot objects stable until their source data or selected date changes.
-   */
-  const reconciledTimelineSlots = useMemo(
-    () =>
-      reconcileTimelineSlots(
-        timelineData?.slots || [],
-        lessonPlans,
-        selectedDate.format('YYYY-MM-DD'),
-        timelineData?.teacherId
-      ),
-    [lessonPlans, selectedDate, timelineData]
-  );
-
-  const isReconciledTimelineBusy = tabLoadingState.dailyTimeline;
-
-  const diaryEntries = workspace.diaries;
-  const refreshWorkspace = workspace.refresh;
-  /** Memoization Justification: submission and review callbacks depend on this active query refresh. */
-  const refetchVisitedTabQueries = useCallback(() => Promise.all([
-    ...(!isTimelineUninitialized ? [refetchTimeline()] : []),
-    Promise.resolve(refreshWorkspace()),
-  ]), [isTimelineUninitialized, refetchTimeline, refreshWorkspace]);
-  const activeFiltersState = useMemo(
-    () => ({
-      academicYear: academicYearFilter,
-      teacher: teacherFilter,
-      class: classFilter,
-      division: divisionFilter,
-      subject: subjectFilter,
-      chapter: chapterFilter,
-      planStatus: planStatusFilter,
-      diaryStatus: diaryStatusFilter,
-      approvalStatus: approvalStatusFilter,
-      fromDate,
-      toDate,
-      quickFilter,
-    }),
-    [
-      academicYearFilter,
-      teacherFilter,
-      classFilter,
-      divisionFilter,
-      subjectFilter,
-      chapterFilter,
-      planStatusFilter,
-      diaryStatusFilter,
-      approvalStatusFilter,
-      fromDate,
-      toDate,
-      quickFilter,
-    ]
-  );
-
-  const handleFilterChange = useCallback((patch: Partial<typeof activeFiltersState>) => {
-    if (patch.academicYear !== undefined) setAcademicYearFilter(patch.academicYear);
-    if (patch.teacher !== undefined) setTeacherFilter(patch.teacher);
-    if (patch.class !== undefined) setClassFilter(patch.class);
-    if (patch.division !== undefined) setDivisionFilter(patch.division);
-    if (patch.subject !== undefined) setSubjectFilter(patch.subject);
-    if (patch.chapter !== undefined) setChapterFilter(patch.chapter);
-    if (patch.planStatus !== undefined) setPlanStatusFilter(patch.planStatus);
-    if (patch.diaryStatus !== undefined) setDiaryStatusFilter(patch.diaryStatus);
-    if (patch.approvalStatus !== undefined) setApprovalStatusFilter(patch.approvalStatus);
-    if (patch.fromDate !== undefined) setFromDate(patch.fromDate);
-    if (patch.toDate !== undefined) setToDate(patch.toDate);
-    if (patch.quickFilter !== undefined) setQuickFilter(patch.quickFilter);
-  }, []);
-
-  const handleResetFilters = useCallback(() => {
-    setAcademicYearFilter('2026-27');
-    setTeacherFilter('all');
-    setClassFilter('all');
-    setDivisionFilter('all');
-    setSubjectFilter('all');
-    setChapterFilter('all');
-    setPlanStatusFilter('all');
-    setDiaryStatusFilter('all');
-    setApprovalStatusFilter('all');
-    setFromDate(null);
-    setToDate(null);
-    setQuickFilter(null);
-  }, []);
-
-  // Dialog / drawer state
-  const [lessonModalOpen, setLessonModalOpen] = useState(false);
-  const [diaryModalOpen, setDiaryModalOpen] = useState(false);
-  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
-  const [editPlan, setEditPlan] = useState<LessonPlanRow | null>(null);
-  const [prefillDate, setPrefillDate] = useState<Dayjs | null>(null);
-  const [timelinePrefill, setTimelinePrefill] = useState<Partial<LessonFormState> | null>(null);
-  const [activePlanForDiary, setActivePlanForDiary] = useState<LessonPlanRow | null>(null);
-  const [detailPlan, setDetailPlan] = useState<LessonPlanRow | null>(null);
-  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
-  const [homeworkForm, setHomeworkForm] = useState<HomeworkFromPlanForm>({
-    homeworkTypeId: '',
-    title: '',
-    description: '',
-    submissionType: 0,
-    publishAt: dayjs(),
-    dueAt: dayjs().add(1, 'day'),
-  });
-  const [homeworkInitial, setHomeworkInitial] = useState<HomeworkFromPlanForm | null>(null);
-  const [homeworkError, setHomeworkError] = useState('');
-  const [homeworkSaveMode, setHomeworkSaveMode] = useState<'draft' | 'publish' | 'schedule' | null>(null);
-  const homeworkSaveLock = useRef(false);
-  const [homeworkTouched, setHomeworkTouched] = useState(false);
-
-  const mediumMinDate = useMemo(() => {
-    const startStr = (currentMedium as any)?.startDate || (currentYear as any)?.startDate;
-    return startStr ? dayjs(startStr) : undefined;
-  }, [currentMedium, currentYear]);
-
-  const mediumMaxDate = useMemo(() => {
-    const endStr = (currentMedium as any)?.endDate || (currentYear as any)?.endDate;
-    return endStr ? dayjs(endStr) : undefined;
-  }, [currentMedium, currentYear]);
-
-  const homeworkFieldErrors = useMemo(() => {
-    const errors: Record<string, string> = {};
-    if (!homeworkForm.homeworkTypeId) {
-      errors.homeworkTypeId = 'Homework Type is required.';
-    }
-    if (!homeworkForm.title.trim()) {
-      errors.title = 'Homework Title is required.';
-    }
-    if (!homeworkForm.description.trim()) {
-      errors.description = 'Description is required.';
-    }
-
-    if (!homeworkForm.publishAt || !homeworkForm.publishAt.isValid()) {
-      errors.publishAt = 'Publish Date is required.';
-    } else if (mediumMinDate && homeworkForm.publishAt.isBefore(mediumMinDate, 'day')) {
-      errors.publishAt = `Publish Date must be on or after ${mediumMinDate.format('DD/MM/YYYY')}`;
-    } else if (mediumMaxDate && homeworkForm.publishAt.isAfter(mediumMaxDate, 'day')) {
-      errors.publishAt = `Publish Date must be on or before ${mediumMaxDate.format('DD/MM/YYYY')}`;
-    }
-
-    if (!homeworkForm.dueAt || !homeworkForm.dueAt.isValid()) {
-      errors.dueAt = 'Due Date is required.';
-    } else if (mediumMinDate && homeworkForm.dueAt.isBefore(mediumMinDate, 'day')) {
-      errors.dueAt = `Due Date must be on or after ${mediumMinDate.format('DD/MM/YYYY')}`;
-    } else if (mediumMaxDate && homeworkForm.dueAt.isAfter(mediumMaxDate, 'day')) {
-      errors.dueAt = `Due Date must be on or before ${mediumMaxDate.format('DD/MM/YYYY')}`;
-    } else if (
-      homeworkForm.publishAt &&
-      homeworkForm.publishAt.isValid() &&
-      (homeworkForm.dueAt.isBefore(homeworkForm.publishAt) ||
-        homeworkForm.dueAt.isSame(homeworkForm.publishAt))
-    ) {
-      errors.dueAt = 'Due date/time must be after publish date/time.';
-    }
-
-    return errors;
-  }, [homeworkForm, mediumMinDate, mediumMaxDate]);
-
-  /**
-   * Memoization Justification:
-   * - Keeps the current teacher option stable while the modal is open.
-   * - Prevents the modal effect from resetting form fields during topic/objective typing.
-   * - The value depends on Redux auth objects that change independently of local form edits.
-   */
-  const currentTeacherOption = useMemo(() => {
-    const teacherId = employee?.id || employee?.employeeId || '';
-    const teacherName = getCurrentEmployeeName(employee, user);
-
-    if (!teacherId || !teacherName) {
-      return null;
-    }
-
-    return {
-      value: String(teacherId),
-      label: teacherName,
-    };
-  }, [employee, user]);
-
-  /**
-   * Memoization Justification:
-   * - Homework type options are passed into a controlled select inside the homework dialog.
-   * - Keeping the options stable prevents select reprocessing while teachers edit title/description/date fields.
-   * - The list only changes when the homework type API response changes.
-   */
-  const homeworkTypeOptions = useMemo(
-    () =>
-      ((homeworkTypeData as any)?.data || []).map((item: any) => ({
-        value: item.id,
-        label: item.homeworkTypeName || item.name,
-      })),
-    [homeworkTypeData]
-  );
-
-  const getDiaryForLesson = useCallback(
-    (lessonPlanId: string) => diaryEntries.find((e) => e.lessonPlanId === lessonPlanId) ?? null,
-    [diaryEntries]
-  );
-
-  // ─── Filtered Plans ──────────────────────────────────────────────────────────
-
-  const filteredPlans = lessonPlans;
-  // ─── Lesson Plan Handlers ────────────────────────────────────────────────────
-
-  const openAddLesson = useCallback((date?: Dayjs) => {
-    setEditPlan(null);
-    setTimelinePrefill(null);
-    setPrefillDate(date ?? null);
-    setLessonModalOpen(true);
-  }, []);
-
-  /**
-   * Memoization Justification:
-   * - This handler is passed to timeline and planner children.
-   * - Its dependencies are stable module functions and React state setters.
-   */
-  const openEditLesson = useCallback((plan: LessonPlanRow) => {
-    if (!canEditLessonPlan(plan)) {
-      setDetailPlan(plan);
-      setDetailDrawerOpen(true);
-      shikshaMitraToast.info({ message: getLessonPlanEditLockMessage(plan) });
-      return;
-    }
-    setEditPlan(plan);
-    setTimelinePrefill(null);
-    setPrefillDate(null);
-    setLessonModalOpen(true);
-  }, []);
-
-  /**
-   * Memoization Justification:
-   * - This handler is passed to timeline/weekly/table action renderers.
-   * - Keeping it stable avoids unnecessary child action re-renders when filter state changes.
-   * - It only mutates drawer state and does not depend on changing row data.
-   */
-  const openDetails = useCallback((plan: LessonPlanRow) => {
-    setDetailPlan(plan);
-    setDetailDrawerOpen(true);
-  }, []);
-
-  /**
-   * Memoization Justification:
-   * - This handler is passed to timeline, weekly, and table action renderers.
-   * - Keeping it stable avoids rebuilding action menus while unrelated filters change.
-   * - It only initializes local dialog state from the selected approved plan.
-   */
-  const openHomeworkFromPlan = useCallback((plan: LessonPlanRow) => {
-    const planStatus = toPlanStatus(plan.planStatus ?? plan.status);
-    if (planStatus !== 'Approved') {
-      shikshaMitraToast.warning({ message: 'Homework can be created only from an approved plan.' });
-      return;
-    }
-
-    const normalizedPlan = {
-      ...plan,
-      planStatus,
-      status: planStatus,
-      className: plan.className || (plan as any).standardName || '',
-      divisionName: plan.divisionName || '',
-      subjectName: plan.subjectName || '',
-    };
-
-    setHomeworkPlan(normalizedPlan);
-    const initialForm: HomeworkFromPlanForm = {
-      homeworkTypeId: '',
-      title: normalizedPlan.topic || `${normalizedPlan.subjectName} Homework`,
-      description: [
-        normalizedPlan.learningObjective
-          ? `Learning objective: ${normalizedPlan.learningObjective}`
-          : '',
-        normalizedPlan.resourcesRequired
-          ? `Reference resources: ${normalizedPlan.resourcesRequired}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      submissionType: 0,
-      publishAt: dayjs(),
-      dueAt: dayjs().add(1, 'day'),
-    };
-    setHomeworkInitial(initialForm);
-    setHomeworkForm(initialForm);
-    setHomeworkError('');
-    setHomeworkTouched(false);
-  }, []);
-
-  const closeHomeworkFromPlan = () => {
-    setHomeworkPlan(null);
-    setHomeworkError('');
-    setHomeworkTouched(false);
-  };
-
-  const saveHomeworkFromPlan = async (mode: 'draft' | 'publish' | 'schedule') => {
-    if (!homeworkPlan || homeworkSaveLock.current) return;
-    setHomeworkTouched(true);
-    setHomeworkError('');
-
-    if (!currentMedium?.id) {
-      shikshaMitraToast.error({ message: 'Academic medium is required before creating homework.' });
-      return;
-    }
-
-    if (Object.keys(homeworkFieldErrors).length > 0) {
-      return;
-    }
-
-    homeworkSaveLock.current = true;
-    setHomeworkSaveMode(mode);
-    try {
-      const response = await createHomeworkFromLessonPlan({
-        id: homeworkPlan.id,
-        body: {
-          academicMediumId: currentMedium.id,
-          homeworkTypeId: homeworkForm.homeworkTypeId,
-          title: homeworkForm.title.trim(),
-          description: homeworkForm.description.trim(),
-          submissionType: homeworkForm.submissionType,
-          publishAt: homeworkForm.publishAt!.toISOString(),
-          dueAt: homeworkForm.dueAt!.toISOString(),
-        },
-      }).unwrap();
-
-      const createdHomeworkId = response?.data?.id || response?.id;
-      if (mode === 'publish') {
-        if (!createdHomeworkId) {
-          throw new Error('The created homework ID was not returned.');
-        }
-        await updateHomeworkStatus({ homeworkId: createdHomeworkId, status: 1 }).unwrap();
-      }
-
-      closeHomeworkFromPlan();
-      shikshaMitraToast.success({
-        message:
-          mode === 'publish'
-            ? 'Homework created and published successfully.'
-            : mode === 'schedule'
-              ? 'Homework created and scheduled successfully.'
-              : 'Homework saved as draft successfully.',
-      });
-    } catch (err: any) {
-      setHomeworkError(err?.data?.error?.message || err?.message || 'Unable to save homework.');
-    } finally {
-      homeworkSaveLock.current = false;
-      setHomeworkSaveMode(null);
-    }
-  };
-
-  const shouldScheduleHomework = Boolean(
-    homeworkForm.publishAt && homeworkForm.publishAt.isAfter(dayjs())
-  );
-  const isSavingHomeworkFromPlan =
-    homeworkSaveMode !== null || isCreatingHomeworkFromPlan || isPublishingHomeworkFromPlan;
-  const { requestNavigation: requestHomeworkNavigation, confirmation: homeworkConfirmation } =
-    useUnsavedNavigation(
-      Boolean(homeworkPlan && JSON.stringify(homeworkForm) !== JSON.stringify(homeworkInitial)),
-      {
-        guardContextChanges: true,
-        blockNavigation: Boolean(homeworkPlan) && isSavingHomeworkFromPlan,
-        onNavigationApproved: closeHomeworkFromPlan,
-      }
-    );
-  const requestHomeworkClose = () => requestHomeworkNavigation(() => {});
-
-
-  const handleSaveLesson = useCallback(
-    async (form: LessonFormState, submitAfterSave: boolean) => {
-      const missingFields = [
-        !planYearId && 'academic year',
-        !form.teacherId && 'teacher',
-        !form.standardId && 'class',
-        !form.divisionId && 'division',
-        !form.subjectId && 'subject',
-        !form.chapterId && 'chapter',
-      ].filter(Boolean);
-
-      if (missingFields.length > 0) {
-        shikshaMitraToast.warning({
-          message: `Please select a valid ${missingFields.join(', ')} before saving.`,
-        });
-        return;
-      }
-
-      const plannedDate = datePickerToDateTimeOffset(form.plannedDate || dayjs(todayIso));
-
-      const planDetailsPayload = {
-        chapterId: form.chapterId,
-        topic: form.topic.trim(),
-        learningObjective: form.learningObjective.trim(),
-        teachingMethod: form.teachingMethod,
-        resourcesRequired: form.resourcesRequired.trim(),
-        plannedCompletionPercentage: form.plannedCompletionPercentage,
-      };
-
-      const createPayload = {
-        academicYearId: planYearId,
-        // Teachers must submit their HR employee ID, never the identity-user ID
-        // or a stale value retained by the modal form.
-        teacherId: !canReviewSubmissions && currentTeacherId ? currentTeacherId : form.teacherId,
-        standardId: form.standardId,
-        divisionId: form.divisionId,
-        subjectId: form.subjectId,
-        plannedDate,
-        timetableSlotId: form.timetableSlotId || null,
-        isAiGenerated: form.source === 'AiGenerated',
-        // LessonPlanStatus: Draft = 0, Submitted = 1. The create endpoint
-        // applies this transition atomically for the modal's primary action.
-        status: submitAfterSave ? 1 : 0,
-        ...planDetailsPayload,
-      };
-
-      let result;
-      if (form.id) {
-        result = await updateLessonPlan({ id: form.id, body: planDetailsPayload }).unwrap();
-      } else {
-        result = await createLessonPlan(createPayload).unwrap();
-      }
-
-      const resultId =
-        result?.id ||
-        result?.result?.id ||
-        (result as any)?.result?.Id ||
-        (result as any)?.Id ||
-        form.id;
-      // New plans are submitted by the create payload. Existing plans still
-      // use the guarded submit endpoint after their editable fields update.
-      if (submitAfterSave && form.id && resultId) {
-        await submitLessonPlan({ id: resultId }).unwrap();
-      }
-
-      setLessonModalOpen(false);
-      shikshaMitraToast.success({
-        message: submitAfterSave
-          ? 'Lesson plan submitted for review.'
-          : 'Lesson plan saved as draft.',
-      });
-      // The mutations invalidate the lesson-plan tag, so active timeline/list queries refresh
-      // in the background without keeping this completed form open.
-    },
-    [
-      createLessonPlan,
-      canReviewSubmissions,
-      planYearId,
-      currentTeacherId,
-      updateLessonPlan,
-      submitLessonPlan,
-    ]
-  );
-
-  const submitPlan = useCallback(
-    async (planId: string) => {
-      try {
-        await submitLessonPlan({ id: planId }).unwrap();
-        refetchVisitedTabQueries();
-        shikshaMitraToast.success({ message: 'Lesson plan submitted for review.' });
-      } catch (err: any) {
-        shikshaMitraToast.error({
-          message: err?.data?.error?.message || 'Failed to submit lesson plan.',
-        });
-      }
-    },
-    [submitLessonPlan, refetchVisitedTabQueries]
-  );
-
-  // ─── Diary Handlers ──────────────────────────────────────────────────────────
-
-  const savedDiaryId = useRef<string | undefined>(undefined);
-  const openDiary = useCallback((plan: LessonPlanRow) => {
-    savedDiaryId.current = plan.teacherDiaryId;
-    setActivePlanForDiary(plan);
-    setDiaryModalOpen(true);
-  }, []);
-
-  const handleSaveDiary = useCallback(
-    async (form: DiaryFormState, submit: boolean, saveEvidence?: (diaryId: string) => Promise<void>) => {
-      try {
-        const existingDiary = getDiaryForLesson(form.lessonPlanId);
-        const body = {
-          lessonPlanId: form.lessonPlanId,
-          actualDate: datePickerToDateTimeOffset(form.actualDate || dayjs(todayIso)),
-          classConducted: form.classConducted,
-          actualTopicCovered: form.classConducted ? form.actualTopicCovered : '',
-          actualContentSummary: form.actualContentSummary,
-          actualCompletionPercentage: form.classConducted ? form.actualCompletionPercentage : 0,
-          teachingMethodUsed: form.teachingMethodUsed,
-          studentResponse: form.studentResponse,
-          classUnderstandingLevel: form.classUnderstandingLevel,
-          studentEngagementLevel: form.studentEngagementLevel,
-          needRevision: form.needRevision,
-          reflection: form.reflection,
-          whatWentWell: form.whatWentWell,
-          whatWasDifficult: form.whatWasDifficult,
-          studentsNeedingSupport: form.studentsNeedingSupport,
-          nextClassFollowUp: form.nextClassFollowUp,
-          remedialActionRequired: form.remedialActionRequired,
-          homeworkAssigned: form.homeworkAssigned,
-          missedReason: form.missedReason || null,
-          rescheduledToDate: datePickerToDateTimeOffset(form.rescheduledToDate),
-          isBackdated: form.isBackdated,
-          backdatedReason: form.backdatedReason,
-          teacherRemarks: form.teacherRemarks,
-        };
-
-        let diaryId = savedDiaryId.current ?? existingDiary?.id;
-        if (diaryId) {
-          await updateTeacherDiary({ id: diaryId, body }).unwrap();
-        } else {
-          const createdDiary = await createTeacherDiary(body).unwrap();
-          diaryId = createdDiary.id;
-        }
-
-        if (!diaryId) throw new Error('Teacher diary could not be identified after saving.');
-        savedDiaryId.current = diaryId;
-        await saveEvidence?.(diaryId);
-
-        if (submit) {
-          await submitTeacherDiary({ id: diaryId }).unwrap();
-        }
-
-        setDiaryModalOpen(false);
-        await refetchVisitedTabQueries();
-        shikshaMitraToast.success({
-          message: submit ? 'Teacher diary submitted successfully.' : 'Teacher diary notes saved.',
-        });
-      } catch (err: any) {
-        const errorMsg =
-          err?.data?.detail ||
-          err?.data?.title ||
-          err?.data?.error?.message ||
-          err?.detail ||
-          err?.message ||
-          'Could not save the diary. Try again.';
-        throw new Error(errorMsg);
-      }
-    },
-    [
-      createTeacherDiary,
-      getDiaryForLesson,
-      refetchVisitedTabQueries,
-      submitTeacherDiary,
-      updateTeacherDiary,
-    ]
-  );
-
-  // ─── Review Handlers ─────────────────────────────────────────────────────────
-
-  const handleApprove = useCallback(
-    async (target: ReviewTarget, comment: string, updateProgress = true) => {
-      if (!canAdd || !canReviewSubmissions) return false;
-      try {
-        if (target.type === 'diary') {
-          shikshaMitraToast.info({
-            message: updateProgress
-              ? 'Diary approval with progress update is not wired yet.'
-              : 'Diary approval is not wired yet.',
-          });
-          return false;
-        }
-        await approveLessonPlan({ id: target.id, body: { comment } }).unwrap();
-        refetchVisitedTabQueries();
-        shikshaMitraToast.success({ message: 'Approved successfully.' });
-        return true;
-      } catch (err: any) {
-        shikshaMitraToast.error({ message: err?.data?.error?.message || 'Failed to approve.' });
-        return false;
-      }
-    },
-    [approveLessonPlan, canAdd, canReviewSubmissions, refetchVisitedTabQueries]
-  );
-
-  const handleReject = useCallback(
-    async (target: ReviewTarget, comment: string) => {
-      if (!canAdd || !canReviewSubmissions) return false;
-      try {
-        if (target.type === 'diary') {
-          shikshaMitraToast.info({ message: 'Diary rejection is not wired yet.' });
-          return false;
-        }
-        if (!comment) {
-          shikshaMitraToast.warning({ message: 'Please provide a reason.' });
-          return false;
-        }
-        await rejectLessonPlan({ id: target.id, body: { comment } }).unwrap();
-        refetchVisitedTabQueries();
-        shikshaMitraToast.success({ message: 'Rejected and returned for correction.' });
-        return true;
-      } catch (err: any) {
-        shikshaMitraToast.error({ message: err?.data?.error?.message || 'Failed to reject.' });
-        return false;
-      }
-    },
-    [rejectLessonPlan, canAdd, canReviewSubmissions, refetchVisitedTabQueries]
-  );
-
-  const handleRequestChanges = useCallback(
-    async (target: ReviewTarget, comment: string) => {
-      if (!canAdd || !canReviewSubmissions) return false;
-      try {
-        if (target.type === 'diary') {
-          shikshaMitraToast.info({ message: 'Diary change request is not wired yet.' });
-          return false;
-        }
-        if (!comment) {
-          shikshaMitraToast.warning({ message: 'Please provide comments.' });
-          return false;
-        }
-        await requestChanges({ id: target.id, body: { comment } }).unwrap();
-        refetchVisitedTabQueries();
-        shikshaMitraToast.success({ message: 'Changes requested successfully.' });
-        return true;
-      } catch (err: any) {
-        shikshaMitraToast.error({
-          message: err?.data?.error?.message || 'Failed to request changes.',
-        });
-        return false;
-      }
-    },
-    [requestChanges, canAdd, canReviewSubmissions, refetchVisitedTabQueries]
-  );
-
-  // ─── Status Descriptions & Rich Tooltips ───────────────────────────────────
-
-  const lessonColumns = useMemo(
-    () => [
-      {
-        id: 'plannedDate',
-        label: 'Date',
-        align: 'left' as const,
-        filterType: 'date' as const,
-        minWidth: 120,
-        sticky: true,
-        render: (v: string) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
-      },
-      {
-        id: 'period',
-        label: 'Period',
-        align: 'left' as const,
-        minWidth: 110,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'plannedTime',
-        label: 'Time',
-        align: 'left' as const,
-        minWidth: 120,
-        render: (v: string) => v || '—',
-      },
-      {
-        id: 'className',
-        label: 'Class / Div',
-        align: 'left' as const,
-        minWidth: 120,
-        filterType: 'enum' as const,
-        render: (_v: any, row: any) => `${row.className}-${row.divisionName}`,
-      },
-      {
-        id: 'subjectName',
-        label: 'Subject',
-        align: 'left' as const,
-        minWidth: 130,
-        filterType: 'enum' as const,
-      },
-      {
-        id: 'chapterName',
-        label: 'Chapter',
-        align: 'left' as const,
-        minWidth: 150,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'topic',
-        label: 'Topic',
-        align: 'left' as const,
-        minWidth: 200,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'teacherName',
-        label: 'Teacher',
-        align: 'left' as const,
-        minWidth: 160,
-        filterType: 'enum' as const,
-      },
-      {
-        id: 'insightMessage',
-        label: 'Insight',
-        filterType: 'string' as const,
-        align: 'left' as const,
-        minWidth: 220,
-        isFilter: true,
-        render: (v: string, row: any) =>
-          v ? (
-            <CustomTooltip title={v} placement="top" arrow>
-              <Stack direction="row" spacing={0.75} alignItems="flex-start">
-                <Iconify
-                  icon="mdi:information-outline"
-                  width={16}
-                  sx={{
-                    mt: 0.25,
-                    flexShrink: 0,
-                    color: row.insightSeverity === 'error' ? 'error.main' : 'warning.main',
-                  }}
-                />
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    lineHeight: 1.3,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {v}
-                </Typography>
-              </Stack>
-            </CustomTooltip>
-          ) : (
-            '-'
-          ),
-      },
-      {
-        id: 'plannedCompletionPercentage',
-        label: 'Planned %',
-        align: 'left' as const,
-        filterType: 'number' as const,
-        minWidth: 110,
-        render: (v: number) => (
-          <Stack spacing={1}>
-            <Typography variant="body2">{v}%</Typography>
-            <LinearProgress variant="determinate" value={v} sx={{ height: 4, borderRadius: 1 }} />
-          </Stack>
-        ),
-      },
-      {
-        id: 'actualCompletionPercentage',
-        label: 'Actual %',
-        align: 'left' as const,
-        filterType: 'number' as const,
-        minWidth: 110,
-        render: (v: number) => (
-          <Stack spacing={1}>
-            <Typography variant="body2">{v}%</Typography>
-            <LinearProgress
-              variant="determinate"
-              value={v}
-              color="success"
-              sx={{ height: 4, borderRadius: 1 }}
-            />
-          </Stack>
-        ),
-      },
-      {
-        id: 'planStatus',
-        label: (
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Typography variant="subtitle2" fontWeight={700} fontSize="0.9rem">
-              Plan Status
-            </Typography>
-            <CustomTooltip title={PlanStatusHeaderTooltip} placement="top" arrow>
-              <Iconify
-                icon="lucide:info"
-                width={14}
-                height={14}
-                sx={{ color: 'text.secondary', cursor: 'pointer' }}
-              />
-            </CustomTooltip>
-          </Stack>
-        ),
-        align: 'left' as const,
-        sticky: true,
-        stickyPosition: 'right' as const,
-        filterType: 'enum' as const,
-        enumOptions: [
-          { label: 'Draft', value: 'Draft' },
-          { label: 'Submitted', value: 'Submitted' },
-          { label: 'Approved', value: 'Approved' },
-          { label: 'Rejected', value: 'Rejected' },
-          { label: 'Cancelled', value: 'Cancelled' },
-        ],
-        minWidth: 70,
-        maxWidth: 180,
-        render: (v: PlanStatus) => renderPlanStatus(v),
-      },
-      {
-        id: 'diaryStatus',
-        label: (
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Typography variant="subtitle2" fontWeight={700} fontSize="0.9rem">
-              Diary Status
-            </Typography>
-            <CustomTooltip title={DiaryStatusHeaderTooltip} placement="top" arrow>
-              <Iconify
-                icon="lucide:info"
-                width={14}
-                height={14}
-                sx={{ color: 'text.secondary', cursor: 'pointer' }}
-              />
-            </CustomTooltip>
-          </Stack>
-        ),
-        align: 'left' as const,
-        sticky: true,
-        stickyPosition: 'right' as const,
-        filterType: 'enum' as const,
-        enumOptions: [
-          { label: 'Pending', value: 'NotSubmitted' },
-          { label: 'Draft', value: 'Draft' },
-          { label: 'Submitted', value: 'Submitted' },
-          { label: 'Approved', value: 'Approved' },
-          { label: 'Rejected', value: 'Rejected' },
-        ],
-        minWidth: 80,
-        render: (v: DiaryStatus) => renderDiaryStatus(v),
-      },
-      {
-        id: 'actions',
-        label: 'Actions',
-        minWidth: 120,
-        align: 'left' as const,
-        isSort: false,
-        isFilter: false,
-        sticky: true,
-        stickyPosition: 'right' as const,
-        render: (_v: unknown, row: any) => {
-          const plan = row as LessonPlanRow;
-          const diary = getDiaryForLesson(plan.id);
-          const isApproved = plan.planStatus === 'Approved';
-          const isCancelled = plan.planStatus === 'Cancelled';
-          const isDiaryDisabled = !isApproved || isCancelled;
-          const isOwner = plan.teacherId === currentTeacherId;
-
-          const diaryTooltipTitle = isCancelled
-            ? 'Lesson plan is cancelled.'
-            : !isApproved
-              ? 'Lesson plan must be approved to add or edit diary notes.'
-              : diary
-                ? 'Edit diary notes'
-                : 'Add diary notes';
-          const actions = getLessonPlanTableActions(plan, {
-            canManageDiary: canAdd && isOwner,
-            canView,
-            hasDiary: Boolean(diary),
-            diaryDisabled: isDiaryDisabled,
-            diaryTooltip: diaryTooltipTitle,
-            onOpenDiary: openDiary,
-            onViewDetails: openDetails,
-          });
-
-          return (
-            <AdaptiveThreeDotsActions
-              actions={actions}
-              placement="right-top"
-              moreLabel="More lesson plan actions"
-            />
-          );
-        },
-      },
-    ],
-    [openDiary, openDetails, getDiaryForLesson, currentTeacherId, canAdd, canView]
-  );
-
-  const diaryColumns = useMemo(
-    () => [
-      {
-        id: 'plannedDate',
-        label: 'Date',
-        align: 'left' as const,
-        filterType: 'date' as const,
-        minWidth: 120,
-        sticky: true,
-        render: (v: string) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
-      },
-      {
-        id: 'period',
-        label: 'Period',
-        align: 'left' as const,
-        minWidth: 110,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'className',
-        label: 'Class/Div',
-        align: 'left' as const,
-        minWidth: 120,
-        filterType: 'enum' as const,
-        render: (_v: any, r: any) => `${r.className}-${r.divisionName}`,
-      },
-      {
-        id: 'subjectName',
-        label: 'Subject',
-        align: 'left' as const,
-        minWidth: 130,
-        filterType: 'enum' as const,
-      },
-      {
-        id: 'chapterName',
-        label: 'Chapter',
-        align: 'left' as const,
-        minWidth: 150,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'topic',
-        label: 'Topic',
-        align: 'left' as const,
-        minWidth: 200,
-        filterType: 'string' as const,
-      },
-      {
-        id: 'teacherName',
-        label: 'Teacher',
-        align: 'left' as const,
-        minWidth: 160,
-        filterType: 'enum' as const,
-      },
-      {
-        id: 'actualCompletionPercentage',
-        label: 'Actual %',
-        align: 'left' as const,
-        filterType: 'number' as const,
-        minWidth: 110,
-        render: (v: number) => `${v}%`,
-      },
-      {
-        id: 'diaryStatus',
-        label: (
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Typography variant="subtitle2" fontWeight={700} fontSize="0.8125rem">
-              Diary Status
-            </Typography>
-            <CustomTooltip title={DiaryStatusHeaderTooltip} placement="top" arrow>
-              <Iconify
-                icon="lucide:info"
-                width={14}
-                height={14}
-                sx={{ color: 'text.secondary', cursor: 'pointer' }}
-              />
-            </CustomTooltip>
-          </Stack>
-        ),
-        align: 'left' as const,
-        sticky: true,
-        stickyPosition: 'right' as const,
-        filterType: 'enum' as const,
-        enumOptions: [
-          { label: 'Pending', value: 'NotSubmitted' },
-          { label: 'Draft', value: 'Draft' },
-          { label: 'Submitted', value: 'Submitted' },
-          { label: 'Approved', value: 'Approved' },
-          { label: 'Rejected', value: 'Rejected' },
-        ],
-        minWidth: 140,
-        render: (v: DiaryStatus) => renderDiaryStatus(v),
-      },
-      {
-        id: 'actions',
-        label: 'Actions',
-        minWidth: 120,
-        align: 'left' as const,
-        isSort: false,
-        isFilter: false,
-        sticky: true,
-        stickyPosition: 'right' as const,
-        render: (_v: unknown, row: any) => {
-          const plan = row as LessonPlanRow;
-          const diary = getDiaryForLesson(plan.id);
-          const isApproved = plan.planStatus === 'Approved';
-          const isCancelled = plan.planStatus === 'Cancelled';
-          const isDiaryDisabled = !isApproved || isCancelled;
-          const isOwner = plan.teacherId === currentTeacherId;
-
-          const diaryTooltipTitle = isCancelled
-            ? 'Lesson plan is cancelled.'
-            : !isApproved
-              ? 'Lesson plan must be approved to add or edit diary notes.'
-              : diary
-                ? 'Edit diary notes'
-                : 'Add diary notes';
-          const actions = getLessonPlanTableActions(plan, {
-            canManageDiary: canAdd && isOwner,
-            canView,
-            hasDiary: Boolean(diary),
-            diaryDisabled: isDiaryDisabled,
-            diaryTooltip: diaryTooltipTitle,
-            onOpenDiary: openDiary,
-            onViewDetails: openDetails,
-          });
-
-          return (
-            <AdaptiveThreeDotsActions
-              actions={actions}
-              placement="right-top"
-              moreLabel="More lesson plan actions"
-            />
-          );
-        },
-      },
-    ],
-    [openDetails, openDiary, getDiaryForLesson, currentTeacherId, canAdd, canView]
-  );
-
-  const visibleLessonColumns = useMemo(
-    () => lessonColumns.filter((col) => col.id !== 'teacherName' || canReviewSubmissions),
-    [canReviewSubmissions, lessonColumns]
-  );
-
-  const visibleDiaryColumns = useMemo(
-    () => diaryColumns.filter((col) => col.id !== 'teacherName' || canReviewSubmissions),
-    [canReviewSubmissions, diaryColumns]
-  );
+  const lessonColumns = useLessonColumns();
 
   return (
     <Box
@@ -1666,82 +84,92 @@ const LessonPlanScreen = () => {
           }}
         >
           <LessonPlanNavigationTabs
-            value={activeTab}
-            idPrefix={tabIds}
-            canView={canView}
-            canViewHeatmap={canViewHeatmap}
-            canReviewSubmissions={canReviewSubmissions}
-            pendingReviewCount={pendingReviewCount}
-            getHref={getWorkspaceHref}
+            value={lessonColumns.activeTab}
+            idPrefix={lessonColumns.tabIds}
+            canView={lessonColumns.canView}
+            canViewHeatmap={lessonColumns.canViewHeatmap}
+            canReviewSubmissions={lessonColumns.canReviewSubmissions}
+            pendingReviewCount={lessonColumns.pendingReviewCount}
+            getHref={lessonColumns.getWorkspaceHref}
           />
 
-          {!isLessonLogTab && !hasClassPlanLink && <TeachingKpiCards
-            lessonPlans={lessonPlans}
-            diaryEntries={diaryEntries}
-            counts={workspace.summary?.quickCounts}
-            onCardClick={(key) => {
-              if (key === 'pending_approvals') {
-                if (canReviewSubmissions) {
-                  setReviewStatusFilter('pending');
-                  setActiveTab('reviewQueue');
-                } else {
-                  setQuickFilter('pending_approval');
-                  setActiveTab('lessonList');
+          {!lessonColumns.isLessonLogTab && !lessonColumns.hasClassPlanLink && (
+            <TeachingKpiCards
+              lessonPlans={lessonColumns.lessonPlans}
+              diaryEntries={lessonColumns.diaryEntries}
+              counts={lessonColumns.workspace.summary?.quickCounts}
+              onCardClick={(key) => {
+                if (key === 'pending_approvals') {
+                  if (lessonColumns.canReviewSubmissions) {
+                    lessonColumns.setReviewStatusFilter('pending');
+                    lessonColumns.setActiveTab('reviewQueue');
+                  } else {
+                    lessonColumns.setQuickFilter('pending_approval');
+                    lessonColumns.setActiveTab('lessonList');
+                  }
+                } else if (key === 'missed_lessons') {
+                  lessonColumns.setQuickFilter('missed_lessons');
+                  lessonColumns.setActiveTab('lessonList');
+                } else if (key === 'syllabus_delay') {
+                  lessonColumns.setQuickFilter('delayed_progress');
+                  lessonColumns.setActiveTab('lessonList');
                 }
-              } else if (key === 'missed_lessons') {
-                setQuickFilter('missed_lessons');
-                setActiveTab('lessonList');
-              } else if (key === 'syllabus_delay') {
-                setQuickFilter('delayed_progress');
-                setActiveTab('lessonList');
-              }
-            }}
-          />}
+              }}
+            />
+          )}
         </Paper>
       </Box>
 
       <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <Box
-          key={activeTab}
+          key={lessonColumns.activeTab}
           role="tabpanel"
-          id={`${tabIds}-${activeTab}-panel`}
-          aria-labelledby={`${tabIds}-${activeTab}-tab`}
+          id={`${lessonColumns.tabIds}-${lessonColumns.activeTab}-panel`}
+          aria-labelledby={`${lessonColumns.tabIds}-${lessonColumns.activeTab}-tab`}
           sx={{
             display: 'flex',
             flex: 1,
             flexDirection: 'column',
             minHeight: 0,
             minWidth: 0,
-            overflow: { md: activeTab === 'dailyTimeline' || activeTab === 'lessonLogs' ? 'auto' : 'hidden' },
+            overflow: {
+              md:
+                lessonColumns.activeTab === 'dailyTimeline' ||
+                lessonColumns.activeTab === 'lessonLogs'
+                  ? 'auto'
+                  : 'hidden',
+            },
           }}
         >
-          {activeTab === 'dailyTimeline' && (
+          {lessonColumns.activeTab === 'dailyTimeline' && (
             <DailyTimelineTab
-              selectedDate={selectedDate}
+              selectedDate={lessonColumns.selectedDate}
               onChangeDate={(newDate) => {
                 if (newDate?.isValid()) {
-                  setSelectedDate(newDate.startOf('day'));
+                  lessonColumns.setSelectedDate(newDate.startOf('day'));
                 }
               }}
-              slots={isReconciledTimelineBusy ? [] : reconciledTimelineSlots}
-              isLoading={isReconciledTimelineBusy}
-              hasError={isTimelineError}
-              onRetry={() => refetchTimeline()}
+              slots={
+                lessonColumns.isReconciledTimelineBusy ? [] : lessonColumns.reconciledTimelineSlots
+              }
+              isLoading={lessonColumns.isReconciledTimelineBusy}
+              hasError={lessonColumns.isTimelineError}
+              onRetry={() => lessonColumns.refetchTimeline()}
               onAddLesson={(date, prefill) => {
-                setEditPlan(null);
-                setPrefillDate(date ?? null);
-                setTimelinePrefill({
+                lessonColumns.setEditPlan(null);
+                lessonColumns.setPrefillDate(date ?? null);
+                lessonColumns.setTimelinePrefill({
                   ...(prefill ?? {}),
                   plannedDate: date ?? dayjs(todayIso),
-                  teacherId: currentTeacherOption?.value || '',
-                  teacherName: currentTeacherOption?.label || '',
+                  teacherId: lessonColumns.currentTeacherOption?.value || '',
+                  teacherName: lessonColumns.currentTeacherOption?.label || '',
                 });
-                setLessonModalOpen(true);
+                lessonColumns.setLessonModalOpen(true);
               }}
-              onViewDetails={openDetails}
+              onViewDetails={lessonColumns.openDetails}
               onEditLesson={(plan) => {
-                openEditLesson({
-                  id: plan.id || plan.Id,
+                lessonColumns.openEditLesson({
+                  id: plan.id || plan.Id || '',
                   academicYear: plan.academicYear || '2026-27',
                   teacherId: plan.teacherId || '',
                   teacherName: plan.teacherName || '',
@@ -1777,136 +205,188 @@ const LessonPlanScreen = () => {
                   standardId: plan.standardId || plan.classId || '',
                 });
               }}
-              onSubmitDiary={openDiary}
-              onSubmitPlan={submitPlan}
-              onCreateLesson={handleSaveLesson}
-              onCreateHomework={openHomeworkFromPlan}
-              academicYearId={currentYear?.id}
-              academicYearName={currentYear?.name || ''}
-              teacherId={timelineData?.teacherId || currentTeacherOption?.value || ''}
-              teacherName={currentTeacherOption?.label || ''}
-              lessonPlans={lessonPlans}
-              canView={canView}
-              canManage={canAdd}
+              onSubmitDiary={lessonColumns.openDiary}
+              onSubmitPlan={lessonColumns.submitPlan}
+              onCreateLesson={lessonColumns.handleSaveLesson}
+              onCreateHomework={lessonColumns.openHomeworkFromPlan}
+              academicYearId={lessonColumns.currentYear?.id}
+              academicYearName={lessonColumns.currentYear?.name || ''}
+              teacherId={
+                lessonColumns.timelineData?.teacherId ||
+                lessonColumns.currentTeacherOption?.value ||
+                ''
+              }
+              teacherName={lessonColumns.currentTeacherOption?.label || ''}
+              lessonPlans={lessonColumns.lessonPlans}
+              canView={lessonColumns.canView}
+              canManage={lessonColumns.canAdd}
             />
           )}
 
-          {hasClassPlanLink && (
+          {lessonColumns.hasClassPlanLink && (
             <Box sx={{ px: 1, pb: 1 }}>
               <Chip
-                label={linkedClassName ? `${classPlanLabel} · ${linkedClassName}` : classPlanLabel}
+                label={
+                  lessonColumns.linkedClassName
+                    ? `${lessonColumns.classPlanLabel} · ${lessonColumns.linkedClassName}`
+                    : lessonColumns.classPlanLabel
+                }
                 size="small"
-                aria-label={wantsOverduePlans ? 'Clear overdue lesson plan filter' : 'Clear weekly lesson plan filter'}
-                onDelete={clearClassPlanFilter}
+                aria-label={
+                  lessonColumns.wantsOverduePlans
+                    ? 'Clear overdue lesson plan filter'
+                    : 'Clear weekly lesson plan filter'
+                }
+                onDelete={lessonColumns.clearClassPlanFilter}
               />
             </Box>
           )}
 
-          {activeTab === 'lessonList' && !hasClassPlanLink && quickFilter && (
-            <Box sx={{ px: 1, pb: 1 }}>
-              <Chip
-                label={QUICK_FILTER_LABELS[quickFilter]}
-                size="small"
-                onDelete={() => setQuickFilter(null)}
+          {lessonColumns.activeTab === 'lessonList' &&
+            !lessonColumns.hasClassPlanLink &&
+            lessonColumns.quickFilter && (
+              <Box sx={{ px: 1, pb: 1 }}>
+                <Chip
+                  label={QUICK_FILTER_LABELS[lessonColumns.quickFilter]}
+                  size="small"
+                  onDelete={() => lessonColumns.setQuickFilter(null)}
+                />
+              </Box>
+            )}
+
+          {lessonColumns.hasClassPlanLink && !lessonColumns.classPlanScope && (
+            <Alert severity="error">
+              This lesson plan link has an invalid academic scope or date.
+            </Alert>
+          )}
+
+          {lessonColumns.activeTab === 'lessonList' &&
+            (!lessonColumns.hasClassPlanLink || lessonColumns.classPlanScope) && (
+              <CustomizableTable
+                {...lessonColumns.workspace.tableProps}
+                wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
+                tableContainerProps={{ sx: { height: 1 } }}
+                tableId="lesson-plan-list-table"
+                tableTitle={`Lesson Plans (${lessonColumns.workspace.totalCount})`}
+                data={lessonColumns.filteredPlans}
+                columns={lessonColumns.visibleLessonColumns}
+                isLoading={lessonColumns.tabLoadingState.lessonList}
+                noDataText={
+                  lessonColumns.wantsOverduePlans
+                    ? 'No overdue lesson plans match the current filters.'
+                    : 'No lesson plans match the current filters. Try adjusting or clearing filters, or add a new lesson plan.'
+                }
               />
-            </Box>
-          )}
+            )}
 
-          {hasClassPlanLink && !classPlanScope && <Alert severity="error">This lesson plan link has an invalid academic scope or date.</Alert>}
-
-          {activeTab === 'lessonList' && (!hasClassPlanLink || classPlanScope) && (
+          {lessonColumns.activeTab === 'teacherDiary' && (
             <CustomizableTable
-              {...workspace.tableProps}
-              wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
-              tableContainerProps={{ sx: { height: 1 } }}
-              tableId="lesson-plan-list-table"
-              tableTitle={`Lesson Plans (${workspace.totalCount})`}
-              data={filteredPlans}
-              columns={visibleLessonColumns}
-              isLoading={tabLoadingState.lessonList}
-              noDataText={wantsOverduePlans ? 'No overdue lesson plans match the current filters.' :
-                'No lesson plans match the current filters. Try adjusting or clearing filters, or add a new lesson plan.'}
-            />
-          )}
-
-          {activeTab === 'teacherDiary' && (
-            <CustomizableTable
-              {...workspace.tableProps}
+              {...lessonColumns.workspace.tableProps}
               wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
               tableContainerProps={{ sx: { height: 1 } }}
               tableId="teacher-diary-tab-table"
               tableTitle="Teacher Diary"
-              data={lessonPlans}
-              columns={visibleDiaryColumns}
-              isLoading={tabLoadingState.teacherDiary}
+              data={lessonColumns.lessonPlans}
+              columns={lessonColumns.visibleDiaryColumns}
+              isLoading={lessonColumns.tabLoadingState.teacherDiary}
               noDataText="No past or today lessons available for diary."
             />
           )}
 
-          {activeTab === 'lessonLogs' && (
+          {lessonColumns.activeTab === 'lessonLogs' && (
             <LessonLogsTab
-              key={`${currentYear?.id}:${currentMedium?.id}:${logDate.format('YYYY-MM-DD')}`}
-              academicYearId={currentYear?.id}
-              academicMediumId={currentMedium?.id}
-              selectedDate={logDate}
-              onDateChange={(day) => router.push(getWorkspaceHref('lessonLogs', day), { scroll: false })}
-              canAdd={canAdd}
-              navigate={router.push}
+              key={`${lessonColumns.currentYear?.id}:${lessonColumns.currentMedium?.id}:${lessonColumns.logDate.format('YYYY-MM-DD')}`}
+              academicYearId={lessonColumns.currentYear?.id}
+              academicMediumId={lessonColumns.currentMedium?.id}
+              selectedDate={lessonColumns.logDate}
+              onDateChange={(day) =>
+                lessonColumns.router.push(lessonColumns.getWorkspaceHref('lessonLogs', day), {
+                  scroll: false,
+                })
+              }
+              canAdd={lessonColumns.canAdd}
+              navigate={lessonColumns.router.push}
             />
           )}
 
-          {classLogScope && (
+          {lessonColumns.classLogScope && (
             <Box sx={{ px: 1, pb: 1 }}>
-              <Chip label="Selected class" size="small" aria-label="Clear lesson log class filter" onDelete={clearClassLogFilter} />
+              <Chip
+                label="Selected class"
+                size="small"
+                aria-label="Clear lesson log class filter"
+                onDelete={lessonColumns.clearClassLogFilter}
+              />
             </Box>
           )}
 
-          {wantsClassLogs && !linkedLogScope && <Alert severity="error">This lesson log link has an invalid academic scope.</Alert>}
-
-          {activeTab === 'lessonLogHeatmap' && (!wantsClassLogs || linkedLogScope) && (
-            <LessonLogHeatmapTab
-              academicYearId={currentYear?.id}
-              academicMediumId={currentMedium?.id}
-              standardId={classLogScope?.standardId}
-              divisionId={classLogScope?.divisionId}
-              selectedDate={logDate}
-              onDateChange={(day) => router.push(getWorkspaceHref('lessonLogHeatmap', day), { scroll: false })}
-              canView={canView && canViewHeatmap}
-            />
+          {lessonColumns.wantsClassLogs && !lessonColumns.linkedLogScope && (
+            <Alert severity="error">This lesson log link has an invalid academic scope.</Alert>
           )}
 
-          {activeTab === 'reviewQueue' && (
+          {lessonColumns.activeTab === 'lessonLogHeatmap' &&
+            (!lessonColumns.wantsClassLogs || lessonColumns.linkedLogScope) && (
+              <LessonLogHeatmapTab
+                academicYearId={lessonColumns.currentYear?.id}
+                academicMediumId={lessonColumns.currentMedium?.id}
+                standardId={lessonColumns.classLogScope?.standardId}
+                divisionId={lessonColumns.classLogScope?.divisionId}
+                selectedDate={lessonColumns.logDate}
+                onDateChange={(day) =>
+                  lessonColumns.router.push(
+                    lessonColumns.getWorkspaceHref('lessonLogHeatmap', day),
+                    { scroll: false }
+                  )
+                }
+                canView={lessonColumns.canView && lessonColumns.canViewHeatmap}
+              />
+            )}
+
+          {lessonColumns.activeTab === 'reviewQueue' && (
             <ReviewQueueTab
-              lessonPlans={reviewQueuePlans}
-              workspace={{ tableProps: workspace.tableProps, summary: workspace.summary, criteria: reviewCriteria, change: patch => setReviewCriteria(previous => ({ ...previous, ...patch })) }}
-              canReviewSubmissions={canAdd && canReviewSubmissions}
-              currentTeacherId={currentTeacherOption?.value}
-              statusFilter={reviewStatusFilter}
-              onStatusFilterChange={setReviewStatusFilter}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onRequestChanges={handleRequestChanges}
-              onViewDetails={openDetails}
-              isApproving={isApproving}
-              isRejecting={isRejecting}
-              isRequesting={isRequestingPlanChanges}
-              isLoading={tabLoadingState.reviewQueue}
-              isRefreshing={isPlansFetching}
+              lessonPlans={lessonColumns.reviewQueuePlans}
+              workspace={{
+                tableProps: lessonColumns.workspace.tableProps,
+                summary: lessonColumns.workspace.summary,
+                criteria: lessonColumns.reviewCriteria,
+                change: (patch) =>
+                  lessonColumns.setReviewCriteria((previous) => ({ ...previous, ...patch })),
+              }}
+              canReviewSubmissions={lessonColumns.canAdd && lessonColumns.canReviewSubmissions}
+              currentTeacherId={lessonColumns.currentTeacherOption?.value}
+              statusFilter={lessonColumns.reviewStatusFilter}
+              onStatusFilterChange={lessonColumns.setReviewStatusFilter}
+              onApprove={lessonColumns.handleApprove}
+              onReject={lessonColumns.handleReject}
+              onRequestChanges={lessonColumns.handleRequestChanges}
+              onViewDetails={lessonColumns.openDetails}
+              isApproving={lessonColumns.isApproving}
+              isRejecting={lessonColumns.isRejecting}
+              isRequesting={lessonColumns.isRequestingPlanChanges}
+              isLoading={lessonColumns.tabLoadingState.reviewQueue}
+              isRefreshing={lessonColumns.isPlansFetching}
               onRefresh={() => {
-                workspace.refresh();
+                lessonColumns.workspace.refresh();
               }}
             />
           )}
         </Box>
-        {LESSON_PLAN_TABS.filter(({ value }) =>
-          value !== activeTab && canShowLessonPlanTab(value, canView, canReviewSubmissions, canViewHeatmap)
+        {LESSON_PLAN_TABS.filter(
+          ({ value }) =>
+            value !== lessonColumns.activeTab &&
+            canShowLessonPlanTab(
+              value,
+              lessonColumns.canView,
+              lessonColumns.canReviewSubmissions,
+              lessonColumns.canViewHeatmap
+            )
         ).map(({ value }) => (
           <Box
             key={value}
             role="tabpanel"
             hidden
-            id={`${tabIds}-${value}-panel`}
-            aria-labelledby={`${tabIds}-${value}-tab`}
+            id={`${lessonColumns.tabIds}-${value}-panel`}
+            aria-labelledby={`${lessonColumns.tabIds}-${value}-tab`}
           />
         ))}
       </Box>
@@ -1914,57 +394,70 @@ const LessonPlanScreen = () => {
       {/* Modals */}
       <AddLessonPlanModal
         key={
-          editPlan?.id ??
-          timelinePrefill?.timetableSlotId ??
-          prefillDate?.format('YYYY-MM-DD') ??
+          lessonColumns.editPlan?.id ??
+          lessonColumns.timelinePrefill?.timetableSlotId ??
+          lessonColumns.prefillDate?.format('YYYY-MM-DD') ??
           'new-lesson-plan'
         }
-        open={lessonModalOpen}
-        academicYearId={planYearId}
-        editData={editPlan}
-        prefillDate={prefillDate}
-        timelinePrefill={timelinePrefill}
-        currentTeacher={currentTeacherOption}
-        lessonPlans={lessonPlans}
-        onClose={() => setLessonModalOpen(false)}
-        onSave={handleSaveLesson}
-        isLoading={isSavingLesson}
+        open={lessonColumns.lessonModalOpen}
+        academicYearId={lessonColumns.planYearId}
+        editData={lessonColumns.editPlan}
+        prefillDate={lessonColumns.prefillDate}
+        timelinePrefill={lessonColumns.timelinePrefill}
+        currentTeacher={lessonColumns.currentTeacherOption}
+        lessonPlans={lessonColumns.lessonPlans}
+        onClose={() => lessonColumns.setLessonModalOpen(false)}
+        onSave={lessonColumns.handleSaveLesson}
+        isLoading={lessonColumns.isSavingLesson}
       />
 
-      {diaryModalOpen && (
+      {lessonColumns.diaryModalOpen && (
         <SubmitDiaryModal
-          key={activePlanForDiary?.id ?? 'new-teacher-diary'}
-          open={diaryModalOpen}
-          plan={activePlanForDiary}
-          existingDiary={activePlanForDiary ? getDiaryForLesson(activePlanForDiary.id) : null}
+          key={lessonColumns.activePlanForDiary?.id ?? 'new-teacher-diary'}
+          open={lessonColumns.diaryModalOpen}
+          plan={lessonColumns.activePlanForDiary}
+          existingDiary={
+            lessonColumns.activePlanForDiary
+              ? lessonColumns.getDiaryForLesson(lessonColumns.activePlanForDiary.id)
+              : null
+          }
           allowBackdated
           maxBackdateDays={3}
-          loading={isSavingDiary}
-          onClose={() => setDiaryModalOpen(false)}
-          onSave={handleSaveDiary}
+          loading={lessonColumns.isSavingDiary}
+          onClose={() => lessonColumns.setDiaryModalOpen(false)}
+          onSave={lessonColumns.handleSaveDiary}
         />
       )}
 
       <LessonDiaryDetailsDrawer
-        open={detailDrawerOpen}
-        plan={detailPlan}
-        diary={detailPlan ? getDiaryForLesson(detailPlan.id) : null}
-        onClose={() => setDetailDrawerOpen(false)}
+        open={lessonColumns.detailDrawerOpen}
+        plan={lessonColumns.detailPlan}
+        diary={
+          lessonColumns.detailPlan
+            ? lessonColumns.getDiaryForLesson(lessonColumns.detailPlan.id)
+            : null
+        }
+        onClose={() => lessonColumns.setDetailDrawerOpen(false)}
       />
 
       <CustomDialog
-        open={Boolean(homeworkPlan)}
+        open={Boolean(lessonColumns.homeworkPlan)}
         title="Create Homework From Lesson Plan"
         titleInfo="The lesson topic and objectives prefill the homework. Review them before saving."
         maxWidth="sm"
-        handleClose={requestHomeworkClose}
+        handleClose={lessonColumns.requestHomeworkClose}
         guardUnsavedChanges={false}
-        disableClose={isSavingHomeworkFromPlan}
+        disableClose={lessonColumns.isSavingHomeworkFromPlan}
       >
-        <DialogScrollContent inert={isSavingHomeworkFromPlan || undefined} aria-busy={isSavingHomeworkFromPlan}>
+        <DialogScrollContent
+          inert={lessonColumns.isSavingHomeworkFromPlan || undefined}
+          aria-busy={lessonColumns.isSavingHomeworkFromPlan}
+        >
           <Stack spacing={2}>
-            {homeworkError && <Alert severity="error">{homeworkError}</Alert>}
-            {homeworkPlan && (
+            {lessonColumns.homeworkError && (
+              <Alert severity="error">{lessonColumns.homeworkError}</Alert>
+            )}
+            {lessonColumns.homeworkPlan && (
               <Paper
                 elevation={0}
                 sx={{
@@ -1983,29 +476,32 @@ const LessonPlanScreen = () => {
                       sx={{ color: 'primary.main' }}
                     />
                     <Typography variant="subtitle2" fontWeight={700}>
-                      {homeworkPlan.topic}
+                      {lessonColumns.homeworkPlan.topic}
                     </Typography>
                   </Stack>
                   <Stack direction="row" spacing={0.75} flexWrap="wrap" alignItems="center">
                     <Label variant="soft" color="primary">
-                      {homeworkPlan.className}-{homeworkPlan.divisionName}
+                      {lessonColumns.homeworkPlan.className}-
+                      {lessonColumns.homeworkPlan.divisionName}
                     </Label>
                     <Label variant="soft" color="info">
-                      {homeworkPlan.subjectName}
+                      {lessonColumns.homeworkPlan.subjectName}
                     </Label>
-                    {homeworkPlan.chapterName && (
+                    {lessonColumns.homeworkPlan.chapterName && (
                       <Typography variant="caption" color="text.secondary">
-                        Chapter: {homeworkPlan.chapterName}
+                        Chapter: {lessonColumns.homeworkPlan.chapterName}
                       </Typography>
                     )}
                   </Stack>
-                  {homeworkPlan.insightMessage && (
+                  {lessonColumns.homeworkPlan.insightMessage && (
                     <Alert
-                      severity={homeworkPlan.insightSeverity === 'error' ? 'error' : 'warning'}
+                      severity={
+                        lessonColumns.homeworkPlan.insightSeverity === 'error' ? 'error' : 'warning'
+                      }
                       icon={<Iconify icon="mdi:information-outline" />}
                       sx={{ py: 0.25, px: 1, borderRadius: 1 }}
                     >
-                      {homeworkPlan.insightMessage}
+                      {lessonColumns.homeworkPlan.insightMessage}
                     </Alert>
                   )}
                 </Stack>
@@ -2017,46 +513,73 @@ const LessonPlanScreen = () => {
                 <CustomSelect
                   label="Homework type"
                   required
-                  options={homeworkTypeOptions}
-                  isLoading={isHomeworkTypesLoading}
-                  value={homeworkForm.homeworkTypeId}
+                  options={lessonColumns.homeworkTypeOptions}
+                  isLoading={lessonColumns.isHomeworkTypesLoading}
+                  value={lessonColumns.homeworkForm.homeworkTypeId}
                   onChange={(value) =>
-                    setHomeworkForm((current) => ({
+                    lessonColumns.setHomeworkForm((current) => ({
                       ...current,
                       homeworkTypeId: value as string,
                     }))
                   }
                   formControlProps={{ fullWidth: true }}
-                  error={homeworkTouched && Boolean(homeworkFieldErrors.homeworkTypeId)}
-                  helperText={homeworkTouched ? homeworkFieldErrors.homeworkTypeId : undefined}
+                  error={
+                    lessonColumns.homeworkTouched &&
+                    Boolean(lessonColumns.homeworkFieldErrors.homeworkTypeId)
+                  }
+                  helperText={
+                    lessonColumns.homeworkTouched
+                      ? lessonColumns.homeworkFieldErrors.homeworkTypeId
+                      : undefined
+                  }
                 />
 
                 <TextField
                   size="small"
                   label="Homework title"
                   required
-                  value={homeworkForm.title}
+                  value={lessonColumns.homeworkForm.title}
                   onChange={(event) =>
-                    setHomeworkForm((current) => ({ ...current, title: event.target.value }))
+                    lessonColumns.setHomeworkForm((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
                   }
                   fullWidth
-                  error={homeworkTouched && Boolean(homeworkFieldErrors.title)}
-                  helperText={homeworkTouched ? homeworkFieldErrors.title : undefined}
+                  error={
+                    lessonColumns.homeworkTouched &&
+                    Boolean(lessonColumns.homeworkFieldErrors.title)
+                  }
+                  helperText={
+                    lessonColumns.homeworkTouched
+                      ? lessonColumns.homeworkFieldErrors.title
+                      : undefined
+                  }
                 />
 
                 <TextField
                   size="small"
                   label="Description"
                   required
-                  value={homeworkForm.description}
+                  value={lessonColumns.homeworkForm.description}
                   onChange={(event) =>
-                    setHomeworkForm((current) => ({ ...current, description: event.target.value }))
+                    lessonColumns.setHomeworkForm((current) => ({
+                      ...current,
+                      description: event.target.value,
+                    }))
                   }
                   fullWidth
                   multiline
                   minRows={3}
-                  error={homeworkTouched && Boolean(homeworkFieldErrors.description)}
-                  helperText={homeworkTouched ? homeworkFieldErrors.description : undefined}
+                  error={
+                    lessonColumns.homeworkTouched &&
+                    Boolean(lessonColumns.homeworkFieldErrors.description)
+                  }
+                  helperText={
+                    lessonColumns.homeworkTouched
+                      ? lessonColumns.homeworkFieldErrors.description
+                      : undefined
+                  }
                 />
 
                 <CustomSelect
@@ -2067,9 +590,9 @@ const LessonPlanScreen = () => {
                     { value: 1, label: 'File Upload' },
                     { value: 2, label: 'In-Person' },
                   ]}
-                  value={homeworkForm.submissionType}
+                  value={lessonColumns.homeworkForm.submissionType}
                   onChange={(value) =>
-                    setHomeworkForm((current) => ({
+                    lessonColumns.setHomeworkForm((current) => ({
                       ...current,
                       submissionType: Number(value),
                     }))
@@ -2080,14 +603,14 @@ const LessonPlanScreen = () => {
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   <DateTimePicker
                     label="Publish date"
-                    value={homeworkForm.publishAt}
+                    value={lessonColumns.homeworkForm.publishAt}
                     onChange={(value) =>
-                      setHomeworkForm((current) => ({ ...current, publishAt: value }))
+                      lessonColumns.setHomeworkForm((current) => ({ ...current, publishAt: value }))
                     }
                     format="DD/MM/YYYY HH:mm"
                     ampm={false}
-                    minDate={mediumMinDate}
-                    maxDate={mediumMaxDate}
+                    minDate={lessonColumns.mediumMinDate}
+                    maxDate={lessonColumns.mediumMaxDate}
                     disablePast
                     slotProps={{
                       popper: { placement: 'top-start', sx: { zIndex: 1300 } },
@@ -2095,23 +618,30 @@ const LessonPlanScreen = () => {
                         size: 'small',
                         fullWidth: true,
                         required: true,
-                        error: homeworkTouched && Boolean(homeworkFieldErrors.publishAt),
-                        helperText: homeworkTouched ? homeworkFieldErrors.publishAt : undefined,
+                        error:
+                          lessonColumns.homeworkTouched &&
+                          Boolean(lessonColumns.homeworkFieldErrors.publishAt),
+                        helperText: lessonColumns.homeworkTouched
+                          ? lessonColumns.homeworkFieldErrors.publishAt
+                          : undefined,
                       },
                     }}
                   />
                   <DateTimePicker
                     label="Due date"
-                    value={homeworkForm.dueAt}
-                    onChange={(value) => setHomeworkForm((current) => ({ ...current, dueAt: value }))}
+                    value={lessonColumns.homeworkForm.dueAt}
+                    onChange={(value) =>
+                      lessonColumns.setHomeworkForm((current) => ({ ...current, dueAt: value }))
+                    }
                     format="DD/MM/YYYY HH:mm"
                     ampm={false}
                     minDate={
-                      homeworkForm.publishAt && homeworkForm.publishAt.isValid()
-                        ? homeworkForm.publishAt
-                        : mediumMinDate
+                      lessonColumns.homeworkForm.publishAt &&
+                      lessonColumns.homeworkForm.publishAt.isValid()
+                        ? lessonColumns.homeworkForm.publishAt
+                        : lessonColumns.mediumMinDate
                     }
-                    maxDate={mediumMaxDate}
+                    maxDate={lessonColumns.mediumMaxDate}
                     disablePast
                     slotProps={{
                       popper: { placement: 'top-start', sx: { zIndex: 1300 } },
@@ -2119,8 +649,12 @@ const LessonPlanScreen = () => {
                         size: 'small',
                         fullWidth: true,
                         required: true,
-                        error: homeworkTouched && Boolean(homeworkFieldErrors.dueAt),
-                        helperText: homeworkTouched ? homeworkFieldErrors.dueAt : undefined,
+                        error:
+                          lessonColumns.homeworkTouched &&
+                          Boolean(lessonColumns.homeworkFieldErrors.dueAt),
+                        helperText: lessonColumns.homeworkTouched
+                          ? lessonColumns.homeworkFieldErrors.dueAt
+                          : undefined,
                       },
                     }}
                   />
@@ -2136,8 +670,8 @@ const LessonPlanScreen = () => {
             variant="outlined"
             color="inherit"
             startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            onClick={requestHomeworkClose}
-            disabled={isSavingHomeworkFromPlan}
+            onClick={lessonColumns.requestHomeworkClose}
+            disabled={lessonColumns.isSavingHomeworkFromPlan}
           >
             Cancel
           </Button>
@@ -2145,35 +679,49 @@ const LessonPlanScreen = () => {
             size="small"
             variant="outlined"
             color="inherit"
-            loading={homeworkSaveMode === 'draft'}
-            disabled={isSavingHomeworkFromPlan || isHomeworkTypesLoading}
+            loading={lessonColumns.homeworkSaveMode === 'draft'}
+            disabled={
+              lessonColumns.isSavingHomeworkFromPlan || lessonColumns.isHomeworkTypesLoading
+            }
             startIcon={<Iconify icon={GlobalIcons.submit} width={18} height={18} />}
-            onClick={() => saveHomeworkFromPlan('draft')}
+            onClick={() => lessonColumns.saveHomeworkFromPlan('draft')}
           >
             Save draft
           </Button>
           <Button
             size="small"
             variant="contained"
-            loading={homeworkSaveMode !== null && homeworkSaveMode !== 'draft'}
-            disabled={isSavingHomeworkFromPlan || isHomeworkTypesLoading}
+            loading={
+              lessonColumns.homeworkSaveMode !== null && lessonColumns.homeworkSaveMode !== 'draft'
+            }
+            disabled={
+              lessonColumns.isSavingHomeworkFromPlan || lessonColumns.isHomeworkTypesLoading
+            }
             startIcon={
               <Iconify
-                icon={shouldScheduleHomework ? 'solar:calendar-mark-bold' : GlobalIcons.publish}
+                icon={
+                  lessonColumns.shouldScheduleHomework
+                    ? 'solar:calendar-mark-bold'
+                    : GlobalIcons.publish
+                }
               />
             }
-            onClick={() => saveHomeworkFromPlan(shouldScheduleHomework ? 'schedule' : 'publish')}
+            onClick={() =>
+              lessonColumns.saveHomeworkFromPlan(
+                lessonColumns.shouldScheduleHomework ? 'schedule' : 'publish'
+              )
+            }
           >
-            {shouldScheduleHomework ? 'Schedule publish' : 'Publish now'}
+            {lessonColumns.shouldScheduleHomework ? 'Schedule publish' : 'Publish now'}
           </Button>
         </DialogActions>
       </CustomDialog>
-      {homeworkConfirmation}
+      {lessonColumns.homeworkConfirmation}
 
       <AiLessonBuilderDrawer
-        open={aiDrawerOpen}
-        onClose={() => setAiDrawerOpen(false)}
-        contextPlan={editPlan}
+        open={lessonColumns.aiDrawerOpen}
+        onClose={() => lessonColumns.setAiDrawerOpen(false)}
+        contextPlan={lessonColumns.editPlan}
       />
     </Box>
   );

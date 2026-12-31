@@ -1,4 +1,3 @@
-import React from 'react';
 import { Box, Skeleton } from '@mui/material';
 import { Scrollbar } from 'src/components/scrollbar';
 

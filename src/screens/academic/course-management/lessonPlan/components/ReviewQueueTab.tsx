@@ -11,9 +11,9 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -40,67 +40,6 @@ import type { LessonPlanRow } from '../lessonPlanData';
 import type { ReviewWorkspaceControls } from '../hooks/use-review-queue-filters';
 
 type ReviewTarget = { type: 'plan'; id: string };
-
-const REVIEW_STATUS_DESCRIPTIONS: Record<string, string> = {
-  pending: 'Pending: Awaiting reviewer action & approval',
-  approved: 'Approved: Submission reviewed and approved',
-  changes: 'Changes Requested: Returned with comments for teacher revisions',
-  rejected: 'Rejected: Submission rejected',
-};
-
-const ReviewStatusHeaderTooltip = (
-  <Box sx={{ p: 1, minWidth: 260 }}>
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '135px 1fr',
-        rowGap: 0.75,
-        columnGap: 1,
-        alignItems: 'center',
-      }}
-    >
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'warning.main', fontSize: '0.75rem' }}
-      >
-        Pending :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Awaiting reviewer action
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'success.main', fontSize: '0.75rem' }}
-      >
-        Approved :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Reviewed & approved
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'warning.main', fontSize: '0.75rem' }}
-      >
-        Changes Requested :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Requires teacher revisions
-      </Typography>
-
-      <Typography
-        variant="caption"
-        sx={{ fontWeight: 700, color: 'error.main', fontSize: '0.75rem' }}
-      >
-        Rejected :
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
-        Submission rejected
-      </Typography>
-    </Box>
-  </Box>
-);
 
 type ReviewState = {
   target: ReviewTarget | null;
@@ -156,9 +95,21 @@ export const ReviewQueueTab = ({
   const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
 
   const {
-    selectedClass, setSelectedClass, selectedSubject, setSelectedSubject,
-    selectedReviewer, setSelectedReviewer, dateFilterMode, setDateFilterMode,
-    filterDate, setFilterDate, rangeStart, setRangeStart, rangeEnd, setRangeEnd, reset,
+    selectedClass,
+    setSelectedClass,
+    selectedSubject,
+    setSelectedSubject,
+    selectedReviewer,
+    setSelectedReviewer,
+    dateFilterMode,
+    setDateFilterMode,
+    filterDate,
+    setFilterDate,
+    rangeStart,
+    setRangeStart,
+    rangeEnd,
+    setRangeEnd,
+    reset,
   } = useReviewQueueFilters(workspace);
 
   // Review Dialog State
@@ -257,7 +208,9 @@ export const ReviewQueueTab = ({
     }
   );
   const requestClose = () => requestNavigation(() => {});
-  const actionLabel = { approve: 'Approve', reject: 'Reject', changes: 'Request changes' }[review.action];
+  const actionLabel = { approve: 'Approve', reject: 'Reject', changes: 'Request changes' }[
+    review.action
+  ];
   const actionTitle = {
     approve: 'Approve Lesson Plan',
     reject: 'Reject Lesson Plan',
@@ -266,60 +219,73 @@ export const ReviewQueueTab = ({
 
   // Dynamic Options for Filters
   const classOptions = useMemo(() => {
-    const unique = workspace ? workspace.summary?.options?.reviewClasses ?? []
+    const unique = workspace
+      ? (workspace.summary?.options?.reviewClasses ?? [])
       : Array.from(new Set(allReviewRows.map((r) => r.classDivision)));
     return unique.map((c) => ({ label: c, value: c }));
   }, [allReviewRows, workspace]);
 
   const subjectOptions = useMemo(() => {
-    const unique = workspace ? workspace.summary?.options?.reviewSubjects ?? []
+    const unique = workspace
+      ? (workspace.summary?.options?.reviewSubjects ?? [])
       : Array.from(new Set(allReviewRows.map((r) => r.subjectName)));
     return unique.map((s) => ({ label: s, value: s }));
   }, [allReviewRows, workspace]);
 
   const reviewerOptions = useMemo(() => {
-    const unique = workspace ? workspace.summary?.options?.reviewers ?? [] : Array.from(
-      new Set(allReviewRows.map((r) => r.reviewedByName).filter(Boolean) as string[])
-    );
+    const unique = workspace
+      ? (workspace.summary?.options?.reviewers ?? [])
+      : Array.from(new Set(allReviewRows.map((r) => r.reviewedByName).filter(Boolean) as string[]));
     return unique.map((rev) => ({ label: rev, value: rev }));
   }, [allReviewRows, workspace]);
 
   // Counts for status tabs
   const statusCounts = useMemo(
     () =>
-      workspace ? workspace.summary?.reviewStatusCounts ?? { pending: 0, approved: 0, changes: 0, rejected: 0, all: 0 } : allReviewRows.reduce<Record<ReviewStatusFilter, number>>(
-        (counts, row) => ({
-          ...counts,
-          [row.status as ReviewStatusFilter]: (counts[row.status as ReviewStatusFilter] || 0) + 1,
-        }),
-        { pending: 0, approved: 0, changes: 0, rejected: 0, all: allReviewRows.length }
-      ),
+      workspace
+        ? (workspace.summary?.reviewStatusCounts ?? {
+            pending: 0,
+            approved: 0,
+            changes: 0,
+            rejected: 0,
+            all: 0,
+          })
+        : allReviewRows.reduce<Record<ReviewStatusFilter, number>>(
+            (counts, row) => ({
+              ...counts,
+              [row.status as ReviewStatusFilter]:
+                (counts[row.status as ReviewStatusFilter] || 0) + 1,
+            }),
+            { pending: 0, approved: 0, changes: 0, rejected: 0, all: allReviewRows.length }
+          ),
     [allReviewRows, workspace]
   );
 
   // Filtering Logic
   const filteredReviewRows = useMemo(
     () =>
-      workspace ? reviewRows : reviewRows.filter((row) => {
-        if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+      workspace
+        ? reviewRows
+        : reviewRows.filter((row) => {
+            if (statusFilter !== 'all' && row.status !== statusFilter) return false;
 
-        if (selectedClass && row.classDivision !== selectedClass) return false;
-        if (selectedSubject && row.subjectName !== selectedSubject) return false;
-        if (selectedReviewer && row.reviewedByName !== selectedReviewer) return false;
+            if (selectedClass && row.classDivision !== selectedClass) return false;
+            if (selectedSubject && row.subjectName !== selectedSubject) return false;
+            if (selectedReviewer && row.reviewedByName !== selectedReviewer) return false;
 
-        const submittedDate = dayjs(row.submittedDate);
-        if (!submittedDate.isValid() || dateFilterMode === 'all') return true;
+            const submittedDate = dayjs(row.submittedDate);
+            if (!submittedDate.isValid() || dateFilterMode === 'all') return true;
 
-        if (dateFilterMode === 'day') {
-          return filterDate ? submittedDate.isSame(filterDate, 'day') : true;
-        }
+            if (dateFilterMode === 'day') {
+              return filterDate ? submittedDate.isSame(filterDate, 'day') : true;
+            }
 
-        const start = rangeStart?.startOf('day');
-        const end = rangeEnd?.endOf('day');
-        if (start && submittedDate.isBefore(start, 'day')) return false;
-        if (end && submittedDate.isAfter(end, 'day')) return false;
-        return true;
-      }),
+            const start = rangeStart?.startOf('day');
+            const end = rangeEnd?.endOf('day');
+            if (start && submittedDate.isBefore(start, 'day')) return false;
+            if (end && submittedDate.isAfter(end, 'day')) return false;
+            return true;
+          }),
     [
       reviewRows,
       statusFilter,
@@ -428,53 +394,66 @@ export const ReviewQueueTab = ({
       {isLoading && viewMode === 'card' && <SkeletonCardGrid count={6} />}
 
       {viewMode === 'card' && Boolean(workspace?.tableProps.error) && (
-        <Alert severity="error" action={<Button size="small" onClick={onRefresh}>Retry</Button>}>
+        <Alert
+          severity="error"
+          action={
+            <Button size="small" onClick={onRefresh}>
+              Retry
+            </Button>
+          }
+        >
           Unable to load the review queue.
         </Alert>
       )}
 
       {/* Empty States */}
-      {!isLoading && viewMode === 'card' && !workspace?.tableProps.error && reviewRows.length === 0 && (
-        <Card sx={{ p: 4 }}>
-          <EmptyContent
-            title={statusFilter === 'pending' ? 'No Pending Reviews' : 'No Reviews Found'}
-            description="No reviews match the selected status and filters."
-            action={
-              onRefresh ? (
+      {!isLoading &&
+        viewMode === 'card' &&
+        !workspace?.tableProps.error &&
+        reviewRows.length === 0 && (
+          <Card sx={{ p: 4 }}>
+            <EmptyContent
+              title={statusFilter === 'pending' ? 'No Pending Reviews' : 'No Reviews Found'}
+              description="No reviews match the selected status and filters."
+              action={
+                onRefresh ? (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                    onClick={onRefresh}
+                    sx={{ mt: 2 }}
+                  >
+                    Refresh Queue
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Card>
+        )}
+
+      {!isLoading &&
+        viewMode === 'card' &&
+        reviewRows.length > 0 &&
+        filteredReviewRows.length === 0 && (
+          <Card sx={{ p: 4 }}>
+            <EmptyContent
+              title={statusFilter === 'pending' ? 'No Pending Reviews' : 'No Reviews Found'}
+              action={
                 <Button
                   size="small"
                   variant="outlined"
-                  startIcon={<Iconify icon={GlobalIcons.refresh} />}
-                  onClick={onRefresh}
+                  color="error"
+                  startIcon={<Iconify icon="solar:restart-bold" />}
+                  onClick={resetFilters}
                   sx={{ mt: 2 }}
                 >
-                  Refresh Queue
+                  Reset All Filters
                 </Button>
-              ) : undefined
-            }
-          />
-        </Card>
-      )}
-
-      {!isLoading && viewMode === 'card' && reviewRows.length > 0 && filteredReviewRows.length === 0 && (
-        <Card sx={{ p: 4 }}>
-          <EmptyContent
-            title={statusFilter === 'pending' ? 'No Pending Reviews' : 'No Reviews Found'}
-            action={
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                startIcon={<Iconify icon="solar:restart-bold" />}
-                onClick={resetFilters}
-                sx={{ mt: 2 }}
-              >
-                Reset All Filters
-              </Button>
-            }
-          />
-        </Card>
-      )}
+              }
+            />
+          </Card>
+        )}
 
       {/* Card Grid View */}
       {!isLoading && viewMode === 'card' && filteredReviewRows.length > 0 && (
@@ -559,7 +538,7 @@ export const ReviewQueueTab = ({
               align: 'left' as const,
               filterType: 'date' as const,
               minWidth: 120,
-              render: (v: any) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
+              render: (v) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
             },
             {
               id: 'pendingSince',
@@ -567,7 +546,7 @@ export const ReviewQueueTab = ({
               align: 'left' as const,
               filterType: 'date' as const,
               minWidth: 120,
-              render: (v: any) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
+              render: (v) => (v ? dayjs(v).format('DD-MM-YYYY') : '—'),
             },
             {
               id: 'classDivision',
@@ -603,7 +582,7 @@ export const ReviewQueueTab = ({
               align: 'left' as const,
               filterType: 'number' as const,
               minWidth: 100,
-              render: (v: any) => `${v}%`,
+              render: (v) => `${v}%`,
             },
             {
               id: 'actualPct',
@@ -611,7 +590,7 @@ export const ReviewQueueTab = ({
               align: 'left' as const,
               filterType: 'number' as const,
               minWidth: 100,
-              render: (v: any) => (v === '-' ? '-' : `${v}%`),
+              render: (v) => (v === '-' ? '-' : `${v}%`),
             },
             {
               id: 'status',
@@ -704,7 +683,13 @@ export const ReviewQueueTab = ({
                 }}
               >
                 <Stack spacing={0.5}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    gap={1}
+                    flexWrap="wrap"
+                  >
                     <Typography variant="subtitle2" fontWeight={700}>
                       {activeTargetPlan.teacherName}
                     </Typography>
@@ -716,7 +701,11 @@ export const ReviewQueueTab = ({
                       sx={{ fontWeight: 600, height: 22, fontSize: '0.75rem' }}
                     />
                   </Stack>
-                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
                     {activeTargetPlan.chapterName} — {activeTargetPlan.topic}
                   </Typography>
                 </Stack>
@@ -769,11 +758,17 @@ export const ReviewQueueTab = ({
             color={review.action === 'reject' ? 'error' : 'inherit'}
             loading={isSubmitLoading}
             disabled={commentTooLong}
-            startIcon={<Iconify icon={{
-              approve: GlobalIcons.approveDecision,
-              changes: GlobalIcons.edit,
-              reject: GlobalIcons.rejectDecision,
-            }[review.action]} />}
+            startIcon={
+              <Iconify
+                icon={
+                  {
+                    approve: GlobalIcons.approveDecision,
+                    changes: GlobalIcons.edit,
+                    reject: GlobalIcons.rejectDecision,
+                  }[review.action]
+                }
+              />
+            }
             onClick={submitReview}
           >
             {actionLabel}

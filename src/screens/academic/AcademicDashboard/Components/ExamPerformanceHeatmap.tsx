@@ -1,4 +1,3 @@
-import React from 'react';
 import { Chart, useChart } from 'src/components/chart';
 import { Box, Card, MenuItem, TextField, CardHeader } from '@mui/material';
 

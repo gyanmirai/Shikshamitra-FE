@@ -1,7 +1,7 @@
 import * as Yup from 'yup';
 
 export const getExamValidationSchema = (showField: string[], requiredFields: string[] = []) => {
-  const shape: Record<string, any> = {};
+  const shape: Record<string, Yup.Schema> = {};
   const useExplicitRequiredFields = requiredFields.length > 0;
   const isRequired = (field: string, legacyRequired = true) =>
     useExplicitRequiredFields ? requiredFields.includes(field) : legacyRequired;

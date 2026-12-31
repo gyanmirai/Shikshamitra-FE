@@ -1,6 +1,6 @@
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -40,35 +40,17 @@ const AssessmentTypeSettings = () => {
   const [isEdit, setIsEdit] = useState(false);
 
   // State for storing the currently selected assessment type for editing or other actions
-  const [selectedAssessmentType, setSelectedAssessmentType] = useState<any | null>(null);
+  const [selectedAssessmentType, setSelectedAssessmentType] = useState<
+    import('../type').IAssessmentType | null
+  >(null);
 
   // State for storing the pending status change of an assessment type before confirmation
-  const [pendingStatusChange, setPendingStatusChange] = useState<{
-    id: number;
-    newValue: string;
-  } | null>(null);
 
   // Method to handle changes in the status of an assessment type
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleStatusChange = (id: number, value: string) => {
-    setPendingStatusChange({ id, newValue: value === 'Publish' ? 'Unpublish' : 'Publish' });
-    confirmPublishDialog.onTrue();
-  };
 
   // Method to confirm the status change of an assessment type
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const confirmStatusChange = () => {
-    if (pendingStatusChange) {
-      const { id, newValue } = pendingStatusChange;
-      setAssessmentTypeData((prevSubject) =>
-        prevSubject.map((assessmentType) =>
-          assessmentType.id === id ? { ...assessmentType, status: newValue } : assessmentType
-        )
-      );
-    }
-    confirmPublishDialog.onFalse();
-    setPendingStatusChange(null);
-  };
 
   // Method to close all dialogs and reset selected assessment type
   const handleCloseDialog = () => {
@@ -94,7 +76,7 @@ const AssessmentTypeSettings = () => {
   };
 
   // Method to handle the deletion of an assessment type
-  const handleDelete = (comingAssessmentType: any) => {
+  const handleDelete = (comingAssessmentType: IAssessmentType) => {
     setAssessmentTypeData((prevData) =>
       prevData.filter((assessmentType) => assessmentType.id !== comingAssessmentType.id)
     );
@@ -102,7 +84,7 @@ const AssessmentTypeSettings = () => {
   };
 
   // Method to handle form submission for creating or editing an assessment type
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: IAssessmentType) => {
     if (isEdit && selectedAssessmentType) {
       setAssessmentTypeData(
         assessmentTypeData.map((assessmentType) =>
@@ -179,7 +161,7 @@ const AssessmentTypeSettings = () => {
             sticky: true,
             minWidth: 90,
             isSort: false,
-            render(value, row) {
+            render(row) {
               return (
                 <AdaptiveThreeDotsActions
                   actions={[
@@ -242,7 +224,7 @@ const AssessmentTypeSettings = () => {
             startIcon={<Iconify icon={GlobalIcons.delete} />}
             color="error"
             onClick={() => {
-              handleDelete(selectedAssessmentType);
+              if (selectedAssessmentType) handleDelete(selectedAssessmentType);
             }}
           >
             Delete assessment type

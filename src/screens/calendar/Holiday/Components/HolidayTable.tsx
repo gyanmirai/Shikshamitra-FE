@@ -79,53 +79,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
 
   const columns: IColumn[] = useMemo(
     () => [
-      { id: 'holidayName', label: 'Holiday Name', align: 'left', sticky: true },
-      {
-        id: 'holidayType.name',
-        label: 'Type',
-        align: 'left',
-        render: (value, row) => (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <SubjectColorIndicator color={row.color} />
-            <Typography variant="caption" fontSize="13px">
-              {value}
-            </Typography>
-          </Box>
-        ),
-      },
-      {
-        id: 'audienceIds',
-        label: 'Audience',
-        align: 'left',
-        render: renderAudienceCount,
-      },
-      {
-        id: 'startDate',
-        label: 'Start Date',
-        filterType: 'date',
-        align: 'left',
-        minWidth: 130,
-        render: renderHolidayDate,
-      },
-      {
-        id: 'endDate',
-        label: 'End Date',
-        filterType: 'date',
-        align: 'left',
-        minWidth: 130,
-        render: renderHolidayDate,
-      },
-      { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-      {
-        id: 'creationTime',
-        label: 'Created On',
-        filterType: 'date',
-        align: 'left',
-        minWidth: 120,
-        render: (value) => (
-          <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY')}</Typography>
-        ),
-      },
+      ...holidayColumns,
       {
         id: 'status',
         label: 'Status',
@@ -225,7 +179,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
           }
           columns={columns}
           data={tableData || []}
-          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' }) as any}
+          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' })}
         />
       ) : tabs.value === HolidayStatus.Ongoing ? (
         <CustomizableTable
@@ -252,57 +206,9 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
               </Box>
             </>
           }
-          columns={[
-            { id: 'holidayName', label: 'Holiday Name', align: 'left', sticky: true },
-            {
-              id: 'holidayType.name',
-              label: 'Type',
-              align: 'left',
-              render: (value, row) => (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={row.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {value}
-                  </Typography>
-                </Box>
-              ),
-            },
-            {
-              id: 'audienceIds',
-              label: 'Audience',
-              align: 'left',
-              render: renderAudienceCount,
-            },
-            {
-              id: 'startDate',
-              label: 'Start Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            {
-              id: 'endDate',
-              label: 'End Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-            {
-              id: 'creationTime',
-              label: 'Created On',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 120,
-              render: (value) => (
-                <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY')}</Typography>
-              ),
-            },
-          ]}
+          columns={[...holidayColumns]}
           data={tableData || []}
-          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' }) as any}
+          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' })}
         />
       ) : tabs.value === HolidayStatus.Upcoming ? (
         <CustomizableTable
@@ -330,48 +236,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
             </>
           }
           columns={[
-            { id: 'holidayName', label: 'Holiday Name', align: 'left', sticky: true },
-            {
-              id: 'holidayType.name',
-              label: 'Type',
-              align: 'left',
-              render: (value, row) => (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={row.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {value}
-                  </Typography>
-                </Box>
-              ),
-            },
-            { id: 'audienceIds', label: 'Audience', align: 'left', render: renderAudienceCount },
-            {
-              id: 'startDate',
-              label: 'Start Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            {
-              id: 'endDate',
-              label: 'End Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-            {
-              id: 'creationTime',
-              label: 'Created On',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 120,
-              render: (value) => (
-                <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY')}</Typography>
-              ),
-            },
+            ...holidayColumns,
             {
               id: 'action',
               label: 'Actions',
@@ -395,7 +260,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
             },
           ]}
           data={tableData || []}
-          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' }) as any}
+          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' })}
         />
       ) : tabs.value === HolidayStatus.Completed ? (
         <CustomizableTable
@@ -423,48 +288,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
             </>
           }
           columns={[
-            { id: 'holidayName', label: 'Holiday Name', align: 'left', sticky: true },
-            {
-              id: 'holidayType.name',
-              label: 'Type',
-              align: 'left',
-              render: (value, row) => (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <SubjectColorIndicator color={row.color} />
-                  <Typography variant="caption" fontSize="13px">
-                    {value}
-                  </Typography>
-                </Box>
-              ),
-            },
-            { id: 'audienceIds', label: 'Audience', align: 'left', render: renderAudienceCount },
-            {
-              id: 'startDate',
-              label: 'Start Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            {
-              id: 'endDate',
-              label: 'End Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 130,
-              render: renderHolidayDate,
-            },
-            { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
-            {
-              id: 'creationTime',
-              label: 'Created On',
-              filterType: 'date',
-              align: 'left',
-              minWidth: 120,
-              render: (value) => (
-                <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY')}</Typography>
-              ),
-            },
+            ...holidayColumns,
             {
               id: 'action',
               label: 'Actions',
@@ -482,7 +306,7 @@ const HolidayTable: React.FC<IHolidayTableProps> = ({
             },
           ]}
           data={tableData || []}
-          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' }) as any}
+          rowProps={() => ({ 'data-testid': 'calendar-holiday-row' })}
         />
       ) : null}
     </>
@@ -503,3 +327,51 @@ const renderAudienceCount = (value: unknown) => {
     </Typography>
   );
 };
+
+const holidayColumns: IColumn[] = [
+  { id: 'holidayName', label: 'Holiday Name', align: 'left', sticky: true },
+  {
+    id: 'holidayType.name',
+    label: 'Type',
+    align: 'left',
+    render: (value, row) => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <SubjectColorIndicator color={row.color} />
+        <Typography variant="caption" fontSize="13px">
+          {value}
+        </Typography>
+      </Box>
+    ),
+  },
+  {
+    id: 'audienceIds',
+    label: 'Audience',
+    align: 'left',
+    render: renderAudienceCount,
+  },
+  {
+    id: 'startDate',
+    label: 'Start Date',
+    filterType: 'date',
+    align: 'left',
+    minWidth: 130,
+    render: renderHolidayDate,
+  },
+  {
+    id: 'endDate',
+    label: 'End Date',
+    filterType: 'date',
+    align: 'left',
+    minWidth: 130,
+    render: renderHolidayDate,
+  },
+  { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
+  {
+    id: 'creationTime',
+    label: 'Created On',
+    filterType: 'date',
+    align: 'left',
+    minWidth: 120,
+    render: (value) => <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY')}</Typography>,
+  },
+];

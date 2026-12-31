@@ -3,7 +3,7 @@
 import type { Division, Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { CalendarView } from 'src/sections/calendar/view';
 import { useGetClassQuery } from 'src/redux/class/classApi';
@@ -14,12 +14,11 @@ import DashBoardQuickAction from 'src/components/dashboard-quick-action';
 
 const TimeScheduleManagementDashboardTab = (props: TabComponentType) => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { setSearchParams } = props;
 
   const [classes, setClasses] = useState<string>('');
   const [role, setRole] = useState('');
   const [teacher, setTeacher] = useState('');
-  const [division, setDivision] = useState<any>('');
+  const [division, setDivision] = useState('');
   const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
   const { data: classData, isLoading } = useQueryAndMutation({
     type: 'query',
@@ -27,11 +26,6 @@ const TimeScheduleManagementDashboardTab = (props: TabComponentType) => {
   });
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const UpcomingScheduleAlerts: string[] = [
-    '10-10-2024 9:00 PM , Teacher - John Doe , Room No.- 101',
-    '10-10-2024 9:00 PM , Teacher - John Doe , Room No.- 101',
-    '10-10-2024 9:00 PM , Teacher - John Doe , Room No.- 101',
-  ];
   return (
     <Box>
       <CustomBreadcrumbs

@@ -6,15 +6,15 @@ import type { Medium, Division, Standards, Organization } from 'src/types/school
 import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { useSelector } from 'react-redux';
-import { Iconify } from 'src/components/iconify';
+import { Box, Grid, Card, Alert } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { Box, Grid, Card, Alert, Button } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
+import { ReportSubmitActions } from 'src/screens/academic/components/ReportSubmitActions';
 import { useCreateAcademicReportExportMutation } from 'src/redux/academicAPI/AcademicReportApi';
 import { useGetExamsQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
 import {
@@ -25,55 +25,8 @@ import {
 
 import { getExamValidationSchema } from '../getExamReportValidationSchema';
 import ExaminationReportPreviewDrawer from '../ExaminationReportPreviewDrawer';
-
-const resolveMultiSelectValues = (
-  selectedValues: string[],
-  previousValues: string[],
-  allRealIds: string[]
-): string[] => {
-  const hasAllInSelection = selectedValues.includes('all');
-  const wasAllPreviouslySelected = previousValues.includes('all');
-
-  if (hasAllInSelection && !wasAllPreviouslySelected) {
-    return ['all', ...allRealIds];
-  }
-
-  if (!hasAllInSelection && wasAllPreviouslySelected) {
-    return [];
-  }
-
-  if (hasAllInSelection && wasAllPreviouslySelected) {
-    return selectedValues.filter((id) => id !== 'all');
-  }
-
-  const selectedRealIds = selectedValues.filter((id) => id !== 'all');
-
-  if (
-    selectedRealIds.length === allRealIds.length &&
-    allRealIds.every((id) => selectedRealIds.includes(id))
-  ) {
-    return ['all', ...allRealIds];
-  }
-
-  return selectedRealIds;
-};
-
-// Helper to get display values for UI - shows only 'all' chip when all items selected
-const getDisplayValues = (values: string[]): string[] => {
-  if (values.includes('all')) {
-    return ['all'];
-  }
-  return values;
-};
-
-const getApiItems = (response: any): any[] => {
-  if (Array.isArray(response)) return response;
-  if (Array.isArray(response?.data?.items)) return response.data.items;
-  if (Array.isArray(response?.items)) return response.items;
-  if (Array.isArray(response?.records)) return response.records;
-  if (Array.isArray(response?.data)) return response.data;
-  return [];
-};
+import { ReportClassField, ReportOrganizationField } from '../ExamReportScopeFields';
+import { reportExams, getDisplayValues, resolveMultiSelectValues } from '../report-selection';
 
 const ConsolidatedMultiExamReportFieldsMap: Partial<Record<ExamReportTitle, string[]>> = {
   [ExamReportTitle.ResultListConsolidateVerify]: [
@@ -144,7 +97,8 @@ const ConsolidatedMultiExamReports = ({
   const [allDivision, setAllDivision] = useState<Division[]>([]);
 
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [reportRequest, setReportRequest] = useState<any>(null);
+  const [reportRequest, setReportRequest] =
+    useState<React.ComponentProps<typeof ExaminationReportPreviewDrawer>['reportRequest']>(null);
   const [submitType, setSubmitType] = useState<'preview' | 'export'>('preview');
 
   const currentFields = useMemo(
@@ -246,12 +200,12 @@ const ConsolidatedMultiExamReports = ({
     },
   });
 
-  const examItems = useMemo(() => getApiItems(examData), [examData]);
+  const examItems = useMemo(() => reportExams(examData), [examData]);
 
   const examGroupOptions = useMemo(() => {
     const groupMap = new Map<string, string>();
 
-    examItems.forEach((exam: any) => {
+    examItems.forEach((exam) => {
       const groupId = String(exam.examTypeId ?? exam.examType ?? exam.examTypeName ?? '').trim();
       const groupName = String(exam.examTypeName ?? exam.examType ?? exam.examTypeId ?? '').trim();
 
@@ -276,12 +230,12 @@ const ConsolidatedMultiExamReports = ({
     if (selectedGroupIds.length === 0) return [] as Array<{ key: string; label: string }>;
 
     return examItems
-      .filter((exam: any) =>
+      .filter((exam) =>
         selectedGroupIds.includes(
           String(exam.examTypeId ?? exam.examType ?? exam.examTypeName ?? '')
         )
       )
-      .map((exam: any) => ({
+      .map((exam) => ({
         key: String(exam.examId ?? exam.id ?? ''),
         label: String(exam.examName ?? exam.name ?? ''),
       }))
@@ -328,7 +282,7 @@ const ConsolidatedMultiExamReports = ({
       return;
     }
 
-    const selectedOrg = allOrganization.find((org: any) => org.id === selectedOrgId);
+    const selectedOrg = allOrganization.find((org) => org.id === selectedOrgId);
     setAllClass(Array.isArray(selectedOrg?.standards) ? selectedOrg.standards : []);
     formik.setFieldValue('standards', '');
     formik.setFieldValue('standard', '');
@@ -345,18 +299,20 @@ const ConsolidatedMultiExamReports = ({
     }
 
     if (selectedClassIds.length === 1) {
-      const selectedClass = allClass.find((item: any) => item.id === selectedClassIds[0]);
+      const selectedClass = allClass.find((item) => item.id === selectedClassIds[0]);
       const divisions = selectedClass?.divisions || [];
       setAllDivision(divisions);
-      const divisionIds = divisions.map((item: any) => item.id);
+      const divisionIds = divisions.map((item) => item.id);
       formik.setFieldValue('divisions', divisionIds.length > 0 ? ['all', ...divisionIds] : []);
     } else {
       const allDivisions = allClass
-        .filter((item: any) => selectedClassIds.includes(item.id))
-        .flatMap((item: any) => (Array.isArray(item.divisions) ? item.divisions : []));
-      const uniqueDivisions = Array.from(new Map(allDivisions.map((d: any) => [d.id, d])).values());
+        .filter((item) => selectedClassIds.includes(item.id))
+        .flatMap((item) => (Array.isArray(item.divisions) ? item.divisions : []));
+      const uniqueDivisions = Array.from(
+        new Map(allDivisions.map((d: Division) => [d.id, d])).values()
+      );
       setAllDivision(uniqueDivisions as Division[]);
-      const divisionIds = uniqueDivisions.map((d: any) => d.id);
+      const divisionIds = uniqueDivisions.map((d: Division) => d.id);
       formik.setFieldValue('divisions', divisionIds.length > 0 ? ['all', ...divisionIds] : []);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -381,51 +337,19 @@ const ConsolidatedMultiExamReports = ({
         <form onSubmit={formik.handleSubmit}>
           <Box sx={{ p: 2 }}>
             <Grid container spacing={1}>
-              {showField('organizations') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField
-                    error={!!formik.errors.organizations && !!formik.touched.organizations}
-                  >
-                    <CustomSelect
-                      label={`Organization${isRequired('organizations') ? ' *' : ''}`}
-                      options={allOrganization}
-                      value={formik.values.organizations}
-                      labelKey="name"
-                      valueKey="id"
-                      onChange={(val) => formik.setFieldValue('organizations', val as string)}
-                      onBlur={() => formik.setFieldTouched('organizations', true)}
-                      error={formik.touched.organizations && Boolean(formik.errors.organizations)}
-                      helperText={
-                        formik.touched.organizations &&
-                        typeof formik.errors.organizations === 'string'
-                          ? formik.errors.organizations
-                          : undefined
-                      }
-                      formControlProps={{ sx: { maxWidth: 'unset', width: '100%' } }}
-                    />
-                  </ShakingTextField>
-                </Grid>
-              )}
+              <ReportOrganizationField
+                formik={formik}
+                showField={showField}
+                isRequired={isRequired}
+                allOrganization={allOrganization}
+              />
 
-              {showField('standards') && (
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField error={!!formik.errors.standards && !!formik.touched.standards}>
-                    <CustomSelect
-                      label={`Class${isRequired('standards') ? ' *' : ''}`}
-                      options={allClass}
-                      value={formik.values.standards}
-                      labelKey="name"
-                      valueKey="id"
-                      disabled={!formik.values.organizations}
-                      onChange={(val) => formik.setFieldValue('standards', val as string)}
-                      onBlur={() => formik.setFieldTouched('standards', true)}
-                      error={formik.touched.standards && Boolean(formik.errors.standards)}
-                      helperText={(formik.touched.standards && formik.errors.standards) as string}
-                      formControlProps={{ sx: { maxWidth: 'unset', width: '100%' } }}
-                    />
-                  </ShakingTextField>
-                </Grid>
-              )}
+              <ReportClassField
+                formik={formik}
+                showField={showField}
+                isRequired={isRequired}
+                allClass={allClass}
+              />
 
               {showField('standard_single') && (
                 <Grid size={{ xs: 12, sm: 6 }}>
@@ -453,8 +377,8 @@ const ConsolidatedMultiExamReports = ({
                       label={`Division${isRequired('divisions') ? ' *' : ''}`}
                       options={[{ id: 'all', name: 'All' }, ...allDivision]}
                       value={getDisplayValues(formik.values.divisions)}
-                      getOptionLabel={(option: any) => option?.name}
-                      getOptionValue={(option: any) => option?.id}
+                      getOptionLabel={(option: { id: string; name: string }) => option?.name}
+                      getOptionValue={(option: { id: string; name: string }) => option?.id}
                       disabled={!formik.values.standards}
                       onChange={(selectedValues) => {
                         const allRealIds = allDivision.map((item) => item.id);
@@ -529,27 +453,10 @@ const ConsolidatedMultiExamReports = ({
                   </Grid>
                 )}
 
-              <Grid size={12} display="flex" justifyContent="flex-end" gap={1}>
-                <Button
-                  startIcon={<Iconify icon="mdi:eye-outline" />}
-                  variant="outlined"
-                  size="small"
-                  type="submit"
-                  onClick={() => setSubmitType('preview')}
-                >
-                  Preview
-                </Button>
-                <Button
-                  startIcon={<Iconify icon="mdi:tray-arrow-down" />}
-                  variant="contained"
-                  size="small"
-                  type="submit"
-                  loading={isExportCreating}
-                  onClick={() => setSubmitType('export')}
-                >
-                  Queue Export
-                </Button>
-              </Grid>
+              <ReportSubmitActions
+                setSubmitType={setSubmitType}
+                isExportCreating={isExportCreating}
+              />
             </Grid>
           </Box>
         </form>

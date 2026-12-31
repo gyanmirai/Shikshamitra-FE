@@ -1,8 +1,10 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
 import type { Division, Standards } from 'src/types/school';
+import type { IData } from 'src/components/customizabaleTable/types';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
+import type { Activity } from 'src/screens/academic/activityManagement/activityManagementModel';
 
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
@@ -13,16 +15,21 @@ import { Upload } from 'src/components/upload';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import React, { useState, useCallback } from 'react';
-import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useGetClassQuery } from 'src/redux/class/classApi';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
+import {
+  ActivityCategory,
+  initialActivities,
+  getActivityStatus,
+} from 'src/screens/academic/activityManagement/activityManagementModel';
 import { useUploadCurriculumFileMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   Box,
@@ -36,68 +43,6 @@ import {
   Typography,
   DialogActions,
 } from '@mui/material';
-
-// Enum for Activity Categories
-enum ActivityCategory {
-  ACADEMIC = 'Academic',
-  SPORTS = 'Sports',
-  CULTURAL = 'Cultural',
-  CLUB = 'Club',
-  VOLUNTEER = 'Volunteer',
-}
-type ActivityStatus = 'Scheduled' | 'Active' | 'Completed';
-
-// Interface for Activity
-interface Activity {
-  id: number;
-  activityName: string;
-  category: ActivityCategory;
-  status: ActivityStatus;
-  startDate: Dayjs | null;
-  endDate: Dayjs | null;
-}
-
-// Initial dummy data
-const initialActivities: Activity[] = [
-  {
-    id: 1,
-    activityName: 'Math Club',
-    category: ActivityCategory.ACADEMIC,
-    status: 'Completed',
-    startDate: dayjs('2024-10-28'),
-    endDate: dayjs('2024-11-04'),
-  },
-  {
-    id: 2,
-    activityName: 'Basketball Team',
-    category: ActivityCategory.SPORTS,
-    status: 'Active',
-    startDate: dayjs('2024-12-01'),
-    endDate: dayjs('2024-12-03'),
-  },
-  {
-    id: 3,
-    activityName: 'Drama Society',
-    category: ActivityCategory.CULTURAL,
-    status: 'Scheduled',
-    startDate: dayjs('2024-12-10'),
-    endDate: dayjs('2024-12-11'),
-  },
-];
-
-const getActivityStatus = (startDate: Dayjs | null, endDate: Dayjs | null) => {
-  const now = dayjs();
-  if (!startDate) return 'Scheduled';
-
-  // If start date is in the future, status is Scheduled
-  if (startDate.isAfter(now)) return 'Scheduled';
-
-  // If end date exists and is in the past, status is Completed
-  if (endDate && endDate.isBefore(now)) return 'Completed';
-
-  // If current date is between start and end dates, status is Active
-  return 'Active';
-};
 
 const ActivityManagement = (props: TabComponentType) => {
   const [activities, setActivities] = useState<Activity[]>(
@@ -132,7 +77,7 @@ const ActivityManagement = (props: TabComponentType) => {
     }
   };
 
-  const handleSubmit = (values: any) => {
+  const handleSubmit = (values: Omit<Activity, 'id' | 'status'>) => {
     const newStatus = getActivityStatus(values.startDate, values.endDate);
 
     if (isEdit && selectedActivity) {
@@ -154,7 +99,7 @@ const ActivityManagement = (props: TabComponentType) => {
     } else {
       // Create new activity
       const newActivity: Activity = {
-        id: Math.max(...activities.map((a) => a.id)) + 1,
+        id: Math.max(0, ...activities.map((a) => a.id)) + 1,
         activityName: values.activityName,
         category: values.category,
         status: newStatus,
@@ -168,7 +113,7 @@ const ActivityManagement = (props: TabComponentType) => {
   };
 
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<IData>) => (
       <>
         {' '}
         <MenuList>
@@ -204,6 +149,7 @@ const ActivityManagement = (props: TabComponentType) => {
     <Box>
       <CustomBreadcrumbs
         heading="Activity Management"
+        description="Sample activities. Changes are cleared when you leave this page."
         links={[{ name: 'Academics' }, { name: 'Activity' }, { name: 'Activity Management' }]}
         sx={{ px: 1 }}
         action={
@@ -355,7 +301,7 @@ const ActivityManagement = (props: TabComponentType) => {
 };
 
 interface ActivityFormProps {
-  onSubmit: (values: any) => void;
+  onSubmit: (values: Omit<Activity, 'id' | 'status'>) => void;
   onClose: () => void;
   data: Activity | null;
   isEdit: boolean;
@@ -372,11 +318,11 @@ const ActivityForm: React.FC<ActivityFormProps> = ({ onSubmit, onClose, data, is
       activityName: data?.activityName || '',
       category: data?.category || '',
       startDate: data?.startDate || dayjs(),
-      endDate: data?.startDate || null,
+      endDate: data?.endDate || null,
     },
     validationSchema,
     onSubmit: (values) => {
-      onSubmit(values);
+      onSubmit({ ...values, category: values.category as ActivityCategory });
     },
   });
 
@@ -571,7 +517,7 @@ const AssignStudents = () => {
               {
                 id: 'select',
                 label: 'Select',
-                render: (value, row: any) => (
+                render: (value, row) => (
                   <Checkbox
                     checked={selectedStudents.includes(row.studentId)}
                     onChange={() => handleSelectStudent(row.studentId)}
@@ -674,7 +620,7 @@ const UploadPictures = () => {
     (
       inputFile: File | string,
       values: FormValues,
-      setFieldValue: (field: string, value: any) => void
+      setFieldValue: (field: string, value: unknown) => void
     ) => {
       const filtered = values.docs && values.docs?.filter((file) => file !== inputFile);
       setFieldValue('docs', filtered);
@@ -683,7 +629,7 @@ const UploadPictures = () => {
   );
 
   const handleRemoveAllFiles = useCallback(
-    (values: FormValues, setFieldValue: (field: string, value: any) => void) => {
+    (values: FormValues, setFieldValue: (field: string, value: unknown) => void) => {
       setFieldValue('docs', []);
     },
     []

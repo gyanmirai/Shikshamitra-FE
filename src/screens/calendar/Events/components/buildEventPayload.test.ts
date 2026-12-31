@@ -5,11 +5,14 @@ import { getEventInitialValues } from './getEventInitialValues';
 import { eventAnnouncementValidationSchema } from './getValidationEventSchema';
 import { buildEventPayload, isMeetingEventTypeName } from './buildEventPayload';
 
+const year = { startDate: '2026-04-01', endDate: '2027-03-31' };
 const baseValues = {
+  ...getEventInitialValues(null, year),
+  isMeeting: undefined,
   title: 'Annual Day',
   type: 'event-type-1',
   description: 'Description',
-  attachment: '',
+  attachment: null,
   eventMode: 'offline',
   venue: 'Auditorium',
   isRecurring: false,
@@ -44,14 +47,13 @@ describe('buildEventPayload', () => {
 
   it('accepts one-off meetings with just the visible date and time controls', async () => {
     const values = {
-      ...getEventInitialValues(null, {}),
       ...baseValues,
       isMeeting: true,
       meetingDate: dayjs('2026-06-15'),
       startTime: dayjs('2026-06-15T08:05'),
       endTime: dayjs('2026-06-15T09:45'),
     };
-    const schema = eventAnnouncementValidationSchema({});
+    const schema = eventAnnouncementValidationSchema(year);
     await schema.validate(values);
     expect(buildEventPayload(values, 'year')).toMatchObject({
       meetingDate: '2026-06-15',
@@ -68,7 +70,7 @@ describe('buildEventPayload', () => {
         startTime: '9:00',
         endTime: '10:00',
         eventType: { isMeeting: true },
-      } as any,
+      },
       {}
     );
     expect(buildEventPayload(values, 'year')).toMatchObject({
@@ -86,7 +88,7 @@ describe('buildEventPayload', () => {
         startTime: '9:00',
         endTime: '10:00',
         eventType: { isMeeting: false },
-      } as any,
+      },
       {}
     );
     expect(buildEventPayload(values, 'year')).toMatchObject({

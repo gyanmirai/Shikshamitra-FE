@@ -1,3 +1,4 @@
+import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
 
 import { Box } from '@mui/material';
@@ -40,7 +41,7 @@ import {
   serializeRoomAssignmentPayload,
 } from './initialValues';
 
-import type { INewExamFormProps } from '../type';
+import type { IExamFormValues, INewExamFormProps } from '../type';
 
 const steps = ['Basic Details', 'Schedule', 'Room Details', 'Review'];
 
@@ -80,7 +81,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
   });
 
   const handleBasicDetails = useCallback(
-    async (values: any, formik: any) => {
+    async (values: IExamFormValues, formik: FormikProps<IExamFormValues>) => {
       const payload = serializeBasicDetailsPayload(values);
       if (editData || values.examId) {
         return updateExamBasicDetails({
@@ -96,7 +97,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
   );
 
   const handleExamSchedule = useCallback(
-    async (values: any) => {
+    async (values: IExamFormValues) => {
       const payload = serializeSchedulePayload(values);
       return updateExamSchedule({
         examId: editData?.examId || values.examId,
@@ -107,7 +108,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
   );
 
   const handleRoomAssignment = useCallback(
-    async (values: any) => {
+    async (values: IExamFormValues) => {
       const payload = serializeRoomAssignmentPayload(values);
       return updateExamRoomAssignment({
         examId: editData?.examId || values.examId,
@@ -120,8 +121,8 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
   const handleSave = useCallback(
     async (
       isLastStep: boolean,
-      values: any,
-      formik: any,
+      values: IExamFormValues,
+      formik: FormikProps<IExamFormValues>,
       setIsLoading: (val: boolean) => void,
       isSaveButton: boolean = false
     ) => {
@@ -281,7 +282,16 @@ const NewExamStepForm = ({
   allSteps,
   setActiveStep,
   onLoadedSteps,
-}: any) => {
+}: {
+  activeStep: number;
+  formik: FormikProps<IExamFormValues>;
+  editData?: INewExamFormProps['editData'];
+  allSteps: (
+    typeof SelectExam | typeof RoomDetails | typeof ExamDetails | typeof ExamReviewStep4
+  )[];
+  setActiveStep: (step: number) => void;
+  onLoadedSteps: (steps: number[]) => void;
+}) => {
   const initializedRef = useRef(false);
   const isEditMode = !!editData?.examId;
   const examId = editData?.examId || formik.values.examId;
@@ -291,8 +301,8 @@ const NewExamStepForm = ({
   const { data: examTypeData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExaminationTypesQuery,
-    params: { academicMediumId: (medium as any)?.id },
-    options: { skip: !(medium as any)?.id },
+    params: { academicMediumId: medium?.id },
+    options: { skip: !medium?.id },
   });
 
   // Only fire queries in EDIT mode. In CREATE mode, formik already has correct

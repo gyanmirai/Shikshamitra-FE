@@ -1,4 +1,3 @@
-import React from 'react';
 import { TopPerformer } from 'src/components/dashboard/top-performer';
 
 const AcademicDashboardTopPerformer = () => (

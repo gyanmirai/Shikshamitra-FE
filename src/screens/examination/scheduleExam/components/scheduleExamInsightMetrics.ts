@@ -4,11 +4,26 @@ import dayjs from 'dayjs';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 
 type InsightInput = {
-  summary?: any;
-  rows: any[];
+  summary?: Partial<
+    Record<
+      | 'completedCount'
+      | 'needsAttentionCount'
+      | 'pendingCount'
+      | 'publishedCount'
+      | 'unassignedRoomsCount'
+      | 'upcomingCount',
+      number
+    >
+  >;
+  rows: {
+    status?: number;
+    startDate?: string | null;
+    issueCount?: number;
+    missingRoomAssignmentCount?: number;
+  }[];
 };
 
-const parseDate = (dateStr: any) => {
+const parseDate = (dateStr?: string | null) => {
   if (!dateStr) return null;
   if (typeof dateStr === 'string' && /^\d{2}-\d{2}-\d{4}/.test(dateStr)) {
     const [day, month, year] = dateStr.split('-').map(Number);
@@ -81,9 +96,8 @@ export const buildScheduleExamInsightMetrics = ({
       icon: 'solar:danger-triangle-bold-duotone',
       ...count(
         summary?.needsAttentionCount,
-        rows.filter(
-          (row) => (row.issueCount ?? 0) > 0 || (row.missingRoomAssignmentCount ?? 0) > 0
-        ).length
+        rows.filter((row) => (row.issueCount ?? 0) > 0 || (row.missingRoomAssignmentCount ?? 0) > 0)
+          .length
       ),
     },
     {

@@ -6,7 +6,17 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useGetExamMarksQuery } from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
-import { Box, Alert, Button, Select, Checkbox, MenuItem, TextField, Typography, FormControl } from '@mui/material';
+import {
+  Box,
+  Alert,
+  Button,
+  Select,
+  Checkbox,
+  MenuItem,
+  TextField,
+  Typography,
+  FormControl,
+} from '@mui/material';
 import {
   ExamGradeStatusType,
   ExamGradeStatusColor,
@@ -86,19 +96,17 @@ const GradeEntryTable = ({
 
   const targetData = useMemo(() => {
     if (!gradingData) return null;
-    return (gradingData as any).data && 'items' in (gradingData as any).data
-      ? (gradingData as any).data
-      : gradingData;
+    return gradingData.data && 'items' in gradingData.data ? gradingData.data : gradingData;
   }, [gradingData]);
 
   const apiRows = useMemo<IExamMarkItem[]>(() => {
-    const raw: any[] = targetData?.items ?? [];
-    return raw.map((item: any) => ({
+    const raw: IExamMarkItem[] = targetData?.items ?? [];
+    return raw.map((item) => ({
       ...item,
       id: item.id ?? item.studentId ?? '',
       studentId: item.studentId ?? item.id ?? '',
       marks: item.obtainedMarks ?? item.marks ?? null,
-      passingMarks: item.passingMarks ?? null,
+      passingMarks: item.passingMarks ?? undefined,
     }));
   }, [targetData]);
 
@@ -113,13 +121,18 @@ const GradeEntryTable = ({
     () => apiRows.map((row) => (row.lateEnrollmentDate ? row : (editedRows[row.studentId] ?? row))),
     [apiRows, editedRows]
   );
-  const markableRows = useMemo(() => localRows.filter((row) => !row.lateEnrollmentDate), [localRows]);
+  const markableRows = useMemo(
+    () => localRows.filter((row) => !row.lateEnrollmentDate),
+    [localRows]
+  );
   const pendingRows = useMemo(
     () => markableRows.filter((row) => Boolean(editedRows[row.studentId])),
     [editedRows, markableRows]
   );
   const eligibleCount = targetData?.eligibleCount ?? targetData?.totalCount ?? markableRows.length;
-  const selectedCount = markableRows.filter((row) => selectedStudents.includes(row.studentId)).length;
+  const selectedCount = markableRows.filter((row) =>
+    selectedStudents.includes(row.studentId)
+  ).length;
   const hasEdits = pendingRows.length > 0;
   const isSearchPending = searchTerm !== query.search;
   const isLocked = workflowLocked || isError || isSearchPending;
@@ -211,7 +224,7 @@ const GradeEntryTable = ({
   const handleCellEdit = (
     studentId: string,
     field: 'marks' | 'feedback' | 'attendanceStatus',
-    value: any
+    value: string | number | null
   ) => {
     const row = markableRows.find((item) => item.studentId === studentId);
     if (!row || isLocked) return;
@@ -408,22 +421,24 @@ const GradeEntryTable = ({
       totalCount={targetData?.totalCount}
       isLoading={isLoading || isSearchPending || (isFetching && !targetData)}
       isRefreshing={isFetching && Boolean(targetData) && !isError}
-      errorContent={isError && (
-        <Alert
-          severity={accessDenied ? 'warning' : 'error'}
-          action={
-            !accessDenied && (
-              <Button size="small" color="inherit" onClick={() => refetch()}>
-                Retry
-              </Button>
-            )
-          }
-        >
-          {accessDenied
-            ? 'You do not have access to this exam roster.'
-            : 'The exam roster could not be loaded.'}
-        </Alert>
-      )}
+      errorContent={
+        isError && (
+          <Alert
+            severity={accessDenied ? 'warning' : 'error'}
+            action={
+              !accessDenied && (
+                <Button size="small" color="inherit" onClick={() => refetch()}>
+                  Retry
+                </Button>
+              )
+            }
+          >
+            {accessDenied
+              ? 'You do not have access to this exam roster.'
+              : 'The exam roster could not be loaded.'}
+          </Alert>
+        )
+      }
       wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
       tableContainerProps={{ sx: { height: { xs: 'auto', md: 1 } } }}
       exportDisabled={localRows.length === 0}
@@ -505,7 +520,13 @@ const GradeEntryTable = ({
             </Box>
           ),
         },
-        { id: 'rollNo', label: 'Roll number', minWidth: 90, align: 'left', cellSx: { textAlign: 'left' } },
+        {
+          id: 'rollNo',
+          label: 'Roll number',
+          minWidth: 90,
+          align: 'left',
+          cellSx: { textAlign: 'left' },
+        },
         {
           id: 'attendanceStatus',
           label: 'Attendance',
@@ -518,7 +539,9 @@ const GradeEntryTable = ({
                 value={row.lateEnrollmentDate && row.status === 0 ? '' : (value ?? 0)}
                 disabled={isLocked || Boolean(row.lateEnrollmentDate)}
                 SelectDisplayProps={{
-                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
+                  'aria-describedby': row.lateEnrollmentDate
+                    ? `grade-entry-late-${row.studentId}`
+                    : undefined,
                 }}
                 onChange={(e) =>
                   handleCellEdit(row.studentId, 'attendanceStatus', Number(e.target.value))
@@ -557,7 +580,9 @@ const GradeEntryTable = ({
                 value={value === null ? '' : value}
                 inputProps={{
                   'aria-label': `Obtained marks for ${row.studentName} (${row.grNo})`,
-                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
+                  'aria-describedby': row.lateEnrollmentDate
+                    ? `grade-entry-late-${row.studentId}`
+                    : undefined,
                   min: 0,
                   max: row.totalMarks,
                   style: { padding: '4px 8px', fontSize: '13px', textAlign: 'left' },
@@ -618,7 +643,9 @@ const GradeEntryTable = ({
                   'data-student-id': row.studentId,
                   'data-col-type': 'remarks',
                   'aria-label': `Feedback for ${row.studentName} (${row.grNo})`,
-                  'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
+                  'aria-describedby': row.lateEnrollmentDate
+                    ? `grade-entry-late-${row.studentId}`
+                    : undefined,
                 }}
                 onChange={(e) => handleCellEdit(row.studentId, 'feedback', e.target.value)}
                 onKeyDown={(e) => handleKeyDown(e, row.studentId, 'remarks')}
@@ -664,19 +691,23 @@ const GradeEntryTable = ({
           isFilter: false,
           isSort: false,
           render(value, row) {
-            return row.lateEnrollmentDate ? '—' : actions({ row, isLocked });
+            return row.lateEnrollmentDate ? '—' : actions({ row: row as IExamMarkItem, isLocked });
           },
         },
       ]}
       data={localRows}
-      rowProps={(row) => row.lateEnrollmentDate ? {
-        hover: false,
-        sx: {
-          bgcolor: (theme) =>
-            `color-mix(in srgb, ${theme.vars.palette.info.main} 10%, ${theme.vars.palette.background.paper})`,
-          '& > .MuiTableCell-root': { bgcolor: 'inherit' },
-        },
-      } : {}}
+      rowProps={(row) =>
+        row.lateEnrollmentDate
+          ? {
+              hover: false,
+              sx: {
+                bgcolor: (theme) =>
+                  `color-mix(in srgb, ${theme.vars.palette.info.main} 10%, ${theme.vars.palette.background.paper})`,
+                '& > .MuiTableCell-root': { bgcolor: 'inherit' },
+              },
+            }
+          : {}
+      }
       serverSidePagination
       serverSideSearch
       page={query.page - 1}

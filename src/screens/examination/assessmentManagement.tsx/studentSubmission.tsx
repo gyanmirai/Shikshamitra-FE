@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -17,7 +17,7 @@ import type { IStudentGrade } from './type';
 
 const StudentSubmissions = () => {
   // State to store the currently selected student
-  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<IStudentGrade | null>(null);
   // State to store the table data with student grades
   const [tableData, setTableData] = useState<IStudentGrade[]>(studentGradeData);
   // State to store array of selected student IDs for bulk operations
@@ -94,7 +94,7 @@ const StudentSubmissions = () => {
             {
               id: 'select',
               label: 'Select',
-              render: (value, row: any) => (
+              render: (value, row) => (
                 <Checkbox
                   checked={selectedStudents.includes(row.id)}
                   onChange={() => handleSelectStudent(row.id)}
@@ -169,7 +169,7 @@ const StudentSubmissions = () => {
                               icon: 'mdi:eye',
                               onClick: () => {
                                 viewSubmissionDialog.onTrue();
-                                setSelectedStudent(row);
+                                setSelectedStudent(row as IStudentGrade);
                               },
                             },
                           ]

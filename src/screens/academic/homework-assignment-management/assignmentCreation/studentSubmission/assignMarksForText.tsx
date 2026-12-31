@@ -13,7 +13,6 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import {
   Box,
@@ -68,7 +67,7 @@ const AssignMarksForText: React.FC<IAssignGradeProps> = ({
         await updateSubmissionFeedback({
           assignmentId: assignmentId || data?.id,
           studentId: data?.studentId,
-          academicMediumId: (medium as any)?.id,
+          academicMediumId: (medium)?.id,
           body: {
             marks: values.marks,
             totalMarks: values.totalMarks,
@@ -150,7 +149,7 @@ const AssignMarksForText: React.FC<IAssignGradeProps> = ({
                     </Typography>
                   </Box>
                   <Box sx={{ p: 1 }}>
-                    <Editor value="Submission Data" editable={false} onChange={(value) => {}} />
+                    <Editor value="Submission Data" editable={false} onChange={() => {}} />
                   </Box>
                 </Card>
               </Grid>

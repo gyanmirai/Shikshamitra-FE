@@ -2,11 +2,11 @@ import type { Dayjs } from 'dayjs';
 import type { LabelColor } from 'src/components/label';
 
 import dayjs from 'dayjs';
-import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 import { parseWallClockTime } from 'src/utils/time-of-day';
+import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 
 export interface ExamStatusSource {
-  status?: number | null;
+  status?: number | string | null;
   startDate?: string | null;
   endDate?: string | null;
   startDateTime?: string | null;

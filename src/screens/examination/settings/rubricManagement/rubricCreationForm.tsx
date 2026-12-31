@@ -1,13 +1,13 @@
 import dayjs from 'dayjs';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Box, Grid, Button, TextField, DialogActions } from '@mui/material';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 
 const RubricCreationForm = ({ onClose }: { onClose?: () => void }) => {
   const { data: classData, isLoading } = useQueryAndMutation({
@@ -16,7 +16,7 @@ const RubricCreationForm = ({ onClose }: { onClose?: () => void }) => {
   });
   const [classes, setClasses] = useState<string>('');
   // const [division, setDivision] = useState<string>('');
-  const [, setDivisionOptions] = useState<any[]>([]);
+  const [, setDivisionOptions] = useState<unknown[]>([]);
 
   return (
     <Box display="flex" flexDirection="column" gap={1}>
@@ -28,7 +28,10 @@ const RubricCreationForm = ({ onClose }: { onClose?: () => void }) => {
                 options={classData?.items || []}
                 value={classes}
                 onChange={(val) => {
-                  const selectedClass = classData?.items?.find((i: any) => i.id === val);
+                  const selectedClass = classData?.items?.find(
+                    (i: { id: string; name: string; divisions: { id: string; name: string }[] }) =>
+                      i.id === val
+                  );
                   setClasses(val as string);
                   setDivisionOptions(selectedClass?.divisions || []);
                 }}

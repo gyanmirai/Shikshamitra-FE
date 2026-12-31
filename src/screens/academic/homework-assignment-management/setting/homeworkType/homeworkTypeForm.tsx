@@ -30,13 +30,7 @@ const SUBMISSION_TYPES = [
   { value: 3, label: 'No Submission Required' },
 ];
 
-const STATUS_OPTIONS = [
-  { value: 0, label: 'Active' },
-  { value: 1, label: 'Inactive' },
-];
-
 const HomeworkTypeForm: React.FC<IHomeworkTypeFormProps> = ({
-  open,
   onClose,
   editData,
   existingTypes = [],
@@ -135,7 +129,7 @@ const HomeworkTypeForm: React.FC<IHomeworkTypeFormProps> = ({
           });
         }
         onClose(null, true);
-      } catch (error: any) {
+      } catch (error) {
         console.error('Failed to save homework type', error);
         shikshaMitraToast.error({
           message: error?.data?.message || 'Failed to save homework type',
@@ -229,7 +223,8 @@ const HomeworkTypeForm: React.FC<IHomeworkTypeFormProps> = ({
               label="Default due days"
               value={formik.values.defaultDueDays}
               onChange={formik.handleChange}
-              onInput={(e: any) => {
+              onInput={(e) => {
+                if (!(e.target instanceof HTMLInputElement)) return;
                 if (e.target.value.length > 3) {
                   e.target.value = e.target.value.slice(0, 3);
                 }
@@ -264,7 +259,7 @@ const HomeworkTypeForm: React.FC<IHomeworkTypeFormProps> = ({
           type="submit"
           variant="contained"
           size="small"
-          onClick={(e: any) => formik.handleSubmit(e)}
+          onClick={() => formik.handleSubmit()}
         >
           Submit
         </LoadingButton>

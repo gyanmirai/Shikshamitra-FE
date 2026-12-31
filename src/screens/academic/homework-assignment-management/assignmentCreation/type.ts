@@ -15,6 +15,10 @@ export interface IAssignment extends Omit<
   AssignmentV2Dto,
   'attachment' | 'createdBy' | 'divisionSchedules'
 > {
+  assignmentId?: string;
+  studentId?: string;
+  chapterName?: string;
+  assignmentType?: string;
   className?: string;
   classId?: string;
   divisions?: DivisionHomeworkMeta[];

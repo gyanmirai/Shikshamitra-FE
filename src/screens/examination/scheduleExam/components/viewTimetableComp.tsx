@@ -8,7 +8,8 @@ import { parseWallClockTime, formatWallClockTime } from 'src/utils/time-of-day';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
 import { useGetExamScheduleQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
 
-import type { IExamFormValues } from '../type';
+import type { ScheduleSubject , IExamFormValues } from '../type';
+
 
 interface ViewTimetableCompProps {
   examData: IExamFormValues | null;
@@ -22,13 +23,13 @@ const ViewTimetableComp: React.FC<ViewTimetableCompProps> = ({ examData }) => {
     options: { skip: !examData?.examId },
   });
 
-  const normalizedSubjects = (scheduleDetails?.subjects || []).flatMap((s: any) => {
+  const normalizedSubjects = (scheduleDetails?.subjects || []).flatMap((s: ScheduleSubject) => {
     if (
       s.electiveGroupId &&
       Array.isArray(s.electiveGroupSubjects) &&
       s.electiveGroupSubjects.length > 0
     ) {
-      return s.electiveGroupSubjects.map((sub: any) => ({
+      return s.electiveGroupSubjects.map((sub) => ({
         subjectId: sub.subjectId,
         subjectName: sub.subjectName || '',
         subjectCode: sub.subjectCode || sub.code || '',
@@ -49,8 +50,8 @@ const ViewTimetableComp: React.FC<ViewTimetableCompProps> = ({ examData }) => {
 
   const sortedSubjects = useMemo(
     () =>
-      [...normalizedSubjects].sort((a: any, b: any) => {
-        const getVal = (s: any) => {
+      [...normalizedSubjects].sort((a, b) => {
+        const getVal = (s: ScheduleSubject) => {
           if (!s.startTime) return 0;
           const d = dayjs(s.examDate || '2000-01-01');
           const t = parseWallClockTime(s.startTime);
@@ -184,7 +185,7 @@ const ViewTimetableComp: React.FC<ViewTimetableCompProps> = ({ examData }) => {
             align: 'left',
             isFilter: true,
             isSort: true,
-            render: (value: any) => <Typography variant="caption">{value || '-'}</Typography>,
+            render: (value) => <Typography variant="caption">{value || '-'}</Typography>,
           },
         ]}
         data={sortedSubjects}

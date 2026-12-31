@@ -47,27 +47,40 @@ const HomeworkAssignmentCards = ({
   );
 
   const homeworkTableData = useMemo(() => {
-    const raw: any[] =
+    const raw =
       homeworkData?.data ??
       homeworkData?.items ??
       (Array.isArray(homeworkData) ? homeworkData : []);
-    return raw.map((i: any) => ({
-      homeworkTitle: i.title ?? i.name ?? '',
-      publishedDate: i.startDate ?? i.createdAt ?? '',
-      pendingStudents: i.pendingStudents ?? i.pendingCount ?? 0,
-      dueDate: i.dueDate ?? i.endDate ?? '',
-    }));
+    return raw.map(
+      (
+        i: Partial<
+          Record<'dueDate' | 'name' | 'endDate' | 'title' | 'createdAt' | 'startDate', string>
+        > & { pendingCount?: number; pendingStudents?: number }
+      ) => ({
+        homeworkTitle: i.title ?? i.name ?? '',
+        publishedDate: i.startDate ?? i.createdAt ?? '',
+        pendingStudents: i.pendingStudents ?? i.pendingCount ?? 0,
+        dueDate: i.dueDate ?? i.endDate ?? '',
+      })
+    );
   }, [homeworkData]);
 
   const assignmentTableData = useMemo(() => {
-    const legacyItems = assignmentData && 'data' in assignmentData ? assignmentData.data : undefined;
-    const raw: any[] = assignmentData?.items ?? (Array.isArray(legacyItems) ? legacyItems : []);
-    return raw.map((i: any) => ({
-      assignmentTitle: i.title ?? i.name ?? '',
-      publishedDate: i.startDate ?? i.createdAt ?? '',
-      pendingStudents: i.pendingStudents ?? i.pendingCount ?? 0,
-      dueDate: i.dueDate ?? i.endDate ?? '',
-    }));
+    const legacyItems =
+      assignmentData && 'data' in assignmentData ? assignmentData.data : undefined;
+    const raw = assignmentData?.items ?? (Array.isArray(legacyItems) ? legacyItems : []);
+    return raw.map(
+      (
+        i: Partial<
+          Record<'dueDate' | 'name' | 'endDate' | 'title' | 'createdAt' | 'startDate', string>
+        > & { pendingCount?: number; pendingStudents?: number }
+      ) => ({
+        assignmentTitle: i.title ?? i.name ?? '',
+        publishedDate: i.startDate ?? i.createdAt ?? '',
+        pendingStudents: i.pendingStudents ?? i.pendingCount ?? 0,
+        dueDate: i.dueDate ?? i.endDate ?? '',
+      })
+    );
   }, [assignmentData]);
 
   const handleChangeView = useCallback(

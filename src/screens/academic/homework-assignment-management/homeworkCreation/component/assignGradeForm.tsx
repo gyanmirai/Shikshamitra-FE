@@ -116,7 +116,7 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
         await updateSubmissionFeedback({
           homeworkId: homeworkId || data?.homeworkId,
           studentId: data?.studentId,
-          academicMediumId: (medium as any)?.id,
+          academicMediumId: medium?.id,
           body: {
             feedback: values.feedback,
             status: 4,
@@ -508,13 +508,13 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
                 isEvaluationUnavailable
               }
               loading={isSubmitting || isUpdateLoading || isRubricSaving}
-              onClick={(e: any) => {
+              onClick={() => {
                 if (isEvaluationLocked) {
                   onNext?.();
                   return;
                 }
                 submitAndNextRef.current = true;
-                formik.handleSubmit(e);
+                formik.handleSubmit();
               }}
               startIcon={<Iconify icon="solar:double-alt-arrow-right-bold" />}
             >
@@ -531,9 +531,9 @@ const AssignGrade: React.FC<IAssignGradeProps> = ({
                 isEvaluationLocked ||
                 isEvaluationUnavailable
               }
-              onClick={(e: any) => {
+              onClick={() => {
                 submitAndNextRef.current = false;
-                formik.handleSubmit(e);
+                formik.handleSubmit();
               }}
               startIcon={
                 <Iconify

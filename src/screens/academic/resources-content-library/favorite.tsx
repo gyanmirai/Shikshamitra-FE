@@ -1,6 +1,5 @@
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, MenuItem, MenuList } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';

@@ -23,7 +23,7 @@ import {
   useSuggestAlternativeRoomsMutation,
 } from '../../../../redux/academicAPI/timetableApi/roomAvailabilityApi';
 
-import type {
+import type { ConflictItem ,
   RoomSchedule,
   AuditLogEntry,
   SuggestedRoom,
@@ -38,7 +38,8 @@ import type {
   RoomAvailabilityFilters,
 } from './types';
 
-const fakeDelay = (ms = 600) => new Promise((res) => setTimeout(res, ms));
+
+const fakeDelay = (ms = 600) => new Promise<void>((resolve) => setTimeout(() => resolve(), ms));
 
 const RESERVATION_TYPE_MAP: Record<string, number> = {
   class: 1,
@@ -50,7 +51,7 @@ const RESERVATION_TYPE_MAP: Record<string, number> = {
   other: 7,
 };
 
-const REVERSE_RESERVATION_TYPE_MAP: Record<number | string, string> = {
+const REVERSE_RESERVATION_TYPE_MAP: Record<number | string, RoomReservation['reservationType']> = {
   1: 'class',
   2: 'practical',
   3: 'exam',
@@ -92,7 +93,7 @@ export function useRoomAvailability(
     options,
   });
   const roomAvailabilityData = (data || []) as RoomAvailabilityItem[];
-  const refresh = () => options?.skip ? undefined : refetch();
+  const refresh = () => (options?.skip ? undefined : refetch());
 
   return {
     data: roomAvailabilityData,
@@ -184,7 +185,10 @@ export function useRoomReservations(params?: GetReservationsParams, options?: { 
   );
 
   const handleUpdate = useCallback(
-    async (id: string, payload: any): Promise<boolean> => {
+    async (
+      id: string,
+      payload: Partial<Pick<RoomReservation, 'approvalStatus' | 'remarks' | 'status'>>
+    ): Promise<boolean> => {
       try {
         if (payload.approvalStatus === 'approved') {
           await approveReservation(id).unwrap();
@@ -202,7 +206,7 @@ export function useRoomReservations(params?: GetReservationsParams, options?: { 
     [approveReservation, rejectReservation, refetch, options?.skip]
   );
 
-  const refresh = () => options?.skip ? undefined : refetch();
+  const refresh = () => (options?.skip ? undefined : refetch());
 
   return {
     ...page,
@@ -239,13 +243,22 @@ export function useRoomUsageReport() {
 }
 
 // ─── useRoomAuditLogs ─────────────────────────────────────────────────────────
-export function useRoomAuditLogs(roomId?: string | null, options?: { skip?: boolean; searchTerm?: string }) {
+export function useRoomAuditLogs(
+  roomId?: string | null,
+  options?: { skip?: boolean; searchTerm?: string }
+) {
   const scope = `${roomId || ''}\u001f${options?.searchTerm || ''}`;
   const [paging, setPaging] = useState({ scope, page: 0 });
   const page = paging.scope === scope ? paging.page : 0;
-  const { currentData, isLoading, isFetching, isError, refetch } = useGetRoomAuditPageQuery({
-    roomId: roomId || undefined, searchTerm: options?.searchTerm, skipCount: page * 20, maxResultCount: 20,
-  }, { skip: options?.skip, refetchOnMountOrArgChange: true });
+  const { currentData, isLoading, isFetching, isError, refetch } = useGetRoomAuditPageQuery(
+    {
+      roomId: roomId || undefined,
+      searchTerm: options?.searchTerm,
+      skipCount: page * 20,
+      maxResultCount: 20,
+    },
+    { skip: options?.skip, refetchOnMountOrArgChange: true }
+  );
 
   return {
     data: (currentData?.items || []) as AuditLogEntry[],
@@ -277,26 +290,28 @@ export function useRoomSuggestions() {
         const payload = buildRoomSuggestionRequest(requirements);
         const response = await suggestRooms({ ...payload, academicMediumId }).unwrap();
 
-        const mapped = response.map((r: any) => ({
-          roomId: r.roomId,
-          roomName: r.roomName,
-          buildingName: r.buildingName || '',
-          floorName: r.floorName || '',
-          type: r.type || '',
-          capacity: r.capacity,
-          facilities: r.features || [],
-          availability: r.conflictStatus === 'critical' ? 'none' : 'full',
-          matchScore: r.matchScore,
-          reason: r.reason,
-          conflictStatus:
-            r.conflictStatus === 'critical'
-              ? 'critical'
-              : r.conflictStatus === 'warning'
-                ? 'warning'
-                : 'none',
-          badges: r.badges || [],
-          needsApproval: r.needsApproval,
-        }));
+        const mapped = response.map(
+          (r: SuggestedRoom & { features?: SuggestedRoom['facilities'] }) => ({
+            roomId: r.roomId,
+            roomName: r.roomName,
+            buildingName: r.buildingName || '',
+            floorName: r.floorName || '',
+            type: r.type || '',
+            capacity: r.capacity,
+            facilities: r.features || [],
+            availability: r.conflictStatus === 'critical' ? 'none' : 'full',
+            matchScore: r.matchScore,
+            reason: r.reason,
+            conflictStatus:
+              r.conflictStatus === 'critical'
+                ? 'critical'
+                : r.conflictStatus === 'warning'
+                  ? 'warning'
+                  : 'none',
+            badges: r.badges || [],
+            needsApproval: r.needsApproval,
+          })
+        );
 
         setLocalData(mapped);
       } catch {
@@ -371,7 +386,7 @@ export function useRoomConflictCheck() {
           overallSeverity: response.overallSeverity,
           canSave: response.canSave,
           requiresApproval: response.requiresApproval,
-          conflicts: (response.conflicts || []).map((c: any) => ({
+          conflicts: (response.conflicts || []).map((c: ConflictItem) => ({
             type: c.type,
             severity: c.severity,
             message: c.message,
@@ -410,7 +425,9 @@ export function useCreateRoomReservation() {
   });
 
   const create = useCallback(
-    async (payload: Partial<RoomReservation>): Promise<RoomReservation | null> => {
+    async (
+      payload: Partial<RoomReservation> & Pick<ReservationRequirements, 'recurringConfig'>
+    ): Promise<RoomReservation | null> => {
       const formatTime = (t: string) => {
         if (!t) return '00:00:00';
         const parts = t.split(':');
@@ -430,11 +447,11 @@ export function useCreateRoomReservation() {
         isRecurring: payload.isRecurring || false,
         recurringConfig: payload.isRecurring
           ? {
-              repeatType: (payload as any).recurringConfig?.repeatType || 'daily',
-              repeatDays: (payload as any).recurringConfig?.repeatDays || [],
-              untilDate: (payload as any).recurringConfig?.untilDate || payload.date,
-              excludeHolidays: (payload as any).recurringConfig?.excludeHolidays ?? true,
-              skipConflictDates: (payload as any).recurringConfig?.skipConflictDates ?? false,
+              repeatType: payload.recurringConfig?.repeatType || 'daily',
+              repeatDays: payload.recurringConfig?.repeatDays || [],
+              untilDate: payload.recurringConfig?.untilDate || payload.date,
+              excludeHolidays: payload.recurringConfig?.excludeHolidays ?? true,
+              skipConflictDates: payload.recurringConfig?.skipConflictDates ?? false,
             }
           : undefined,
       };
@@ -449,7 +466,7 @@ export function useCreateRoomReservation() {
         startTime: response.startTime ? response.startTime.substring(0, 5) : payload.startTime,
         endTime: response.endTime ? response.endTime.substring(0, 5) : payload.endTime,
         purpose: response.purpose,
-        reservationType: (REVERSE_RESERVATION_TYPE_MAP[response.reservationType] as any) || 'other',
+        reservationType: REVERSE_RESERVATION_TYPE_MAP[response.reservationType] || 'other',
         status:
           response.status === 1
             ? 'draft'
@@ -469,7 +486,7 @@ export function useCreateRoomReservation() {
                 ? 'cancelled'
                 : 'pending',
         createdAt: response.creationTime,
-      } as any;
+      };
     },
     [createReservation, academicMediumId]
   );
@@ -613,12 +630,12 @@ export function useCreateMaintenanceBlock() {
           roomName: response.roomName,
           title: response.title,
           reason: response.reason,
-          severity: response.severity.toString().toLowerCase() as any,
+          severity: response.severity.toString().toLowerCase(),
           startDateTime: response.startDateTime,
           endDateTime: response.endDateTime,
           assignedStaff: response.assignedStaff,
           remarks: response.remarks,
-          status: response.status.toString().toLowerCase() as any,
+          status: response.status.toString().toLowerCase(),
         };
       } catch {
         return null;

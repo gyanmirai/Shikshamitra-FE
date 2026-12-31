@@ -4,7 +4,7 @@ import type { CalendarRange } from 'src/redux/calendar/calendarApi';
 
 import dayjs from 'dayjs';
 import { useTheme } from '@mui/material/styles';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import CommonCalender from 'src/components/calender';
 import { calendarRowId } from 'src/redux/calendar/calendarApi';

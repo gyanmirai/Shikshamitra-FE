@@ -17,7 +17,7 @@ export interface TCurriculum {
 }
 
 export interface CurriculumFormProps {
-  setSearchParams?: any;
+  setSearchParams?: unknown;
   onSubmit: (values: TCurriculum) => void;
   onClose: () => void;
   data: TCurriculum | null;

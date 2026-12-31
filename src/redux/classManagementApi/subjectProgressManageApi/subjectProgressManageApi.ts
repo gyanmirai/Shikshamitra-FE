@@ -5,7 +5,7 @@ import { classManagementApi } from '../classManagementApi';
 export const subjectProgressManageApi = classManagementApi.injectEndpoints({
   endpoints: (builder) => ({
     getSubjects: builder.query<
-      any,
+      unknown,
       { academicMediumId: string; classId: string; divisionId?: string }
     >({
       query: ({ academicMediumId, classId, divisionId }) => ({
@@ -20,7 +20,7 @@ export const subjectProgressManageApi = classManagementApi.injectEndpoints({
       providesTags: [classManagementType.subjectProgress],
     }),
     getChaptersProgress: builder.query<
-      any,
+      unknown,
       {
         academicMediumId: string;
         classId: string;
@@ -40,7 +40,7 @@ export const subjectProgressManageApi = classManagementApi.injectEndpoints({
       }),
       providesTags: [classManagementType.subjectProgress],
     }),
-    updateChapterProgress: builder.mutation<any, { chapterId: string; data: any }>({
+    updateChapterProgress: builder.mutation<unknown, { chapterId: string; data: unknown }>({
       query: ({ chapterId, data }) => ({
         url: `class-management/chapters/${chapterId}/progress`,
         method: 'PUT',
@@ -48,7 +48,7 @@ export const subjectProgressManageApi = classManagementApi.injectEndpoints({
       }),
       invalidatesTags: [classManagementType.subjectProgress],
     }),
-    getChapterProgressLogs: builder.query<any, { chapterId: string; divisionId?: string }>({
+    getChapterProgressLogs: builder.query<unknown, { chapterId: string; divisionId?: string }>({
       query: ({ chapterId, divisionId }) => ({
         url: `class-management/chapters/${chapterId}/progress/logs`,
         method: 'GET',
@@ -58,14 +58,14 @@ export const subjectProgressManageApi = classManagementApi.injectEndpoints({
       }),
       providesTags: [classManagementType.subjectProgress],
     }),
-    getEmployeeClasses: builder.query<any, { employeeId: string }>({
+    getEmployeeClasses: builder.query<unknown, { employeeId: string }>({
       query: ({ employeeId }) => ({
         url: `class-management/chapter-progress/employee/${employeeId}/classes`,
         method: 'GET',
       }),
       providesTags: [classManagementType.subjectProgress],
     }),
-    getEmployeeDivisions: builder.query<any, { employeeId: string; classId?: string }>({
+    getEmployeeDivisions: builder.query<unknown, { employeeId: string; classId?: string }>({
       query: ({ employeeId, classId }) => ({
         url: `class-management/chapter-progress/employee/${employeeId}/divisions`,
         method: 'GET',
@@ -76,7 +76,7 @@ export const subjectProgressManageApi = classManagementApi.injectEndpoints({
       providesTags: [classManagementType.subjectProgress],
     }),
     getEmployeeSubjectsProgress: builder.query<
-      any,
+      unknown,
       { employeeId: string; classId?: string; divisionId?: string }
     >({
       query: ({ employeeId, classId, divisionId }) => ({

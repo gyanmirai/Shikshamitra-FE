@@ -1,5 +1,8 @@
+import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import React, { useId, useMemo, useState } from 'react';
-
 import {
   Box,
   Card,
@@ -13,12 +16,6 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
-
-import { GlobalIcons } from 'src/utils/icons';
-
-import { Iconify } from 'src/components/iconify';
-import { Label } from 'src/components/label';
-import { Scrollbar } from 'src/components/scrollbar';
 
 import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
 
@@ -278,7 +275,7 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
 
   /** Type guard mapping for dynamic extension types (fallback ignored). */
   const ensureKnownType = (t: string): keyof typeof selectedByType | undefined => {
-    if (typeKeys.includes(t as any)) return t as keyof typeof selectedByType;
+    if (typeKeys.includes(t as (typeof typeKeys)[number])) return t as keyof typeof selectedByType;
     return undefined; // Unknown types are skipped in typed buckets but still tracked in aggregated
   };
 

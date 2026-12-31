@@ -1,8 +1,5 @@
 'use client';
 
-import type { LabelColor } from 'src/components/label';
-
-import React, { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -18,318 +15,46 @@ import {
   LinearProgress,
 } from '@mui/material';
 
-import { getRecordedExamPercentage } from '../types';
 import { HealthScoreGauge } from './HealthScoreGauge';
+import { useSuccessOverview } from './useSuccessOverview';
 import { Academic360EmptyState } from './Academic360EmptyState';
 import { SubjectPerformanceCard } from './SubjectPerformanceCard';
 import { Academic360SectionHeader } from './Academic360SectionHeader';
+import {
+  trendColor,
+  severityColor,
+  AchievementCard,
+  activityTypeIcon,
+  formatActivityDate,
+  activityStatusColor,
+  type SuccessOverviewProps,
+} from './achievement-display';
 
-import type {
-  Academic360Response,
-  Academic360Achievement,
-  Academic360UpcomingItem,
-} from '../types';
-
-type SuccessOverviewProps = {
-  data?: Academic360Response;
-};
-
-const severityColor = (severity?: string): 'error' | 'warning' | 'info' => {
-  const s = (severity || '').toLowerCase();
-  if (s.includes('urgent') || s.includes('critical') || s.includes('high')) return 'error';
-  if (s.includes('important') || s.includes('attention') || s.includes('warn')) return 'warning';
-  return 'info';
-};
-
-const trendColor = (trend?: string) => {
-  const normalized = (trend || '').toLowerCase();
-  if (normalized.includes('improv') || normalized.includes('up')) return 'success.main';
-  if (normalized.includes('declin') || normalized.includes('down') || normalized.includes('drop'))
-    return 'error.main';
-  return 'text.secondary';
-};
-
-const achievementIcon = (source?: string) => {
-  const s = (source || '').toLowerCase();
-  if (s.includes('attend')) return 'mdi:calendar-check';
-  if (s.includes('exam') || s.includes('result') || s.includes('score')) return 'mdi:trophy';
-  if (s.includes('homework') || s.includes('assignment')) return 'mdi:clipboard-check';
-  if (s.includes('math')) return 'mdi:calculator-variant';
-  if (s.includes('eng')) return 'mdi:book-open-page-variant';
-  return 'mdi:star-circle';
-};
-
-const activityTypeIcon = (type?: string) => {
-  const t = (type || '').toLowerCase();
-  if (t.includes('exam') || t.includes('test')) return 'mdi:file-document-edit-outline';
-  if (t.includes('assign')) return 'mdi:clipboard-text-outline';
-  if (t.includes('home')) return 'mdi:home-edit-outline';
-  if (t.includes('proj')) return 'mdi:folder-star-outline';
-  return 'mdi:calendar-clock';
-};
-
-const formatActivityDate = (dateStr?: string) => {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return dateStr;
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
-};
-
-const activityStatusColor = (item: Academic360UpcomingItem): LabelColor => {
-  if (
-    item.isOverdue ||
-    (item.status || '').toLowerCase().includes('late') ||
-    (item.status || '').toLowerCase().includes('overdue')
-  ) {
-    return 'error';
-  }
-  if ((item.status || '').toLowerCase().includes('today')) return 'warning';
-  if ((item.status || '').toLowerCase().includes('complete')) return 'success';
-  if (
-    (item.status || '').toLowerCase().includes('upcom') ||
-    (item.status || '').toLowerCase().includes('avail')
-  )
-    return 'info';
-  return 'default';
-};
-
-function AchievementCard({ item }: { item: Academic360Achievement }) {
-  const icon = achievementIcon(item.source);
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 1.25,
-        p: 1.15,
-        borderRadius: 1.25,
-        border: 1,
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-        transition: 'all 0.15s ease',
-        '&:hover': {
-          bgcolor: (theme) => `${theme.palette.success.main}0A`,
-          borderColor: 'success.light',
-        },
-      }}
-    >
-      <Box
-        sx={{
-          width: 28,
-          height: 28,
-          borderRadius: '50%',
-          display: 'grid',
-          placeItems: 'center',
-          flexShrink: 0,
-          bgcolor: (theme) => `${theme.palette.success.main}18`,
-          color: 'success.main',
-        }}
-      >
-        <Iconify icon={icon} width={15} />
-      </Box>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography variant="subtitle2" fontWeight={600} noWrap sx={{ fontSize: 12 }}>
-          {item.title}
-        </Typography>
-        {item.description && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ fontSize: 11, mt: 0.25, display: 'block', lineHeight: 1.3 }}
-          >
-            {item.description}
-          </Typography>
-        )}
-        {item.source && (
-          <Box sx={{ mt: 0.5 }}>
-            <Label
-              color="success"
-              variant="soft"
-              sx={{ height: 18, fontSize: 10, fontWeight: 600 }}
-            >
-              {item.source}
-            </Label>
-          </Box>
-        )}
-      </Box>
-    </Box>
-  );
-}
-
-export function SuccessOverview({ data }: SuccessOverviewProps) {
-  const [isCompletenessExpanded, setIsCompletenessExpanded] = useState(true);
-
-  const health = data?.academicHealth;
-  const alerts = data?.alerts || [];
-  const upcoming = data?.upcomingItems || [];
-  const achievements = data?.achievements || [];
-  const completeness = data?.dataCompleteness;
-  const attendance = data?.attendance;
-  const hasAttendanceRecords = (attendance?.totalDays ?? 0) > 0;
-  const learningTasks = data?.learningTasks;
-  const exams = data?.exams || [];
-  const kpis = data?.kpis || [];
-
-  // Extract KPI metrics
-  const attendanceKpi = kpis.find((k) => k.key === 'attendance');
-  const homeworkKpi = kpis.find((k) => k.key === 'homework' || k.key === 'homeworkCompletion');
-  const examKpi = kpis.find((k) => k.key === 'examAverage' || k.key === 'examResult');
-
-  // Consistency & Improvement factors
-  const consistencyFactor = health?.factors?.find((f) => /consistency/i.test(f.label || ''));
-  const improvementFactor = health?.factors?.find((f) => /improv/i.test(f.label || ''));
-
-  // Completeness category helpers
-  const isItemMissing = (keywords: string[]) => {
-    const missing = completeness?.missingItems || [];
-    return missing.some((item) =>
-      keywords.some((kw) => item.toLowerCase().includes(kw.toLowerCase()))
-    );
-  };
-
-  const isItemAvailable = (keywords: string[], fallbackCheck: boolean) => {
-    if (isItemMissing(keywords)) return false;
-    const available = completeness?.availableItems || [];
-    if (
-      available.some((item) => keywords.some((kw) => item.toLowerCase().includes(kw.toLowerCase())))
-    ) {
-      return true;
-    }
-    return fallbackCheck;
-  };
-
-  const completenessCategories = [
-    {
-      label: 'Attendance History',
-      isAvailable: isItemAvailable(
-        ['attendance'],
-        Boolean(
-          attendance?.totalDays ||
-          (attendanceKpi?.displayValue && !/no data|pending/i.test(attendanceKpi.displayValue))
-        )
-      ),
-    },
-    {
-      label: 'Homework & Assignments',
-      isAvailable: isItemAvailable(
-        ['homework', 'assignment'],
-        Boolean(
-          learningTasks?.totalAssigned !== undefined ||
-          (homeworkKpi?.displayValue && !/no data|pending/i.test(homeworkKpi.displayValue))
-        )
-      ),
-    },
-    {
-      label: 'Examination Results',
-      isAvailable: isItemAvailable(
-        ['exam', 'examination', 'result'],
-        exams.length > 0 ||
-          Boolean(examKpi?.displayValue && !/no data|pending/i.test(examKpi.displayValue))
-      ),
-    },
-    {
-      label: 'Subject Performance',
-      isAvailable: isItemAvailable(
-        ['subject', 'performance'],
-        (data?.subjectPerformance || []).length > 0
-      ),
-    },
-    {
-      label: 'Student Profile Record',
-      isAvailable: isItemAvailable(
-        ['profile', 'student record'],
-        Boolean(
-          data?.student?.grNo ||
-          data?.student?.rollNo ||
-          data?.student?.studentName ||
-          data?.student?.firstName
-        )
-      ),
-    },
-  ];
-
-  // Derive smart academic insights
-  const scores = exams.map(getRecordedExamPercentage).filter((score) => score !== null);
-  const examAvg = scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : undefined;
-
-  const academicInsights: Array<{
-    id: string;
-    icon: string;
-    title: string;
-    description: string;
-    color: 'success' | 'warning' | 'info';
-  }> = [
-    {
-      id: 'attendance',
-      icon: 'mdi:calendar-alert-outline',
-      title:
-        hasAttendanceRecords && attendance?.percentage != null
-          ? `Attendance: ${attendance.percentage}% (${attendance.presentDays || 0} Present)`
-          : 'Attendance needs attention',
-      description:
-        hasAttendanceRecords && attendance?.percentage != null
-          ? `${attendance.presentDays || 0} days present out of ${attendance.totalDays || 0} tracked sessions.`
-          : 'No attendance records are currently available. Configure attendance to view performance.',
-      color:
-        attendance?.percentage != null && attendance.percentage >= 75 ? 'success' : 'warning',
-    },
-    {
-      id: 'exams',
-      icon: 'mdi:chart-line-variant',
-      title:
-        examAvg !== undefined
-          ? `Exam average: ${examAvg}%`
-          : examKpi?.displayValue && !/no data/i.test(examKpi.displayValue)
-            ? `Exam average: ${examKpi.displayValue}`
-            : 'Examination assessment',
-      description:
-        exams.length > 0
-          ? `Cumulative score calculated across ${exams.length} completed examination records.`
-          : 'No completed examination records are available for this student.',
-      color: examAvg !== undefined && examAvg >= 60 ? 'info' : 'warning',
-    },
-    {
-      id: 'homework',
-      icon: 'mdi:clipboard-check-outline',
-      title: homeworkKpi?.displayValue
-        ? `Homework completion: ${homeworkKpi.displayValue}`
-        : 'Homework & assignments',
-      description: learningTasks?.late
-        ? `${learningTasks.late} assignments marked late requiring timely completion.`
-        : learningTasks?.totalAssigned
-          ? `${learningTasks.submitted ?? 0} of ${learningTasks.totalAssigned} assigned tasks submitted.`
-          : 'No assigned homework records are available.',
-      color: learningTasks?.late ? 'warning' : 'success',
-    },
-    {
-      id: 'growth',
-      icon: 'mdi:trending-up',
-      title: `Academic trajectory: ${health?.trend || 'Not available'}`,
-      description: health?.status
-        ? consistencyFactor?.earned !== undefined
-          ? `${health.status}. Consistency: ${consistencyFactor.earned}/10.`
-          : `${health.status}. Consistency data is not available.`
-        : 'Regular monitoring recommended across all core subjects.',
-      color: 'success',
-    },
-  ];
-
-  const healthScoreColor: LabelColor = health?.status?.toLowerCase().includes('support')
-    ? 'warning'
-    : health?.score && health.score >= 75
-      ? 'success'
-      : 'info';
-
-  const completenessColor: LabelColor =
-    (completeness?.percentage ?? 0) >= 80 && (completeness?.missingItems || []).length === 0
-      ? 'success'
-      : (completeness?.percentage ?? 0) >= 50
-        ? 'warning'
-        : 'error';
+export function SuccessOverview(props: SuccessOverviewProps) {
+  const {
+    data,
+    isCompletenessExpanded,
+    setIsCompletenessExpanded,
+    health,
+    alerts,
+    upcoming,
+    achievements,
+    completeness,
+    attendance,
+    hasAttendanceRecords,
+    learningTasks,
+    exams,
+    attendanceKpi,
+    homeworkKpi,
+    examKpi,
+    consistencyFactor,
+    improvementFactor,
+    completenessCategories,
+    examAvg,
+    academicInsights,
+    healthScoreColor,
+    completenessColor,
+  } = useSuccessOverview(props);
 
   return (
     <Stack spacing={1.5}>
@@ -622,8 +347,7 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                 fontWeight={700}
                 sx={{ fontSize: '1.25rem', lineHeight: 1.1 }}
               >
-                {examKpi?.displayValue ||
-                  (examAvg === undefined ? 'No data' : `${examAvg}%`)}
+                {examKpi?.displayValue || (examAvg === undefined ? 'No data' : `${examAvg}%`)}
               </Typography>
               <Typography
                 variant="caption"
@@ -717,14 +441,16 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                   icon={GlobalIcons.usage}
                   title="Academic Health Diagnostic"
                   description="Weighted score factors and their contribution to academic health."
-                  action={<Label
-                    variant="soft"
-                    color={healthScoreColor}
-                    startIcon={<Iconify icon="mdi:check-decagram" width={13} />}
-                    sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
-                  >
-                    {health?.status || 'Support Recommended'}
-                  </Label>}
+                  action={
+                    <Label
+                      variant="soft"
+                      color={healthScoreColor}
+                      startIcon={<Iconify icon="mdi:check-decagram" width={13} />}
+                      sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
+                    >
+                      {health?.status || 'Support Recommended'}
+                    </Label>
+                  }
                 />
 
                 <Typography
@@ -897,15 +623,17 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                   icon={GlobalIcons.alertIcon}
                   title="Action Center"
                   description="Academic flags and overdue tasks requiring review."
-                  action={alerts.length > 0 && (
-                    <Label
-                      color="warning"
-                      variant="soft"
-                      sx={{ fontWeight: 700, height: 22, fontSize: 11 }}
-                    >
-                      {alerts.length} {alerts.length === 1 ? 'Alert' : 'Alerts'}
-                    </Label>
-                  )}
+                  action={
+                    alerts.length > 0 && (
+                      <Label
+                        color="warning"
+                        variant="soft"
+                        sx={{ fontWeight: 700, height: 22, fontSize: 11 }}
+                      >
+                        {alerts.length} {alerts.length === 1 ? 'Alert' : 'Alerts'}
+                      </Label>
+                    )
+                  }
                 />
 
                 {alerts.length === 0 ? (
@@ -997,15 +725,17 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                   icon={GlobalIcons.calendar}
                   title="Today & Upcoming"
                   description="Upcoming assignments, examinations and timetable activities."
-                  action={upcoming.length > 0 && (
-                    <Label
-                      color="default"
-                      variant="soft"
-                      sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
-                    >
-                      {upcoming.length} Tasks
-                    </Label>
-                  )}
+                  action={
+                    upcoming.length > 0 && (
+                      <Label
+                        color="default"
+                        variant="soft"
+                        sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
+                      >
+                        {upcoming.length} Tasks
+                      </Label>
+                    )
+                  }
                 />
 
                 {upcoming.length > 0 ? (
@@ -1107,15 +837,17 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                   icon={GlobalIcons.approvedIcon}
                   title="Growth & Highlights"
                   description="Recorded academic milestones, strengths and attendance achievements."
-                  action={achievements.length > 0 && (
-                    <Label
-                      color="success"
-                      variant="soft"
-                      sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
-                    >
-                      {achievements.length} Badges
-                    </Label>
-                  )}
+                  action={
+                    achievements.length > 0 && (
+                      <Label
+                        color="success"
+                        variant="soft"
+                        sx={{ fontWeight: 600, fontSize: 11, height: 22 }}
+                      >
+                        {achievements.length} Badges
+                      </Label>
+                    )
+                  }
                 />
 
                 {achievements.length > 0 ? (
@@ -1143,33 +875,35 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
                   icon={GlobalIcons.documentIcon}
                   title="Data Completeness"
                   description="Availability of the student records used in this academic summary."
-                  action={<Stack direction="row" spacing={0.5} alignItems="center">
-                    <Label
-                      color={completenessColor}
-                      variant="soft"
-                      sx={{ fontWeight: 700, fontSize: 11, height: 22 }}
-                    >
-                      {completeness?.percentage != null
-                        ? `${completeness.percentage}%`
-                        : 'Not available'}
-                    </Label>
-                    <IconButton
-                      size="small"
-                      aria-label={
-                        isCompletenessExpanded
-                          ? 'Collapse data completeness'
-                          : 'Expand data completeness'
-                      }
-                      aria-expanded={isCompletenessExpanded}
-                      onClick={() => setIsCompletenessExpanded((prev) => !prev)}
-                      sx={{ p: 0.25, width: 24, height: 24 }}
-                    >
-                      <Iconify
-                        icon={isCompletenessExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}
-                        width={18}
-                      />
-                    </IconButton>
-                  </Stack>}
+                  action={
+                    <Stack direction="row" spacing={0.5} alignItems="center">
+                      <Label
+                        color={completenessColor}
+                        variant="soft"
+                        sx={{ fontWeight: 700, fontSize: 11, height: 22 }}
+                      >
+                        {completeness?.percentage != null
+                          ? `${completeness.percentage}%`
+                          : 'Not available'}
+                      </Label>
+                      <IconButton
+                        size="small"
+                        aria-label={
+                          isCompletenessExpanded
+                            ? 'Collapse data completeness'
+                            : 'Expand data completeness'
+                        }
+                        aria-expanded={isCompletenessExpanded}
+                        onClick={() => setIsCompletenessExpanded((prev) => !prev)}
+                        sx={{ p: 0.25, width: 24, height: 24 }}
+                      >
+                        <Iconify
+                          icon={isCompletenessExpanded ? 'mdi:chevron-up' : 'mdi:chevron-down'}
+                          width={18}
+                        />
+                      </IconButton>
+                    </Stack>
+                  }
                 />
 
                 <LinearProgress

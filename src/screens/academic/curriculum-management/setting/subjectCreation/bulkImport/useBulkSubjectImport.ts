@@ -52,7 +52,9 @@ export const useBulkSubjectImport = (onClose: () => void) => {
   const existingNames = useMemo(
     () =>
       new Set<string>(
-        (existingSubjects || []).map((subject: any) => subject.name.trim().toLowerCase())
+        (existingSubjects || []).map((subject: { id: string; name: string; status: number }) =>
+          subject.name.trim().toLowerCase()
+        )
       ),
     [existingSubjects]
   );

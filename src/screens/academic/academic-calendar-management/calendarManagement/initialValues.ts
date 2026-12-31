@@ -1,4 +1,5 @@
-import type { CalendarFormValues, CalendarDayFormValues } from './types';
+import type { CalendarRecord, CalendarDayInput , CalendarFormValues, CalendarDayFormValues } from './types';
+
 
 const EXAM_SYNC_DESCRIPTION_PREFIX = 'Auto-created from examination schedule. ExamId: ';
 
@@ -6,14 +7,12 @@ export const getSyncedExamId = (description?: string): string => {
   if (!description?.startsWith(EXAM_SYNC_DESCRIPTION_PREFIX)) return '';
 
   const candidate = description.slice(EXAM_SYNC_DESCRIPTION_PREFIX.length).trim();
-  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
-    candidate
-  )
-    ? candidate
-    : '';
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(candidate) ? candidate : '';
 };
 
-export const calendarInitialValues = (data?: any): CalendarFormValues => ({
+export const calendarInitialValues = (
+  data?: Partial<CalendarRecord> | null
+): CalendarFormValues => ({
   academicMediumId: data?.academicMediumId ?? '',
   name: data?.name ?? '',
   description: data?.description ?? '',
@@ -31,11 +30,16 @@ const sanitizeDescription = (desc?: string, id?: string): string => {
   return desc;
 };
 
-export const calendarDayInitialValues = (data?: any): CalendarDayFormValues => ({
+export const calendarDayInitialValues = (
+  data?: CalendarDayInput | null
+): CalendarDayFormValues => ({
   date: data?.date ?? null,
   endDate: data?.endDate ?? data?.rangeEndDate ?? null,
   dayType: data?.dayType ?? '',
-  holidayCategory: data?.holidayCategory ?? '',
+  holidayCategory:
+    data?.holidayCategory == null || data.holidayCategory === ''
+      ? ''
+      : Number(data.holidayCategory),
   title: data?.title ?? '',
   description: sanitizeDescription(data?.description, data?.id),
   appliesToAll: data?.appliesToAll ?? true,

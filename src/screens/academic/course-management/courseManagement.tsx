@@ -1,7 +1,7 @@
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 import type { IData } from 'src/components/customizabaleTable/types';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';

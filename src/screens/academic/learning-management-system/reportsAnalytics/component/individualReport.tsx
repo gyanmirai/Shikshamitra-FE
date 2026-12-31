@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Description } from '@mui/icons-material';
 import CustomSelect from 'src/components/custom-select';

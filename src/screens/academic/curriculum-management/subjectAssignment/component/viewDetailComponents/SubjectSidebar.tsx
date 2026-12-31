@@ -10,10 +10,6 @@ import { Scrollbar } from 'src/components/scrollbar';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Card, Stack, Typography } from '@mui/material';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
-import {
-  PublishUnpublishStatusType,
-  PublishUnpublishStatusTypeColors,
-} from 'src/enums/publishUnpublish-status';
 
 import type { ISubjectDetail } from '../type';
 
@@ -24,15 +20,15 @@ const STATUS_CONFIG: Record<string | number, { label: string; color: LabelColor 
   3: { label: 'Needs Setup', color: 'error' },
   4: { label: 'Archived', color: 'default' },
   5: { label: 'Inactive', color: 'default' },
-  'Draft': { label: 'Draft', color: 'info' },
-  'Published': { label: 'Published', color: 'success' },
-  'InReview': { label: 'In Review', color: 'warning' },
-  'NeedsSetup': { label: 'Needs Setup', color: 'error' },
-  'Archived': { label: 'Archived', color: 'default' },
-  'Inactive': { label: 'Inactive', color: 'default' },
+  Draft: { label: 'Draft', color: 'info' },
+  Published: { label: 'Published', color: 'success' },
+  InReview: { label: 'In Review', color: 'warning' },
+  NeedsSetup: { label: 'Needs Setup', color: 'error' },
+  Archived: { label: 'Archived', color: 'default' },
+  Inactive: { label: 'Inactive', color: 'default' },
 };
 
-const getStatusLabelAndColor = (status: any) => {
+const getStatusLabelAndColor = (status?: number) => {
   if (status === undefined || status === null) {
     return { label: 'Draft', color: 'info' as LabelColor };
   }
@@ -42,19 +38,32 @@ const getStatusLabelAndColor = (status: any) => {
 };
 
 const STATUS_DESCRIPTIONS: Record<string, string> = {
-  Draft: 'Draft: setup is still in progress and this allocation is hidden from teachers and timetable/exam scheduling.',
-  Published: 'Published: this allocation is live and visible to teachers, timetable and examination modules.',
+  Draft:
+    'Draft: setup is still in progress and this allocation is hidden from teachers and timetable/exam scheduling.',
+  Published:
+    'Published: this allocation is live and visible to teachers, timetable and examination modules.',
   'In Review': 'In Review: setup is complete and awaiting approval before it can be published.',
-  'Needs Setup': 'Needs Setup: required details (teacher, syllabus, etc.) are missing before this can be published.',
-  Archived: 'Archived: no longer active for the current academic year but kept for historical records.',
+  'Needs Setup':
+    'Needs Setup: required details (teacher, syllabus, etc.) are missing before this can be published.',
+  Archived:
+    'Archived: no longer active for the current academic year but kept for historical records.',
   Inactive: 'Inactive: temporarily disabled and not visible to teachers or students.',
 };
 
 interface SubjectSidebarProps {
-  subjectAssignmentData: Record<string, any> | null;
+  subjectAssignmentData: {
+    subjectType?: number;
+    electiveGroupName?: string;
+    data?: {
+      subjects?: ISubjectDetail[];
+      status?: number;
+      subjectType?: number;
+      electiveGroupName?: string;
+      color?: string;
+    };
+  } | null;
   expandedSubject: string | null;
   onSubjectSelect: (subjectCode: string) => void;
-  classId?: string;
   classes?: string;
 }
 
@@ -62,7 +71,6 @@ const SubjectSidebar = ({
   subjectAssignmentData,
   expandedSubject,
   onSubjectSelect,
-  classId,
   classes,
 }: SubjectSidebarProps) => {
   const theme = useTheme();
@@ -167,12 +175,7 @@ const SubjectSidebar = ({
                 }}
               >
                 <SubjectColorIndicator
-                  color={
-                    (sub as any).color ||
-                    sub.subject?.color ||
-                    (sub as any).subjectColor ||
-                    '#9E9E9E'
-                  }
+                  color={sub.color || sub.subject?.color || sub.subjectColor || '#9E9E9E'}
                 />
                 <Typography
                   variant="subtitle2"

@@ -1,5 +1,5 @@
 import { Card } from '@mui/material';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
 
 type ChapterProgressProps = {

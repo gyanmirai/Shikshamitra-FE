@@ -3,10 +3,11 @@
 import type { RootState } from 'src/redux/store';
 import type { Medium, Division, Standards, Organization } from 'src/types/school';
 import type { AssignmentV2Dto } from 'src/redux/academicAPI/HomeworkAssignmentApi/contracts';
+import type { AssignedSubjectOption } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
@@ -27,10 +28,13 @@ import { StudentSubmissions } from '../assignmentCreation/studentSubmission/stud
 import { SubjectAssignmentStatus } from '../../curriculum-management/subjectAssignment/enum/subjectType';
 
 import type { MarksFeedbackTabProps } from './index';
+import type { IAssignment } from '../assignmentCreation/type';
 
 const AssignmentMarksAndFeedback = ({ actionsContainer }: MarksFeedbackTabProps) => {
   // State to store selected assignment data
-  const [selectedAssignment, setSelectedAssignment] = useState<any>(null);
+  const [selectedAssignment, setSelectedAssignment] = useState<
+    (IAssignment & { label: string }) | null
+  >(null);
   // Dialog state for modal/popup control
   const [subject, setSubject] = useState('');
   // Composite key for subject dropdown display (handles elective groups: "assignmentId::subjectId")
@@ -64,8 +68,8 @@ const AssignmentMarksAndFeedback = ({ actionsContainer }: MarksFeedbackTabProps)
 
   // Update divisions when class changes
   useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
+    setAllDivision(allClass.find((org) => org?.id === classes)?.divisions || []);
+    setDivision(allClass.find((org) => org?.id === classes)?.divisions?.[0]?.id || '');
     setSubject('');
     setSubjectSelectValue('');
   }, [allClass, classes]);
@@ -199,11 +203,11 @@ const AssignmentMarksAndFeedback = ({ actionsContainer }: MarksFeedbackTabProps)
         <CustomSelect
           options={(() => {
             const allOptions: { value: string; label: string }[] = [];
-            subjectOptionsData?.data?.items?.forEach((item: any) => {
+            subjectOptionsData?.data?.items?.forEach((item: AssignedSubjectOption) => {
               if (item.status === SubjectAssignmentStatus.Draft) return;
-              if (item.subjects?.length > 1 && item.electiveGroupName) {
+              if (item.subjects && item.subjects.length > 1 && item.electiveGroupName) {
                 // Elective group — each subject as its own dropdown entry
-                item.subjects.forEach((sub: any, index: number) => {
+                item.subjects.forEach((sub, index: number) => {
                   const subId = sub.subjectId || String(index);
                   allOptions.push({
                     value: `${item.id}::${subId}`,
@@ -245,9 +249,11 @@ const AssignmentMarksAndFeedback = ({ actionsContainer }: MarksFeedbackTabProps)
           <Autocomplete
             sx={{ minWidth: 0, width: 1 }}
             options={assignmentOptions}
-            getOptionLabel={(option: any) => option.label || ''}
+            getOptionLabel={(option) => option.label || ''}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            value={assignmentOptions.find((opt: any) => opt.id === assignmentTitle) || null}
+            value={
+              assignmentOptions.find((opt: { id: string }) => opt.id === assignmentTitle) || null
+            }
             onChange={(event, newValue) => {
               setAssignmentTitle(newValue?.id || '');
               setSelectedAssignment(newValue || null);

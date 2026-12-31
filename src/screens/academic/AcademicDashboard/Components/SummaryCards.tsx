@@ -15,9 +15,9 @@ interface ICardItem {
   width?: number;
   chart?: {
     type?: 'line' | 'bar' | 'area' | 'donut' | 'pie' | 'radialBar';
-    series?: any[];
+    series?: unknown[];
     colors?: string[];
-    options?: any;
+    options?: unknown;
     width?: number;
     height?: number;
     labels?: string[];

@@ -1,5 +1,7 @@
 'use client';
 
+import type { Theme } from '@mui/material/styles';
+
 import dayjs from 'dayjs';
 import { varAlpha } from 'src/theme/styles';
 import isBetween from 'dayjs/plugin/isBetween';
@@ -43,10 +45,10 @@ export interface LessonStatusConfigItem {
   icon: string;
   accentPaletteKey: 'primary' | 'success' | 'warning' | 'error' | 'info' | 'grey';
   nodeColor: string; // for the timeline node bullet
-  periodBg: (theme: any) => string;
+  periodBg: (theme: Theme) => string;
   periodTextColor: string;
-  cardBg: (theme: any) => string;
-  cardBorder: (theme: any, isNow?: boolean) => string;
+  cardBg: (theme: Theme) => string;
+  cardBorder: (theme: Theme, isNow?: boolean) => string;
   showProgress: boolean;
   progressColor: 'primary' | 'success' | 'warning' | 'error' | 'info';
   activeIndicator?: boolean;
@@ -77,10 +79,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:play-circle-bold-duotone',
     accentPaletteKey: 'info',
     nodeColor: 'info.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.info.mainChannel, 0.15),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.info.mainChannel, 0.15),
     periodTextColor: 'info.main',
-    cardBg: (t: any) => varAlpha(t.vars.palette.info.mainChannel, 0.04),
-    cardBorder: (t: any, isNow) =>
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.info.mainChannel, 0.04),
+    cardBorder: (t: Theme, isNow) =>
       isNow ? t.palette.info.main : varAlpha(t.vars.palette.info.mainChannel, 0.4),
     showProgress: true,
     progressColor: 'info',
@@ -100,10 +102,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:danger-bold',
     accentPaletteKey: 'warning',
     nodeColor: 'warning.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.warning.mainChannel, 0.18),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.warning.mainChannel, 0.18),
     periodTextColor: 'warning.dark',
-    cardBg: (t: any) => varAlpha(t.vars.palette.warning.mainChannel, 0.04),
-    cardBorder: (t: any) => varAlpha(t.vars.palette.warning.mainChannel, 0.4),
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.warning.mainChannel, 0.04),
+    cardBorder: (t: Theme) => varAlpha(t.vars.palette.warning.mainChannel, 0.4),
     showProgress: true,
     progressColor: 'warning',
     isActionable: true,
@@ -121,10 +123,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:close-circle-bold-duotone',
     accentPaletteKey: 'error',
     nodeColor: 'error.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.15),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.15),
     periodTextColor: 'error.main',
-    cardBg: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.04),
-    cardBorder: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.4),
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.04),
+    cardBorder: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.4),
     showProgress: false,
     progressColor: 'error',
     isActionable: true,
@@ -142,10 +144,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:verified-check-bold',
     accentPaletteKey: 'success',
     nodeColor: 'success.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.success.mainChannel, 0.18),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.success.mainChannel, 0.18),
     periodTextColor: 'success.dark',
-    cardBg: (t: any) => varAlpha(t.vars.palette.success.mainChannel, 0.02),
-    cardBorder: (t: any) => varAlpha(t.vars.palette.success.mainChannel, 0.3),
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.success.mainChannel, 0.02),
+    cardBorder: (t: Theme) => varAlpha(t.vars.palette.success.mainChannel, 0.3),
     showProgress: true,
     progressColor: 'success',
     primaryActionLabel: 'View Diary',
@@ -161,10 +163,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:check-circle-bold',
     accentPaletteKey: 'success',
     nodeColor: 'success.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.success.mainChannel, 0.14),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.success.mainChannel, 0.14),
     periodTextColor: 'success.dark',
     cardBg: () => 'background.paper',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: true,
     progressColor: 'success',
     primaryActionLabel: 'Record Diary',
@@ -180,10 +182,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:clock-circle-bold',
     accentPaletteKey: 'warning',
     nodeColor: 'warning.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.warning.mainChannel, 0.15),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.warning.mainChannel, 0.15),
     periodTextColor: 'warning.dark',
-    cardBg: (t: any) => varAlpha(t.vars.palette.warning.mainChannel, 0.02),
-    cardBorder: (t: any) => t.palette.divider,
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.warning.mainChannel, 0.02),
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: true,
     progressColor: 'warning',
     primaryActionLabel: 'View Details',
@@ -199,10 +201,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:clock-circle-bold-duotone',
     accentPaletteKey: 'grey',
     nodeColor: 'text.disabled',
-    periodBg: (t: any) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
     periodTextColor: 'text.secondary',
     cardBg: () => 'background.paper',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'primary',
     primaryActionLabel: 'View Plan',
@@ -218,10 +220,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:pen-new-square-bold',
     accentPaletteKey: 'grey',
     nodeColor: 'text.secondary',
-    periodBg: (t: any) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
     periodTextColor: 'text.secondary',
     cardBg: () => 'background.paper',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'primary',
     primaryActionLabel: 'Submit',
@@ -237,10 +239,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:danger-circle-bold-duotone',
     accentPaletteKey: 'error',
     nodeColor: 'error.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.15),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.15),
     periodTextColor: 'error.main',
-    cardBg: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.03),
-    cardBorder: (t: any) => varAlpha(t.vars.palette.error.mainChannel, 0.3),
+    cardBg: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.03),
+    cardBorder: (t: Theme) => varAlpha(t.vars.palette.error.mainChannel, 0.3),
     showProgress: false,
     progressColor: 'error',
     primaryActionLabel: 'Reschedule',
@@ -256,10 +258,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:calendar-add-bold-duotone',
     accentPaletteKey: 'info',
     nodeColor: 'info.main',
-    periodBg: (t: any) => varAlpha(t.vars.palette.info.mainChannel, 0.12),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.info.mainChannel, 0.12),
     periodTextColor: 'info.main',
     cardBg: () => 'background.paper',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'info',
     primaryActionLabel: 'View Plan',
@@ -275,10 +277,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:close-circle-linear',
     accentPaletteKey: 'grey',
     nodeColor: 'text.disabled',
-    periodBg: (t: any) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.grey['500Channel'], 0.12),
     periodTextColor: 'text.disabled',
     cardBg: () => 'background.neutral',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'primary',
   },
@@ -290,10 +292,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:document-add-bold',
     accentPaletteKey: 'grey',
     nodeColor: 'text.disabled',
-    periodBg: (t: any) => varAlpha(t.vars.palette.grey['500Channel'], 0.1),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.grey['500Channel'], 0.1),
     periodTextColor: 'text.disabled',
     cardBg: () => 'background.neutral',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'primary',
     primaryActionLabel: 'Create Plan',
@@ -309,10 +311,10 @@ export const LESSON_STATUS_CONFIG: Record<LessonVisualStateKey, LessonStatusConf
     icon: 'solar:info-circle-bold',
     accentPaletteKey: 'grey',
     nodeColor: 'text.disabled',
-    periodBg: (t: any) => varAlpha(t.vars.palette.grey['500Channel'], 0.1),
+    periodBg: (t: Theme) => varAlpha(t.vars.palette.grey['500Channel'], 0.1),
     periodTextColor: 'text.secondary',
     cardBg: () => 'background.paper',
-    cardBorder: (t: any) => t.palette.divider,
+    cardBorder: (t: Theme) => t.palette.divider,
     showProgress: false,
     progressColor: 'primary',
     primaryActionLabel: 'View Details',
@@ -358,7 +360,10 @@ export function parseSlotTime(timeStr: string | undefined, date: dayjs.Dayjs): d
 /**
  * Determines if a given timetable slot is active right now.
  */
-export function isSlotCurrentlyActive(slot: any, selectedDate: dayjs.Dayjs): boolean {
+export function isSlotCurrentlyActive(
+  slot: { startTime?: string; endTime?: string },
+  selectedDate: dayjs.Dayjs
+): boolean {
   if (!slot) return false;
 
   // If selected date is not today, it's not active NOW
@@ -402,7 +407,20 @@ export function calculateSlotDuration(startTime?: string, endTime?: string): str
  * Handles edge cases, missing data, and unknown statuses gracefully.
  */
 export function getLessonStatusConfig(
-  slot: any,
+  slot:
+    | {
+        startTime?: string;
+        endTime?: string;
+        lessonPlan?: {
+          status?: string | number;
+          planStatus?: string | number;
+          plannedCompletionPercentage?: number | null;
+          actualCompletionPercentage?: number | null;
+          diaryStatus?: string | number;
+        } | null;
+      }
+    | null
+    | undefined,
   selectedDate?: dayjs.Dayjs
 ): LessonStatusConfigItem {
   if (!slot || !slot.lessonPlan) {

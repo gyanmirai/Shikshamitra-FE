@@ -1,13 +1,14 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
+import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 import type { Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
+import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Box, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import HelpTooltip from 'src/components/help-tooltip';
 import { useDispatch, useSelector } from 'react-redux';
@@ -21,7 +22,9 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { AssignmentStatus, AssignmentSubmissionType } from 'src/enums/assignment';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
+import { ClassDivisionSelectors } from 'src/screens/academic/components/ClassDivisionSelectors';
 import { academicPermissions, academicNotificationPermissions } from 'src/constants/academic-menu';
+import { learningTaskSubjects } from 'src/screens/academic/homework-assignment-management/learningTaskSubjects';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   useGetAssignmentsQuery,
@@ -38,7 +41,7 @@ import { SubjectAssignmentStatus } from '../../curriculum-management/subjectAssi
 
 import type { IAssignment } from './type';
 
-const AssignmentCreation = ({ addAssignmentDialog }: any) => {
+const AssignmentCreation = ({ addAssignmentDialog }: { addAssignmentDialog: UseBooleanReturn }) => {
   // Dialog state for add/edit assignment form
   // const addAssignmentDialog = useBoolean();
   // Dialog state for delete assignment confirmation
@@ -90,8 +93,8 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
   // Get current board, medium and medium setter from global state
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
 
-  const selectedClassData = allClass.find((c: any) => c?.id === classes);
-  const selectedDivisionData = allDivision.find((d: any) => d?.id === division);
+  const selectedClassData = allClass.find((c) => c?.id === classes);
+  const selectedDivisionData = allDivision.find((d) => d?.id === division);
 
   const isValidDate = !!date && date.isValid() && !dateError;
 
@@ -99,7 +102,6 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
     data: assignmentData,
     isLoading,
     isFetching,
-    refetch,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAssignmentsQuery,
@@ -160,7 +162,7 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
   // Auto-select first subject when subjects load
   useEffect(() => {
     const firstItem = subjectOptionsData?.data?.items?.find(
-      (item: any) => item.status !== SubjectAssignmentStatus.Draft
+      (item: { status: number }) => item.status !== SubjectAssignmentStatus.Draft
     );
     if (firstItem && !subject) {
       const firstSubjectId = firstItem.subjects?.[0]?.subjectId || firstItem.id;
@@ -183,8 +185,8 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
 
   // Update divisions when class changes
   useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
+    setAllDivision(allClass.find((org) => org?.id === classes)?.divisions || []);
+    setDivision(allClass.find((org) => org?.id === classes)?.divisions?.[0]?.id || '');
     setSubject(''); // reset subject when class changes
     setSubjectSelectValue('');
   }, [allClass, classes]);
@@ -194,7 +196,7 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
    * @param _e - Event object
    * @param isSubmit - Boolean indicating if form was submitted
    */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setSelectedAssignment(null);
@@ -228,53 +230,21 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
         }}
       >
         {' '}
-        <CustomSelect
-          options={allClass}
-          label="Class"
-          value={classes}
-          onChange={(val) => setClass(val as string)}
-          labelKey="name"
-          valueKey="id"
-          formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-        />
-        <CustomSelect
-          options={allDivision}
-          label="Division"
-          value={division}
-          onChange={(val) => {
-            setDivision(val as string);
+        <ClassDivisionSelectors
+          classes={allClass}
+          divisions={allDivision}
+          classId={classes}
+          divisionId={division}
+          onClass={setClass}
+          onDivision={(id) => {
+            setDivision(id);
             setSubject('');
             setSubjectSelectValue('');
           }}
-          labelKey="name"
-          valueKey="id"
-          formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-          disabled={!classes}
+          maxWidth={248}
         />
         <CustomSelect
-          options={(() => {
-            const allOptions: { value: string; label: string }[] = [];
-            subjectOptionsData?.data?.items?.forEach((item: any) => {
-              if (item.status === SubjectAssignmentStatus.Draft) return;
-              if (item.subjects?.length > 1 && item.electiveGroupName) {
-                // Elective group — each subject as its own dropdown entry
-                item.subjects.forEach((sub: any, index: number) => {
-                  const subId = sub.subjectId || String(index);
-                  allOptions.push({
-                    value: `${item.id}::${subId}`,
-                    label: sub.subjectName || `${item.electiveGroupName} ${index + 1}`,
-                  });
-                });
-              } else {
-                // Regular single subject
-                allOptions.push({
-                  value: `${item.id}::${item.subjects?.[0]?.subjectId || item.id}`,
-                  label: item.subjects?.[0]?.subject?.name || item.subjects?.[0]?.subjectName || '',
-                });
-              }
-            });
-            return allOptions;
-          })()}
+          options={learningTaskSubjects(subjectOptionsData?.data?.items)}
           label="Subject"
           value={subjectSelectValue}
           onChange={(val) => {
@@ -346,7 +316,11 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
         canAdd={canAdd}
         canView={canView}
         canDelete={canDelete}
-        canReviewReminders={canView && hasGrantedPermission(permissions, academicNotificationPermissions.view) && hasGrantedPermission(permissions, academicNotificationPermissions.send)}
+        canReviewReminders={
+          canView &&
+          hasGrantedPermission(permissions, academicNotificationPermissions.view) &&
+          hasGrantedPermission(permissions, academicNotificationPermissions.send)
+        }
         onSwitchToggle={(row) => {
           setSelectedAssignment(row);
           publishAssignmentDialog.onTrue();
@@ -400,18 +374,10 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
             size="small"
             loading={isDeleteLoading}
             onClick={async () => {
-              const assignmentQueryParams = {
-                academicMediumId: (medium as Medium)?.id,
-                StandardId: selectedClassData?.id,
-                DivisionId: selectedDivisionData?.id,
-                SubjectId: subject,
-                AssignmentDate: isValidDate ? date.format('YYYY-MM-DD') : undefined,
-              };
-
               try {
                 await deleteAssignment(selectedAssignment?.id).unwrap();
                 shikshaMitraToast.success({ message: 'Assignment deleted successfully' });
-              } catch (error: any) {
+              } catch (error) {
                 shikshaMitraToast.error({
                   message: error?.data?.message || 'Failed to delete assignment.',
                 });
@@ -456,7 +422,7 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
                 shikshaMitraToast.success({
                   message: `Assignment "${selectedAssignment?.title}" has been successfully published.`,
                 });
-              } catch (error: any) {
+              } catch (error) {
                 shikshaMitraToast.error({
                   message: error?.data?.message || 'Failed to publish assignment.',
                 });

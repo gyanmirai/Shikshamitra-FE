@@ -1,6 +1,19 @@
 import dayjs from 'dayjs';
 
-export const getRecurrenceSummary = (values: any): string | undefined => {
+export const getRecurrenceSummary = (
+  values: Partial<
+    Omit<
+      ReturnType<typeof import('./getEventInitialValues').getEventInitialValues>,
+      'repeatUntil' | 'meetingDate' | 'startDate' | 'endDate'
+    >
+  > &
+    Partial<
+      Record<
+        'repeatUntil' | 'meetingDate' | 'startDate' | 'endDate' | 'meetingTime',
+        dayjs.ConfigType
+      >
+    >
+): string | undefined => {
   const {
     repeatFrequency,
     customInterval,
@@ -18,7 +31,7 @@ export const getRecurrenceSummary = (values: any): string | undefined => {
     type,
   } = values;
 
-  const formatDateTime = (date: any, time?: any) =>
+  const formatDateTime = (date: dayjs.ConfigType, time?: dayjs.ConfigType) =>
     date
       ? dayjs(date).format('DD MMM YYYY') + (time ? ` at ${dayjs(time).format('HH:mm')}` : '')
       : '';

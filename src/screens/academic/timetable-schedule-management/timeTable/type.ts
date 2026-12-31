@@ -1,13 +1,26 @@
 // Type for the remainingLectures state
 export interface Subject {
   subject: string;
-  [key: string]: any; // Extendable if your subject object has more properties
+  name?: string;
+  subjectName?: string;
+  subjectCode?: string;
+  code?: string;
+  teacher?: string | null;
+  teacherName?: string;
+  room?: string | null;
+  color?: string;
+  subjectColor?: string;
+  [key: string]: unknown; // Extendable if your subject object has more properties
 }
 
 export interface DayData {
   day: string;
   subjectColor: string;
   subjects: Subject[];
+  colSpan?: number;
+  electiveGroupName?: string;
+  electiveGroupId?: string;
+  electiveGroupColor?: string;
   class?: string;
   division?: string;
   isDisabled?: boolean;

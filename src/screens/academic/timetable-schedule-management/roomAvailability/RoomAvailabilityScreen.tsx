@@ -15,7 +15,10 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { AcademicDatePicker } from 'src/components/academic-date-picker';
 import { Box, Tab, Chip, Paper, Stack, Alert, Button, Tooltip, IconButton } from '@mui/material';
-import { useGetRoomBuildingLookupQuery, useGetReservationSummaryQuery } from 'src/redux/academicAPI/timetableApi/roomAvailabilityApi';
+import {
+  useGetRoomBuildingLookupQuery,
+  useGetReservationSummaryQuery,
+} from 'src/redux/academicAPI/timetableApi/roomAvailabilityApi';
 
 // Removed MOCK_SUMMARY
 import { RoomDetailDrawer } from './components/RoomDetailDrawer';
@@ -48,7 +51,7 @@ type BuildingWithFloors = {
 };
 
 const RoomAvailabilityScreen = () => {
-  const { data: session } = useSession() as any;
+  const { data: session } = useSession();
 
   // The API applies the reporting hierarchy and self-approval rule. Keep the
   // tab available to every signed-in employee so users can see their own
@@ -74,7 +77,7 @@ const RoomAvailabilityScreen = () => {
   const [showAudit, setShowAudit] = useState(false);
   const [pendingAction, setPendingAction] = useState<{
     id: string;
-    type: 'approve' | 'reject';
+    type: 'approve' | 'reject' | 'cancel';
   } | null>(null);
 
   // ── Data Hooks ─────────────────────────────────────────────────────────────
@@ -99,7 +102,7 @@ const RoomAvailabilityScreen = () => {
     }
     const selectedBuildingObj = buildings.find((b) => b.id === filters.building);
     const floorsList = selectedBuildingObj?.floors || [];
-    const list = floorsList.map((f: any) => ({
+    const list = floorsList.map((f) => ({
       value: f.id,
       label: f.floorName || `Floor ${f.floorNo}`,
     }));
@@ -107,11 +110,17 @@ const RoomAvailabilityScreen = () => {
   }, [buildings, filters.building]);
 
   const availability = useRoomAvailability(filters, { skip: activeTab !== 'availability' });
-  const reservationsHook = useRoomReservations({
+  const reservationsHook = useRoomReservations(
+    {
+      isApprovalView: activeTab === 'approvals',
+      createdDate: reservationDateFilter || undefined,
+    },
+    { skip: activeTab === 'availability' }
+  );
+  const reservationSummary = useGetReservationSummaryQuery({
     isApprovalView: activeTab === 'approvals',
     createdDate: reservationDateFilter || undefined,
-  }, { skip: activeTab === 'availability' });
-  const reservationSummary = useGetReservationSummaryQuery({ isApprovalView: activeTab === 'approvals', createdDate: reservationDateFilter || undefined });
+  });
 
   useEffect(() => {
     if (!isApprover && activeTab === 'approvals') {
@@ -122,10 +131,6 @@ const RoomAvailabilityScreen = () => {
   // ── Filter helpers ─────────────────────────────────────────────────────────
   const patchFilters = useCallback((patch: Partial<RoomAvailabilityFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const resetFilters = useCallback(() => {
-    setFilters(DEFAULT_ROOM_AVAILABILITY_FILTERS);
   }, []);
 
   // ── Room actions ───────────────────────────────────────────────────────────
@@ -158,7 +163,7 @@ const RoomAvailabilityScreen = () => {
 
   const handleCancelReservation = useCallback(
     async (id: string) => {
-      setPendingAction({ id, type: 'cancel' as any });
+      setPendingAction({ id, type: 'cancel' });
       try {
         await reservationsHook.cancelReservation(id);
         availability.fetch();

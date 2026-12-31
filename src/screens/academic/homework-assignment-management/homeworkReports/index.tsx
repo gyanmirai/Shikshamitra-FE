@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import type { UseBooleanReturn } from 'src/hooks/use-boolean';
+
 import { Box } from '@mui/material';
 import CommonReport from 'src/components/common-report';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -12,7 +13,7 @@ import HomeworkManagementReports from './Components/homeworkTypeReports/Homework
 import AssignmentManagementReports from './Components/assignmentTypeReports/AssignmentTypeReports';
 import HomeworkAssignmentAnalyticsReports from './Components/analyticsTypeReports/AnalyticsTypeReports';
 
-const HomeworkAssignmentReports = ({ addReportDialog }: { addReportDialog: any }) => {
+const HomeworkAssignmentReports = ({ addReportDialog }: { addReportDialog: UseBooleanReturn }) => {
   const categories = [
     { name: 'Homework', id: 'Homework', icon: 'mdi:file-document-outline' },
     { name: 'Assignment', id: 'Assignment', icon: 'mdi:file-document-check-outline' },

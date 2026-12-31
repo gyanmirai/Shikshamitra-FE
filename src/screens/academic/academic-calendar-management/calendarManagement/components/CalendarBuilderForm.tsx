@@ -27,8 +27,10 @@ import {
 import { calendarInitialValues } from '../initialValues';
 import { calendarValidationSchema } from '../validationSchema';
 
+import type { CalendarRecord } from '../types';
+
 interface Props {
-  editData?: any;
+  editData?: CalendarRecord | null;
   onSuccess: () => void;
   onClose: () => void;
 }
@@ -62,7 +64,7 @@ const CalendarBuilderForm = ({ editData, onSuccess, onClose }: Props) => {
         }
         onSuccess();
         onClose();
-      } catch (err: any) {
+      } catch (err) {
         shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to save calendar' });
       }
     },

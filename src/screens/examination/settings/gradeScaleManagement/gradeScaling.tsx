@@ -2,20 +2,21 @@
 
 import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
+import type { LabelColor } from 'src/components/label';
 import type { AcademicInsightMetric } from 'src/screens/academic/components/academic-insights';
 
 import { LoadingButton } from '@mui/lab';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
+import { academicErrorText } from 'src/utils/academic-error';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -23,6 +24,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { academicPaths, academicPermissions } from 'src/constants/academic-menu';
 import { AcademicInsights } from 'src/screens/academic/components/academic-insights';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { useAcademicDiscardGuard } from 'src/screens/academic/components/useAcademicDiscardGuard';
 import {
   useAcademicSetupFormState,
@@ -46,7 +48,7 @@ import type { IGrade } from './type';
 // Helpers
 // ---------------------------------------------------------------------------
 
-const getStatusLabel = (status: any) => {
+const getStatusLabel = (status: IGrade['status']): { label: string; color: LabelColor } => {
   if (status === 0 || status === 'Active') return { label: 'Active', color: 'success' };
   if (status === 1 || status === 'Inactive') return { label: 'Inactive', color: 'error' };
   if (status === 2 || status === 'SystemDefault') return { label: 'System Default', color: 'info' };
@@ -135,12 +137,12 @@ const GradingScale = () => {
   const scalesList = gradeScalings?.data || [];
   const totalScales = scalesList.length;
   const activeScales = scalesList.filter(
-    (s: any) =>
+    (s: IGrade) =>
       s.status === 0 || s.status === 'Active' || s.status === 2 || s.status === 'SystemDefault'
   ).length;
-  const usedScales = scalesList.filter((s: any) => Number(s.usageCount ?? 0) > 0).length;
+  const usedScales = scalesList.filter((s: IGrade) => Number(s.usageCount ?? 0) > 0).length;
   const unusedScales = totalScales - usedScales;
-  const defaultScale = scalesList.find((s: any) => s.isDefault)?.name || 'None';
+  const defaultScale = scalesList.find((s: IGrade) => s.isDefault)?.name || 'None';
 
   const insightMetrics = useMemo<AcademicInsightMetric[]>(
     () => [
@@ -183,7 +185,7 @@ const GradingScale = () => {
   // -------------------------------------------------------------------------
 
   /** Called by GradeForm after a successful save or when the user clicks Cancel. */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const close = () => {
       dispatch(setIsChanges(false));
       addGradeScalingDialog.onFalse();
@@ -253,7 +255,9 @@ const GradingScale = () => {
         error={listError}
         onRetry={refetchGradeScalings}
         noDataText={
-          currentMedium?.id ? 'No grade scales found' : 'Select an academic context to view grade scales'
+          currentMedium?.id
+            ? 'No grade scales found'
+            : 'Select an academic context to view grade scales'
         }
         emptyAction={
           canAdd && currentMedium?.id ? (
@@ -268,7 +272,7 @@ const GradingScale = () => {
             label: 'Grade Scale Title',
             sticky: true,
             minWidth: 180,
-            render: (value: any, row: any) =>
+            render: (value, row) =>
               row?.isDefault ? (
                 <Stack direction="row" alignItems="center" spacing={0.75}>
                   <Typography variant="subtitle2" fontWeight={600}>
@@ -309,7 +313,7 @@ const GradingScale = () => {
             label: 'Grade Range',
             isSort: false,
             filterType: 'string',
-            render: (_value, row: any) => {
+            render: (_value, row) => {
               const ranges = row.gradingScale || [];
               if (ranges.length === 0) return '-';
               const sorted = [...ranges].sort((a, b) => b.minMarks - a.minMarks);
@@ -336,9 +340,9 @@ const GradingScale = () => {
               { label: 'System Default', value: 'System Default' },
               { label: 'Archived', value: 'Archived' },
             ],
-            render: (_value, row: any) => {
+            render: (_value, row) => {
               const { label, color } = getStatusLabel(row.status);
-              return <Label color={color as any}>{label}</Label>;
+              return <Label color={color}>{label}</Label>;
             },
           },
           {
@@ -503,12 +507,12 @@ const GradingScale = () => {
                     gradeScalingApi.util.updateQueryData(
                       'getGradeScalings',
                       {
-                        academicMediumId: (currentMedium as any).id,
+                        academicMediumId: currentMedium.id,
                         includeArchived: true,
                       },
-                      (draft: any) => {
+                      (draft) => {
                         const index = draft.data.findIndex(
-                          (item: any) => item.id === (selectedGrade as any).id
+                          (item: IGrade) => item.id === selectedGrade?.id
                         );
                         setDeleteIndex(index);
                         if (index !== -1) draft.data.splice(index, 1);
@@ -518,8 +522,8 @@ const GradingScale = () => {
                 onUndoRestore: () => refetchGradeScalings(),
                 onCommit: () =>
                   deleteGradeScaling({
-                    academicMediumId: (currentMedium as any).id,
-                    id: (selectedGrade as any).id,
+                    academicMediumId: currentMedium.id,
+                    id: selectedGrade?.id,
                   }).unwrap(),
               });
               deleteConfirmDialog.onFalse();
@@ -548,13 +552,14 @@ const GradingScale = () => {
         onConfirm={async () => {
           try {
             await archiveGradeScaling({
-              academicMediumId: (currentMedium as any).id,
-              id: (selectedGrade as any).id,
+              academicMediumId: currentMedium.id,
+              id: selectedGrade?.id,
             }).unwrap();
             shikshaMitraToast.success({ message: 'Grade scale archived successfully.' });
-          } catch (error: any) {
+          } catch (error: unknown) {
             shikshaMitraToast.error({
-              message: error?.data?.message || 'Failed to archive grade scale.',
+              message:
+                academicErrorText(error, 'data', 'message') || 'Failed to archive grade scale.',
             });
           }
           archiveDialog.onFalse();
@@ -589,15 +594,16 @@ const GradingScale = () => {
             onClick={async () => {
               try {
                 await restoreGradeScaling({
-                  academicMediumId: (currentMedium as any).id,
-                  id: (selectedGrade as any).id,
+                  academicMediumId: currentMedium.id,
+                  id: selectedGrade?.id,
                 }).unwrap();
                 shikshaMitraToast.success({
                   message: 'Grade scale restored successfully.',
                 });
-              } catch (error: any) {
+              } catch (error: unknown) {
                 shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to restore grade scale.',
+                  message:
+                    academicErrorText(error, 'data', 'message') || 'Failed to restore grade scale.',
                 });
               }
               restoreDialog.onFalse();

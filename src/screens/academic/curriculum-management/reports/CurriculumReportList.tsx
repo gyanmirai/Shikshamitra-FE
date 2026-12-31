@@ -3,12 +3,11 @@
 import type { RootState } from 'src/redux/store';
 import type { AcademicReportExportJobResponse } from 'src/redux/academicAPI/AcademicReportApi';
 
-import dayjs from 'dayjs';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Add } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
+import { Box, Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
-import { Box, Chip, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -17,9 +16,8 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { CurriculumReportApiTypeMap } from 'src/enums/curriuculum-reports';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import {
-  useGetAcademicReportExportsQuery,
-} from 'src/redux/academicAPI/AcademicReportApi';
+import { useGetAcademicReportExportsQuery } from 'src/redux/academicAPI/AcademicReportApi';
+import { academicReportColumns } from 'src/screens/academic/components/academic-report-columns';
 import { useAcademicReportDownload } from 'src/screens/academic/components/reports/useAcademicReportDownload';
 
 import CurriculumReports from './CurriculumReports';
@@ -27,13 +25,6 @@ import ShikshaMitraAiReportDrawer from './ShikshaMitraAiReportDrawer';
 import { getCurriculumReportActions } from './curriculumReportActions';
 import CurriculumReportPreviewDrawer from './CurriculumReportPreviewDrawer';
 import { useCurriculumReportPreview } from './hooks/useCurriculumReportPreview';
-
-const STATUS_COLOR: Record<string, 'default' | 'primary' | 'success' | 'error' | 'warning'> = {
-  Queued: 'default',
-  Processing: 'warning',
-  Completed: 'success',
-  Failed: 'error',
-};
 
 const CurriculumReportList = () => {
   const addReportDialog = useBoolean(false);
@@ -111,68 +102,7 @@ const CurriculumReportList = () => {
           isLoading={isExportsLoading}
           data={rows}
           columns={[
-            {
-              label: 'Report Type',
-              id: 'reportType',
-              minWidth: '180px',
-              align: 'left',
-              sticky: true,
-            },
-            {
-              label: 'Format',
-              id: 'format',
-              minWidth: '80px',
-              align: 'left',
-            },
-            {
-              label: 'Status',
-              id: 'status',
-              minWidth: '110px',
-              align: 'left',
-              render(value) {
-                const color = STATUS_COLOR[value] ?? 'default';
-                return <Chip label={value ?? '—'} size="small" color={color} variant="soft" />;
-              },
-            },
-            {
-              label: 'File Name',
-              id: 'fileName',
-              minWidth: '200px',
-              align: 'left',
-              render(value) {
-                return value ?? '—';
-              },
-            },
-            {
-              label: 'Created At',
-              id: 'creationTime',
-              minWidth: '150px',
-              align: 'left',
-              filterType: 'dateTime',
-              render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
-              },
-            },
-            {
-              label: 'Completed At',
-              id: 'completedAt',
-              minWidth: '150px',
-              align: 'left',
-              filterType: 'dateTime',
-              render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
-              },
-            },
-            {
-              label: 'Expires At',
-              id: 'expiresAt',
-              minWidth: '150px',
-              align: 'left',
-              filterType: 'dateTime',
-              render(value) {
-                return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '—';
-              },
-            },
+            ...academicReportColumns,
             {
               label: 'Action',
               id: 'id',

@@ -4,7 +4,7 @@ import type { Division, Standards, Organization } from 'src/types/school';
 
 import { useSelector } from 'react-redux';
 import { orderBy } from 'src/utils/helper';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Card, Avatar, CardHeader } from '@mui/material';
@@ -135,9 +135,6 @@ function Item({
   selectedDivisionName,
   ...other
 }: ItemProps) {
-  const fallbackLabel = [selectedClassName, selectedDivisionName].filter(Boolean).join(' ');
-  const classLabel = [item.className || fallbackLabel, item.divisionName].filter(Boolean).join(' ');
-  const dueDateLabel = item.dueDate || (type === 'top' ? 'Tomorrow' : `Rank ${index + 1}`);
 
   return (
     <Box

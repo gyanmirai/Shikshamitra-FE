@@ -2,6 +2,7 @@ import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { AcademicRowAction } from 'src/screens/academic/components/academic-row-action';
 
 import dayjs from 'dayjs';
 import { useTabs } from 'src/hooks/use-tabs';
@@ -11,8 +12,8 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
+import { useMemo, useState, useCallback } from 'react';
 import CustomTooltip from 'src/components/custom-tooltip';
-import React, { useMemo, useState, useCallback } from 'react';
 import { AssignmentSubmissionType } from 'src/enums/assignment';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, MenuItem, MenuList, Typography } from '@mui/material';
@@ -85,7 +86,7 @@ const MyAssignmentSubmission = (props: TabComponentType) => {
 
   // Callback for handling menu actions (upload/view submission)
   useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: AcademicRowAction<IAssignment>) => (
       <MenuList>
         {tabs.value === 0 &&
         row.submissionType !== AssignmentSubmissionType.NoSubmissionRequired ? (
@@ -122,12 +123,12 @@ const MyAssignmentSubmission = (props: TabComponentType) => {
 
   // Memoized filtered table data based on active tab
   const tableData = useMemo(
-    () => mySubmissionData?.filter((i: any) => i.submissionStatus === tabs.value),
+    () => mySubmissionData?.filter((i) => i.submissionStatus === tabs.value),
     [tabs.value]
   );
 
   // Handler for closing dialogs with confirmation if there are unsaved changes
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       dispatch(setIsChanges(false));
       setSelectedAssignment(null);

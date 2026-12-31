@@ -26,7 +26,8 @@ import { SubjectAssignmentStatus } from '../../enum/subjectType';
 import { useSubjectAssignmentForm } from './hooks/useSubjectAssignmentForm';
 import { SubjectAssignmentFormSkeleton } from './components/SubjectAssignmentFormSkeleton';
 
-import type { ISubjectAssignmentFormProps } from './type';
+import type { SubjectChoice , ISubjectAssignmentFormProps } from './type';
+
 
 const SubjectAssignmentForm = ({
   onClose,
@@ -60,7 +61,7 @@ const SubjectAssignmentForm = ({
 
   const handleRemoveSubject = useCallback(
     (subject: { subjectId: string; electiveGroupId?: string; subjectType: number }) => {
-      const nextSelected = (formik.values.selectedSubjects || []).flatMap((opt: any) => {
+      const nextSelected = (formik.values.selectedSubjects || []).flatMap((opt) => {
         if (subject.subjectType !== 1) {
           return opt.value === subject.subjectId ? [] : [opt];
         }
@@ -70,7 +71,7 @@ const SubjectAssignmentForm = ({
         }
 
         const remainingSubjects = (opt.subjects || []).filter(
-          (item: any) => item.id !== subject.subjectId
+          (item) => item.id !== subject.subjectId
         );
 
         return remainingSubjects.length > 0 ? [{ ...opt, subjects: remainingSubjects }] : [];
@@ -112,7 +113,9 @@ const SubjectAssignmentForm = ({
                         disabled={isEdit}
                         onChange={(val) => {
                           if (String(val) === formik.values.classId) return;
-                          const standard = classOptions.find((c: any) => c.value === val);
+                          const standard = classOptions.find(
+                            (c: { value: string; label: string }) => c.value === val
+                          );
                           formik.setStatus(undefined);
                           formik.setValues({
                             ...formik.values,
@@ -149,15 +152,13 @@ const SubjectAssignmentForm = ({
                             ? 'All available subjects have already been allocated to this class'
                             : 'Please select a class first'
                         }
-                        getOptionLabel={(option: { label?: string; value?: string }) =>
-                          option?.label ?? ''
-                        }
+                        getOptionLabel={(option: SubjectChoice) => option?.label ?? ''}
                         isOptionEqualToValue={(option, val) => option.value === val.value}
                         value={formik?.values?.selectedSubjects || []}
-                        onChange={(_, newValue) => handleSubjectChange(newValue as any)}
+                        onChange={(_, newValue) => handleSubjectChange(newValue)}
                         ListboxProps={{ style: { maxHeight: 200, overflow: 'auto' } }}
                         renderTags={(val, getTagProps) =>
-                          val.map((option: any, index) => {
+                          val.map((option, index) => {
                             const { key, ...tagProps } = getTagProps({ index });
                             return (
                               <Chip
@@ -171,7 +172,7 @@ const SubjectAssignmentForm = ({
                             );
                           })
                         }
-                        renderOption={(props, option: any, { selected }) => {
+                        renderOption={(props, option, { selected }) => {
                           const { key, ...restProps } = props;
                           return (
                             <ListItem disablePadding key={key} {...restProps}>

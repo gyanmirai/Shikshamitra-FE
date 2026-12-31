@@ -6,7 +6,7 @@ import type { ITimeSlot } from '../slotTimesTable';
 import type { SlotFormik } from './hooks/useSlotConfigurationErrors';
 
 export interface ISlotConfig {
-  id: Key | null | undefined;
+  id?: Key | null | undefined;
   expanded?: boolean;
   totalSlots: string | number;
   weekRange: number[];

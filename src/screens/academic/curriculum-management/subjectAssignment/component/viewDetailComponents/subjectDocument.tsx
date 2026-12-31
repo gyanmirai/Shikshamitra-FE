@@ -5,7 +5,7 @@ import { varAlpha } from 'src/theme/styles';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { Box, Grid, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Grid, Paper, Skeleton, Typography } from '@mui/material';
 import DocumentCard from 'src/components/preview-document/DocumentCard';
 
 import type { ISubjectDetail } from '../type';
@@ -63,6 +63,9 @@ const getFileNameFromUrl = (file: string): string => {
   return rawName;
 };
 
+type SubjectDocumentSource =
+  string | { name?: string; url?: string; filePath?: string; size?: number | string };
+
 interface SubjectDocumentProps {
   subject: ISubjectDetail | null;
   isLoading?: boolean;
@@ -116,11 +119,13 @@ const SubjectDocument: React.FC<SubjectDocumentProps> = ({ subject, isLoading })
     <Box sx={{ height: '100%', p: { xs: 1.5, sm: 2 } }}>
       <Scrollbar sx={{ height: '100%', pb: 2, pr: 0.5 }}>
         <Grid container spacing={2}>
-          {documents.map((docItem: any, index: number) => {
+          {documents.map((docItem: SubjectDocumentSource, index: number) => {
             const docUrl =
               typeof docItem === 'string' ? docItem : docItem?.url || docItem?.filePath || '';
             const docName =
-              typeof docItem === 'string' ? getFileNameFromUrl(docItem) : docItem?.name || 'Document';
+              typeof docItem === 'string'
+                ? getFileNameFromUrl(docItem)
+                : docItem?.name || 'Document';
             const doc = {
               name: docName,
               url: docUrl,

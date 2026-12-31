@@ -14,6 +14,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import FileUploader from 'src/components/custom-upload';
 import { shikshaMitraToast } from 'src/components/toast';
+import { academicErrorText } from 'src/utils/academic-error';
 import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -41,7 +42,9 @@ import { holidayValidationSchema } from './getHolidayValidationSchema';
 
 import type { IHoliday, IHolidayFormProps, HolidayTypeOption } from './type';
 
-const toFileData = (value?: any) => {
+const toFileData = (
+  value?: string | File | { name: string; url?: string; base64?: string } | null
+) => {
   if (!value) return null;
   if (value instanceof File) return value;
   if (typeof value === 'object') return value;
@@ -52,7 +55,9 @@ const toFileData = (value?: any) => {
   };
 };
 
-const serializeFileValue = (value: any): string => {
+const serializeFileValue = (
+  value: string | File | { name: string; url?: string; base64?: string } | null | undefined
+): string => {
   if (!value) return '';
   if (typeof value === 'string') return value;
   if (value instanceof File) return value.name;
@@ -156,10 +161,11 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
           });
         }
         onClose(null, true);
-      } catch (error: any) {
+      } catch (error: unknown) {
         shikshaMitraToast.error({
           message:
-            error?.data?.message || `Failed to ${initialValues ? 'update' : 'create'} holiday`,
+            academicErrorText(error, 'data', 'message') ||
+            `Failed to ${initialValues ? 'update' : 'create'} holiday`,
         });
       }
     },
@@ -232,9 +238,10 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       helperText={
                         (formik.touched.holidayTypeId && formik.errors.holidayTypeId) as string
                       }
-                      formControlProps={
-                        { fullWidth: true, 'data-testid': 'calendar-holiday-type-select' } as any
-                      }
+                      formControlProps={{
+                        fullWidth: true,
+                        ...{ 'data-testid': 'calendar-holiday-type-select' },
+                      }}
                     />
                   </ShakingTextField>
                 </Grid>
@@ -250,12 +257,12 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       maxDate={dayjs(currentYear?.endDate)}
                       slotProps={{
                         textField: {
-                          'data-testid': 'calendar-holiday-start-date',
+                          ...{ 'data-testid': 'calendar-holiday-start-date' },
                           fullWidth: true,
                           size: 'small',
                           error: formik.touched.startDate && Boolean(formik.errors.startDate),
                           helperText: formik.touched.startDate && formik.errors.startDate,
-                        } as any,
+                        },
                       }}
                     />
                   </ShakingTextField>
@@ -272,12 +279,12 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       onChange={(date) => formik.setFieldValue('endDate', date)}
                       slotProps={{
                         textField: {
-                          'data-testid': 'calendar-holiday-end-date',
+                          ...{ 'data-testid': 'calendar-holiday-end-date' },
                           fullWidth: true,
                           size: 'small',
                           error: formik.touched.endDate && Boolean(formik.errors.endDate),
                           helperText: formik.touched.endDate && formik.errors.endDate,
-                        } as any,
+                        },
                       }}
                     />
                   </ShakingTextField>
@@ -308,7 +315,15 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
 
                 <Grid size={{ xs: 12 }}>
                   <FileUploader
-                    value={formik.values.attachment as any}
+                    multiple={false}
+                    value={
+                      formik.values.attachment && !(formik.values.attachment instanceof File)
+                        ? {
+                            ...formik.values.attachment,
+                            filePath: formik.values.attachment.url || '',
+                          }
+                        : (formik.values.attachment ?? undefined)
+                    }
                     onChange={(val) => formik.setFieldValue('attachment', val)}
                     primaryText="File Uploads (PDF, Poster, Circular etc)"
                   />
@@ -330,7 +345,7 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       onChange={(_, newValue) =>
                         formik.setFieldValue(
                           'audience',
-                          newValue.map((opt: any) => opt?.id)
+                          newValue.map((opt) => opt?.id)
                         )
                       }
                       renderTags={(value, getTagProps) =>

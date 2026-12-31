@@ -51,18 +51,36 @@ describe('daily timeline date navigation', () => {
     };
     // Retain an intentionally stale API attachment to verify that navigation
     // cannot expose its diary action on either neighboring day.
+    const common = {
+      standardId: 'standard-12',
+      divisionId: 'division-b',
+      standardName: 'Class 12',
+      divisionName: 'B',
+      isPlanCreationBlocked: false,
+    };
     const slots = [
       {
         timetableSlotId: 'slot-4',
         subjectName: 'Core Mathematics',
-        standardName: 'Class 12',
-        divisionName: 'B',
+        ...common,
+        subjectId: 'maths',
+        isTimetableSlotOnly: false,
         periodName: 'Period 4',
         startTime: '08:30 AM',
         endTime: '09:00 AM',
         lessonPlan: futurePlan,
       },
-      { timetableSlotId: 'slot-5', subjectName: 'English', lessonPlan: null },
+      {
+        ...common,
+        timetableSlotId: 'slot-5',
+        subjectId: 'english',
+        subjectName: 'English',
+        periodName: 'Period 5',
+        startTime: '11:00',
+        endTime: '11:30',
+        isTimetableSlotOnly: true,
+        lessonPlan: null,
+      },
     ];
     const onSubmitDiary = vi.fn();
     const onViewDetails = vi.fn();

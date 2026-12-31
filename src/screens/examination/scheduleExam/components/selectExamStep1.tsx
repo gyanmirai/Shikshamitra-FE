@@ -32,12 +32,12 @@ import {
   normalizeSelectedExamSubjects,
 } from './exam-subject-selection';
 
-import type { IExamFormValues } from '../type';
+import type { IExamSubject , IExamFormValues } from '../type';
 import type { ElectiveReadiness, SubjectSelectionOption } from './exam-subject-selection';
 
 const SELECTABLE_SETTING_STATUSES = new Set([0, 2, 'Active', 'SystemDefault']);
 
-const isSelectableSetting = (item: any) =>
+const isSelectableSetting = (item: { status?: number }) =>
   item?.status == null || SELECTABLE_SETTING_STATUSES.has(item.status);
 
 // Framer Motion stagger variants for form fields
@@ -82,7 +82,6 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
     data: examTypeData,
     isLoading,
     isFetching,
-    refetch: refetchExamTypes,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExaminationTypesQuery,
@@ -105,20 +104,14 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
     },
   });
 
-  const examTypeOptions = useMemo(
-    () => (examTypeData?.items || []).filter(isSelectableSetting),
-    [examTypeData?.items]
-  );
+  const examTypeOptions = useMemo<
+    { id: string; examType: string; defaultGradeScaleId?: string; defaultTotalMarks?: number }[]
+  >(() => (examTypeData?.items || []).filter(isSelectableSetting), [examTypeData?.items]);
 
   const gradeScalingOptions = useMemo(
     () => (gradeScalingsData?.data || []).filter(isSelectableSetting),
     [gradeScalingsData?.data]
   );
-
-  const [query, setQuery] = useState<{ page: number; pageSize: number }>({
-    page: 0,
-    pageSize: 10,
-  });
 
   const selectedDivisionIds = useMemo(
     () => formik.values.divisions.filter((divisionId: string) => divisionId !== 'all'),
@@ -133,7 +126,6 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
   const {
     data: subjectTableData = [],
     isLoading: isTableLoading,
-    refetch,
     isFetching: isFetchingSubjects,
   } = useQueryAndMutation({
     type: 'query',
@@ -145,13 +137,13 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
     options: { skip: !formik.values.className || selectedDivisionIds.length === 0 },
   });
 
-  const subjectOptions: any = useMemo(
+  const subjectOptions = useMemo(
     () =>
-      (subjectTableData || [])
-        .filter((item: any) => item.status !== SubjectAssignmentStatus.Draft)
-        .flatMap((item: any) => {
+      ((subjectTableData || []) as SubjectSelectionOption[])
+        .filter((item) => item.status !== SubjectAssignmentStatus.Draft)
+        .flatMap((item) => {
           if (item.electiveGroupId && Array.isArray(item.subjects)) {
-            return item.subjects.map((subject: any) => ({
+            return item.subjects.map((subject) => ({
               ...item,
               ...subject,
               id: subject.subjectId || subject.id,
@@ -182,11 +174,11 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
   const handleSubjectsChange = async (value: SubjectSelectionOption[]) => {
     selectionVersionRef.current += 1;
     const selectionVersion = selectionVersionRef.current;
-    const selectedType = examTypeOptions.find((item: any) => item.id === formik.values.examType);
+    const selectedType = examTypeOptions.find((item) => item.id === formik.values.examType);
     const defaultGradeScaleId =
       formik.values.gradingScaleId || selectedType?.defaultGradeScaleId || null;
     const selectedGradeScale = gradeScalingOptions.find(
-      (item: any) => String(item.id) === String(defaultGradeScaleId)
+      (item: { id: string }) => String(item.id) === String(defaultGradeScaleId)
     );
     const defaultTotalMarks =
       selectedGradeScale?.totalMarks ?? selectedType?.defaultTotalMarks ?? '';
@@ -387,21 +379,21 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                 <ShakingTextField
                   error={formik.touched.subjects && typeof formik.errors.subjects === 'string'}
                 >
-                  <Autocomplete
+                  <Autocomplete<SubjectSelectionOption, true>
                     multiple
                     options={subjectOptions}
                     disabled={!formik.values.className || selectedDivisionIds.length === 0}
                     loading={isTableLoading || isFetchingSubjects}
-                    getOptionLabel={(option: any) =>
+                    getOptionLabel={(option) =>
                       option?.subjectName ||
                       option?.subjects?.[0]?.subjectName ||
                       option?.electiveGroupName ||
                       option?.name ||
                       ''
                     }
-                    groupBy={(option: any) => option.optionGroup || 'Subjects'}
-                    getOptionDisabled={(option: any) => !!option.isDisabled}
-                    isOptionEqualToValue={(option: any, val: any) => {
+                    groupBy={(option) => option.optionGroup || 'Subjects'}
+                    getOptionDisabled={(option) => !!option.isDisabled}
+                    isOptionEqualToValue={(option, val) => {
                       const optionKey = getSubjectSelectionKey(option);
                       const valueKey = getSubjectSelectionKey(val);
                       return !!optionKey && optionKey === valueKey;
@@ -409,7 +401,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                     size="small"
                     disableCloseOnSelect
                     renderOption={(optionProps, option, { selected }) => {
-                      const { key, ...restOptionProps } = optionProps as any;
+                      const { key, ...restOptionProps } = optionProps;
                       const label =
                         option?.subjectName ||
                         option?.subjects?.[0]?.subjectName ||
@@ -472,7 +464,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                     }}
                     slotProps={{
                       chip: {
-                        variant: 'soft' as any,
+                        variant: 'soft',
                       },
                     }}
                     renderInput={(params) => (
@@ -517,7 +509,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                     onChange={(val) => {
                       formik.setFieldValue('examType', val);
                       // Also store the display name so the Review step shows it correctly
-                      const selectedType = examTypeOptions.find((item: any) => item.id === val);
+                      const selectedType = examTypeOptions.find((item) => item.id === val);
                       formik.setFieldValue('examTypeName', selectedType?.examType ?? '');
                       formik.setFieldTouched(`examType`, false);
 
@@ -528,7 +520,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                       const defaultTotalMarks = selectedType?.defaultTotalMarks ?? '';
                       const defaultGradeScaleId = selectedType?.defaultGradeScaleId ?? null;
 
-                      const normalizeScheduleFields = (subject: any) => ({
+                      const normalizeScheduleFields = (subject: Partial<IExamSubject>) => ({
                         ...subject,
                         totalMarks: subject.totalMarks || defaultTotalMarks,
                         passingMarks: subject.passingMarks ?? '',
@@ -537,7 +529,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
 
                       formik.setFieldValue(
                         'subjects',
-                        formik.values.subjects.map((subject: any) => {
+                        formik.values.subjects.map((subject) => {
                           const normalized = normalizeScheduleFields(subject);
                           if (subject.electiveGroupId && Array.isArray(subject.subjects)) {
                             return {
@@ -596,9 +588,9 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
                       formik.setFieldTouched('gradingScaleId', false);
 
                       const selectedGradeScale = gradeScalingOptions.find(
-                        (item: any) => String(item.id) === String(val)
+                        (item: { id: string }) => String(item.id) === String(val)
                       );
-                      const normalizeScheduleFields = (subject: any) => ({
+                      const normalizeScheduleFields = (subject: Partial<IExamSubject>) => ({
                         ...subject,
                         gradeScalingId: val || null,
                         totalMarks: selectedGradeScale?.totalMarks ?? '',
@@ -607,7 +599,7 @@ const SelectExam = (props: FormikProps<IExamFormValues>) => {
 
                       formik.setFieldValue(
                         'subjects',
-                        formik.values.subjects.map((subject: any) => {
+                        formik.values.subjects.map((subject) => {
                           const normalized = normalizeScheduleFields(subject);
                           if (subject.electiveGroupId && Array.isArray(subject.subjects)) {
                             return {

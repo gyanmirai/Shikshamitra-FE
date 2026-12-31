@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { describe, expect, it } from 'vitest';
+import { it, expect, describe } from 'vitest';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 
 import {
@@ -9,6 +9,14 @@ import {
 } from './scheduleExamStatus';
 
 describe('scheduleExamStatus', () => {
+  it('accepts a numeric status string from the student preview', () => {
+    const status = examScheduledStatus.Published;
+    const now = dayjs('2026-08-18T12:00:00');
+    expect(getEffectiveExamStatus({ status: String(status) }, now)).toBe(
+      getEffectiveExamStatus({ status }, now)
+    );
+  });
+
   it('treats a published date-only exam as ongoing for the full scheduled day', () => {
     const exam = {
       status: examScheduledStatus.Published,

@@ -4,7 +4,7 @@ export const getHomeworkAssignmentAnalyticsValidationSchema = (
   visibleFields: string[],
   requiredFields: string[]
 ) => {
-  const shape: Record<string, any> = {};
+  const shape: Record<string, Yup.Schema> = {};
 
   if (visibleFields.includes('organization')) {
     shape.organization = Yup.string().required('Organization is required');

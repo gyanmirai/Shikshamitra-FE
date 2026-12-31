@@ -140,71 +140,6 @@ function SectionPaper({
 // ---------------------------------------------------------------------------
 // Public Seating Plan status card
 // ---------------------------------------------------------------------------
-function PublicSeatingStatusCard({ status }: { status?: number }) {
-  const isPublished = status === SEATING_PLAN_STATUS_PUBLISHED;
-  return (
-    <Paper
-      variant="outlined"
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.5,
-        p: 1.75,
-        borderRadius: 1.25,
-        borderColor: (theme) =>
-          isPublished
-            ? varAlpha(theme.vars.palette.success.mainChannel, 0.4)
-            : theme.vars.palette.divider,
-        bgcolor: (theme) =>
-          isPublished
-            ? varAlpha(theme.vars.palette.success.mainChannel, 0.08)
-            : varAlpha(theme.vars.palette.grey['500Channel'], 0.06),
-      }}
-    >
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          borderRadius: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: isPublished ? 'success.main' : 'text.secondary',
-          bgcolor: (theme) =>
-            isPublished
-              ? varAlpha(theme.vars.palette.success.mainChannel, 0.16)
-              : varAlpha(theme.vars.palette.grey['500Channel'], 0.16),
-          flexShrink: 0,
-        }}
-      >
-        <Iconify
-          icon={isPublished ? 'solar:eye-bold' : 'solar:eye-closed-bold'}
-          width={22}
-          height={22}
-        />
-      </Box>
-      <Box sx={{ flex: 1 }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Typography
-            variant="subtitle2"
-            fontWeight={700}
-            color={isPublished ? 'success.main' : 'text.primary'}
-          >
-            {isPublished ? 'Publicly Published' : 'Draft / Private'}
-          </Typography>
-          <Label color={isPublished ? 'success' : 'default'} sx={{ flexShrink: 0 }}>
-            {isPublished ? 'Live' : 'Draft'}
-          </Label>
-        </Stack>
-        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.25 }}>
-          {isPublished
-            ? 'This seating plan is published and visible downstream to students and parents.'
-            : 'Finalize the plan first, then publish to make room allocations visible downstream.'}
-        </Typography>
-      </Box>
-    </Paper>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Skeleton helpers
@@ -217,10 +152,6 @@ function SkeletonList() {
       ))}
     </Stack>
   );
-}
-
-function SkeletonCard() {
-  return <Skeleton variant="rounded" height={68} sx={{ borderRadius: 1.25 }} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -267,7 +198,6 @@ export default function AllocationReviewDialog({
   const dispatch = useDispatch<AppDispatch>();
   const { permissions } = useSelector((state: RootState) => state.auth);
   const seatAllocationBase = academicPermissions.examination.seatAllocation;
-  const canFinalize = hasGrantedPermission(permissions, `${seatAllocationBase}.Finalize`);
   const canPublish = hasGrantedPermission(permissions, `${seatAllocationBase}.Publish`);
   const canPrint = hasGrantedPermission(permissions, `${seatAllocationBase}.Print`);
 
@@ -309,22 +239,14 @@ export default function AllocationReviewDialog({
   const seatingPlanId = drawerSeatingPlanId || scopesData?.items?.[0]?.seatingPlanId || '';
 
   // ── Queries via useQueryAndMutation (skill § 4.1) ─────────────────────
-  const {
-    data: planDraftData,
-    isLoading: isPlanLoading,
-    isFetching: isPlanFetching,
-  } = useQueryAndMutation({
+  const { data: planDraftData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetSeatingPlanDraftQuery,
     params: { examId, seatingPlanId },
     options: { skip: !examId || !open },
   });
 
-  const {
-    data: divisionsData,
-    isLoading: isDivisionsLoading,
-    isFetching: isDivisionsFetching,
-  } = useQueryAndMutation({
+  const { data: divisionsData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamDivisionsQuery,
     params: { examId, standardId },
@@ -336,8 +258,6 @@ export default function AllocationReviewDialog({
   const divisionId = drawerDivisionId || divisionsData?.items?.[0]?.id || '';
 
   // Combined loading flags for queries (only show skeletons when data is missing)
-  const isPlanDataLoading = (isPlanLoading || isPlanFetching) && !planDraftData;
-  const isDivisionsDataLoading = (isDivisionsLoading || isDivisionsFetching) && !divisionsData;
 
   const {
     data: roomsData,
@@ -393,7 +313,9 @@ export default function AllocationReviewDialog({
         ? drawerRoomIds
         : planDraftData?.roomIds?.length
           ? planDraftData.roomIds
-          : (roomsData?.items || []).map((room: any) => room.id).filter(Boolean),
+          : (roomsData?.items || [])
+              .map((room: { id: string; roomName?: string }) => room.id)
+              .filter(Boolean),
     [drawerRoomIds, planDraftData?.roomIds, roomsData]
   );
 
@@ -420,9 +342,11 @@ export default function AllocationReviewDialog({
       if (cancelled) return;
       const loadedRooms: SeatingRoomLayout[] = [];
       const loadedAssignments: SeatingAssignment[] = [];
-      results.forEach((seatLayoutData: any, idx: number) => {
+      results.forEach((seatLayoutData, idx: number) => {
         const roomId = roomIds[idx];
-        const roomMeta = (roomsData.items || []).find((r: any) => r.id === roomId);
+        const roomMeta = (roomsData.items || []).find(
+          (r: { id: string; roomName?: string }) => r.id === roomId
+        );
         loadedRooms.push(toSeatingRoomLayout(seatLayoutData, roomId, roomMeta?.roomName ?? roomId));
         loadedAssignments.push(...toSeatingAssignments(seatLayoutData.items, roomId));
       });

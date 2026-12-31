@@ -1,4 +1,5 @@
-import React from 'react';
+import type { SxProps } from '@mui/material';
+
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
 import { Chart, useChart } from 'src/components/chart';
@@ -154,7 +155,25 @@ const ResultReport = () => (
 
 export default ResultReport;
 
-function PerformanceOverview({ title, subheader, chart, selectSeries, ...other }: any) {
+function PerformanceOverview({
+  title,
+  subheader,
+  chart,
+  selectSeries,
+  ...other
+}: {
+  id?: string;
+  sx?: SxProps;
+  title?: string;
+  subheader?: string;
+  selectSeries?: string;
+  chart: {
+    categories?: string[];
+    colors?: string[];
+    series: React.ComponentProps<typeof Chart>['series'];
+    options?: Parameters<typeof useChart>[0];
+  };
+}) {
   const chartOptions = useChart({
     chart: { stacked: true },
     // colors: chartColors,

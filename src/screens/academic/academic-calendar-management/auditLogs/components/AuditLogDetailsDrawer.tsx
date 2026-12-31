@@ -47,18 +47,11 @@ const AuditLogDetailsDrawer = ({
   canViewSensitiveMetadata = true,
   canRestore = false,
   canAddReviewNote = false,
-  canViewAIInsights = false,
   onRestore,
   onAddNote,
-  onAIExplain,
 }: Props) => {
   const theme = useTheme();
 
-  const handleCopyId = () => {
-    if (!log) return;
-    navigator.clipboard.writeText(log.id);
-    shikshaMitraToast.success({ message: 'Log ID copied' });
-  };
 
   const handleAddNote = async (note: string) => {
     if (!log || !onAddNote) return;
@@ -427,7 +420,7 @@ function AuditRecordHeader({
           {showApproval && (
             <Label
               variant="soft"
-              color={APPROVAL_COLOR_KEYS[approvalStatus] as any}
+              color={APPROVAL_COLOR_KEYS[approvalStatus]}
               sx={{ fontWeight: 600, fontSize: 10 }}
             >
               {approvalLabel}

@@ -1,4 +1,3 @@
-import React from 'react';
 import { CalendarView } from 'src/sections/calendar/view';
 import ScrollableCard from 'src/screens/examination/dashboard/component/custom-scrollable-card';
 import {

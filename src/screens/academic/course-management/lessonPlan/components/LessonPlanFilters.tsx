@@ -3,13 +3,13 @@
 import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
-import { alpha } from '@mui/material/styles';
-import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import React, { useMemo, useState, useCallback } from 'react';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import { Box, Chip, Stack, Button, Divider, Typography } from '@mui/material';
+import { ActiveFilterChips } from 'src/screens/academic/components/ActiveFilterChips';
+import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
 
 import {
   classOptions,
@@ -73,7 +73,7 @@ const allChapterOptions = [{ value: 'all', label: 'All Chapters' }, ...chapterOp
 const allTeacherOptions = [{ value: 'all', label: 'All Teachers' }, ...teacherOptions];
 
 export const getActiveFilters = (currentFilters: LessonPlanFiltersState) => {
-  const active: { key: keyof LessonPlanFiltersState; label: string; value: any }[] = [];
+  const active: { key: keyof LessonPlanFiltersState; label: string; value: unknown }[] = [];
 
   // Date Range
   const defaultFrom = DEFAULT_LESSON_PLAN_FILTERS.fromDate?.format('YYYY-MM-DD');
@@ -431,41 +431,11 @@ export const LessonPlanActiveFilters = ({
     [onChange]
   );
 
-  if (activeFilters.length === 0) return null;
-
   return (
-    <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1}>
-      {activeFilters.map((af) => (
-        <Chip
-          key={af.key}
-          label={af.label}
-          size="small"
-          onDelete={() => handleRemoveFilter(af.key)}
-          sx={{
-            bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-            color: 'primary.dark',
-            borderColor: (theme) => alpha(theme.palette.primary.main, 0.2),
-            borderStyle: 'solid',
-            borderWidth: 1,
-            fontSize: 12,
-            fontWeight: 'fontWeightMedium',
-            '& .MuiChip-deleteIcon': {
-              color: 'primary.main',
-              '&:hover': {
-                color: 'primary.dark',
-              },
-            },
-          }}
-        />
-      ))}
-      <Button
-        size="small"
-        color="error"
-        onClick={onReset}
-        sx={{ typography: 'caption', height: 24, ml: 'auto' }}
-      >
-        Clear All
-      </Button>
-    </Stack>
+    <ActiveFilterChips
+      activeFilters={activeFilters}
+      handleRemoveFilter={handleRemoveFilter}
+      onReset={onReset}
+    />
   );
 };

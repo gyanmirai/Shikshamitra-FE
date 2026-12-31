@@ -11,12 +11,13 @@ import { useGetLectureSlotByIdQuery } from 'src/redux/academicAPI/timetableApi/l
 
 import { LectureSlotConfigurationHeader } from './LectureSlotConfigurationHeader';
 
+import type { SlotRecord } from './type';
+
 // The raw table row shape passed from the parent list component
 interface ViewCreateSlotsProps {
   data: {
     id?: string;
     standardName?: string;
-    [key: string]: any;
   } | null;
 }
 
@@ -32,8 +33,8 @@ interface NormalisedSlotData {
     activeDays: number[];
     timeSlots: Array<{
       id: string;
-      startTime: any;
-      endTime: any;
+      startTime: dayjs.Dayjs | null;
+      endTime: dayjs.Dayjs | null;
       slotType: string;
       breakType: string;
     }>;
@@ -52,12 +53,12 @@ const dayMarks = [
 const getDayLabel = (value: number) => dayMarks.find((d) => d.value === value)?.label || '';
 
 /** Maps raw API detail response → normalised view model */
-const mapApiToViewModel = (apiData: any, standardName?: string): NormalisedSlotData => ({
+const mapApiToViewModel = (apiData: SlotRecord, standardName?: string): NormalisedSlotData => ({
   className: standardName || apiData?.standardName || apiData?.standardId || '—',
   shiftTiming: apiData?.shiftTimingLabel || 'Shift not assigned',
   schoolHours: apiData?.schoolHours || '—',
   previousClassSlots: apiData?.previousStandardId || 'None',
-  slotConfigurations: (apiData?.slotConfigurations ?? []).map((config: any, ci: number) => {
+  slotConfigurations: (apiData?.slotConfigurations ?? []).map((config, ci: number) => {
     const legacyRange =
       Array.isArray(config.weekRange) && config.weekRange.length >= 2
         ? [Number(config.weekRange[0]), Number(config.weekRange[1])]
@@ -70,7 +71,7 @@ const mapApiToViewModel = (apiData: any, standardName?: string): NormalisedSlotD
             (_unused, offset) => legacyRange[0] + offset
           );
 
-    const timeSlots = (config.timeSlots ?? []).map((slot: any, si: number) => ({
+    const timeSlots = (config.timeSlots ?? []).map((slot, si: number) => ({
       id: slot.id ?? `${ci}-${si}`,
       startTime: slot.startTime ? dayjs(slot.startTime, 'HH:mm:ss') : null,
       endTime: slot.endTime ? dayjs(slot.endTime, 'HH:mm:ss') : null,

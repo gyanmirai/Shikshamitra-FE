@@ -1,6 +1,9 @@
 import * as Yup from 'yup';
 
-export const examTypeValidationSchema = (existingNames: Set<string>, editData?: any) =>
+export const examTypeValidationSchema = (
+  existingNames: Set<string>,
+  editData?: { examType?: string } | null | undefined
+) =>
   Yup.object().shape({
     examType: Yup.string()
       .required('Exam Type is required')
@@ -8,7 +11,7 @@ export const examTypeValidationSchema = (existingNames: Set<string>, editData?: 
         if (!value?.trim()) return true;
         const trimmed = value.trim().toLowerCase();
         // Allow saving the same name when editing the current record
-        if (editData && editData.examType.trim().toLowerCase() === trimmed) return true;
+        if (editData && editData.examType?.trim().toLowerCase() === trimmed) return true;
         return !existingNames.has(trimmed);
       }),
     category: Yup.string().nullable(),

@@ -3,7 +3,7 @@
 import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { Box, Button } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,10 +14,10 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { AcademicSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/academic/setup/embedding';
 import { TimetableSettingsSummaryCards } from 'src/screens/academic/components/AcademicSummaryInsights';
 import {
@@ -84,7 +84,7 @@ const AssignmentTypeCreation = () => {
    * @param _e - Event object (unused)
    * @param isSubmit - Boolean indicating if form was submitted
    */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setOpen(false);
@@ -103,11 +103,7 @@ const AssignmentTypeCreation = () => {
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const {
-    data: assignmentTypeData,
-    refetch,
-    isLoading: isFetching,
-  } = useQueryAndMutation({
+  const { data: assignmentTypeData, isLoading: isFetching } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAssignmentTypesQuery,
     params: { academicMediumId: (currentMedium as Medium)?.id, includeArchived: true },
@@ -116,18 +112,26 @@ const AssignmentTypeCreation = () => {
 
   const assignmentTypes = assignmentTypeData?.data || [];
   const totalTypes = assignmentTypes.length;
-  const activeTypes = assignmentTypes.filter((t: any) => t.status === 0).length;
-  const inactiveTypes = assignmentTypes.filter((t: any) => t.status === 1).length;
+  const activeTypes = assignmentTypes.filter(
+    (t: { status: number; usageCount?: number; assignmentTypeName: string }) => t.status === 0
+  ).length;
+  const inactiveTypes = assignmentTypes.filter(
+    (t: { status: number; usageCount?: number; assignmentTypeName: string }) => t.status === 1
+  ).length;
 
   let mostUsedType = '-';
   let maxUsage = 0;
-  assignmentTypes.forEach((t: any) => {
-    if (t.usageCount && t.usageCount > maxUsage) {
-      maxUsage = t.usageCount;
-      mostUsedType = t.assignmentTypeName;
+  assignmentTypes.forEach(
+    (t: { status: number; usageCount?: number; assignmentTypeName: string }) => {
+      if (t.usageCount && t.usageCount > maxUsage) {
+        maxUsage = t.usageCount;
+        mostUsedType = t.assignmentTypeName;
+      }
     }
-  });
-  const unusedTypes = assignmentTypes.filter((t: any) => !t.usageCount).length;
+  );
+  const unusedTypes = assignmentTypes.filter(
+    (t: { status: number; usageCount?: number; assignmentTypeName: string }) => !t.usageCount
+  ).length;
 
   return (
     <Box height="100%" minHeight={0} display="flex" flexDirection="column">
@@ -222,11 +226,11 @@ const AssignmentTypeCreation = () => {
         onRestore={async (data) => {
           try {
             await restoreAssignmentType({
-              academicMediumId: (currentMedium as any).id,
+              academicMediumId: currentMedium.id,
               assignmentTypeId: data.id,
             }).unwrap();
             shikshaMitraToast.success({ message: 'Assignment Type restored successfully' });
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to restore Assignment Type',
             });
@@ -278,11 +282,11 @@ const AssignmentTypeCreation = () => {
             onClick={async () => {
               try {
                 await deleteAssignmentType({
-                  academicMediumId: (currentMedium as any).id,
+                  academicMediumId: currentMedium.id,
                   assignmentTypeId: selectedData?.id || '',
                 }).unwrap();
                 shikshaMitraToast.success({ message: 'Assignment Type deleted successfully' });
-              } catch (error: any) {
+              } catch (error) {
                 shikshaMitraToast.error({
                   message: error?.data?.message || 'Failed to delete Assignment Type',
                 });
@@ -312,11 +316,11 @@ const AssignmentTypeCreation = () => {
         onConfirm={async () => {
           try {
             await archiveAssignmentType({
-              academicMediumId: (currentMedium as any).id,
+              academicMediumId: currentMedium.id,
               assignmentTypeId: selectedData?.id || '',
             }).unwrap();
             shikshaMitraToast.success({ message: 'Assignment Type archived successfully' });
-          } catch (error: any) {
+          } catch (error) {
             shikshaMitraToast.error({
               message: error?.data?.message || 'Failed to archive Assignment Type',
             });

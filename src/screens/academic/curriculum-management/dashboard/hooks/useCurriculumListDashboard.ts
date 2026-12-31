@@ -40,15 +40,32 @@ export const useCurriculumListDashboard = () => {
    * This memoization prevents needless object re-allocations and table redraws when unrelated state changes.
    */
   const curriculumTableData = useMemo(() => {
-    const items: any[] = assignmentsData?.items ?? assignmentsData?.data?.items ?? [];
-    return items.map((item: any) => ({
-      id: item.subjectAssignmentId ?? item.id ?? '',
-      curriculumName: item.name ?? item.curriculumName ?? `${item.standardName ?? ''} Curriculum`,
-      className: item.standardName ?? item.className ?? '',
-      subjects: item.subjectCount ?? item.subjects?.length ?? 0,
-      lastUpdated: item.updatedAt ?? item.lastModifiedAt ?? item.createdAt ?? new Date(),
-      status: item.status ?? PublishUnpublishStatusType.Draft,
-    }));
+    const items = assignmentsData?.items ?? assignmentsData?.data?.items ?? [];
+    return items.map(
+      (
+        item: Partial<
+          Record<
+            | 'subjectAssignmentId'
+            | 'id'
+            | 'name'
+            | 'standardName'
+            | 'className'
+            | 'curriculumName'
+            | 'updatedAt'
+            | 'lastModifiedAt'
+            | 'createdAt',
+            string
+          >
+        > & { subjectCount?: number; subjects?: unknown[]; status?: number }
+      ) => ({
+        id: item.subjectAssignmentId ?? item.id ?? '',
+        curriculumName: item.name ?? item.curriculumName ?? `${item.standardName ?? ''} Curriculum`,
+        className: item.standardName ?? item.className ?? '',
+        subjects: item.subjectCount ?? item.subjects?.length ?? 0,
+        lastUpdated: item.updatedAt ?? item.lastModifiedAt ?? item.createdAt ?? new Date(),
+        status: item.status ?? PublishUnpublishStatusType.Draft,
+      })
+    );
   }, [assignmentsData]);
 
   const handleStatusChange = useCallback(
@@ -73,9 +90,12 @@ export const useCurriculumListDashboard = () => {
             newValue === PublishUnpublishStatusType.Published ? 'published' : 'unpublished'
           } successfully.`,
         });
-      } catch (err: any) {
+      } catch (err) {
         shikshaMitraToast.error({
-          message: err?.data?.error?.message || err?.data?.message || 'Failed to update curriculum status.',
+          message:
+            err?.data?.error?.message ||
+            err?.data?.message ||
+            'Failed to update curriculum status.',
         });
       }
     }

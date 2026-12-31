@@ -6,8 +6,8 @@ import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
+import { useMemo, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
@@ -69,7 +69,7 @@ const Events = (props: TabComponentType) => {
 
   const dispatch = useDispatch();
 
-  const handleCloseDialog = (_e: any, isSubmit?: boolean) => {
+  const handleCloseDialog = (_e: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setEditingEvent(null);
@@ -202,9 +202,9 @@ const Events = (props: TabComponentType) => {
                 message: `Event: ${editingEvent?.title} deleted successfully`,
                 onOptimisticRemove: (dispatchFn) =>
                   dispatchFn(
-                    eventApi.util.updateQueryData('getEvents', eventListParams, (draft: any) => {
+                    eventApi.util.updateQueryData('getEvents', eventListParams, (draft) => {
                       const index = draft.items.findIndex(
-                        (item: any) => item.id === editingEvent?.id
+                        (item: { id: string }) => item.id === editingEvent?.id
                       );
                       if (index !== -1) draft.items.splice(index, 1);
                     })

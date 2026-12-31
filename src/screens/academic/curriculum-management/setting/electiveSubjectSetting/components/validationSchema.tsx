@@ -1,6 +1,9 @@
 import * as Yup from 'yup';
 
-export const electiveSubjectValidationSchema = (existingNames: Set<string>, editData?: any) =>
+export const electiveSubjectValidationSchema = (
+  existingNames: Set<string>,
+  editData?: { name?: string } | null | undefined
+) =>
   Yup.object().shape({
     name: Yup.string()
       .trim()
@@ -11,7 +14,7 @@ export const electiveSubjectValidationSchema = (existingNames: Set<string>, edit
         if (!value?.trim()) return true;
         const trimmed = value.trim().toLowerCase();
         // Allow saving the same name when editing the current record
-        if (editData && editData.name.trim().toLowerCase() === trimmed) return true;
+        if (editData && editData.name?.trim().toLowerCase() === trimmed) return true;
         return !existingNames.has(trimmed);
       }),
     groupType: Yup.string().required('Group Type is required'),

@@ -71,23 +71,25 @@ export const useElectiveSubjectForm = ({
     () =>
       new Set<string>(
         (electiveGroupsData ?? [])
-          .filter((group: any) => group.id !== editData?.id)
-          .map((group: any) => group.name.trim().toLowerCase())
+          .filter((group: { id: string; name: string }) => group.id !== editData?.id)
+          .map((group: { id: string; name: string }) => group.name.trim().toLowerCase())
       ),
     [editData?.id, electiveGroupsData]
   );
 
   const activeSubjectData = useMemo(
     () =>
-      (subjectData || []).filter((subject: any) => {
-        const selectedInEdit = editData?.subjects?.some((item) => item.id === subject.id);
-        return (
-          selectedInEdit ||
-          subject.status === 0 ||
-          subject.status === 'Active' ||
-          subject.status == null
-        );
-      }),
+      (subjectData || []).filter(
+        (subject: { id: string; name: string; status: number | string }) => {
+          const selectedInEdit = editData?.subjects?.some((item) => item.id === subject.id);
+          return (
+            selectedInEdit ||
+            subject.status === 0 ||
+            subject.status === 'Active' ||
+            subject.status == null
+          );
+        }
+      ),
     [editData?.subjects, subjectData]
   );
 

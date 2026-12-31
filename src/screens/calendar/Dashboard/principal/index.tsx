@@ -1,7 +1,7 @@
 'use client';
 
 import dayjs from 'dayjs';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { DashboardCard } from 'src/components/dashboard-card';
 import { AppCurrentDownload } from 'src/sections/overview/app/app-current-download';

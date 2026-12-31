@@ -35,11 +35,11 @@ const StyledCard = styled(Card)(({ theme }) => ({
 }));
 
 interface QuestionNumberProps {
-  theme?: any;
+  theme?: unknown;
   children?: React.ReactNode;
   status: 'current' | 'answered' | 'skipped' | 'unanswered';
   onClick?: () => void;
-  sx?: any;
+  sx?: unknown;
 }
 
 const QuestionNumber = styled(Box, {
@@ -119,13 +119,27 @@ const OptionCard = styled(Box, {
 }));
 
 // QuestionList Component
+type PortalQuestion = {
+  question: string;
+  questionType: string;
+  marks: number;
+  options?: { label: string; value: string }[];
+  pairs?: { left: string; rightOptions: string[] }[];
+};
+type Answer = string | boolean | string[];
 const QuestionList = ({
   totalQuestions,
   currentQuestion,
   answeredQuestions,
   skippedQuestions,
   onQuestionSelect,
-}: any) => {
+}: {
+  totalQuestions: number;
+  currentQuestion: number;
+  answeredQuestions: number[];
+  skippedQuestions: number[];
+  onQuestionSelect: (index: number) => void;
+}) => {
   const theme = useTheme();
 
   const legends = [
@@ -202,7 +216,17 @@ const QuestionList = ({
 };
 
 // QuestionDisplay Component
-const QuestionDisplay = ({ question, onAnswer, currentAnswer, totalQuestions }: any) => {
+const QuestionDisplay = ({
+  question,
+  onAnswer,
+  currentAnswer,
+  totalQuestions,
+}: {
+  question: PortalQuestion & { questionNumber: number };
+  onAnswer: (answer: Answer) => void;
+  currentAnswer?: Answer;
+  totalQuestions: number;
+}) => {
   if (!question) return null;
 
   return (
@@ -245,7 +269,7 @@ const QuestionDisplay = ({ question, onAnswer, currentAnswer, totalQuestions }: 
                     value={currentAnswer || ''}
                     onChange={(e) => onAnswer(e.target.value)}
                   >
-                    {question.options.map((option: any) => {
+                    {question.options?.map((option) => {
                       const isSelected = currentAnswer === option.value;
                       return (
                         <OptionCard
@@ -369,7 +393,7 @@ const QuestionDisplay = ({ question, onAnswer, currentAnswer, totalQuestions }: 
               case 'matchTheFollowing':
                 return (
                   <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    {question.pairs.map((pair: any, idx: number) => (
+                    {question.pairs?.map((pair, idx: number) => (
                       <Paper key={idx} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
                         <Grid container alignItems="center" spacing={1}>
                           <Grid size={{ xs: 12, md: 4 }}>
@@ -383,7 +407,7 @@ const QuestionDisplay = ({ question, onAnswer, currentAnswer, totalQuestions }: 
                           <Grid size={{ xs: 12, md: 7 }}>
                             <RadioGroup
                               row
-                              value={currentAnswer?.[idx] || ''}
+                              value={Array.isArray(currentAnswer) ? currentAnswer[idx] || '' : ''}
                               onChange={(e) => {
                                 const newAnswers = Array.isArray(currentAnswer)
                                   ? [...currentAnswer]
@@ -435,7 +459,14 @@ const NavigationButtons = ({
   onBack,
   onSkip,
   onSubmit,
-}: any) => (
+}: {
+  currentQuestion: number;
+  totalQuestions: number;
+  onNext: () => void;
+  onBack: () => void;
+  onSkip: () => void;
+  onSubmit: () => void;
+}) => (
   <Stack
     direction="row"
     justifyContent="space-between"
@@ -517,12 +548,12 @@ const QuizPortal = ({ handleClose }: { handleClose: () => void }) => {
     currentQueryAndMutation: useGetQuizListQuery,
   });
 
-  const quizList = data;
+  const quizList: PortalQuestion[] = data || [];
 
   const [currentQuestion, setCurrentQuestion] = useState(1);
   const [answeredQuestions, setAnsweredQuestions] = useState<number[]>([]);
   const [skippedQuestions, setSkippedQuestions] = useState<number[]>([]);
-  type Answer = string | boolean | string[];
+
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [timeLeft, setTimeLeft] = useState(3600);
 
@@ -541,7 +572,7 @@ const QuizPortal = ({ handleClose }: { handleClose: () => void }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const handleAnswer = (answer: any) => {
+  const handleAnswer = (answer: Answer) => {
     setAnswers((prev) => ({ ...prev, [currentQuestion]: answer }));
 
     // Remove from skipped questions if it was previously skipped
@@ -586,7 +617,7 @@ const QuizPortal = ({ handleClose }: { handleClose: () => void }) => {
   };
 
   // Optional: function to handle going back to a skipped question
-  const handleQuestionSelect = (questionNumber: any) => {
+  const handleQuestionSelect = (questionNumber: number) => {
     setCurrentQuestion(questionNumber);
   };
 
@@ -646,7 +677,7 @@ const QuizPortal = ({ handleClose }: { handleClose: () => void }) => {
               •
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Total Marks: {quizList.reduce((acc: any, curr: any) => acc + curr.marks, 0)}
+              Total Marks: {quizList.reduce((acc, curr) => acc + curr.marks, 0)}
             </Typography>
           </Stack>
         </Box>
@@ -691,8 +722,6 @@ const QuizPortal = ({ handleClose }: { handleClose: () => void }) => {
               onBack={handleBack}
               onSkip={handleSkip}
               onSubmit={handleSubmit}
-              isAnswered={answeredQuestions.includes(currentQuestion)}
-              isSkipped={skippedQuestions.includes(currentQuestion)}
             />
           </Stack>
         </Grid>

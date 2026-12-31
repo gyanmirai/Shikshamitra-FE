@@ -3,7 +3,7 @@
 import type { RootState } from 'src/redux/store';
 
 import { Box } from '@mui/material';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -61,20 +61,20 @@ const SubjectCreation = () => {
 
   const { data: usageData, isFetching: isUsageFetching } = useGetSubjectUsageQuery(
     {
-      academicMediumId: (currentMedium as any)?.id,
+      academicMediumId: (currentMedium)?.id,
       id: selectedSubject?.id,
     },
-    { skip: !(currentMedium as any)?.id || !selectedSubject?.id || !usageDrawer.value }
+    { skip: !(currentMedium)?.id || !selectedSubject?.id || !usageDrawer.value }
   );
 
   const handleRestoreSubject = async (subject: ISubject) => {
     try {
       await restoreSubject({
-        academicMediumId: (currentMedium as any).id,
+        academicMediumId: (currentMedium).id,
         id: subject.id,
       }).unwrap();
       shikshaMitraToast.success({ message: 'Subject restored successfully.' });
-    } catch (error: any) {
+    } catch (error) {
       shikshaMitraToast.error({
         message: error?.data?.message || 'Failed to restore subject.',
       });

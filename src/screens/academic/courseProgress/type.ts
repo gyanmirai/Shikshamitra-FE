@@ -85,7 +85,7 @@ export interface IAppWidgetProps {
 }
 
 export interface IUpdateProgressProps {
-  onClose: (e: any, isSubmit: boolean) => void;
+  onClose: (e: unknown, isSubmit: boolean) => void;
   selectedChapter?: ICourseDetail | null;
   divisionId?: string;
 }

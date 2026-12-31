@@ -39,11 +39,6 @@ export function toSeatingPlanStatus(row: {
   return 'not-started';
 }
 
-function capacityStatus(totalStudents: number, usableCapacity: number) {
-  if (usableCapacity <= 0) return 'unused' as const;
-  if (usableCapacity < totalStudents) return 'shortage' as const;
-  return 'ok' as const;
-}
 
 function mapDivisionProgress(divisions: IExamAllocation['divisionProgress'] = []) {
   return divisions.map((division) => {

@@ -122,7 +122,7 @@ const AuditImpactPanel = ({ impact, impactLevel }: Props) => {
           </Stack>
           <Label
             variant="filled"
-            color={colorKey as any}
+            color={colorKey}
             sx={{ fontWeight: 700, fontSize: 10, textTransform: 'uppercase' }}
           >
             {impactLevel == null ? 'Impact recorded' : IMPACT_LABELS[impactLevel]}

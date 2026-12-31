@@ -1,17 +1,17 @@
 'use client';
 
 import type { Dayjs } from 'dayjs';
+import type { LessonTimelineSlot } from 'src/screens/academic/course-management/lessonPlan/lessonPlanData';
 
 import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
 import { varAlpha } from 'src/theme/styles';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import {
   Box,
   Stack,
-  Drawer,
   Paper,
+  Drawer,
   Button,
   Divider,
   Typography,
@@ -19,12 +19,12 @@ import {
   LinearProgress,
 } from '@mui/material';
 
-import { getLessonStatusConfig, parseSlotTime } from '../lessonTimelineConfig';
+import { parseSlotTime, getLessonStatusConfig } from '../lessonTimelineConfig';
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  slots: any[];
+  slots: LessonTimelineSlot[];
   selectedDate: Dayjs;
   onAddLesson: (date: Dayjs) => void;
   onOpenQuickDiary?: () => void;
@@ -42,8 +42,6 @@ export const DaySummaryDrawer: React.FC<Props> = ({
   onViewTimetable,
   canManage = true,
 }) => {
-  const theme = useTheme();
-
   // Compute stats
   const {
     total,
@@ -59,7 +57,7 @@ export const DaySummaryDrawer: React.FC<Props> = ({
     let upcomingCount = 0;
     let totalMinutes = 0;
 
-    let foundNext: any = null;
+    let foundNext: LessonTimelineSlot | null = null;
     const now = dayjs();
     const isToday = selectedDate.isSame(now, 'day');
 

@@ -1,34 +1,22 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-import type { Standards, Organization } from 'src/types/school';
+import type { LabelColor } from 'src/components/label';
 
+import React from 'react';
 import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { useSelector, useDispatch } from 'react-redux';
 import CustomSelect from 'src/components/custom-select';
 import CancelButton from 'src/components/cancel-button';
 import SubmitButton from 'src/components/submit-button';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { academicPermissions } from 'src/constants/academic-menu';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { useGetExamsQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
-import { useGetSubjectsQuery } from 'src/redux/classManagementApi/subjectProgressManageApi/subjectProgressManageApi';
 import {
-  GradeEntryWorkflowStatus,
   GradeEntryWorkflowStatusColor,
   GradeEntryWorkflowStatusLabel,
 } from 'src/enums/grade-entry-status';
@@ -43,734 +31,29 @@ import {
   Button,
   ListItem,
   TextField,
-  IconButton,
   Typography,
   Autocomplete,
   ListItemText,
   DialogActions,
 } from '@mui/material';
-import {
-  useVerifyMarksMutation,
-  useUnlockMarksMutation,
-  useBulkSaveMarksMutation,
-  useValidateMarksMutation,
-  useSaveDraftMarksMutation,
-  useRequestChangesMutation,
-  useGetExamMarksSummaryQuery,
-  useGetExamMarksAuditLogsQuery,
-  usePublishAndLockMarksMutation,
-  useSubmitMarksForVerificationMutation,
-} from 'src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi';
 
+import { useGradeEntry } from './useGradeEntry';
 import AssignGrade from './components/assignGradeForm';
 import GradeEntryTable from './components/GradeEntryTable';
+import { type GradeEntryProps } from './grade-entry-props';
 import { GradeEntryInsights } from './components/GradeEntryInsights';
 import { BulkGradeEntryToolbar } from './components/BulkGradeEntryToolbar';
 import { GradeEntryReviewDialog } from './components/GradeEntryReviewDialog';
-import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 import { GradeEntryToolbarActions } from './components/GradeEntryToolbarActions';
 import { ImportMarksPreviewDialog } from './components/ImportMarksPreviewDialog';
-import {
-  ALL_EXAM_MONTHS,
-  getExamMonthRange,
-  getDefaultExamMonth,
-  buildExamMonthOptions,
-} from '../exam-month-filter';
 
-import type { GradeEntryProgressScope } from './grade-entry-progress-link';
-import type {
-  IExamMarkItem,
-  IExamAnalyticsStats,
-  IStudentExamGradeEntry,
-  IExamMarksWorkflowFlags,
-} from './type';
-
-type GradeEntryProps = {
-  searchParams?: { subject?: string; assignmentType?: string; examId?: string };
-  progressScope?: GradeEntryProgressScope;
-};
-
-const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
-  const { permissions } = useSelector((state: RootState) => state.auth);
-  const canManageMarks = hasGrantedPermission(
-    permissions,
-    `${academicPermissions.examination.recordMarks}.Add`
-  );
-  const canVerifyMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Verify`);
-  const canPublishMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Publish`);
-  const canUnlockMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Unlock`);
-  const [subject, setSubject] = useState(progressScope?.subjectId ?? searchParams?.subject ?? '');
-  const [assignmentType] = useState(
-    searchParams?.assignmentType ? searchParams?.assignmentType : ''
-  );
-  const [examId, setExamId] = useState(progressScope?.examId ?? searchParams?.examId ?? '');
-  const [selectedClass, setClass] = useState(progressScope?.classId ?? '');
-  const [selectedDivision, setDivision] = useState(progressScope?.divisionId ?? '');
-  const [selectedMonth, setSelectedMonth] = useState(progressScope?.month ?? '');
-
-  const { currentMedium: medium, currentYear } = useSelector(
-    (state: RootState) => state.globalState
-  );
-  const allClass: Standards[] =
-    medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) ?? [];
-  const currentClass = allClass.find((item) => item.id === selectedClass) ?? allClass[0];
-  const classes = currentClass?.id ?? '';
-  const allDivision = currentClass?.divisions ?? [];
-  const division =
-    (allDivision.find((item) => item.id === selectedDivision) ?? allDivision[0])?.id ?? '';
-  const includeAllMonths = progressScope?.month === ALL_EXAM_MONTHS;
-  const monthOptions = useMemo(() => buildExamMonthOptions(currentYear, includeAllMonths), [currentYear, includeAllMonths]);
-  const selectedMonthRange = useMemo(
-    () => getExamMonthRange(monthOptions, selectedMonth),
-    [monthOptions, selectedMonth]
-  );
-
-  // States for changes protection
-  const [isDirty, setIsDirty] = useState(false);
-  const [pendingFilterSwitch, setPendingFilterSwitch] = useState<{
-    type: 'class' | 'division' | 'subject' | 'month' | 'exam';
-    value: any;
-  } | null>(null);
-
-  // Autosave State
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-  const [isReviewLoading, setIsReviewLoading] = useState(false);
-  const [isDraftActionLoading, setIsDraftActionLoading] = useState(false);
-
-  // Rows state for bulk operations
-  const [tableRows, setTableRows] = useState<IExamMarkItem[]>([]);
-  const [editedRows, setEditedRows] = useState<IExamMarkItem[]>([]);
-  const [bulkEditRequest, setBulkEditRequest] = useState<{
-    id: number;
-    studentIds: string[];
-    action: 'attendance' | 'marks' | 'remark' | 'clear';
-    value?: number | string;
-  } | null>(null);
-
-  useEffect(() => {
-    if (progressScope) return;
-    setSelectedMonth(getDefaultExamMonth(monthOptions));
-    setExamId('');
-  }, [monthOptions, progressScope]);
-
-  // Dependent dropdown loading
-  const handleFilterChange = (
-    type: 'class' | 'division' | 'subject' | 'month' | 'exam',
-    value: any
-  ) => {
-    if (isDirty) {
-      setPendingFilterSwitch({ type, value });
-      return;
-    }
-    applyFilter(type, value);
-  };
-
-  const applyFilter = (type: 'class' | 'division' | 'subject' | 'month' | 'exam', value: any) => {
-    if (type === 'class') {
-      setClass(value);
-      setDivision('');
-      setSubject('');
-      setExamId('');
-    } else if (type === 'division') {
-      setDivision(value);
-      setSubject('');
-      setExamId('');
-    } else if (type === 'subject') {
-      setSubject(value);
-      setExamId('');
-    } else if (type === 'month') {
-      setSelectedMonth(value);
-      setExamId('');
-    } else if (type === 'exam') {
-      setExamId(value);
-    }
-    setIsDirty(false);
-    setSaveState('idle');
-    setTableRows([]);
-    setEditedRows([]);
-    setAnalyticsStats(null);
-    setSelectedStudents([]);
-    setBulkEditRequest(null);
-  };
-
-  const handleDirtyChange = useCallback((dirty: boolean) => {
-    setIsDirty(dirty);
-    if (dirty) {
-      setSaveState('idle');
-    }
-  }, []);
-
-  const {
-    currentData: subjectData,
-    isLoading: isSubjectsLoading,
-    isFetching: isSubjectsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetSubjectsQuery,
-    params: {
-      academicMediumId: medium?.id,
-      classId: classes,
-      divisionId: division,
-    },
-    options: {
-      skip: !(medium?.id && classes && division),
-    },
-  });
-
-  const subjectOptions = useMemo<{ id: string; name: string }[]>(() => {
-    const raw: any[] = Array.isArray(subjectData)
-      ? subjectData
-      : (subjectData?.data?.items ?? subjectData?.items ?? subjectData?.records ?? []);
-    return raw.map((s: any) => ({
-      id: s.subjectId ?? s.id ?? '',
-      name: s.subjectName ?? s.name ?? '',
-    }));
-  }, [subjectData]);
-  const isLinkedSubjectAvailable =
-    !progressScope || subject !== progressScope.subjectId || subjectOptions.some(({ id }) => id === subject);
-
-  const {
-    currentData: examData,
-    isLoading: isExamsLoading,
-    isFetching: isExamsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetExamsQuery,
-    params: {
-      AcademicMediumId: medium?.id,
-      StandardId: classes,
-      DivisionId: division,
-      SubjectId: subject,
-      Status: examScheduledStatus.Completed,
-      StartDate: selectedMonthRange?.startDate,
-      EndDate: selectedMonthRange?.endDate,
-      MaxResultCount: 1000,
-      ...(assignmentType ? { ExamType: assignmentType } : {}),
-    },
-    options: {
-      skip: !(medium?.id && classes && division && subject && selectedMonthRange && isLinkedSubjectAvailable),
-    },
-  });
-
-  const examOptions = useMemo<{ examId: string; examName: string }[]>(() => {
-    const raw: any[] = examData?.data?.items ?? examData?.items ?? [];
-    return raw.map((e: any) => ({
-      examId: e.examId ?? e.id ?? '',
-      examName: e.examName ?? e.name ?? '',
-    }));
-  }, [examData]);
-  const selectedExam = isLinkedSubjectAvailable ? examOptions.find((option) => option.examId === examId) : undefined;
-  const linkedExamUnavailable = progressScope?.examId === examId &&
-    ((Boolean(subjectData) && !isLinkedSubjectAvailable) || (Boolean(examData) && !selectedExam));
-
-  const [selectedStudent, setSelectedStudent] = useState<IStudentExamGradeEntry | null>(null);
-  const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
-  const clearSelection = useCallback(() => setSelectedStudents([]), []);
-  const handleRowsChange = useCallback((rows: IExamMarkItem[], edits: IExamMarkItem[]) => {
-    setTableRows(rows);
-    setEditedRows(edits);
-  }, []);
-  const [allMarksAssigned, setAllMarksAssigned] = useState(false);
-  const [analyticsStats, setAnalyticsStats] = useState<IExamAnalyticsStats | null>(null);
-
-  const [workflowStatus, setWorkflowStatus] = useState<GradeEntryWorkflowStatus>(
-    GradeEntryWorkflowStatus.Draft
-  );
-  const { value: insightsOpen, onTrue: openInsights, onFalse: closeInsights } = useBoolean();
-
-  useEffect(() => {
-    closeInsights();
-  }, [examId, closeInsights]);
-
-  const { currentData: summaryData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetExamMarksSummaryQuery,
-    params: {
-      ExamId: examId,
-      SubjectId: subject,
-      DivisionId: division,
-    },
-    options: {
-      skip: !(selectedExam && subject && division),
-    },
-  });
-
-  const targetSummaryData = useMemo(() => {
-    if (!summaryData) return null;
-    return (summaryData as any).data ?? summaryData;
-  }, [summaryData]);
-
-  const handleWorkflowFlagsChange = useCallback((flags: IExamMarksWorkflowFlags) => {
-    setWorkflowStatus(flags.workflowStatus as GradeEntryWorkflowStatus);
-  }, []);
-
-  const viewSubmissionDialog = useBoolean();
-  const publishMarksDialog = useBoolean();
-
-  // Review & Verification Workflow Dialogs
-  const importMarksDialog = useBoolean();
-  const reviewDialog = useBoolean();
-  const keyboardHelpDialog = useBoolean();
-  const auditLogsDialog = useBoolean();
-  const requestChangesDialog = useBoolean();
-  const unlockDialog = useBoolean();
-
-  // Controlled note inputs for Request Corrections / Unlock dialogs
-  const [reviewerNote, setReviewerNote] = useState('');
-  const [reviewerNoteError, setReviewerNoteError] = useState('');
-  const [unlockReason, setUnlockReason] = useState('');
-  const [unlockReasonError, setUnlockReasonError] = useState('');
-
-  // Reset note fields whenever the dialogs close so stale/autofilled text never persists
-  useEffect(() => {
-    if (!requestChangesDialog.value) {
-      setReviewerNote('');
-      setReviewerNoteError('');
-    }
-  }, [requestChangesDialog.value]);
-
-  useEffect(() => {
-    if (!unlockDialog.value) {
-      setUnlockReason('');
-      setUnlockReasonError('');
-    }
-  }, [unlockDialog.value]);
-
-  // Audit Logs data query
-  const { data: auditLogsData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetExamMarksAuditLogsQuery,
-    params: {
-      examId,
-      subjectId: subject,
-      divisionId: division,
-    },
-    options: {
-      skip: !auditLogsDialog.value || !(examId && subject && division),
-    },
-  });
-
-  const resolvedAuditLogs = useMemo(() => {
-    if (!auditLogsData) return [];
-    return (auditLogsData as any).data ?? auditLogsData;
-  }, [auditLogsData]);
-
-  const handleSelectStudent = (studentId: string) => {
-    setSelectedStudents((prev) => {
-      if (prev.includes(studentId)) {
-        return prev.filter((id) => id !== studentId);
-      }
-      return [...prev, studentId];
-    });
-  };
-
-  // Mutations
-  const [publishExamMarks, { isLoading: isPublishLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: usePublishAndLockMarksMutation,
-  });
-
-  const [saveDraftMarks] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useSaveDraftMarksMutation,
-  });
-
-  const [submitMarksForVerification, { isLoading: isSubmitLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useSubmitMarksForVerificationMutation,
-  });
-
-  const [verifyMarks, { isLoading: isVerifyLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useVerifyMarksMutation,
-  });
-
-  const [bulkSaveMarks, { isLoading: isBulkSaveLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useBulkSaveMarksMutation,
-  });
-
-  const [validateMarks, { data: validationData }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useValidateMarksMutation,
-  });
-
-  const [requestChanges, { isLoading: isRequestChangesLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useRequestChangesMutation,
-  });
-
-  const [unlockMarks, { isLoading: isUnlockLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUnlockMarksMutation,
-  });
-
-  const resolvedValidation = useMemo(() => {
-    if (!validationData) return { isValid: true, blockers: [], warnings: [] };
-    const data = (validationData as any).data ?? validationData;
-    return {
-      isValid: data.isValid ?? true,
-      blockers: data.blockers ?? [],
-      warnings: data.warnings ?? [],
-    };
-  }, [validationData]);
-
-  // Bulk operation actions stay local; Save Draft persists them in one API call.
-  const queueBulkEdit = useCallback(
-    (action: 'attendance' | 'marks' | 'remark' | 'clear', value?: number | string) => {
-      if (!canManageMarks || selectedStudents.length === 0) return;
-      setBulkEditRequest({
-        id: Date.now(),
-        studentIds: selectedStudents,
-        action,
-        value,
-      });
-      setSelectedStudents([]);
-      setSaveState('idle');
-    },
-    [canManageMarks, selectedStudents]
-  );
-
-  const handleBulkMarkAttendance = async (attendance: number) => {
-    queueBulkEdit('attendance', attendance);
-    shikshaMitraToast.success({
-      message: `Marked ${selectedStudents.length} students locally. Click Save Draft to save.`,
-    });
-  };
-
-  const handleBulkApplyMarks = async (marks: number | string) => {
-    const numMarks = Number(marks);
-    const selectedIds = new Set(selectedStudents);
-    const selectedRows = tableRows.filter((r) => selectedIds.has(r.studentId));
-    const maxTotalMarks =
-      selectedRows.length > 0 ? Math.max(...selectedRows.map((r) => r.totalMarks ?? 100)) : 100;
-
-    if (numMarks > maxTotalMarks) {
-      shikshaMitraToast.error({
-        message: `Obtained marks (${numMarks}) cannot be greater than Total Marks (${maxTotalMarks}).`,
-      });
-      return;
-    }
-
-    queueBulkEdit('marks', marks);
-    shikshaMitraToast.success({
-      message: `Applied marks ${marks} locally. Click Save Draft to save.`,
-    });
-  };
-
-  const handleBulkApplyRemark = async (remark: string) => {
-    queueBulkEdit('remark', remark);
-    shikshaMitraToast.success({
-      message: `Applied custom remark locally. Click Save Draft to save.`,
-    });
-  };
-
-  const handleBulkClearMarks = async () => {
-    queueBulkEdit('clear');
-    shikshaMitraToast.success({ message: `Cleared marks locally. Click Save Draft to save.` });
-  };
-
-  // CSV/Spreadsheet Template Export/Import
-  const handleExportTemplate = () => {
-    try {
-      const headers = [
-        'Roll Number',
-        'Student Name',
-        'Attendance (Present/Absent/MedicalLeave/Exempted)',
-        'Obtained Marks',
-        'Remarks',
-      ];
-      const csvRows = [headers.join(',')];
-
-      tableRows.forEach((row) => {
-        const attLabel =
-          row.attendanceStatus === 1
-            ? 'Absent'
-            : row.attendanceStatus === 2
-              ? 'MedicalLeave'
-              : row.attendanceStatus === 3
-                ? 'Exempted'
-                : 'Present';
-        csvRows.push(
-          [
-            `"${row.rollNo || ''}"`,
-            `"${row.studentName}"`,
-            `"${attLabel}"`,
-            row.marks !== null ? row.marks : '',
-            `"${row.feedback || ''}"`,
-          ].join(',')
-        );
-      });
-
-      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute(
-        'download',
-        `Grade_Entry_${subjectOptions.find((s) => s.id === subject)?.name || 'Template'}.csv`
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      shikshaMitraToast.success({ message: 'CSV Template downloaded successfully.' });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleImportSpreadsheet = async (importedRows: any[]) => {
-    if (!canManageMarks) return;
-    try {
-      await bulkSaveMarks({
-        examId,
-        body: { subjectId: subject, divisionId: division, rows: importedRows },
-      }).unwrap();
-      importMarksDialog.onFalse();
-      setIsDirty(false);
-      setSaveState('saved');
-      shikshaMitraToast.success({
-        message: `Successfully imported ${importedRows.length} student records.`,
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Review before submit validation trigger
-  const handleTriggerReview = async () => {
-    if (!canManageMarks || !examId || !division || !subject || isReviewLoading || saveState === 'saving') return;
-
-    setIsReviewLoading(true);
-    try {
-      const focusedElement = document.activeElement;
-      if (
-        focusedElement instanceof HTMLElement &&
-        focusedElement.matches('input, textarea, [role="combobox"]')
-      ) {
-        focusedElement.blur();
-      }
-
-      if (editedRows.length > 0) {
-        setSaveState('saving');
-        await bulkSaveMarks({
-          examId,
-          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(editedRows) },
-        }).unwrap();
-        await saveDraftMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
-        setIsDirty(false);
-        setSaveState('saved');
-      }
-      await validateMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
-      reviewDialog.onTrue();
-    } catch (e) {
-      console.error(e);
-      if (editedRows.length > 0) {
-        setSaveState('failed');
-      }
-      shikshaMitraToast.error({
-        message: 'Unable to prepare grade review. Please check your connection and try again.',
-      });
-    } finally {
-      setIsReviewLoading(false);
-    }
-  };
-
-  const handleFinalSubmit = async () => {
-    if (!canManageMarks) return;
-    try {
-      await submitMarksForVerification({
-        examId,
-        divisionId: division,
-        subjectId: subject,
-      }).unwrap();
-      reviewDialog.onFalse();
-      setWorkflowStatus(GradeEntryWorkflowStatus.Submitted);
-      setIsDirty(false);
-      shikshaMitraToast.success({ message: 'Marks successfully submitted for verification.' });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handlePublishMarks = async () => {
-    if (!canPublishMarks || !examId || !division || !subject) return;
-    try {
-      await publishExamMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
-      publishMarksDialog.onFalse();
-      setWorkflowStatus(GradeEntryWorkflowStatus.Published);
-      setIsDirty(false);
-      shikshaMitraToast.success({
-        message: `Marks published successfully for ${examOptions.find((o) => o.examId === examId)?.examName ?? 'selected exam'}.`,
-      });
-    } catch (error) {
-      console.error('[GradeEntry] Failed to publish marks:', error);
-    }
-  };
-
-  const buildMarksPayload = useCallback(
-    (rows: IExamMarkItem[]) =>
-      rows.map((row) => {
-        const attendanceStatus = row.attendanceStatus ?? 0;
-        return {
-          studentId: row.studentId,
-          attendanceStatus,
-          obtainedMarks: attendanceStatus === 0 ? row.marks : null,
-          feedback: attendanceStatus === 0 ? (row.feedback ?? '') : '',
-        };
-      }),
-    []
-  );
-
-  const handleWorkflowAction = async (action: 'draft' | 'verify') => {
-    if (!examId || !division || !subject) return;
-    if (action === 'draft' ? !canManageMarks : !canVerifyMarks) return;
-    if (action === 'draft' && (!tableRows.length || !editedRows.length)) return;
-    const params = { examId, divisionId: division, subjectId: subject };
-    const actionMap = {
-      draft: {
-        fn: saveDraftMarks,
-        next: GradeEntryWorkflowStatus.Draft,
-        msg: 'Draft saved successfully.',
-      },
-      verify: {
-        fn: verifyMarks,
-        next: GradeEntryWorkflowStatus.Verified,
-        msg: 'Marks verified successfully.',
-      },
-    };
-    const { fn, next, msg } = actionMap[action];
-    if (action === 'draft') setIsDraftActionLoading(true);
-    try {
-      if (action === 'draft') {
-        setSaveState('saving');
-        await bulkSaveMarks({
-          examId,
-          body: { subjectId: subject, divisionId: division, rows: buildMarksPayload(editedRows) },
-        }).unwrap();
-      }
-      await fn(params).unwrap();
-      setWorkflowStatus(next);
-      setIsDirty(false);
-      if (action === 'draft') setSaveState('saved');
-      shikshaMitraToast.success({ message: msg });
-    } catch (error) {
-      if (action === 'draft') setSaveState('failed');
-      console.error(`[GradeEntry] Failed to ${action}:`, error);
-    } finally {
-      if (action === 'draft') setIsDraftActionLoading(false);
-    }
-  };
-
-  const handleRetrySave = async () => {
-    await handleWorkflowAction('draft');
-  };
-
-  const handleRequestChanges = async () => {
-    if (!canVerifyMarks) return;
-    const note = reviewerNote.trim();
-    if (!note) {
-      setReviewerNoteError('Reviewer note is required. Describe what needs to be corrected.');
-      return;
-    }
-    try {
-      await requestChanges({
-        examId,
-        body: { subjectId: subject, divisionId: division, reviewerNote: note },
-      }).unwrap();
-      requestChangesDialog.onFalse();
-      setWorkflowStatus(GradeEntryWorkflowStatus.ChangesRequested);
-      shikshaMitraToast.success({ message: 'Correction request successfully sent.' });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleUnlockMarks = async () => {
-    if (!canUnlockMarks) return;
-    const reason = unlockReason.trim();
-    if (!reason) {
-      setUnlockReasonError('Unlock reason is required for the audit trail.');
-      return;
-    }
-    try {
-      await unlockMarks({
-        examId,
-        body: { subjectId: subject, divisionId: division, reason },
-      }).unwrap();
-      unlockDialog.onFalse();
-      setWorkflowStatus(GradeEntryWorkflowStatus.Draft);
-      setIsDirty(false);
-      shikshaMitraToast.success({ message: 'Marks successfully unlocked back to Draft.' });
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const dispatch = useDispatch();
-
-  const [isStudentFormBusy, setIsStudentFormBusy] = useState(false);
-  const closeStudentForm = () => {
-    viewSubmissionDialog.onFalse();
-    setSelectedStudent(null);
-    dispatch(setIsChanges(false));
-  };
-  const studentFormClose = useExaminationDiscardGuard(
-    viewSubmissionDialog.value && isChanges,
-    'Your unsaved marks and feedback for this student will be lost.',
-    viewSubmissionDialog.value && isStudentFormBusy
-  );
-  const handleClose = (_event?: unknown, submitted?: boolean) => {
-    if (submitted) closeStudentForm();
-    else studentFormClose.requestNavigation(closeStudentForm);
-  };
-
-  const actions = useCallback(
-    ({ row, isLocked: locked }: any) => {
-      if (!canManageMarks) return null;
-      if (locked) {
-        return (
-          <CustomTooltip
-            title="Marks can be edited only in Draft or Changes Requested status."
-            placement="left"
-          >
-            <span>
-              <IconButton size="small" disabled aria-label={`Marks locked for ${row.studentName}`}>
-                <Iconify icon="solar:lock-bold" width={18} sx={{ color: 'text.disabled' }} />
-              </IconButton>
-            </span>
-          </CustomTooltip>
-        );
-      }
-      return (
-        <CustomTooltip title={row.status === 1 ? 'Update Marks' : 'Assign Marks'} placement="left">
-          <IconButton
-            aria-label={`${row.status === 1 ? 'Update' : 'Assign'} marks for ${row.studentName} (${row.grNo})`}
-            size="small"
-            onClick={() => {
-              viewSubmissionDialog.onTrue();
-              setSelectedStudent({ ...row, subjectId: subject, examId: row.examId || examId });
-            }}
-          >
-            <Iconify
-              icon={row.status === 1 ? GlobalIcons.edit : 'mdi:arrow-right-circle'}
-              width={18}
-            />
-          </IconButton>
-        </CustomTooltip>
-      );
-    },
-    [canManageMarks, viewSubmissionDialog, subject, examId]
-  );
-
-  const isGradeEntryEditable =
-    workflowStatus === GradeEntryWorkflowStatus.Draft ||
-    workflowStatus === GradeEntryWorkflowStatus.ChangesRequested;
-  const isGradeEntryLocked = !canManageMarks || !isGradeEntryEditable;
+const GradeEntry = (props: GradeEntryProps) => {
+  const gradeEntry = useGradeEntry(props);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0 }}>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0 }}
+    >
       <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <CustomBreadcrumbs
           sx={{ mb: 1, flexShrink: 0 }}
@@ -788,7 +71,8 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
                   Enter marks or record attendance. Save a draft to continue later.
                 </Typography>
                 <Typography component="li" variant="caption" color="text.secondary">
-                  When all students have marks or an attendance status, review and submit for verification.
+                  When all students have marks or an attendance status, review and submit for
+                  verification.
                 </Typography>
               </Box>
             </Box>
@@ -819,72 +103,72 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
           }}
         >
           <CustomSelect
-            options={allClass}
+            options={gradeEntry.allClass}
             label="Class"
-            value={classes}
-            onChange={(val) => handleFilterChange('class', val as string)}
+            value={gradeEntry.classes}
+            onChange={(val) => gradeEntry.handleFilterChange('class', val as string)}
             labelKey="name"
             valueKey="id"
           />
           <CustomSelect
-            options={allDivision}
+            options={gradeEntry.allDivision}
             label="Division"
-            value={division}
-            onChange={(val) => handleFilterChange('division', val as string)}
+            value={gradeEntry.division}
+            onChange={(val) => gradeEntry.handleFilterChange('division', val as string)}
             labelKey="name"
             valueKey="id"
-            disabled={!classes}
+            disabled={!gradeEntry.classes}
           />
           <CustomSelect
             label="Subject"
-            disabled={!division}
-            options={subjectOptions}
+            disabled={!gradeEntry.division}
+            options={gradeEntry.subjectOptions}
             labelKey="name"
             valueKey="id"
-            isLoading={isSubjectsLoading || isSubjectsFetching}
-            onChange={(val) => handleFilterChange('subject', val as string)}
-            value={subject}
+            isLoading={gradeEntry.isSubjectsLoading || gradeEntry.isSubjectsFetching}
+            onChange={(val) => gradeEntry.handleFilterChange('subject', val as string)}
+            value={gradeEntry.subject}
           />
           <CustomSelect
             label="Month"
-            disabled={!subject || monthOptions.length === 0}
-            options={monthOptions}
+            disabled={!gradeEntry.subject || gradeEntry.monthOptions.length === 0}
+            options={gradeEntry.monthOptions}
             labelKey="label"
             valueKey="value"
-            onChange={(val) => handleFilterChange('month', val as string)}
-            value={selectedMonth}
+            onChange={(val) => gradeEntry.handleFilterChange('month', val as string)}
+            value={gradeEntry.selectedMonth}
           />
           <CustomTooltip
             placement="top"
-            title={examId && examOptions.find((o) => o.examId === examId)?.examName}
+            title={
+              gradeEntry.examId &&
+              gradeEntry.examOptions.find((o) => o.examId === gradeEntry.examId)?.examName
+            }
           >
             <Autocomplete
-              disabled={!subject || !selectedMonth}
-              loading={isExamsLoading || isExamsFetching}
-              options={examOptions}
-              getOptionLabel={(option: any) => option.examName || ''}
+              disabled={!gradeEntry.subject || !gradeEntry.selectedMonth}
+              loading={gradeEntry.isExamsLoading || gradeEntry.isExamsFetching}
+              options={gradeEntry.examOptions}
+              getOptionLabel={(option) => option.examName || ''}
               isOptionEqualToValue={(option, value) => option.examId === value.examId}
-              value={selectedExam ?? null}
+              value={gradeEntry.selectedExam ?? null}
               onChange={(_event, newValue) => {
-                handleFilterChange('exam', newValue?.examId || '');
+                gradeEntry.handleFilterChange('exam', newValue?.examId || '');
               }}
               renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Exam title"
-                  size="small"
-                  fullWidth
-                />
+                <TextField {...params} label="Exam title" size="small" fullWidth />
               )}
             />
           </CustomTooltip>
         </Box>
 
-        {linkedExamUnavailable && (
-          <Alert severity="warning" sx={{ mb: 1 }}>This Marks Entry selection is unavailable. Choose the subject and exam from the filters.</Alert>
+        {gradeEntry.linkedExamUnavailable && (
+          <Alert severity="warning" sx={{ mb: 1 }}>
+            This Marks Entry selection is unavailable. Choose the subject and exam from the filters.
+          </Alert>
         )}
 
-        {selectedExam && (
+        {gradeEntry.selectedExam && (
           <Paper
             elevation={0}
             sx={{
@@ -907,19 +191,19 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               {[
                 {
                   icon: 'solar:diploma-bold',
-                  value: selectedExam.examName,
+                  value: gradeEntry.selectedExam.examName,
                 },
                 {
                   icon: 'solar:book-2-bold',
-                  value: `Subject: ${subjectOptions.find((option) => option.id === subject)?.name ?? '—'}`,
+                  value: `Subject: ${gradeEntry.subjectOptions.find((option) => option.id === gradeEntry.subject)?.name ?? '—'}`,
                 },
                 {
                   icon: 'solar:users-group-rounded-bold',
-                  value: `${allClass.find((item) => item.id === classes)?.name ?? '—'} / ${allDivision.find((item) => item.id === division)?.name ?? '—'}`,
+                  value: `${gradeEntry.allClass.find((item) => item.id === gradeEntry.classes)?.name ?? '—'} / ${gradeEntry.allDivision.find((item) => item.id === gradeEntry.division)?.name ?? '—'}`,
                 },
                 {
                   icon: 'solar:checklist-minimalistic-bold',
-                  value: `Subjects to publish: ${targetSummaryData?.pendingPublishedCount ?? '—'}`,
+                  value: `Subjects to publish: ${gradeEntry.targetSummaryData?.pendingPublishedCount ?? '—'}`,
                 },
               ].map((info, index) => (
                 <React.Fragment key={info.icon}>
@@ -942,8 +226,11 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
                   </Stack>
                 </React.Fragment>
               ))}
-              <Label color={GradeEntryWorkflowStatusColor[workflowStatus] as any} variant="soft">
-                {GradeEntryWorkflowStatusLabel[workflowStatus]}
+              <Label
+                color={GradeEntryWorkflowStatusColor[gradeEntry.workflowStatus] as LabelColor}
+                variant="soft"
+              >
+                {GradeEntryWorkflowStatusLabel[gradeEntry.workflowStatus]}
               </Label>
             </Stack>
 
@@ -952,10 +239,16 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               alignItems="center"
               justifyContent="flex-end"
               useFlexGap
-              sx={{ width: { xs: '100%', md: 'auto' }, minWidth: 0, flexWrap: 'wrap', gap: 1, ml: 'auto' }}
+              sx={{
+                width: { xs: '100%', md: 'auto' },
+                minWidth: 0,
+                flexWrap: 'wrap',
+                gap: 1,
+                ml: 'auto',
+              }}
             >
-              {saveState === 'failed' && canManageMarks && (
-                <Button size="small" color="error" onClick={handleRetrySave}>
+              {gradeEntry.saveState === 'failed' && gradeEntry.canManageMarks && (
+                <Button size="small" color="error" onClick={gradeEntry.handleRetrySave}>
                   Retry save
                 </Button>
               )}
@@ -964,44 +257,44 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
                 variant="outlined"
                 color="inherit"
                 startIcon={<Iconify icon="solar:chart-2-outline" width={18} />}
-                onClick={openInsights}
-                disabled={!tableRows.length}
+                onClick={gradeEntry.openInsights}
+                disabled={!gradeEntry.tableRows.length}
               >
                 View all insights
               </Button>
               <GradeEntryToolbarActions
-                canManageMarks={canManageMarks}
-                canVerifyMarks={canVerifyMarks}
-                canPublishMarks={canPublishMarks}
-                canUnlockMarks={canUnlockMarks}
-                canSaveDraft={tableRows.length > 0 && editedRows.length > 0}
-                workflowStatus={workflowStatus}
-                allMarksAssigned={allMarksAssigned && saveState !== 'saving'}
-                isSaveDraftLoading={isDraftActionLoading}
-                isBulkSaveLoading={isBulkSaveLoading}
-                isReviewLoading={isReviewLoading}
-                isRequestChangesLoading={isRequestChangesLoading}
-                isVerifyLoading={isVerifyLoading}
-                isPublishLoading={isPublishLoading}
-                isUnlockLoading={isUnlockLoading}
-                onSaveDraft={() => handleWorkflowAction('draft')}
-                onReview={handleTriggerReview}
-                onRequestChanges={requestChangesDialog.onTrue}
-                onVerify={() => handleWorkflowAction('verify')}
-                onPublish={publishMarksDialog.onTrue}
-                onUnlock={unlockDialog.onTrue}
+                canManageMarks={gradeEntry.canManageMarks}
+                canVerifyMarks={gradeEntry.canVerifyMarks}
+                canPublishMarks={gradeEntry.canPublishMarks}
+                canUnlockMarks={gradeEntry.canUnlockMarks}
+                canSaveDraft={gradeEntry.tableRows.length > 0 && gradeEntry.editedRows.length > 0}
+                workflowStatus={gradeEntry.workflowStatus}
+                allMarksAssigned={gradeEntry.allMarksAssigned && gradeEntry.saveState !== 'saving'}
+                isSaveDraftLoading={gradeEntry.isDraftActionLoading}
+                isBulkSaveLoading={gradeEntry.isBulkSaveLoading}
+                isReviewLoading={gradeEntry.isReviewLoading}
+                isRequestChangesLoading={gradeEntry.isRequestChangesLoading}
+                isVerifyLoading={gradeEntry.isVerifyLoading}
+                isPublishLoading={gradeEntry.isPublishLoading}
+                isUnlockLoading={gradeEntry.isUnlockLoading}
+                onSaveDraft={() => gradeEntry.handleWorkflowAction('draft')}
+                onReview={gradeEntry.handleTriggerReview}
+                onRequestChanges={gradeEntry.requestChangesDialog.onTrue}
+                onVerify={() => gradeEntry.handleWorkflowAction('verify')}
+                onPublish={gradeEntry.publishMarksDialog.onTrue}
+                onUnlock={gradeEntry.unlockDialog.onTrue}
               />{' '}
             </Stack>
           </Paper>
         )}
         <GradeEntryInsights
-          open={insightsOpen}
-          onClose={closeInsights}
-          stats={analyticsStats}
-          allMarksAssigned={allMarksAssigned}
-          workflowStatus={workflowStatus}
+          open={gradeEntry.insightsOpen}
+          onClose={gradeEntry.closeInsights}
+          stats={gradeEntry.analyticsStats}
+          allMarksAssigned={gradeEntry.allMarksAssigned}
+          workflowStatus={gradeEntry.workflowStatus}
         />
-        {selectedExam ? (
+        {gradeEntry.selectedExam ? (
           <Box
             sx={{
               position: 'relative',
@@ -1013,39 +306,39 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
             }}
           >
             {/* Bulk actions toolbar */}
-            {!isGradeEntryLocked && tableRows.length > 0 && (
+            {!gradeEntry.isGradeEntryLocked && gradeEntry.tableRows.length > 0 && (
               <BulkGradeEntryToolbar
-                selectedCount={selectedStudents.length}
-                onClearSelection={clearSelection}
-                onMarkPresent={() => handleBulkMarkAttendance(0)}
-                onMarkAbsent={() => handleBulkMarkAttendance(1)}
-                onApplyMarks={handleBulkApplyMarks}
-                onApplyRemark={handleBulkApplyRemark}
-                onClearMarks={handleBulkClearMarks}
-                onExport={handleExportTemplate}
-                onImport={importMarksDialog.onTrue}
+                selectedCount={gradeEntry.selectedStudents.length}
+                onClearSelection={gradeEntry.clearSelection}
+                onMarkPresent={() => gradeEntry.handleBulkMarkAttendance(0)}
+                onMarkAbsent={() => gradeEntry.handleBulkMarkAttendance(1)}
+                onApplyMarks={gradeEntry.handleBulkApplyMarks}
+                onApplyRemark={gradeEntry.handleBulkApplyRemark}
+                onClearMarks={gradeEntry.handleBulkClearMarks}
+                onExport={gradeEntry.handleExportTemplate}
+                onImport={gradeEntry.importMarksDialog.onTrue}
               />
             )}
 
             <GradeEntryTable
-              key={`${classes}:${division}:${subject}:${examId}`}
-              selectedStudents={selectedStudents}
-              handleSelectStudent={handleSelectStudent}
-              actions={actions}
-              classId={classes}
-              divisionId={division}
-              subjectId={subject}
-              examId={examId}
-              isLocked={isGradeEntryLocked || saveState === 'saving'}
-              onAllAssignedChange={setAllMarksAssigned}
-              onDirtyChange={handleDirtyChange}
-              onStatsChange={setAnalyticsStats}
-              onWorkflowFlagsChange={handleWorkflowFlagsChange}
-              onRowsChange={handleRowsChange}
-              onClearSelection={clearSelection}
-              resetEdits={saveState === 'saved'}
-              rosterPending={targetSummaryData?.pending}
-              bulkEditRequest={bulkEditRequest}
+              key={`${gradeEntry.classes}:${gradeEntry.division}:${gradeEntry.subject}:${gradeEntry.examId}`}
+              selectedStudents={gradeEntry.selectedStudents}
+              handleSelectStudent={gradeEntry.handleSelectStudent}
+              actions={gradeEntry.actions}
+              classId={gradeEntry.classes}
+              divisionId={gradeEntry.division}
+              subjectId={gradeEntry.subject}
+              examId={gradeEntry.examId}
+              isLocked={gradeEntry.isGradeEntryLocked || gradeEntry.saveState === 'saving'}
+              onAllAssignedChange={gradeEntry.setAllMarksAssigned}
+              onDirtyChange={gradeEntry.handleDirtyChange}
+              onStatsChange={gradeEntry.setAnalyticsStats}
+              onWorkflowFlagsChange={gradeEntry.handleWorkflowFlagsChange}
+              onRowsChange={gradeEntry.handleRowsChange}
+              onClearSelection={gradeEntry.clearSelection}
+              resetEdits={gradeEntry.saveState === 'saved'}
+              rosterPending={gradeEntry.targetSummaryData?.pending}
+              bulkEditRequest={gradeEntry.bulkEditRequest}
             />
           </Box>
         ) : (
@@ -1072,54 +365,58 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
 
         {/* Dialogs and drawers */}
         <CustomDialog
-          open={canManageMarks && viewSubmissionDialog.value}
-          handleClose={() => handleClose()}
+          open={gradeEntry.canManageMarks && gradeEntry.viewSubmissionDialog.value}
+          handleClose={() => gradeEntry.handleClose()}
           hasForm={false}
           guardUnsavedChanges={false}
-          disableClose={isStudentFormBusy}
-          title={selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
+          disableClose={gradeEntry.isStudentFormBusy}
+          title={gradeEntry.selectedStudent?.status === 1 ? 'Update Marks' : 'Assign Marks'}
           titleInfo="Enter attendance, marks, and feedback for the selected student."
           maxWidth="sm"
         >
           <AssignGrade
-            data={selectedStudent}
-            className={allClass.find((item) => item.id === classes)?.name}
-            divisionName={allDivision.find((item) => item.id === division)?.name}
-            onClose={handleClose}
-            onBusyChange={setIsStudentFormBusy}
+            data={gradeEntry.selectedStudent}
+            className={gradeEntry.allClass.find((item) => item.id === gradeEntry.classes)?.name}
+            divisionName={
+              gradeEntry.allDivision.find((item) => item.id === gradeEntry.division)?.name
+            }
+            onClose={gradeEntry.handleClose}
+            onBusyChange={gradeEntry.setIsStudentFormBusy}
           />
         </CustomDialog>
-        {studentFormClose.confirmation}
+        {gradeEntry.studentFormClose.confirmation}
 
         <ImportMarksPreviewDialog
-          open={canManageMarks && importMarksDialog.value}
-          onClose={importMarksDialog.onFalse}
-          studentList={tableRows.map((r) => ({
+          open={gradeEntry.canManageMarks && gradeEntry.importMarksDialog.value}
+          onClose={gradeEntry.importMarksDialog.onFalse}
+          studentList={gradeEntry.tableRows.map((r) => ({
             studentId: r.studentId,
             studentName: r.studentName,
             rollNo: r.rollNo || '',
             totalMarks: r.totalMarks,
           }))}
-          onImport={handleImportSpreadsheet}
-          isLoading={isBulkSaveLoading}
+          onImport={gradeEntry.handleImportSpreadsheet}
+          isLoading={gradeEntry.isBulkSaveLoading}
         />
 
         <GradeEntryReviewDialog
-          open={canManageMarks && reviewDialog.value}
-          onClose={reviewDialog.onFalse}
+          open={gradeEntry.canManageMarks && gradeEntry.reviewDialog.value}
+          onClose={gradeEntry.reviewDialog.onFalse}
           stats={{
-            totalCount: analyticsStats?.totalCount ?? 0,
-            gradedCount: (analyticsStats?.totalCount ?? 0) - (analyticsStats?.pendingCount ?? 0),
-            pendingCount: analyticsStats?.pendingCount ?? 0,
-            passCount: analyticsStats?.passCount ?? 0,
-            failCount: analyticsStats?.failCount ?? 0,
-            averageMarks: analyticsStats?.averageMarks ?? 0,
-            highestMarks: analyticsStats?.highestMarks ?? 0,
-            lowestMarks: analyticsStats?.lowestMarks ?? 0,
+            totalCount: gradeEntry.analyticsStats?.totalCount ?? 0,
+            gradedCount:
+              (gradeEntry.analyticsStats?.totalCount ?? 0) -
+              (gradeEntry.analyticsStats?.pendingCount ?? 0),
+            pendingCount: gradeEntry.analyticsStats?.pendingCount ?? 0,
+            passCount: gradeEntry.analyticsStats?.passCount ?? 0,
+            failCount: gradeEntry.analyticsStats?.failCount ?? 0,
+            averageMarks: gradeEntry.analyticsStats?.averageMarks ?? 0,
+            highestMarks: gradeEntry.analyticsStats?.highestMarks ?? 0,
+            lowestMarks: gradeEntry.analyticsStats?.lowestMarks ?? 0,
           }}
-          validation={resolvedValidation}
+          validation={gradeEntry.resolvedValidation}
           onFix={(studentId) => {
-            reviewDialog.onFalse();
+            gradeEntry.reviewDialog.onFalse();
             setTimeout(() => {
               const el = document.querySelector(
                 `input[data-student-id="${studentId}"][data-col-type="marks"]`
@@ -1128,15 +425,15 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 300);
           }}
-          onSubmit={handleFinalSubmit}
+          onSubmit={gradeEntry.handleFinalSubmit}
           submitLabel="Confirm & Submit marks"
-          isSubmitLoading={isSubmitLoading}
+          isSubmitLoading={gradeEntry.isSubmitLoading}
         />
 
         {/* Keyboard Shortcuts Dialog */}
         <CustomDialog
-          open={keyboardHelpDialog.value}
-          handleClose={keyboardHelpDialog.onFalse}
+          open={gradeEntry.keyboardHelpDialog.value}
+          handleClose={gradeEntry.keyboardHelpDialog.onFalse}
           title={
             <Box
               display="flex"
@@ -1196,14 +493,14 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
             </List>
           </Scrollbar>
           <DialogActions>
-            <SubmitButton buttonText="Got it" onClick={keyboardHelpDialog.onFalse} />
+            <SubmitButton buttonText="Got it" onClick={gradeEntry.keyboardHelpDialog.onFalse} />
           </DialogActions>
         </CustomDialog>
 
         {/* Audit Logs Dialog */}
         <CustomDialog
-          open={auditLogsDialog.value}
-          handleClose={auditLogsDialog.onFalse}
+          open={gradeEntry.auditLogsDialog.value}
+          handleClose={gradeEntry.auditLogsDialog.onFalse}
           title={
             <Box
               display="flex"
@@ -1236,7 +533,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
         >
           <DialogScrollContent>
             <List>
-              {resolvedAuditLogs.length === 0 ? (
+              {gradeEntry.resolvedAuditLogs.length === 0 ? (
                 <Typography
                   variant="body2"
                   color="text.secondary"
@@ -1245,47 +542,52 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
                   No historical revision records found.
                 </Typography>
               ) : (
-                resolvedAuditLogs.map((log: any, idx: number) => (
-                  <ListItem
-                    key={idx}
-                    sx={{
-                      borderBottom: '1px solid divider',
-                      '&:last-child': { borderBottom: 'none' },
-                    }}
-                  >
-                    <ListItemText
-                      primary={log.action}
-                      secondary={
-                        <>
-                          <Typography component="span" variant="body2" color="text.primary">
-                            By {log.changedBy}
-                          </Typography>
-                          {` — ${log.details}`}
-                          <Typography
-                            variant="caption"
-                            display="block"
-                            color="text.secondary"
-                            sx={{ mt: 0.5 }}
-                          >
-                            {new Date(log.timestamp).toLocaleString()}
-                          </Typography>
-                        </>
-                      }
-                    />
-                  </ListItem>
-                ))
+                gradeEntry.resolvedAuditLogs.map(
+                  (
+                    log: { details: string; changedBy: string; action: string; timestamp: string },
+                    idx: number
+                  ) => (
+                    <ListItem
+                      key={idx}
+                      sx={{
+                        borderBottom: '1px solid divider',
+                        '&:last-child': { borderBottom: 'none' },
+                      }}
+                    >
+                      <ListItemText
+                        primary={log.action}
+                        secondary={
+                          <>
+                            <Typography component="span" variant="body2" color="text.primary">
+                              By {log.changedBy}
+                            </Typography>
+                            {` — ${log.details}`}
+                            <Typography
+                              variant="caption"
+                              display="block"
+                              color="text.secondary"
+                              sx={{ mt: 0.5 }}
+                            >
+                              {new Date(log.timestamp).toLocaleString()}
+                            </Typography>
+                          </>
+                        }
+                      />
+                    </ListItem>
+                  )
+                )
               )}
             </List>
           </DialogScrollContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
-            <CancelButton buttonText="Close" onClick={auditLogsDialog.onFalse} />
+            <CancelButton buttonText="Close" onClick={gradeEntry.auditLogsDialog.onFalse} />
           </DialogActions>
         </CustomDialog>
 
         {/* Request Changes Note Dialog */}
         <CustomDialog
-          open={canVerifyMarks && requestChangesDialog.value}
-          handleClose={requestChangesDialog.onFalse}
+          open={gradeEntry.canVerifyMarks && gradeEntry.requestChangesDialog.value}
+          handleClose={gradeEntry.requestChangesDialog.onFalse}
           title={
             <Box
               display="flex"
@@ -1326,14 +628,14 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               required
               label="Reviewer Note"
               placeholder="e.g. Please verify Roll #4 obtained marks, looks lower than average..."
-              value={reviewerNote}
+              value={gradeEntry.reviewerNote}
               onChange={(e) => {
-                setReviewerNote(e.target.value);
-                if (reviewerNoteError) setReviewerNoteError('');
+                gradeEntry.setReviewerNote(e.target.value);
+                if (gradeEntry.reviewerNoteError) gradeEntry.setReviewerNoteError('');
               }}
-              error={Boolean(reviewerNoteError)}
+              error={Boolean(gradeEntry.reviewerNoteError)}
               helperText={
-                reviewerNoteError ||
+                gradeEntry.reviewerNoteError ||
                 'Mention the roll number and correction needed. This note is sent to the teacher.'
               }
               autoComplete="off"
@@ -1346,23 +648,23 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <CancelButton
               onClick={() => {
-                setReviewerNoteError('');
-                requestChangesDialog.onFalse();
+                gradeEntry.setReviewerNoteError('');
+                gradeEntry.requestChangesDialog.onFalse();
               }}
             />
             <SubmitButton
               buttonText="Request Changes"
-              loading={isRequestChangesLoading}
+              loading={gradeEntry.isRequestChangesLoading}
               startIcon={<Iconify icon="solar:close-circle-bold" />}
-              onClick={handleRequestChanges}
+              onClick={gradeEntry.handleRequestChanges}
             />
           </DialogActions>
         </CustomDialog>
 
         {/* Unlock Marks Reason Dialog */}
         <CustomDialog
-          open={canUnlockMarks && unlockDialog.value}
-          handleClose={unlockDialog.onFalse}
+          open={gradeEntry.canUnlockMarks && gradeEntry.unlockDialog.value}
+          handleClose={gradeEntry.unlockDialog.onFalse}
           title={
             <Box
               display="flex"
@@ -1407,13 +709,15 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               required
               label="Unlock Reason"
               placeholder="e.g. Correcting clerical mistake in roll #8..."
-              value={unlockReason}
+              value={gradeEntry.unlockReason}
               onChange={(e) => {
-                setUnlockReason(e.target.value);
-                if (unlockReasonError) setUnlockReasonError('');
+                gradeEntry.setUnlockReason(e.target.value);
+                if (gradeEntry.unlockReasonError) gradeEntry.setUnlockReasonError('');
               }}
-              error={Boolean(unlockReasonError)}
-              helperText={unlockReasonError || 'This reason is recorded in the marks audit logs.'}
+              error={Boolean(gradeEntry.unlockReasonError)}
+              helperText={
+                gradeEntry.unlockReasonError || 'This reason is recorded in the marks audit logs.'
+              }
               autoComplete="off"
               slotProps={{
                 htmlInput: { maxLength: 500 },
@@ -1424,23 +728,23 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <CancelButton
               onClick={() => {
-                setUnlockReasonError('');
-                unlockDialog.onFalse();
+                gradeEntry.setUnlockReasonError('');
+                gradeEntry.unlockDialog.onFalse();
               }}
             />
             <SubmitButton
               buttonText="Confirm Unlock"
-              loading={isUnlockLoading}
+              loading={gradeEntry.isUnlockLoading}
               startIcon={<Iconify icon="solar:lock-open-bold" />}
-              onClick={handleUnlockMarks}
+              onClick={gradeEntry.handleUnlockMarks}
             />
           </DialogActions>
         </CustomDialog>
 
         {/* Unsaved Changes switch confirmation */}
         <ConfirmDialog
-          open={Boolean(pendingFilterSwitch)}
-          onClose={() => setPendingFilterSwitch(null)}
+          open={Boolean(gradeEntry.pendingFilterSwitch)}
+          onClose={() => gradeEntry.setPendingFilterSwitch(null)}
           title="Discard Unsaved Changes?"
           icon="warning"
           cancelText="Keep editing"
@@ -1450,11 +754,14 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               variant="contained"
               color="error"
               size="small"
-              startIcon={<Iconify icon={GlobalIcons.delete} /> }
+              startIcon={<Iconify icon={GlobalIcons.delete} />}
               onClick={() => {
-                if (pendingFilterSwitch) {
-                  applyFilter(pendingFilterSwitch.type, pendingFilterSwitch.value);
-                  setPendingFilterSwitch(null);
+                if (gradeEntry.pendingFilterSwitch) {
+                  gradeEntry.applyFilter(
+                    gradeEntry.pendingFilterSwitch.type,
+                    gradeEntry.pendingFilterSwitch.value
+                  );
+                  gradeEntry.setPendingFilterSwitch(null);
                 }
               }}
             >
@@ -1464,26 +771,29 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
         />
 
         <ConfirmDialog
-          open={canPublishMarks && publishMarksDialog.value}
+          open={gradeEntry.canPublishMarks && gradeEntry.publishMarksDialog.value}
           onClose={() => {
-            publishMarksDialog.onFalse();
+            gradeEntry.publishMarksDialog.onFalse();
           }}
           title="Publish Marks?"
           icon="warning"
           content={
             <>
               Are you sure you want to publish marks for{' '}
-              <strong>{examOptions.find((o) => o.examId === examId)?.examName ?? examId}</strong>?
-              This will make the marks visible to students and parents and lock editing.
+              <strong>
+                {gradeEntry.examOptions.find((o) => o.examId === gradeEntry.examId)?.examName ??
+                  gradeEntry.examId}
+              </strong>
+              ? This will make the marks visible to students and parents and lock editing.
             </>
           }
           action={
             <LoadingButton
               variant="contained"
               size="small"
-              loading={isPublishLoading}
+              loading={gradeEntry.isPublishLoading}
               startIcon={<Iconify icon={GlobalIcons.publish} />}
-              onClick={handlePublishMarks}
+              onClick={gradeEntry.handlePublishMarks}
             >
               Publish and lock
             </LoadingButton>

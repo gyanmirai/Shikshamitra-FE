@@ -2,7 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
@@ -36,8 +36,7 @@ const QuizManagement = (props: TabComponentType) => {
   const deleteDialog = useBoolean();
   // Redux dispatch hook for state management
   const dispatch = useDispatch();
-  // Boolean hook to control quiz view dialog
-  const viewQuizDialog = useBoolean();
+
   // Boolean hook to control the add new quiz form visibility
   const addNewQuiz = useBoolean();
   // Boolean hook to control the attempt quiz dialog visibility
@@ -173,7 +172,9 @@ const QuizManagement = (props: TabComponentType) => {
         />
       )}
 
-      <Alert severity="info" sx={{ mb: 1 }}>The quiz list uses sample records.</Alert>
+      <Alert severity="info" sx={{ mb: 1 }}>
+        The quiz list uses sample records.
+      </Alert>
       {open ? (
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)', mt: 2 }}>
           <AddNewQuiz
@@ -189,26 +190,15 @@ const QuizManagement = (props: TabComponentType) => {
             setSelectedQuiz(data);
             deleteDialog.onTrue();
           }}
-          openDialog={open}
           setOpenDialog={setOpen}
-          editData={selectedQuiz}
-          setEditData={setSelectedQuiz}
           data={quizData}
           onAttemptClick={(data: IQuizData) => {
             attemptQuizDialog.onTrue();
             setSelectedQuiz(data);
           }}
-          onViewQuiz={(data: IQuizData) => {
-            viewQuizDialog.onTrue();
-            setSelectedQuiz(data);
-          }}
           onEdit={(data: IQuizData) => {
             setSelectedQuiz(data);
             setOpen(true);
-          }}
-          onQuizResult={(data: IQuizData) => {
-            viewResultDialog.onTrue();
-            setSelectedQuiz(data);
           }}
         />
       )}

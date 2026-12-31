@@ -45,21 +45,14 @@ const AuditApprovalTrail = ({ steps }: Props) => {
                   height: 28,
                   borderRadius: '50%',
                   backgroundColor: (t) =>
-                    varAlpha(
-                      (t.palette as any)[`${color}MainChannel`] || (t.palette as any)[color].main,
-                      0.12
-                    ),
+                    varAlpha(t.palette[color].mainChannel || t.palette[color].main, 0.12),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
                 }}
               >
-                <Iconify
-                  icon={meta.icon}
-                  width={16}
-                  sx={{ color: (t) => (t.palette as any)[color].main }}
-                />
+                <Iconify icon={meta.icon} width={16} sx={{ color: (t) => t.palette[color].main }} />
               </Box>
               {!isLast && (
                 <Box
@@ -68,10 +61,7 @@ const AuditApprovalTrail = ({ steps }: Props) => {
                     flex: 1,
                     minHeight: 20,
                     backgroundColor: (t) =>
-                      varAlpha(
-                        (t.palette as any)[`${color}MainChannel`] || (t.palette as any)[color].main,
-                        0.2
-                      ),
+                      varAlpha(t.palette[color].mainChannel || t.palette[color].main, 0.2),
                     mt: 0.5,
                   }}
                 />

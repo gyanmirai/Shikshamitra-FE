@@ -1,51 +1,37 @@
 'use client';
 
-import React from 'react';
 import { Grid } from '@mui/material';
 
 import { ActivityDashboardCard } from '../dashboard';
+import { INITIAL_GROUPS } from '../../dynamicGroupModel';
+import { initialActivities } from '../../activityManagementModel';
 
 const icons = {
   groups: 'mdi:account-multiple',
   activity: 'mdi:local-activity',
-  newJoiners: 'mdi:account-plus',
-  leaveRequests: 'mdi:clock-alert',
-  payroll: 'mdi:wallet',
 };
 
 const ActivityDashboardCards = () => (
   <Grid container spacing={1}>
     {/* Statistics Cards */}
-    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+    <Grid size={{ xs: 12, sm: 6, md: 6 }}>
       <ActivityDashboardCard
-        title="Total Dynamic Group"
+        title="Dynamic Groups"
         icon={icons.groups}
-        value={20}
+        value={INITIAL_GROUPS.length}
         labels={[]}
         color="primary.main"
-        href="/activityManagement/studentGroup"
-        classRequire
+        href="/academic/dynamicGroup"
       />
     </Grid>
-    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+    <Grid size={{ xs: 12, sm: 6, md: 6 }}>
       <ActivityDashboardCard
-        title="Total Static Group"
-        icon={icons.groups}
-        value={30}
-        labels={[]}
-        color="info.main"
-        href="/activityManagement/studentGroup"
-        classRequire
-      />
-    </Grid>
-    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-      <ActivityDashboardCard
-        title="Total Activity"
+        title="Activities"
         icon={icons.activity}
-        value={25}
+        value={initialActivities.length}
         labels={[]}
         color="secondary.main"
-        href="/activityManagement/activityManagement"
+        href="/academic/activityManagement"
       />
     </Grid>
   </Grid>

@@ -31,7 +31,9 @@ export const useAssignElectiveSubject = () => {
   const [allDivision, setAllDivision] = useState<Division[]>([]);
   const [division, setDivision] = useState<string>('');
   const [studentSelections, setStudentSelections] = useState<Record<string, string>>({});
-  const [students, setStudents] = useState<any[]>([]);
+  const [students, setStudents] = useState<
+    { srNo: number; rollNo: string; name: string; grNo: string }[]
+  >([]);
   const [electiveSubject, setElectiveSubject] = useState<string>('');
   const [selectedElectiveSubject, setSelectedElectiveSubject] = useState<string>('');
 
@@ -46,8 +48,8 @@ export const useAssignElectiveSubject = () => {
   }, [medium]);
 
   useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-    setDivision(allClass.find((org: any) => org?.id === classes)?.divisions?.[0]?.id || '');
+    setAllDivision(allClass.find((org) => org?.id === classes)?.divisions || []);
+    setDivision(allClass.find((org) => org?.id === classes)?.divisions?.[0]?.id || '');
 
     const dummyStudents = [
       { srNo: 1, rollNo: 'R001', name: 'Atre Prerna Bhanudas', grNo: 'GR001' },

@@ -3,12 +3,14 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 
+import type { ExamPreview } from '../type';
+
 type ScheduleExamPreviewActionsProps = {
   canEdit?: boolean;
-  exam: any;
-  onEdit?: (exam: any) => void;
-  onPublish?: (exam: any) => void;
-  onViewTimetable?: (exam: any) => void;
+  exam: ExamPreview;
+  onEdit?: (exam: ExamPreview) => void;
+  onPublish?: (exam: ExamPreview) => void;
+  onViewTimetable?: (exam: ExamPreview) => void;
 };
 
 export function ScheduleExamPreviewActions({

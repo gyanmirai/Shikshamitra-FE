@@ -33,7 +33,7 @@ const AuditRiskBadge = ({ level, showTooltip = true, size = 'small' }: Props) =>
   const content = (
     <Label
       variant="filled"
-      color={color as any}
+      color={color}
       startIcon={<Iconify icon={icon} width={size === 'small' ? 12 : 14} />}
       sx={{
         fontWeight: 700,

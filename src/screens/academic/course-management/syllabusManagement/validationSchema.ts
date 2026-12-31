@@ -1,3 +1,5 @@
+import type { Dayjs } from 'dayjs';
+
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 
@@ -66,63 +68,63 @@ export const getChapterValidationSchema = (
       .nullable()
       .transform((value, originalValue) => (originalValue === '' ? null : value))
       .min(0, 'Marks weightage cannot be negative'),
-    startDate: Yup.mixed()
+    startDate: Yup.mixed<string | Date | Dayjs>()
       .nullable()
       .required('Start Date is required')
       .test(
         'is-valid-dayjs',
         'Expected Start Date for all Division must be a valid date',
-        (value) => !value || dayjs(value as any).isValid()
+        (value) => !value || dayjs(value).isValid()
       )
       .test(
         'min-date',
         `Start Date must be on or after ${dayjs(currentYear.startDate).format('DD/MM/YYYY')} (academic year start)`,
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(currentYear.startDate), 'day')
+        (value) => !value || !dayjs(value).isBefore(dayjs(currentYear.startDate), 'day')
       )
       .test(
         'max-date',
         `Start Date must be on or before ${dayjs(currentYear.endDate).format('DD/MM/YYYY')} (academic year end)`,
-        (value) => !value || !dayjs(value as any).isAfter(dayjs(currentYear.endDate), 'day')
+        (value) => !value || !dayjs(value).isAfter(dayjs(currentYear.endDate), 'day')
       )
       .test(
         'no-past-date',
         'Start Date cannot be in the past',
         (value) =>
           !value ||
-          Boolean(savedDates?.startDate && dayjs(value as any).isSame(savedDates.startDate, 'day')) ||
-          !dayjs(value as any).isBefore(dayjs(), 'day')
+          Boolean(savedDates?.startDate && dayjs(value).isSame(savedDates.startDate, 'day')) ||
+          !dayjs(value).isBefore(dayjs(), 'day')
       ),
 
-    endDate: Yup.mixed()
+    endDate: Yup.mixed<string | Date | Dayjs>()
       .nullable()
       .required('End Date is required')
       .test(
         'is-valid-dayjs',
         'Expected End Date for all Division must be a valid date',
-        (value) => !value || dayjs(value as any).isValid()
+        (value) => !value || dayjs(value).isValid()
       )
       // eslint-disable-next-line func-names
       .test('is-after-start-date', 'End Date cannot be before Start Date', function (value) {
         const { startDate } = this.parent;
         if (!value || !startDate) return true;
-        return !dayjs(value as any).isBefore(dayjs(startDate), 'day');
+        return !dayjs(value).isBefore(dayjs(startDate), 'day');
       })
       .test(
         'no-past-date',
         'End Date cannot be in the past',
         (value) =>
           !value ||
-          Boolean(savedDates?.endDate && dayjs(value as any).isSame(savedDates.endDate, 'day')) ||
-          !dayjs(value as any).isBefore(dayjs(), 'day')
+          Boolean(savedDates?.endDate && dayjs(value).isSame(savedDates.endDate, 'day')) ||
+          !dayjs(value).isBefore(dayjs(), 'day')
       )
       .test(
         'min-date',
         `End Date must be on or after ${dayjs(currentYear.startDate).format('DD/MM/YYYY')} (academic year start)`,
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(currentYear.startDate), 'day')
+        (value) => !value || !dayjs(value).isBefore(dayjs(currentYear.startDate), 'day')
       )
       .test(
         'max-date',
         `End Date must be on or before ${dayjs(currentYear.endDate).format('DD/MM/YYYY')} (academic year end)`,
-        (value) => !value || !dayjs(value as any).isAfter(dayjs(currentYear.endDate), 'day')
+        (value) => !value || !dayjs(value).isAfter(dayjs(currentYear.endDate), 'day')
       ),
   });

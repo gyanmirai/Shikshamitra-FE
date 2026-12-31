@@ -4,10 +4,10 @@ import type { LabelColor } from 'src/components/label';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
 import dayjs from 'dayjs';
+import { useMemo, useState } from 'react';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
 import { Box, Typography } from '@mui/material';
-import React, { useMemo, useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
@@ -62,29 +62,60 @@ const MyHomeworkSubmission = (props: TabComponentType) => {
 
   // Filtered table data based on active tab
   const tableData = useMemo(() => {
-    const raw: any[] =
+    const raw =
       homeworkData?.data ??
       homeworkData?.items ??
       (Array.isArray(homeworkData) ? homeworkData : []);
     return raw
-      .filter((i: any) => (i.submissionStatus ?? i.status ?? 0) === tabs.value)
-      .map((i: any) => ({
-        id: i.id ?? i.homeworkId ?? '',
-        studentId: i.studentId ?? i.student?.id ?? '',
-        subject: i.subjectName ?? i.subject ?? '',
-        title: i.title ?? i.name ?? '',
-        homeworkType: i.homeworkType ?? '',
-        startDate: i.startDate ?? i.createdAt ?? '',
-        endDate: i.dueDate ?? i.endDate ?? '',
-        createdBy: i.teacherName ?? i.createdBy ?? '',
-        submissionType: i.submissionType ?? 0,
-        feedback: i.feedback ?? '',
-        status: i.submissionStatus ?? i.status ?? 0,
-      }));
+      .filter(
+        (i: { submissionStatus?: number; status?: number }) =>
+          (i.submissionStatus ?? i.status ?? 0) === tabs.value
+      )
+      .map(
+        (
+          i: Partial<
+            Record<
+              | 'studentId'
+              | 'dueDate'
+              | 'endDate'
+              | 'feedback'
+              | 'createdAt'
+              | 'id'
+              | 'name'
+              | 'createdBy'
+              | 'homeworkId'
+              | 'subject'
+              | 'teacherName'
+              | 'subjectName'
+              | 'homeworkType'
+              | 'title'
+              | 'startDate',
+              string
+            >
+          > & {
+            student?: { id: string };
+            submissionStatus?: number;
+            status?: number;
+            submissionType?: number;
+          }
+        ) => ({
+          id: i.id ?? i.homeworkId ?? '',
+          studentId: i.studentId ?? i.student?.id ?? '',
+          subject: i.subjectName ?? i.subject ?? '',
+          title: i.title ?? i.name ?? '',
+          homeworkType: i.homeworkType ?? '',
+          startDate: i.startDate ?? i.createdAt ?? '',
+          endDate: i.dueDate ?? i.endDate ?? '',
+          createdBy: i.teacherName ?? i.createdBy ?? '',
+          submissionType: i.submissionType ?? 0,
+          feedback: i.feedback ?? '',
+          status: i.submissionStatus ?? i.status ?? 0,
+        })
+      );
   }, [homeworkData, tabs.value]);
 
   // Handler for closing dialogs with unsaved changes check
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       dispatch(setIsChanges(false));
       setSelectedHomework(null);

@@ -3,7 +3,6 @@
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 
-import React from 'react';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { Card, Typography } from '@mui/material';
@@ -39,26 +38,66 @@ const AcademicDashboardExams = ({ list }: AcademicDashboardExamsProps) => {
   });
 
   const parsedExams = list
-    ? list.map((e) => ({
-        examName: e.examName,
-        subject: `Room: ${e.roomName || 'N/A'}`,
-        class: e.className || 'N/A',
-        date: `${e.date} (${e.time})`,
-        status: ScheduleExamStatus.Pending,
-      }))
+    ? list.map(
+        (
+          e: Partial<
+            Record<
+              | 'className'
+              | 'roomName'
+              | 'date'
+              | 'examDate'
+              | 'class'
+              | 'name'
+              | 'subjectName'
+              | 'examName'
+              | 'standardName'
+              | 'startDate'
+              | 'time',
+              string
+            >
+          > & { status?: number; subjects?: { subjectName?: string; name?: string }[] }
+        ) => ({
+          examName: e.examName,
+          subject: `Room: ${e.roomName || 'N/A'}`,
+          class: e.className || 'N/A',
+          date: `${e.date} (${e.time})`,
+          status: ScheduleExamStatus.Pending,
+        })
+      )
     : [];
 
   const exams = list
     ? parsedExams
-    : (data?.items ?? []).slice(0, 5).map((e: any) => ({
-        examName: e.examName ?? e.name ?? '—',
-        subject: Array.isArray(e.subjects)
-          ? e.subjects.map((s: any) => s.subjectName ?? s.name).join(', ')
-          : (e.subjectName ?? '—'),
-        class: e.standardName ?? e.className ?? e.class ?? '—',
-        date: e.examDate ?? e.startDate ?? e.date ?? '—',
-        status: e.status ?? ScheduleExamStatus.Pending,
-      }));
+    : (data?.items ?? [])
+        .slice(0, 5)
+        .map(
+          (
+            e: Partial<
+              Record<
+                | 'className'
+                | 'roomName'
+                | 'date'
+                | 'examDate'
+                | 'class'
+                | 'name'
+                | 'subjectName'
+                | 'examName'
+                | 'standardName'
+                | 'startDate'
+                | 'time',
+                string
+              >
+            > & { status?: number; subjects?: { subjectName?: string; name?: string }[] }
+          ) => ({
+            examName: e.examName ?? e.name ?? '—',
+            subject: Array.isArray(e.subjects)
+              ? e.subjects.map((s) => s.subjectName ?? s.name).join(', ')
+              : (e.subjectName ?? '—'),
+            class: e.standardName ?? e.className ?? e.class ?? '—',
+            date: e.examDate ?? e.startDate ?? e.date ?? '—',
+            status: e.status ?? ScheduleExamStatus.Pending,
+          })
+        );
 
   return (
     <Card sx={{ p: 2, display: 'flex', flexDirection: 'column', height: '100%' }}>

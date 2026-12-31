@@ -18,10 +18,12 @@ import { useLectureSlotSubmit } from './hooks/useLectureSlotSubmit';
 import { generateSlots, createDefaultConfig } from './utils/generateSlots';
 import { getClassShiftInfo, getClassShiftInfoFromSlot } from './utils/classShiftTiming';
 
+import type { SlotRecord } from '../type';
+
 interface IUseSlotFormParams {
   isEdit?: boolean;
-  data?: any;
-  handleClose?: (e: any, isSubmit: boolean) => void;
+  data?: SlotRecord | null;
+  handleClose?: (e: unknown, isSubmit: boolean) => void;
 }
 
 const validationSchema = getValidationSchema();
@@ -89,7 +91,9 @@ export const useSlotForm = ({ isEdit, data, handleClose }: IUseSlotFormParams) =
   const handleClassChange = (classId: string) => {
     formik.setFieldValue('className', classId);
     if (!isEdit) {
-      const existing = (allSlotsData?.items ?? []).find((slot: any) => slot.standardId === classId);
+      const existing = (allSlotsData?.items ?? []).find(
+        (slot: SlotRecord) => slot.standardId === classId
+      );
       if (existing?.id) {
         setSelectedClassSlotId(existing.id);
       } else {
@@ -105,7 +109,7 @@ export const useSlotForm = ({ isEdit, data, handleClose }: IUseSlotFormParams) =
       return;
     }
     const updated = formik.values.slotConfigurations.filter(
-      (_: any, itemIndex: number) => itemIndex !== index
+      (_: unknown, itemIndex: number) => itemIndex !== index
     );
     formik.setFieldValue('slotConfigurations', updated);
   };

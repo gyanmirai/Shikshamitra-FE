@@ -28,7 +28,6 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { AcademicInsights } from 'src/screens/academic/components/academic-insights';
 import { Box, Tab, Chip, Tabs, Paper, Stack, Alert, Button, Typography } from '@mui/material';
 import {
-  usePublishExamMutation,
   useLazyGetExamScheduleQuery,
   useUpdateExamStatusMutation,
 } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/schedule-examApi';
@@ -39,16 +38,16 @@ import ScheduleExamPreviewDrawer from './ScheduleExamPreviewDrawer';
 import { buildScheduleExamInsightMetrics } from './scheduleExamInsightMetrics';
 import { getScheduleExamPrimaryAction } from '../schedule-exam-primary-action';
 
-import type { IExamFormValues, IScheduledExamTableProps } from '../type';
+import type { ExamPreview , IExamFormValues, ScheduleSubject, IScheduledExamTableProps } from '../type';
 
-function flattenScheduledSubjects(subjects: any[]): any[] {
+function flattenScheduledSubjects(subjects: ScheduleSubject[]): ScheduleSubject[] {
   return subjects.flatMap((subject) => {
     if (
       subject.electiveGroupId &&
       Array.isArray(subject.electiveGroupSubjects) &&
       subject.electiveGroupSubjects.length > 0
     ) {
-      return subject.electiveGroupSubjects.map((electiveSubject: any) => ({
+      return subject.electiveGroupSubjects.map((electiveSubject) => ({
         ...subject,
         ...electiveSubject,
         subjectName: electiveSubject.subjectName || '',
@@ -65,7 +64,10 @@ function flattenScheduledSubjects(subjects: any[]): any[] {
   });
 }
 
-function mergeTimetableSubjects(apiSubjects: any[], fallbackSubjects: any[]): any[] {
+function mergeTimetableSubjects(
+  apiSubjects: ScheduleSubject[],
+  fallbackSubjects: ScheduleSubject[]
+): ScheduleSubject[] {
   const fallbackById = new Map(
     fallbackSubjects.map((subject) => [subject.subjectId || subject.subjectName, subject])
   );
@@ -86,9 +88,7 @@ function mergeTimetableSubjects(apiSubjects: any[], fallbackSubjects: any[]): an
 }
 
 const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
-  openDialog,
   setOpenDialog,
-  editData,
   setEditData,
   onDelete,
   onViewTimetable,
@@ -132,7 +132,10 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
     const uniqueMap = new Map<string, string>();
     rawClasses.forEach((cls: Standards) => {
       if (cls?.id && !uniqueMap.has(cls.id)) {
-        uniqueMap.set(cls.id, cls.name || (cls as any).standardName || 'Class');
+        uniqueMap.set(
+          cls.id,
+          cls.name || ('standardName' in cls && String(cls.standardName || '')) || 'Class'
+        );
       }
     });
     return [
@@ -140,11 +143,6 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
       ...Array.from(uniqueMap.entries()).map(([value, label]) => ({ label, value })),
     ];
   }, [medium]);
-
-  const [publishExam] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: usePublishExamMutation,
-  });
 
   const [updateExamStatus, { isLoading: isPublishing }] = useQueryAndMutation({
     type: 'mutation',
@@ -154,7 +152,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
   const tabs = useTabs(activeStatus ?? examScheduledStatus.Pending);
   // Add this outside your component
   // const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
-  const [selectedTimetable, setSelectedTimetable] = useState<IExamFormValues | null>(null);
+  const [selectedTimetable, setSelectedTimetable] = useState<ExamPreview | null>(null);
   const [previewExam, setPreviewExam] = useState<IExamFormValues | null>(null);
   const [printingExamId, setPrintingExamId] = useState<string | null>(null);
   const [completedCountSnapshot, setCompletedCountSnapshot] = useState<number | null>(null);
@@ -176,16 +174,16 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
     }
   };
 
-  const requestPublishExam = (row: any) => {
+  const requestPublishExam = (row: ExamPreview) => {
     publishExamDialog.onTrue();
     setSelectedTimetable(row);
   };
 
-  const handlePreviewRowClick = (row: any) => {
+  const handlePreviewRowClick = (row: IExamFormValues) => {
     setPreviewExam(row as IExamFormValues);
   };
 
-  const previewRowProps = (row: any) => ({
+  const previewRowProps = (row: IExamFormValues) => ({
     tabIndex: 0,
     'aria-label': `View ${row.examName}`,
     onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
@@ -245,7 +243,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
         head: [
           ['Subject', 'Date', 'Start Time', 'End Time', 'Total Marks', 'Passing Marks', 'Notes'],
         ],
-        body: subjects.map((subject: any) => [
+        body: subjects.map((subject) => [
           `${subject.subjectName || '-'}${subject.subjectCode ? ` (${subject.subjectCode})` : ''}`,
           (subject.examDate ?? subject.date ?? subject.scheduleDate) &&
           dayjs(subject.examDate ?? subject.date ?? subject.scheduleDate).isValid()
@@ -359,20 +357,28 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
   // returns in each row. Do not filter again on the current client clock.
   const tableData = useMemo(() => {
     const rows = getExams?.data?.items || [];
-    return rows.map((row: any) => ({
+    return rows.map((row) => ({
       ...row,
       effectiveStatus: row.status,
     }));
   }, [getExams?.data?.items]);
   const isInitialLoading = getExams?.isLoading || (getExams?.isFetching && !getExams?.data);
   const isRefreshing = getExams?.isFetching && Boolean(getExams?.data) && !getExams?.isError;
-  const accessDenied = [401, 403].includes(getExams?.error?.status);
+  const accessDenied = [401, 403].includes(getExams?.error?.status ?? 0);
   const examListError = getExams?.isError ? (
     <Alert
       severity={accessDenied ? 'warning' : 'error'}
-      action={!accessDenied && <Button size="small" color="inherit" onClick={() => getExams.refetch()}>Retry</Button>}
+      action={
+        !accessDenied && (
+          <Button size="small" color="inherit" onClick={() => getExams.refetch()}>
+            Retry
+          </Button>
+        )
+      }
     >
-      {accessDenied ? 'You do not have access to these exams.' : 'Scheduled exams could not be loaded.'}
+      {accessDenied
+        ? 'You do not have access to these exams.'
+        : 'Scheduled exams could not be loaded.'}
     </Alert>
   ) : undefined;
 
@@ -544,8 +550,8 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
           page={Math.max(0, (page ?? 1) - 1)}
           rowsPerPage={rowsPerPage}
           onServerPagination={onServerPagination}
-          handleRowClick={handlePreviewRowClick}
-          rowProps={previewRowProps}
+          handleRowClick={(row) => handlePreviewRowClick(row as IExamFormValues)}
+          rowProps={(row) => previewRowProps(row as IExamFormValues)}
           noDataText={
             <Box
               component="span"
@@ -684,7 +690,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
               sticky: true,
               stickyPosition: 'right',
               isFilter: false,
-              render(value, row) {
+              render(row) {
                 const primaryAction = getScheduleExamPrimaryAction(row.status, row.issueCount ?? 0);
                 const isPending = tabs.value === examScheduledStatus.Pending;
                 const actions = [
@@ -808,8 +814,8 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
             { id: 'createdBy', label: 'Created By', align: 'left', isFilter: false },
           ]}
           data={tableData || []}
-          handleRowClick={handlePreviewRowClick}
-          rowProps={previewRowProps}
+          handleRowClick={(row) => handlePreviewRowClick(row as IExamFormValues)}
+          rowProps={(row) => previewRowProps(row as IExamFormValues)}
           serverSidePagination
           page={Math.max(0, (page ?? 1) - 1)}
           rowsPerPage={rowsPerPage}

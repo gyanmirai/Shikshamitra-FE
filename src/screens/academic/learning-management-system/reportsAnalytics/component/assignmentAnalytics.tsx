@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Grid, Card } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';

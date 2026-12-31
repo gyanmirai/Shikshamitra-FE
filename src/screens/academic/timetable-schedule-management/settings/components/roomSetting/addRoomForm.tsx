@@ -28,10 +28,10 @@ const RoomCreationForm: React.FC<IRoomCreationFormProps> = ({
 
   const formik = useFormik<IRoomCreationFormikValue>({
     initialValues: {
-      roomNumber: isEdit ? (data.roomNumber ?? 0) : '',
-      buildingName: isEdit ? (data.buildingName ?? '') : '',
-      floor: isEdit ? (data.floor ?? 0) : '',
-      capacity: isEdit ? (data.capacity ?? 0) : '',
+      roomNumber: isEdit ? String(data?.roomNumber ?? 0) : '',
+      buildingName: isEdit ? String(data?.buildingName ?? '') : '',
+      floor: isEdit ? String(data?.floor ?? 0) : '',
+      capacity: isEdit ? String(data?.capacity ?? 0) : '',
     },
     validationSchema,
     onSubmit: (values) => {

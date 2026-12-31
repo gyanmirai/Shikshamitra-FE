@@ -1,15 +1,15 @@
 'use client';
 
 import { Add } from '@mui/icons-material';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Box, Button } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { Tab, Box, Card, Button } from '@mui/material';
-import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { useSearchParam } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { AcademicSettingTabs } from 'src/screens/academic/components/AcademicSettingTabs';
 
 import GradeScaling from './settings/gradeScaleManagement/gradeScaling';
 import ExamTypeSettings from './settings/examAssessmentTypeSetting.tsx/examTypeSetting/examTypeSetting';
@@ -22,14 +22,14 @@ const TABS = [
     label: 'Grade Scaling',
     icon: <Iconify icon="carbon:document-subject" width={20} />,
     description: 'Configure grade scaling for assessments.',
-    component: (props: any) => <GradeScaling {...props} />,
+    component: GradeScaling,
   },
   {
     value: 'examType',
     label: 'Exam Type',
     icon: <Iconify icon="carbon:document-subject" width={20} />,
     description: 'Configure exam types.',
-    component: (props: any) => <ExamTypeSettings {...props} />,
+    component: ExamTypeSettings,
   },
 ];
 
@@ -90,31 +90,15 @@ const Setting = (props: TabComponentType) => {
         action={renderButton[searchParams?.tab as keyof typeof renderButton]}
       />
 
-      <Card
-        sx={{
-          '& *': { fontSize: '13px !important', '& svg': { fontSize: '18px !important' } },
+      <AcademicSettingTabs
+        tabs={TABS}
+        value={searchParams.tab}
+        currentIndex={currentIndex}
+        onSelect={(value, back) => {
+          setIsBackClick(back);
+          setSearchParams({ tab: value });
         }}
-      >
-        <CustomTabs
-          value={searchParams.tab}
-          onChange={(e, value) => {
-            const newIndex = TABS.findIndex((tab) => tab.value === value);
-            if (currentIndex > newIndex) {
-              setIsBackClick(true);
-            } else {
-              setIsBackClick(false);
-            }
-
-            setSearchParams({ tab: value });
-          }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1 } }}
-          role="tablist"
-        >
-          {TABS.map((tab) => (
-            <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} />
-          ))}
-        </CustomTabs>
-      </Card>
+      />
       <FormSlider
         steps={TABS}
         isBackClick={isBackClick}
@@ -126,12 +110,7 @@ const Setting = (props: TabComponentType) => {
         }}
       >
         <Scrollbar sx={{ p: 1 }}>
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component
-              addGradeScalingDialog={addGradeScalingDialog}
-              addExamTypeDialog={addExamTypeDialog}
-            />
-          )}
+          {currentActiveComponent?.component && <currentActiveComponent.component />}
         </Scrollbar>
       </FormSlider>
     </Box>
