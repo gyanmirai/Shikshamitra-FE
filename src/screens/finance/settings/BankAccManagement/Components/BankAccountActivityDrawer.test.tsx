@@ -10,6 +10,7 @@ import type { IBankAccount } from './type';
 const fixture = vi.hoisted(() => ({
   permissions: [] as { name: string; isGranted: boolean }[],
   response: {} as any,
+  document: null as any,
   calls: [] as any[],
   tables: [] as any[],
   shell: {} as any,
@@ -95,6 +96,8 @@ vi.mock('src/redux/finance/BankAccountManage/bankAccountActivityApi', () => ({
   useExportBankAccountActivityMutation: () => [fixture.export, { isLoading: false }],
 }));
 vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
+  useGetBankAccountDocumentQuery: () => ({ currentData: { document: fixture.document } }),
+  useDownloadBankAccountDocumentMutation: () => [vi.fn(), {}],
   useGetBankAccountVersionsQuery: () => ({}),
 }));
 vi.mock('../../components/AccountCategoryVersionDrawer', () => ({ default: () => null }));
@@ -128,13 +131,7 @@ const page = () => ({
   totalCount: 1,
 });
 function drawer({ open = true, academicYearId = 'year' } = {}) {
-  return (
-    <BankAccountActivityContent
-      open={open}
-      bank={bank}
-      academicYearId={academicYearId}
-    />
-  );
+  return <BankAccountActivityContent open={open} bank={bank} academicYearId={academicYearId} />;
 }
 function show(props = {}) {
   return render(drawer(props));
@@ -145,15 +142,24 @@ beforeEach(() => {
   fixture.tables = [];
   fixture.shell = {};
   fixture.response = { currentData: page() };
+  fixture.document = null;
   fixture.export.mockReset();
   fixture.push.mockReset();
   fixture.refetch.mockReset();
   window.history.replaceState({}, '', '/finance/settings/bank-account-management');
 });
 describe('credit and debit bank activity drawer', () => {
+  it('shows the saved bank document even without operational activity access', () => {
+    fixture.permissions = [];
+    fixture.document = { fileName: 'bank-proof.pdf', contentType: 'application/pdf', size: 2048 };
+    show();
+    expect(screen.getByText('bank-proof.pdf')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    expect(fixture.calls.at(-1).options.skip).toBe(true);
+  });
   it('preserves zero amounts and leaves unavailable money and dates unavailable', () => {
     show();
-    const {columns} = fixture.tables.at(-1);
+    const { columns } = fixture.tables.at(-1);
     const moneyColumn = columns.find((column: any) => column.id === 'inTransitAmount');
     expect(moneyColumn.render('-')).toBe('—');
     expect(moneyColumn.render(0)).toContain('0');
@@ -283,7 +289,11 @@ describe('credit and debit bank activity drawer', () => {
     expect(fixture.tables.at(-1)).toMatchObject({ isLoading: true, refreshIndicator: 'none' });
     fixture.response = { data: page(), isFetching: true };
     view.rerender(drawer());
-    expect(fixture.tables.at(-1)).toMatchObject({ isLoading: true, refreshIndicator: 'none', data: [] });
+    expect(fixture.tables.at(-1)).toMatchObject({
+      isLoading: true,
+      refreshIndicator: 'none',
+      data: [],
+    });
   });
   it.each([
     ['Source', 'income', 'source', 'income'],
@@ -345,7 +355,11 @@ describe('credit and debit bank activity drawer', () => {
   });
   it('uses one close path for the header, Escape and backdrop', () => {
     const close = vi.fn();
-    render(<BankActivityDrawerShell open bank={bank} academicYearName="2026–2027" onClose={close}>{drawer()}</BankActivityDrawerShell>);
+    render(
+      <BankActivityDrawerShell open bank={bank} academicYearName="2026–2027" onClose={close}>
+        {drawer()}
+      </BankActivityDrawerShell>
+    );
     expect(fixture.shell).toMatchObject({ anchor: 'right', open: true });
     expect(screen.getByRole('button', { name: 'School Bank information' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close School Bank' }));

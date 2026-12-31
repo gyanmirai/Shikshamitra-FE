@@ -98,7 +98,7 @@ function useList(kind: Kind, params: Row = {}) {
         .map((row) => {
           const result = { ...row, canDelete: canDeleteSetting(row) };
           return kind === 'Bank'
-            ? { ...result, accountNumber: null, upiId: null, ifscCode: 'QAAA*******' }
+            ? { ...result, accountNumber: null, upiId: null, ifscCode: 'QAAA*******', document: null }
             : result;
         }),
       totalCount: matches.length,
@@ -150,7 +150,9 @@ function useMutation(kind: Kind, action: 'create' | 'update' | 'status' | 'delet
           };
           publish({ ...state, [kind]: [...state[kind], result] });
         } else {
-          result = { ...state[kind].find((row) => row.id === id), ...body };
+          const existing = state[kind].find((row) => row.id === id);
+          result = { ...existing, ...body };
+          if (kind === 'Bank') result.document = body.removeDocument ? undefined : body.document ?? existing?.document;
           result.version = (result.version || 1) + 1;
           result.concurrencyStamp = String(result.version);
           result.canDelete = canDeleteSetting(result);
@@ -179,7 +181,7 @@ function useMutation(kind: Kind, action: 'create' | 'update' | 'status' | 'delet
                 : state[kind].map((row) => (row.id === id ? result : row)),
           });
         }
-        return result;
+        return kind === 'Bank' ? { ...result, document: bankDocumentMetadata(result) } : result;
       },
     }),
     { isLoading: false },
@@ -235,6 +237,37 @@ function useHistory(kind: Kind, input: HistoryQuery) {
 }
 export const useGetIncomeCategoriesQuery = (params?: Row) => useList('Income', params);
 export const useGetExpenseCategoryQuery = (params?: Row) => useList('Expense', params);
+function bankDocumentMetadata(row?: Row) {
+  const attachment = row?.document;
+  if (!attachment?.content) return null;
+  const extension = attachment.fileName.split('.').pop()?.toLowerCase();
+  const contentType = extension === 'pdf' ? 'application/pdf'
+    : extension === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    : extension === 'png' ? 'image/png' : 'image/jpeg';
+  return { fileName: attachment.fileName, contentType, size: atob(attachment.content).length };
+}
+
+export function useGetBankAccountDocumentQuery(id: string, options?: { skip?: boolean }) {
+  const row = useRows('Bank').find((bank) => bank.id === id);
+  return {
+    currentData: options?.skip ? undefined : { document: bankDocumentMetadata(row) },
+    isFetching: false,
+    isError: false,
+    refetch: () => {},
+  };
+}
+
+export const useDownloadBankAccountDocumentMutation = () => [
+  (id: string) => ({
+    unwrap: async () => {
+      const row = state.Bank.find((bank) => bank.id === id);
+      const metadata = bankDocumentMetadata(row);
+      if (!metadata) throw new Error('No supporting document');
+      return new Blob([Uint8Array.from(atob(row!.document.content), (character) => character.charCodeAt(0))], { type: metadata.contentType });
+    },
+  }),
+  { isLoading: false },
+] as const;
 export const useGetBankAccountQuery = (params?: Row) => useList('Bank', params);
 export const usePostIncomeCategoryMutation = () => useMutation('Income', 'create');
 export const usePutIncomeCategoryMutation = () => useMutation('Income', 'update');
@@ -286,7 +319,10 @@ export const useGetIncomeCategoryVersionsQuery = (id: HistoryQuery) => useHistor
 export const useGetExpenseCategoryVersionsQuery = (id: HistoryQuery) => useHistory('Expense', id);
 export const useGetBankAccountVersionsQuery = (id: HistoryQuery) => useHistory('Bank', id);
 export const useLazyGetBankAccountByIdQuery = () =>
-  [(id: string) => ({ unwrap: async () => ({ ...state.Bank.find((row) => row.id === id), academicYearId: 'qa-year' }) })] as const;
+  [(id: string) => ({ unwrap: async () => {
+    const row = state.Bank.find((bank) => bank.id === id);
+    return { ...row, document: bankDocumentMetadata(row), academicYearId: 'qa-year' };
+  } })] as const;
 const mockApi = { util: { updateQueryData: () => () => ({ undo: () => {} }) } };
 export const incomeCategoryApi = mockApi;
 export const expenseCategoryApi = mockApi;

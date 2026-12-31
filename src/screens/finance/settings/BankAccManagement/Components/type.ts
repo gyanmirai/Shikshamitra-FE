@@ -6,7 +6,14 @@ export enum BankAccountType {
   Current = 1,
 }
 
+export interface BankAccountDocumentInfo {
+  fileName: string;
+  contentType: string;
+  size: number;
+}
+
 export interface IBankAccount {
+  document?: BankAccountDocumentInfo | null;
   id: string;
   code?: string;
   bankName: string;

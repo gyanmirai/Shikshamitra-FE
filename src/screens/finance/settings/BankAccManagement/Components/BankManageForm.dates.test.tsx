@@ -23,9 +23,31 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [save, { isLoading: false }],
 }));
 vi.mock('src/redux/finance/BankAccountManage/bankAccountApi', () => ({
+  useDownloadBankAccountDocumentMutation: () => [vi.fn(), {}],
   usePutBankAccountMutation: vi.fn(),
   usePostBankAccountMutation: vi.fn(),
   useGetBankAccountVersionImpactQuery: (...args: unknown[]) => impact(...args),
+}));
+vi.mock('src/components/custom-upload', () => ({
+  default: ({ value, onChange, validateFile, onReject }: any) => (
+    <>
+      <input
+        aria-label="Upload Document"
+        type="file"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          const error = file && validateFile(file);
+          if (error) onReject(error);
+          else onChange(file);
+        }}
+      />
+      {value && (
+        <button type="button" onClick={() => onChange(null)}>
+          Remove {value.name}
+        </button>
+      )}
+    </>
+  ),
 }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: vi.fn() } }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -65,6 +87,28 @@ beforeEach(() => {
 });
 
 describe('bank account effective dates', { timeout: 30000 }, () => {
+  it('places payment fields after account purpose and saves a selected supporting document', async () => {
+    renderForm();
+    const purpose = screen.getByLabelText('Account Purpose');
+    const ifsc = screen.getByLabelText('IFSC Code *');
+    const balance = screen.getByLabelText('Opening balance');
+    expect(purpose.compareDocumentPosition(ifsc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ifsc.compareDocumentPosition(balance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Upload Document'), {
+      target: { files: [new File(['%PDF-1.7'], 'bank-proof.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create version for future use' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        bankAccountId: 'bank',
+        body: expect.objectContaining({
+          document: { fileName: 'bank-proof.pdf', content: 'JVBERi0xLjc=' },
+        }),
+      })
+    );
+  });
+
   it('requires the start date and rejects invalid optional dates at validation', async () => {
     await expect(
       bankAccountValidationSchema.validateAt('effectiveFrom', { effectiveFrom: null })
