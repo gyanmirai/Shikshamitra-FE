@@ -87,11 +87,17 @@ beforeEach(() => {
 });
 
 describe('bank account effective dates', { timeout: 30000 }, () => {
-  it('places payment fields after account purpose and saves a selected supporting document', async () => {
+  it('places IFSC and UPI fields in Account details and saves a selected supporting document', async () => {
     renderForm();
+    const accountDetails = screen.getByText('Account details').closest('section');
     const purpose = screen.getByLabelText('Account Purpose');
     const ifsc = screen.getByLabelText('IFSC Code *');
+    const upi = screen.getByLabelText('UPI ID');
     const balance = screen.getByLabelText('Opening balance');
+    expect(accountDetails).toContainElement(purpose);
+    expect(accountDetails).toContainElement(ifsc);
+    expect(accountDetails).toContainElement(upi);
+    expect(screen.queryByText('Payment information')).not.toBeInTheDocument();
     expect(purpose.compareDocumentPosition(ifsc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(ifsc.compareDocumentPosition(balance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Upload Document'), {
