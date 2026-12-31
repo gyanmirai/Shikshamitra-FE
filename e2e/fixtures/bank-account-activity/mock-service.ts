@@ -6,6 +6,8 @@ export const period = { id: 'year', name: '2026–2027', startDate: '2026-04-01'
 const bank = { id: 'bank-1', bankName: 'School Current Account', branchName: 'Surat', branchAddress: 'Surat, Gujarat',
   accountHolderName: 'Sample School', accountType: 1, maskedAccountNumber: '********8318', purpose: 'School receipts and payments',
   ifscCode: 'SBIN*******', maskedUpiId: '***@bank', isActive: true, concurrencyStamp: 'v1', version: 1, canDelete: false, isUsedInDownstream: true };
+const documentContent = '%PDF-1.7 synthetic bank evidence';
+const document = { fileName: 'bank-proof.pdf', contentType: 'application/pdf', size: documentContent.length };
 const movement = (fields: Partial<BankActivityRow> & Pick<BankActivityRow, 'key' | 'source' | 'reference'>): BankActivityRow => ({
   sourceId: 'source-1', counterparty: 'Synthetic Parent', categoryName: 'Tuition fees', paymentMethod: 6,
   occurredAt: '2026-10-23T10:00:00+05:30', incoming: 0, outgoing: 0, pendingAmount: 0,
@@ -41,6 +43,7 @@ function activity(params: any, deposits = false): BankActivityPage {
   return { account: bank, academicYearId: 'year', academicYearName: period.name, currency: 'INR',
     from: params.from || '2026-04-01T00:00:00+05:30', toExclusive: params.toExclusive || '2026-10-29T00:00:00+05:30', generatedAt: new Date().toISOString(),
     coverage: { income: true, expense: true, cash: true, scopeLimited: true, message: 'Visible recorded activity for your authorized scope. This is not a complete bank statement.' },
+    bankBalance: { openingBalance: 1000, credits: 20500.5, debits: 2500.25, availableBalance: 19000.25 },
     capabilities: { canAddIncome: !readonly, canAddExpense: !readonly, canDepositCash: !readonly }, summary: totals(selected),
     methodBreakdown: Array.from(new Set(selected.map((r) => r.paymentMethod))).map((paymentMethod) => ({ paymentMethod, ...totals(selected.filter((r) => r.paymentMethod === paymentMethod)) })),
     categories: [{ id: 'tuition', label: 'Tuition fees' }, { id: 'supplies', label: 'Supplies' }],
@@ -52,6 +55,9 @@ export const api = createApi({ reducerPath: 'api', tagTypes, endpoints: () => ({
   if (new URLSearchParams(window.location.search).has('fixtureError') && /\/activity|\/deposits/.test(url))
     return { error: { status: 500, data: { detail: 'Synthetic unavailable activity.' } } };
   if (url === '/bank-accounts') return { data: { items: [bank], totalCount: 1, currentPage: 1, totalPages: 1, pageSize: 10 } };
+  if (url.endsWith('/document/file')) return { data: new Blob([documentContent], { type: document.contentType }) };
+  if (url.endsWith('/document')) return { data: { document } };
+  if (url.endsWith('/version-impact')) return { data: { updatableUseCount: 0, updatableIncomeCount: 0, updatableExpenseCount: 0 } };
   if (url.endsWith('/versions')) return { data: { items: [], totalCount: 0 } };
   if (url.endsWith('/activity/export')) return { data: new Blob(['Synthetic export verification'], { type: 'application/pdf' }) };
   if (url.endsWith('/activity')) return { data: activity(params) };
@@ -61,7 +67,7 @@ export const api = createApi({ reducerPath: 'api', tagTypes, endpoints: () => ({
     return { data: { ...row, notes: 'Synthetic evidence for layout verification.', allocations: [{ category: row.categoryName, amount: row.incoming || row.outgoing || row.pendingAmount }],
       credits: row.source === 'cash-deposit' ? [{ amount: 8000, date: row.bankCreditAt, reference: 'STMT-0042' }] : [], canDownloadEvidence: false } };
   }
-  if (/\/bank-accounts\//.test(url)) return { data: bank };
+  if (/\/bank-accounts\//.test(url)) return { data: { ...bank, document, academicYearId: 'year', accountNumber: '123456788318', ifscCode: 'SBIN0123456', openingBalance: 1000 } };
   if (url === '/finance-routing-options') return { data: { incomeCategories: [{ id: 'tuition', label: 'Tuition fees' }], expenseCategories: [{ id: 'supplies', label: 'Supplies' }], bankAccounts: [{ id: bank.id, label: `${bank.bankName} • 8318` }] } };
   if (url.endsWith('/options')) return { data: { bankAccounts: [{ id: bank.id, label: `${bank.bankName} • 8318` }], cashSources: [{ id: 'cash-1', label: 'Cash receipt', remainingAmount: 5329, concurrencyStamp: 'v1' }] } };
   if (url === '/finance/cash-management') return { data: { items: [], totalCount: 0, availableCash: 5329,

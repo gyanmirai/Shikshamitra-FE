@@ -1,3 +1,5 @@
+import type { BankAccountDocumentInfo } from 'src/screens/finance/settings/BankAccManagement/Components/type';
+
 import { incomeType, expenseType, financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from '../financeModuleApi';
@@ -55,6 +57,18 @@ export const bankAccountApi = financeModuleApi.injectEndpoints({
     getBankAccountById: builder.query({
       query: (id: string) => ({ url: `/bank-accounts/${id}`, method: 'GET' }),
       providesTags: [financeModuleType.bankAccount],
+    }),
+    getBankAccountDocument: builder.query<{ document: BankAccountDocumentInfo | null }, string>({
+      query: (id) => ({ url: `/bank-accounts/${id}/document`, method: 'GET' }),
+      providesTags: [financeModuleType.bankAccount],
+      keepUnusedDataFor: 0,
+    }),
+    downloadBankAccountDocument: builder.mutation<Blob, string>({
+      query: (id) => ({
+        url: `/bank-accounts/${id}/document/file`,
+        method: 'GET',
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
     }),
     getBankAccountVersionImpact: builder.query<
       BankAccountVersionImpact,
@@ -134,6 +148,8 @@ export const {
   useGetBankAccountByIdQuery,
   useLazyGetBankAccountByIdQuery,
   useGetBankAccountVersionImpactQuery,
+  useGetBankAccountDocumentQuery,
+  useDownloadBankAccountDocumentMutation,
   usePostBankAccountMutation,
   usePutBankAccountMutation,
   useDeleteBankAccountMutation,

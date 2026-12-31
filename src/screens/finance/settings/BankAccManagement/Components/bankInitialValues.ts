@@ -1,10 +1,20 @@
 import type { Dayjs } from 'dayjs';
+import type { FileData } from 'src/components/custom-upload';
 
 import dayjs from 'dayjs';
 
 import { BankAccountType, type IBankAccount } from './type';
 
 export const getBankAccountInitialValues = (editData?: IBankAccount | null) => ({
+  document: (editData?.document
+    ? {
+        filePath: undefined,
+        name: editData.document.fileName,
+        type: editData.document.contentType,
+        size: editData.document.size,
+      }
+    : null) as FileData | File | null,
+  documentChanged: false,
   openingBalance: editData?.openingBalance == null ? '' : String(editData.openingBalance),
   bankName: editData?.bankName || '',
   branchName: editData?.branchName || '',
