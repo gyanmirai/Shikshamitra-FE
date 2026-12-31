@@ -2,6 +2,7 @@
 
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
+import type { Standards } from 'src/types/school';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -30,26 +31,21 @@ import {
   Box,
   Grid,
   Alert,
-  Paper,
-  Radio,
   Stack,
   Button,
   Switch,
-  Tooltip,
-  Checkbox,
   Collapse,
   TextField,
   IconButton,
-  RadioGroup,
   Typography,
-  FormControl,
   ToggleButton,
   DialogActions,
-  FormHelperText,
   FormControlLabel,
   ToggleButtonGroup,
 } from '@mui/material';
 
+import { ObjectiveAnswerEditor } from './ObjectiveAnswerEditor';
+import { buildSubjectOptions } from '../../question-subject-options';
 import { QuestionFormSection as Section } from './QuestionFormSection';
 import {
   toQuestionBody,
@@ -97,28 +93,6 @@ const VISIBILITY_OPTIONS = [
 ];
 
 const ANSWER_KEY_TYPES = [4, 5, 6];
-
-function buildSubjectOptions(data: any) {
-  const options: { value: string; label: string }[] = [];
-
-  data?.data?.items?.forEach((item: any) => {
-    if (item.subjects?.length > 1 && item.electiveGroupName) {
-      item.subjects.forEach((subject: any, index: number) => {
-        options.push({
-          value: subject.subjectId,
-          label: subject.subjectName || `${item.electiveGroupName} ${index + 1}`,
-        });
-      });
-    } else {
-      options.push({
-        value: item.subjects?.[0]?.subjectId || item.id,
-        label: item.subjects?.[0]?.subject?.name || item.subjects?.[0]?.subjectName || '',
-      });
-    }
-  });
-
-  return options;
-}
 
 function buildQuestionTemplateFileName(chapterName?: string) {
   const safeChapter = String(chapterName || 'questions')
@@ -198,7 +172,18 @@ function ContextSection({
   chapterOptions: { value: string; label: string }[];
   isSubjectLoading: boolean;
   isChapterLoading: boolean;
-  settings: any;
+  settings?: Partial<
+    Record<
+      | 'requireChapter'
+      | 'requireTopic'
+      | 'requireAnswerKey'
+      | 'requireLearningOutcome'
+      | 'requireDifficulty'
+      | 'requireBloomLevel'
+      | 'enableNegativeMarking',
+      boolean
+    >
+  >;
 }) {
   return (
     <Section title="Question Context" description="Select where this question belongs.">
@@ -271,163 +256,23 @@ function ContextSection({
   );
 }
 
-function ObjectiveAnswerEditor({ formik }: { formik: FormikProps<QuestionFormValues> }) {
-  const questionType = Number(formik.values.questionType);
-  const isSingleCorrect = questionType === 1;
-  const isTrueFalse = questionType === 3;
-  const optionsError = typeof formik.errors.options === 'string' ? formik.errors.options : '';
-
-  const updateCorrectAnswer = (index: number, checked: boolean) => {
-    const options = formik.values.options.map((option, optionIndex) => ({
-      ...option,
-      isCorrect:
-        isSingleCorrect || isTrueFalse
-          ? checked && optionIndex === index
-          : optionIndex === index
-            ? checked
-            : option.isCorrect,
-    }));
-    formik.setFieldValue('options', options);
-  };
-
-  if (isTrueFalse) {
-    const selectedIndex = Math.max(
-      0,
-      formik.values.options.findIndex((option) => option.isCorrect)
-    );
-
-    return (
-      <FormControl error={Boolean(optionsError)}>
-        <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
-          Correct answer
-        </Typography>
-        <RadioGroup
-          row
-          value={selectedIndex}
-          onChange={(event) => updateCorrectAnswer(Number(event.target.value), true)}
-          aria-label="Correct answer"
-        >
-          {formik.values.options.map((option, index) => (
-            <FormControlLabel
-              key={option.optionText}
-              value={index}
-              control={<Radio size="small" />}
-              label={option.optionText}
-            />
-          ))}
-        </RadioGroup>
-        {optionsError && <FormHelperText>{optionsError}</FormHelperText>}
-      </FormControl>
-    );
-  }
-
-  return (
-    <Stack spacing={1}>
-      <Box>
-        <Typography variant="body2" fontWeight={600}>
-          Options
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {isSingleCorrect ? 'Select the correct answer.' : 'Select all correct answers.'}
-        </Typography>
-      </Box>
-      {formik.values.options.map((option, index) => {
-        const optionError = (formik.errors.options as any)?.[index]?.optionText;
-        const showOptionError = Boolean(formik.submitCount && optionError);
-
-        return (
-          <Paper
-            key={index}
-            variant="outlined"
-            sx={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 1,
-              p: 1,
-              borderRadius: 1.25,
-              borderColor: option.isCorrect ? 'success.main' : 'divider',
-              bgcolor: option.isCorrect
-                ? (theme) => varAlpha(theme.vars.palette.success.mainChannel, 0.06)
-                : 'background.paper',
-            }}
-          >
-            {isSingleCorrect ? (
-              <Radio
-                size="small"
-                checked={option.isCorrect}
-                onChange={() => updateCorrectAnswer(index, true)}
-                inputProps={{ 'aria-label': `Mark option ${index + 1} as correct` }}
-              />
-            ) : (
-              <Checkbox
-                size="small"
-                checked={option.isCorrect}
-                onChange={(_, checked) => updateCorrectAnswer(index, checked)}
-                inputProps={{ 'aria-label': `Mark option ${index + 1} as correct` }}
-              />
-            )}
-            <LanguageInputField
-              fullWidth
-              size="small"
-              label={`Option ${String.fromCharCode(65 + index)}`}
-              name={`options[${index}].optionText`}
-              value={option.optionText}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={showOptionError}
-              helperText={showOptionError ? optionError : ''}
-            />
-            {formik.values.options.length > 2 && (
-              <Tooltip title="Remove option">
-                <IconButton
-                  type="button"
-                  size="small"
-                  color="error"
-                  aria-label={`Remove option ${index + 1}`}
-                  onClick={() =>
-                    formik.setFieldValue(
-                      'options',
-                      formik.values.options.filter((_, optionIndex) => optionIndex !== index)
-                    )
-                  }
-                >
-                  <Iconify icon={GlobalIcons.delete} />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Paper>
-        );
-      })}
-      <Button
-        type="button"
-        size="small"
-        variant="outlined"
-        startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-        onClick={() =>
-          formik.setFieldValue('options', [
-            ...formik.values.options,
-            {
-              optionText: '',
-              isCorrect: false,
-              sortOrder: formik.values.options.length + 1,
-            },
-          ])
-        }
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        Add option
-      </Button>
-      {formik.submitCount > 0 && optionsError && <Alert severity="error">{optionsError}</Alert>}
-    </Stack>
-  );
-}
-
 function AnswerSection({
   formik,
   settings,
 }: {
   formik: FormikProps<QuestionFormValues>;
-  settings: any;
+  settings?: Partial<
+    Record<
+      | 'requireChapter'
+      | 'requireTopic'
+      | 'requireAnswerKey'
+      | 'requireLearningOutcome'
+      | 'requireDifficulty'
+      | 'requireBloomLevel'
+      | 'enableNegativeMarking',
+      boolean
+    >
+  >;
 }) {
   const questionType = Number(formik.values.questionType);
 
@@ -549,12 +394,15 @@ export default function CreateQuestionDialog({
       }),
     [academicYearId, initialChapterId, initialStandardId, initialSubjectId, initialTopicName]
   );
-  const allClasses = useMemo(
-    () => medium?.educationMediumStages?.flatMap((stage: any) => stage.standards || []) || [],
+  const allClasses = useMemo<Standards[]>(
+    () =>
+      medium?.educationMediumStages?.flatMap(
+        (stage: { standards: Standards[] }) => stage.standards || []
+      ) || [],
     [medium]
   );
   const classOptions = useMemo(
-    () => allClasses.map((item: any) => ({ value: item.id, label: item.name })),
+    () => allClasses.map((item) => ({ value: item.id, label: item.name })),
     [allClasses]
   );
 
@@ -613,7 +461,7 @@ export default function CreateQuestionDialog({
         shikshaMitraToast.success({ message: 'Question created successfully.' });
         helpers.resetForm({ values: initialValues });
         onClose();
-      } catch (error: any) {
+      } catch (error) {
         shikshaMitraToast.error({
           message:
             error?.data?.detail ||
@@ -649,10 +497,12 @@ export default function CreateQuestionDialog({
   });
   const chapterOptions = useMemo(
     () =>
-      (chapters || []).map((chapter: any) => ({
-        value: chapter.id,
-        label: `${chapter.chapterNumber}. ${chapter.chapterName}`,
-      })),
+      (chapters || []).map(
+        (chapter: { id: string; chapterName: string; chapterNumber: number }) => ({
+          value: chapter.id,
+          label: `${chapter.chapterNumber}. ${chapter.chapterName}`,
+        })
+      ),
     [chapters]
   );
 
@@ -668,7 +518,7 @@ export default function CreateQuestionDialog({
       (item: { value: string; label: string }) => item.value === formik.values.subjectId
     )?.label;
     const chapterLabel = chapterOptions.find(
-      (item: any) => item.value === formik.values.chapterId
+      (item: { value: string }) => item.value === formik.values.chapterId
     )?.label;
     return [classLabel, subjectLabel, chapterLabel, formik.values.topicName]
       .filter(Boolean)

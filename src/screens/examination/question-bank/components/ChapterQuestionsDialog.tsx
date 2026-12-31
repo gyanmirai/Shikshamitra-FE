@@ -1,6 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
@@ -91,7 +92,7 @@ export default function ChapterQuestionsDialog({
     { skip: !open || !chapterId || !academicYearId }
   );
 
-  const columns = useMemo(
+  const columns = useMemo<IColumn[]>(
     () => [
       {
         id: 'questionText',
@@ -99,7 +100,7 @@ export default function ChapterQuestionsDialog({
         filterType: 'string' as const,
         minWidth: 260,
         sticky: true,
-        render: (_: any, row: any) => (
+        render: (_: unknown, row) => (
           <Stack spacing={1}>
             <Typography variant="body2">{row.questionText}</Typography>
             {!!row.tags?.length && (
@@ -118,7 +119,7 @@ export default function ChapterQuestionsDialog({
         filterType: 'enum' as const,
         width: 160,
         enumOptions: QUESTION_TYPE_OPTIONS,
-        render: (v: any) => (
+        render: (v: number) => (
           <Typography variant="caption" fontSize="13px">
             {QUESTION_TYPE_OPTIONS.find((q) => q.value === v)?.label || '—'}
           </Typography>
@@ -130,7 +131,7 @@ export default function ChapterQuestionsDialog({
         filterType: 'number' as const,
         width: 80,
         align: 'center' as const,
-        render: (v: any) => <Typography variant="caption">{v}</Typography>,
+        render: (v: number) => <Typography variant="caption">{v}</Typography>,
       },
       {
         id: 'difficultyLevel',
@@ -138,12 +139,12 @@ export default function ChapterQuestionsDialog({
         filterType: 'enum' as const,
         width: 110,
         enumOptions: DIFFICULTY_OPTIONS,
-        render: (v: any) => (
+        render: (v: number) => (
           <Chip
             size="small"
             variant="soft"
             label={DIFFICULTY_OPTIONS.find((d) => d.value === v)?.label || '—'}
-            color={(DIFFICULTY_COLOR[v] as any) || 'default'}
+            color={DIFFICULTY_COLOR[v] || 'default'}
           />
         ),
       },
@@ -154,11 +155,11 @@ export default function ChapterQuestionsDialog({
         width: 110,
         sticky: true,
         enumOptions: STATUS_OPTIONS,
-        render: (v: any) => (
+        render: (v: number) => (
           <Chip
             size="small"
             variant="soft"
-            color={(STATUS_COLOR[v] as any) || 'default'}
+            color={STATUS_COLOR[v] || 'default'}
             label={STATUS_OPTIONS.find((s) => s.value === v)?.label || '—'}
           />
         ),
