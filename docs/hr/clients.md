@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-30
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -117,7 +117,7 @@ Use this table before searching `src/redux`:
 | `compensation-revision-api.ts`     | Direct effective-dated compensation save, history, and activation readiness                    | HR payroll compensation         |
 | `runPayrollApi.ts`                 | Generation-bound reviews and lock, adjustments, salary slips, PDFs                            | HR payroll operations           |
 | `payroll-preview-run-api.ts`       | Read-only month lookup, explicit calculation, status polling, and paged results                   | HR payroll operations           |
-| `statutory-scheme-api.ts`          | ESI rule, earning classifications, registration details, exceptions, and employee impact | HR payroll statutory settings   |
+| `statutory-scheme-api.ts`          | ESI rule, earning classifications, registration details, exceptions, staff attention and employee impact | HR payroll statutory settings   |
 | `esi-configuration-api.ts` | ESIC settings read and direct save with concurrency stamp and idempotency key | HR payroll statutory settings |
 | `attendanceApi.ts`                 | Attendance tracking, employee attendance, import preview, confirm, template, register, adjust | HR attendance and leaves        |
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
@@ -338,10 +338,16 @@ Create/update send the returned preview token with sample amount and effective m
 Salary navigation protection compares editable fields and the registration forms against their saved values.
 Late registration data, school coverage changes and automatic defaults can invalidate a preview without creating unsaved edits.
 The compensation-revision client saves recurring results directly through the employee-scoped compensation endpoint, reads immutable history and readiness, and never converts system statutory preview lines into editable salary rows.
-The configuration client posts the unsaved form and optional employee filters to the draft impact endpoint.
-Its summary remains unfiltered, employee rows use server-authored issue labels, and saving submits the exact reviewed fingerprint.
+The ESIC Setup page and form share the `getEsiConfiguration` subscription.
+When the form enables calculation for a valid month, `statutory-scheme-api.ts` reads that month's rule.
+It also requests `GET /payroll/statutory-schemes/esi/attention?monthYear=MM-yyyy` when the saved version for the selected month enables calculation.
+The initial staff status uses only the saved count and earning classification flag.
+Review Staff posts the saved month and table filters to `/payroll/statutory-schemes/esi/impact-preview`.
+Valid unsaved edits with calculation enabled use a separate impact request with `configurationDraft` after 500 ms without changes.
+ESIC settings save directly with a concurrency stamp and idempotency key, without submitting a preview fingerprint.
 
 ESIC saves invalidate payroll, payslip, salary setup, and statutory query tags.
+Enrollment and exception changes invalidate the shared statutory tag so active attention and impact queries refresh.
 Failed settings loads display an error instead of assuming ESIC is enabled.
 The server owns the effective current month and derives compensation protection from the selected basis.
 
@@ -461,6 +467,9 @@ Backend API and access ownership are documented in `../../../Shikshamitra-BE/doc
 ## Named ESIC policy contracts
 
 `src/redux/hr/esi-policy-api.ts` owns policy list/options, create, immutable version creation and archive calls under `/payroll/statutory-schemes/esi/policies`.
+The salary editor prefetches the ESIC policy options used by the form.
+Once the employee read succeeds, the editor starts the statutory profile request alongside pending salary history, with the requested month or the school's default.
+PF rules load for the effective month after coverage and applicability checks.
 Writes carry concurrency and idempotency values and invalidate statutory, template, salary, employee-payroll and Run Payroll caches.
 Template defaults use `defaultEsiManagementMode`, `defaultEsiPolicyId` and `defaultEsiExternalReason`.
 Calculation and compensation contracts use `esiManagementMode`, `esiPolicyId` and `esiExternalReason`.

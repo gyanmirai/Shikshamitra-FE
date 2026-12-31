@@ -28,11 +28,12 @@ import {
   Typography,
 } from '@mui/material';
 
-import { EsiSettingsFooter } from './esi-settings-footer';
 import EsiOverrideDialog from './esi-override-dialog';
 import { esiRequestError } from './esi-request-error';
+import { EsiSettingsFooter } from './esi-settings-footer';
 import { EsiEnrollmentDrawer } from './esi-enrollment-drawer';
 import { useEsiConfiguration } from './use-esi-configuration';
+import { configurationForMonth } from './esi-configuration-form';
 import { EsiConfigurationEmployees } from './esi-configuration-employees';
 import { formatEsiCurrency, formatPayrollMonth } from './esi-statutory-utils';
 import { esiCalculationHelp, EsiAutomaticCalculation } from './esi-automatic-calculation';
@@ -138,11 +139,13 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
     form,
     busy,
     navigation,
-    previewDraft,
+    showCalculation,
+    showStaff,
+    canPreview,
+    draft,
     month,
     rules,
     attention,
-    refreshPreview,
     field,
     resetSettings,
   } = useEsiConfiguration(settings);
@@ -150,6 +153,13 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
   const [employee, setEmployee] = useState<EsiEmployeeImpact | null>(null);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [employees, setEmployees] = useState<'all' | 'needsAttention' | null>(null);
+  const savedStatus = attention.isError ? undefined : attention.currentData;
+  const draftSummary = canPreview && !draft.isError ? draft.currentData?.summary : undefined;
+  const reviewEarnings =
+    savedStatus?.hasEarningClassificationIssue ||
+    draftSummary?.blockingIssues?.some(
+      (issue) => issue.resolutionTarget === 'earningClassifications'
+    );
   return (
     <>
       <Box
@@ -182,7 +192,7 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                 title="Contributions"
                 sx={{ minWidth: 0, flexShrink: 0 }}
                 titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-                descriptionTooltip={esiCalculationHelp(rules.data)}
+                descriptionTooltip={esiCalculationHelp(rules.currentData)}
                 action={
                   settings.history.length > 0 && (
                     <Button
@@ -270,7 +280,7 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                     );
                   })}
                 </RadioGroup>
-                {form.values.enabled && <EsiAutomaticCalculation rules={rules} />}
+                {showCalculation && <EsiAutomaticCalculation rules={rules} />}
               </FormSectionCard>
               <FormSectionCard
                 icon="mdi:clipboard-list-outline"
@@ -291,15 +301,9 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                       helperText={form.errors.effectiveMonth}
                       onChange={(event) => {
                         const effectiveMonth = event.target.value;
-                        const version =
-                          [...settings.history]
-                            .sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth))
-                            .find(
-                              (item) => !item.isCancelled && item.effectiveMonth <= effectiveMonth
-                            ) ?? settings.current;
+                        const version = configurationForMonth(settings, effectiveMonth);
                         form.setFieldValue('effectiveMonth', effectiveMonth);
-                        if (version)
-                          form.setFieldValue('concurrencyStamp', version.concurrencyStamp);
+                        form.setFieldValue('concurrencyStamp', version.concurrencyStamp);
                       }}
                     />
                   </Grid>
@@ -330,23 +334,25 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                     ' Registration number and coverage start date are optional.'}
                 </Typography>
               </FormSectionCard>
-              {form.values.enabled &&
-                form.dirty &&
-                previewDraft &&
-                attention.data &&
-                typeof attention.data.summary.employeeContributionTotal === 'number' && (
+              {canPreview &&
+                (draft.isError ? (
                   <Alert
-                    role="status"
-                    severity={attention.isError ? 'error' : 'info'}
-                    variant="outlined"
-                    sx={attention.isError ? undefined : settingsStatusSx}
+                    severity="error"
+                    action={
+                      <Button size="small" onClick={() => draft.refetch()}>
+                        Retry
+                      </Button>
+                    }
                   >
-                    {attention.isFetching
-                      ? 'Updating draft impact…'
-                      : `Draft impact: ${attention.data.summary.coveredEmployeeCount} staff covered. Employee ESIC ${formatEsiCurrency(attention.data.summary.employeeContributionTotal)}, employer ESIC ${formatEsiCurrency(attention.data.summary.employerContributionTotal)}.`}{' '}
-                    Staff issues remain visible for review before payroll locking.
+                    {esiRequestError(draft.error, 'Draft impact could not be loaded.')}
                   </Alert>
-                )}
+                ) : (
+                  <Alert role="status" severity="info" variant="outlined" sx={settingsStatusSx}>
+                    {draft.isFetching || !draftSummary
+                      ? 'Updating draft impact…'
+                      : `Draft impact: ${draftSummary.coveredEmployeeCount} staff covered. Employee ESIC ${formatEsiCurrency(draftSummary.employeeContributionTotal)}, employer ESIC ${formatEsiCurrency(draftSummary.employerContributionTotal)}. ${draftSummary.employeesNeedingAttention} staff need attention in this draft.`}
+                  </Alert>
+                ))}
               {historyOpen && (
                 <FormSectionCard
                   icon={GlobalIcons.history}
@@ -372,37 +378,32 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                   </Stack>
                 </FormSectionCard>
               )}
-              {form.values.enabled &&
-                attention.data?.summary.blockingIssues?.some(
-                  (issue) => issue.resolutionTarget === 'earningClassifications'
-                ) && (
-                  <Alert
-                    severity="warning"
-                    variant="outlined"
-                    sx={settingsStatusSx}
-                    action={
-                      <Button
-                        component={Link}
-                        href={hrPaths.payroll.settings.earningComponents}
-                        size="small"
-                        color="inherit"
-                      >
-                        Review earnings
-                      </Button>
-                    }
-                  >
-                    Review ESIC treatment for salary components before running payroll.
-                  </Alert>
-                )}
-              {form.values.enabled && settings.current?.enabled && (
+              {showCalculation && reviewEarnings && (
+                <Alert
+                  severity="warning"
+                  variant="outlined"
+                  sx={settingsStatusSx}
+                  action={
+                    <Button
+                      component={Link}
+                      href={hrPaths.payroll.settings.earningComponents}
+                      size="small"
+                      color="inherit"
+                    >
+                      Review earnings
+                    </Button>
+                  }
+                >
+                  Review ESIC treatment for salary components before running payroll.
+                </Alert>
+              )}
+              {showStaff && (
                 <Box>
                   <Alert
                     role="status"
                     variant="outlined"
                     severity={
-                      (attention.data?.summary.employeesNeedingAttention ?? 0) > 0
-                        ? 'warning'
-                        : 'info'
+                      (savedStatus?.employeesNeedingAttention ?? 0) > 0 ? 'warning' : 'info'
                     }
                     sx={settingsStatusSx}
                     action={
@@ -411,14 +412,14 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                         size="small"
                         color="inherit"
                         variant="outlined"
-                        disabled={busy || attention.isError || !attention.data}
+                        disabled={busy || (!employees && !savedStatus)}
                         aria-expanded={Boolean(employees)}
                         aria-controls="esi-staff-review"
                         onClick={() =>
                           setEmployees(
                             employees
                               ? null
-                              : (attention.data?.summary.employeesNeedingAttention ?? 0) > 0
+                              : (savedStatus?.employeesNeedingAttention ?? 0) > 0
                                 ? 'needsAttention'
                                 : 'all'
                           )
@@ -428,12 +429,13 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                       </Button>
                     }
                   >
+                    {form.dirty && 'Staff review uses saved settings. '}
                     {attention.isError
                       ? 'Staff review is unavailable.'
-                      : !attention.data
+                      : !savedStatus
                         ? 'Checking staff ESIC status…'
-                        : (attention.data.summary.employeesNeedingAttention ?? 0) > 0
-                          ? `${attention.data.summary.employeesNeedingAttention} staff need attention before payroll.`
+                        : savedStatus.employeesNeedingAttention > 0
+                          ? `${savedStatus.employeesNeedingAttention} staff need attention before payroll.`
                           : 'No staff issues found for this payroll month.'}
                   </Alert>
                   {attention.isError && (
@@ -476,7 +478,6 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
         canManageEnrollment={canManageEnrollment}
         canApproveOverride={canApproveOverride}
         onClose={() => setEmployee(null)}
-        onSaved={refreshPreview}
         onAddOverride={() => setOverrideOpen(true)}
       />
       {canApproveOverride && (
@@ -485,7 +486,6 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
           month={month}
           open={overrideOpen}
           onClose={() => setOverrideOpen(false)}
-          onSaved={refreshPreview}
         />
       )}
       {navigation.confirmation}

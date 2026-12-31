@@ -29,7 +29,27 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it('requests the initial sample immediately and debounces subsequent appearance edits', async () => {
+  vi.useFakeTimers();
+  state.preview.mockReturnValue({ unwrap: () => Promise.resolve(new Blob()), abort: vi.fn() });
+  const view = render(<PayslipSettingsPreview presentation={defaults} brandingKey="school-1" />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(state.preview).toHaveBeenCalledOnce();
+
+  view.rerender(
+    <PayslipSettingsPreview
+      presentation={{ ...defaults, layout: 'Compact' }}
+      brandingKey="school-1"
+    />
+  );
+  await act(() => vi.advanceTimersByTimeAsync(349));
+  expect(state.preview).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(state.preview).toHaveBeenCalledTimes(2);
 });
 
 it('renders and downloads the same PDF bytes, debounces changes and releases the URL on unmount', async () => {

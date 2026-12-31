@@ -33,7 +33,7 @@ export type EsiEnrollmentDrawerProps = {
   canManageEnrollment: boolean;
   canApproveOverride: boolean;
   onClose: () => void;
-  onSaved: () => Promise<unknown>;
+  onSaved?: () => Promise<unknown>;
   showStatutoryEditor?: boolean;
   onAddOverride?: () => void;
   onEditorStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
@@ -145,7 +145,7 @@ export function useEsiEnrollment({
       baseline.current = form;
       onClose();
       try {
-        await onSaved();
+        await onSaved?.();
       } catch {
         shikshaMitraToast.error({
           message: 'Enrollment saved. Refresh the staff details to see the latest status.',

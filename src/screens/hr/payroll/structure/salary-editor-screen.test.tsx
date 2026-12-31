@@ -6,6 +6,7 @@ import SalaryEditorScreen from './salary-editor-screen';
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   prefetch: vi.fn(),
+  profile: vi.fn(),
   query: '',
   canRead: true,
   loading: false,
@@ -15,6 +16,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('./use-salary-editor-prefetch', () => ({
   useSalaryEditorPrefetch: () => mocks.prefetch,
+}));
+vi.mock('src/redux/hr/statutory-profile-api', () => ({
+  statutoryProfileApi: {
+    usePrefetch: (name: string) => {
+      if (name !== 'getStaffStatutoryProfile') throw new Error('Unexpected profile query');
+      return mocks.profile;
+    },
+  },
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mocks.query) }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -100,6 +109,7 @@ vi.mock('./SalaryStructureBuilder', async () => {
 it('keeps the monthly payroll handoff aligned with the working salary month', () => {
   mocks.query = 'month=2026-11';
   render(<SalaryEditorScreen employeeId="staff" />);
+  expect(mocks.profile).toHaveBeenCalledWith({ employeeId: 'staff', month: '2026-11' });
   expect(screen.getByRole('link', { name: /Manage one-time/ })).toHaveAttribute(
     'href',
     '/hr/payroll/run-payroll?month=2026-11'
@@ -122,6 +132,7 @@ it('renders a page and persistent actions without a salary dialog', () => {
   render(<SalaryEditorScreen employeeId="staff" />);
   expect(screen.getByRole('heading', { name: 'Set Up Staff Salary' })).toBeVisible();
   expect(mocks.prefetch).toHaveBeenCalled();
+  expect(mocks.profile).toHaveBeenCalledWith({ employeeId: 'staff', month: undefined });
   expect(screen.getByTestId('salary-editor-footer')).toContainElement(
     screen.getByRole('button', { name: 'Save salary' })
   );
@@ -141,10 +152,12 @@ it('does not load protected staff content before permission initialization or wh
   expect(mocks.employeeQuery).not.toHaveBeenCalled();
   expect(screen.getByText(/do not have permission/)).toBeVisible();
   expect(screen.queryByText('Test Staff · STAFF001')).not.toBeInTheDocument();
+  expect(mocks.profile).not.toHaveBeenCalled();
 });
 it('hides cached staff content and offers retry after a failed employee read', () => {
   mocks.employeeError = true;
   render(<SalaryEditorScreen employeeId="staff" />);
+  expect(mocks.profile).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Save salary' })).not.toBeInTheDocument();
   expect(screen.queryByText('Test Staff · STAFF001')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

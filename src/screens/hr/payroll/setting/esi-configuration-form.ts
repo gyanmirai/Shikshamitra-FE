@@ -4,14 +4,17 @@ import type {
   EsiConfigurationSettings,
 } from 'src/redux/hr/esi-configuration-api';
 
-export function configurationValues(settings: EsiConfigurationSettings): EsiConfigurationDraft {
+export function configurationForMonth(settings: EsiConfigurationSettings, month: string) {
   if (!settings.current) throw new Error('ESIC configuration is unavailable.');
-  const selected =
+  return (
     [...settings.history, settings.current]
       .sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth))
-      .find(
-        (item) => !item.isCancelled && item.effectiveMonth <= settings.suggestedEffectiveMonth
-      ) ?? settings.current;
+      .find((item) => !item.isCancelled && item.effectiveMonth <= month) ?? settings.current
+  );
+}
+
+export function configurationValues(settings: EsiConfigurationSettings): EsiConfigurationDraft {
+  const selected = configurationForMonth(settings, settings.suggestedEffectiveMonth);
   return {
     effectiveMonth: settings.suggestedEffectiveMonth,
     calculationSettings: {

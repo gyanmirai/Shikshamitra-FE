@@ -11,13 +11,15 @@ import { dashboardPermissions } from './operational-dashboard-state';
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   permissions: [] as string[],
+  yearId: undefined as string | undefined,
+  yearReady: false,
 }));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: unknown) => unknown) =>
     select({
       auth: { permissions: mocks.permissions.map((name) => ({ name, isGranted: true })) },
-      globalState: {},
+      globalState: { currentYear: { id: mocks.yearId }, academicYearReady: mocks.yearReady },
     }),
 }));
 vi.mock('next/navigation', () => ({
@@ -78,8 +80,44 @@ const dashboard = () => (
 
 beforeEach(() => {
   mocks.query.mockReset();
+  mocks.yearId = undefined;
+  mocks.yearReady = false;
   mocks.permissions = [dashboardPermissions.view, dashboardPermissions.employees];
   mocks.query.mockReturnValue({ currentData: data });
+});
+
+it('loads the operator overview once the initial year settles and follows year changes', () => {
+  mocks.permissions.push('HR.Employee.EmployeeList.Add');
+  mocks.query.mockReturnValue({});
+  const view = render(dashboard());
+  expect(mocks.query).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({ skip: true })
+  );
+  expect(screen.getByRole('button', { name: 'Refresh HR dashboard' })).toBeDisabled();
+  expect(screen.getByRole('progressbar', { name: 'Loading dashboard data' })).toBeVisible();
+
+  ['first-year', 'next-year'].forEach((yearId) => {
+    mocks.yearId = yearId;
+    view.rerender(dashboard());
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      { accessKey: 'school', setupAcademicYearId: yearId },
+      expect.objectContaining({ skip: false })
+    );
+  });
+});
+
+it.each([true, false])('allows an overview without a year (setup operator=%s)', (operator) => {
+  if (operator) {
+    mocks.permissions.push('HR.Employee.EmployeeList.Add');
+    mocks.yearReady = true;
+  }
+  render(dashboard());
+  expect(mocks.query).toHaveBeenLastCalledWith(
+    { accessKey: 'school', setupAcademicYearId: undefined },
+    expect.objectContaining({ skip: false })
+  );
+  expect(screen.getByText('School staff')).toBeVisible();
 });
 
 it('shows only granted summaries, without inline approval actions', () => {

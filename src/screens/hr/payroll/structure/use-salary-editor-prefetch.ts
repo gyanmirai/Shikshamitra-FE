@@ -2,9 +2,9 @@ import type { RootState } from 'src/redux/store';
 
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { pfApi } from 'src/redux/PF/PFApi';
 import { employeeApi } from 'src/redux/hr/employeeApi';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { esiPolicyApi } from 'src/redux/hr/esi-policy-api';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { salaryTemplateApi } from 'src/redux/hr/salary-template-api';
 import { compensationRevisionApi } from 'src/redux/hr/compensation-revision-api';
@@ -23,7 +23,7 @@ export function useSalaryEditorPrefetch(employeeId: string) {
     'getActiveSalaryTemplates',
     prefetchOptions
   );
-  const prefetchPf = pfApi.usePrefetch('getPF', prefetchOptions);
+  const prefetchEsiOptions = esiPolicyApi.usePrefetch('getEsiPolicyOptions', prefetchOptions);
   const prefetchRevisions = compensationRevisionApi.usePrefetch(
     'getCompensationRevisions',
     prefetchOptions
@@ -37,7 +37,7 @@ export function useSalaryEditorPrefetch(employeeId: string) {
     if (!employeeId || !canManage) return;
     prefetchEmployee(employeeId);
     prefetchTemplates(undefined);
-    prefetchPf({});
+    prefetchEsiOptions(undefined);
     prefetchRevisions(employeeId);
     if (canActivate) prefetchReadiness(employeeId);
   }, [
@@ -46,7 +46,7 @@ export function useSalaryEditorPrefetch(employeeId: string) {
     canActivate,
     prefetchEmployee,
     prefetchTemplates,
-    prefetchPf,
+    prefetchEsiOptions,
     prefetchRevisions,
     prefetchReadiness,
   ]);

@@ -398,6 +398,8 @@ async function mockPayroll(
           treatment: 'Included',
         },
       ];
+    else if (path.endsWith('/esi/attention'))
+      body = { employeesNeedingAttention: 0, hasEarningClassificationIssue: false };
     else if (path.endsWith('/esi/impact-preview'))
       body = {
         items: [],
@@ -456,7 +458,9 @@ async function expectCompactActions(page: Page, root = 'main', hasActions = true
 test('changing ESIC coverage reloads only matching staff rows', async ({ page }) => {
   await mockPayroll(page, { esiEnabled: true });
   const filtered = Promise.withResolvers<void>();
+  let previewCalls = 0;
   await page.route('**/api/payroll/statutory-schemes/esi/impact-preview', async (route) => {
+    previewCalls += 1;
     const { coverage } = route.request().postDataJSON();
     if (!coverage) return route.fallback();
     if (coverage === 'covered') {
@@ -482,10 +486,17 @@ test('changing ESIC coverage reloads only matching staff rows', async ({ page })
       },
     });
   });
+  const attention = page.waitForRequest('**/api/payroll/statutory-schemes/esi/attention?*');
   await page.goto(statutorySettings);
+  const status = await attention;
+  expect(status.method()).toBe('GET');
+  expect(new URL(status.url()).searchParams.get('monthYear')).toBe('10-2026');
+  await expect(page.getByText('No staff issues found for this payroll month.')).toBeVisible();
+  expect(previewCalls).toBe(0);
   await page.getByRole('button', { name: 'Review Staff' }).click();
   const table = page.getByRole('table', { name: 'ESI staff impact table' });
   await expect(table.getByText('Excluded staff')).toBeVisible();
+  expect(previewCalls).toBe(1);
   try {
     await page.getByText('All coverage decisions').click();
     await page.getByRole('option', { name: 'Covered', exact: true }).click();

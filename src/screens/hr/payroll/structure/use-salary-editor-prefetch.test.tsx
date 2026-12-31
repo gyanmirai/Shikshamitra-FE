@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   employee: vi.fn(),
   templates: vi.fn(),
   pf: vi.fn(),
+  esiOptions: vi.fn(),
   revisions: vi.fn(),
   readiness: vi.fn(),
 }));
@@ -19,6 +20,14 @@ vi.mock('src/utils/permissions', () => ({
 }));
 vi.mock('src/redux/hr/employeeApi', () => ({ employeeApi: { usePrefetch: () => mocks.employee } }));
 vi.mock('src/redux/PF/PFApi', () => ({ pfApi: { usePrefetch: () => mocks.pf } }));
+vi.mock('src/redux/hr/esi-policy-api', () => ({
+  esiPolicyApi: {
+    usePrefetch: (name: string) => {
+      if (name !== 'getEsiPolicyOptions') throw new Error(`Unexpected ESI query: ${name}`);
+      return mocks.esiOptions;
+    },
+  },
+}));
 vi.mock('src/redux/hr/salary-template-api', () => ({
   salaryTemplateApi: { usePrefetch: () => mocks.templates },
 }));
@@ -40,7 +49,8 @@ it('starts independent editor reads together on intent', () => {
   expect(mocks.employee).toHaveBeenCalledWith('staff-1');
   expect(mocks.revisions).toHaveBeenCalledWith('staff-1');
   expect(mocks.templates).toHaveBeenCalledWith(undefined);
-  expect(mocks.pf).toHaveBeenCalledWith({});
+  expect(mocks.esiOptions).toHaveBeenCalledWith(undefined);
+  expect(mocks.pf).not.toHaveBeenCalled();
   expect(mocks.readiness).toHaveBeenCalledWith('staff-1');
 });
 it('does not preload without salary management permission or a staff ID', () => {
@@ -52,9 +62,14 @@ it('does not preload without salary management permission or a staff ID', () => 
   mocks.manage = true;
   rerender({ id: '' });
   act(() => result.current());
-  [mocks.employee, mocks.revisions, mocks.templates, mocks.pf, mocks.readiness].forEach((mock) =>
-    expect(mock).not.toHaveBeenCalled()
-  );
+  [
+    mocks.employee,
+    mocks.revisions,
+    mocks.templates,
+    mocks.pf,
+    mocks.esiOptions,
+    mocks.readiness,
+  ].forEach((mock) => expect(mock).not.toHaveBeenCalled());
 });
 it('uses the new staff ID and does not preload activation without employee edit permission', () => {
   mocks.activate = false;

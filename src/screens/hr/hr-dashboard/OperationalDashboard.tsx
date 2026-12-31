@@ -33,11 +33,14 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const academicYearReady = useSelector((state: RootState) => state.globalState.academicYearReady);
   const granted = (name: string) => hasGrantedPermission(permissions, name);
   const canView = granted(dashboardPermissions.view);
-  const setupAcademicYearId = hasGrantedPermission(permissions, hrSetupOperatorPermissions)
-    ? academicYearId
-    : undefined;
+  const canCheckSetup = hasGrantedPermission(permissions, hrSetupOperatorPermissions);
+  const setupAcademicYearId = canCheckSetup ? academicYearId : undefined;
+  // The header resolves the year alongside sign-in. Avoid starting a second overview
+  // as soon as it selects the default year. Schools without a year still get the overview.
+  const waitingForYear = canCheckSetup && !setupAcademicYearId && !academicYearReady;
   const [announcement, setAnnouncement] = useState('');
   const [legacyNotice, setLegacyNotice] = useState(false);
   const noticedLegacy = useRef(false);
@@ -46,7 +49,7 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     [cacheIdentity, setupAcademicYearId]
   );
   const overview = useGetHROperationalOverviewQuery(args, {
-    skip: !canView,
+    skip: !canView || waitingForYear,
     pollingInterval: 60000,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
@@ -91,7 +94,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
       result.error ? 'Refresh failed. Check the displayed data state.' : 'Dashboard refreshed.'
     );
   };
-  const loading = !data && overview.isFetching;
+  const pending = waitingForYear || overview.isFetching;
+  const loading = !data && pending;
 
   return (
     <Box
@@ -120,12 +124,12 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
                 size="small"
                 variant="outlined"
                 onClick={refresh}
-                disabled={overview.isFetching}
+                disabled={pending}
                 startIcon={<Iconify icon="mdi:refresh" />}
                 aria-label="Refresh HR dashboard"
                 sx={{ minWidth: 110 }}
               >
-                {overview.isFetching ? (loading ? 'Loading…' : 'Refreshing…') : 'Refresh'}
+                {pending ? (loading ? 'Loading…' : 'Refreshing…') : 'Refresh'}
               </Button>
             )
           }
@@ -159,7 +163,7 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
               </Typography>
             </Stack>
             <Box sx={{ height: 2 }}>
-              {overview.isFetching && (
+              {pending && (
                 <LinearProgress
                   aria-label={loading ? 'Loading dashboard data' : 'Refreshing dashboard data'}
                   sx={{
@@ -177,8 +181,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
       {canView && !accessDenied && (
         <HrSetupCoordinator
           savedReady={overview.currentData?.hrSetupReady}
-          checkingSavedStatus={!overview.currentData && overview.isFetching}
-          onChecked={overview.refetch}
+          checkingSavedStatus={!overview.currentData && pending}
+          onChecked={waitingForYear ? undefined : overview.refetch}
         />
       )}
       {!canView || accessDenied ? (

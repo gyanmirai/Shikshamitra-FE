@@ -47,13 +47,11 @@ export default function EsiOverrideDialog({
   month,
   open,
   onClose,
-  onSaved,
 }: {
   employee: EsiEmployeeImpact | null;
   month: string;
   open: boolean;
   onClose: () => void;
-  onSaved: () => Promise<void>;
 }) {
   const {
     data: overrides = [],
@@ -102,7 +100,6 @@ export default function EsiOverrideDialog({
         },
       }).unwrap();
       shikshaMitraToast.success({ message: 'Audited ESI exception added.' });
-      await onSaved();
       onClose();
     } catch {
       shikshaMitraToast.error({

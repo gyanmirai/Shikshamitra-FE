@@ -22,7 +22,6 @@ it.each([
       month={month}
       employee={{ employeeId: 'e1', employeeName: 'Employee' } as any}
       onClose={vi.fn()}
-      onSaved={async () => undefined}
     />
   );
   expect(screen.getByLabelText(/Start month/)).toHaveAttribute('type', 'month');
@@ -32,7 +31,7 @@ it.each([
   await waitFor(() =>
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.objectContaining({ effectiveFrom: `${month  }-01`, effectiveTo: end }),
+        body: expect.objectContaining({ effectiveFrom: `${month}-01`, effectiveTo: end }),
       })
     )
   );
@@ -44,7 +43,6 @@ it('prevents saving a reversed month range', () => {
       month="2026-08"
       employee={{ employeeId: 'e1' } as any}
       onClose={vi.fn()}
-      onSaved={async () => undefined}
     />
   );
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Supported exception' } });

@@ -13,7 +13,11 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useSaveEsiConfigurationMutation } from 'src/redux/hr/esi-configuration-api';
-import { useGetEsiRuleQuery, usePreviewEsiImpactQuery } from 'src/redux/hr/statutory-scheme-api';
+import {
+  useGetEsiRuleQuery,
+  useGetEsiAttentionQuery,
+  usePreviewEsiImpactQuery,
+} from 'src/redux/hr/statutory-scheme-api';
 
 import { toApiMonth } from './esi-statutory-utils';
 import { esiRequestError } from './esi-request-error';
@@ -21,6 +25,7 @@ import { useEsiUnsavedNavigation } from './esi-unsaved-navigation';
 import {
   configurationValues,
   configurationPayload,
+  configurationForMonth,
   validateConfiguration,
 } from './esi-configuration-form';
 
@@ -87,29 +92,29 @@ export function useEsiConfiguration(settings: EsiConfigurationSettings) {
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [form.dirty]);
-  const [previewDraft, setPreviewDraft] = useState<EsiConfigurationDraft | undefined>();
-  useEffect(() => {
-    const timer = setTimeout(
-      () =>
-        setPreviewDraft(
-          form.dirty && Object.keys(validateConfiguration(form.values)).length === 0 && canEdit
-            ? configurationPayload(form.values)
-            : undefined
-        ),
-      500
-    );
-    return () => clearTimeout(timer);
-  }, [form.values, form.dirty, canEdit]);
   const month = form.values.effectiveMonth || settings.suggestedEffectiveMonth;
-  const effectiveOn = `${month}-01`;
-  const rules = useGetEsiRuleQuery(effectiveOn, { skip: !form.values.enabled });
-  const attention = usePreviewEsiImpactQuery(
-    { monthYear: toApiMonth(month), pageSize: 10, configurationDraft: previewDraft },
-    { skip: !form.values.enabled || Boolean(previewDraft && previewDraft.effectiveMonth !== month) }
+  const monthYear = toApiMonth(month);
+  const errors = validateConfiguration(form.values);
+  const showCalculation = form.values.enabled && !errors.effectiveMonth;
+  const rules = useGetEsiRuleQuery(`${month}-01`, { skip: !showCalculation });
+  // Review Staff and its export use saved settings, independent of unsaved estimates.
+  const showStaff = showCalculation && configurationForMonth(settings, month).enabled;
+  const attention = useGetEsiAttentionQuery(monthYear, { skip: !showStaff });
+  const canPreview =
+    showCalculation && canEdit && form.dirty && !busy && Object.keys(errors).length === 0;
+  const [debouncedValues, setDebouncedValues] = useState<EsiConfigurationDraft>();
+  useEffect(() => {
+    if (!canPreview) return undefined;
+    const timer = setTimeout(() => setDebouncedValues(form.values), 500);
+    return () => clearTimeout(timer);
+  }, [form.values, canPreview]);
+  // Drop the previous estimate immediately, including while a same-month edit debounces.
+  const previewDraft =
+    canPreview && debouncedValues === form.values ? configurationPayload(form.values) : undefined;
+  const draft = usePreviewEsiImpactQuery(
+    { monthYear, pageSize: 10, configurationDraft: previewDraft },
+    { skip: !previewDraft }
   );
-  const refreshPreview = async () => {
-    if (settings.current?.enabled) await attention.refetch();
-  };
   const field = (name: 'registrationNumber' | 'coveredSince') => ({
     name,
     value: form.values[name] ?? '',
@@ -135,11 +140,13 @@ export function useEsiConfiguration(settings: EsiConfigurationSettings) {
     form,
     busy,
     navigation,
-    previewDraft,
+    showCalculation,
+    showStaff,
+    canPreview,
+    draft,
     month,
     rules,
     attention,
-    refreshPreview,
     field,
     resetSettings,
   };

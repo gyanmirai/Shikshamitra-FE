@@ -151,7 +151,7 @@ export function EsiEnrollmentDrawer(props: EsiEnrollmentDrawerProps) {
                 onEditorStateChange={setStatutoryState}
                 onSaved={() => {
                   enrollmentQuery.refetch();
-                  onSaved();
+                  onSaved?.();
                 }}
               />
             </Box>
