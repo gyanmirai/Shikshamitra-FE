@@ -5,8 +5,14 @@ import EsiStatutorySettings from './esi-statutory-settings';
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
+  readAttention: vi.fn(),
+  retryAttention: vi.fn(),
   preview: vi.fn(),
-  cancel: vi.fn(),
+  retryDraft: vi.fn(),
+  pending: false,
+  attentionFailed: false,
+  draftFailed: false,
+  hasEarningClassificationIssue: false,
   loading: false,
   saving: false,
   attention: 0,
@@ -53,18 +59,52 @@ vi.mock('./esi-unsaved-navigation', () => ({
   }),
 }));
 vi.mock('src/redux/hr/statutory-scheme-api', () => ({
-  usePreviewEsiImpactQuery: () => ({
-    data: { summary: { employeesNeedingAttention: mocks.attention } },
-    refetch: vi.fn(),
-  }),
+  useGetEsiAttentionQuery: (month: string, { skip }: { skip: boolean }) => {
+    if (!skip) mocks.readAttention(month);
+    return {
+      data: { employeesNeedingAttention: 99 },
+      currentData:
+        skip || mocks.pending
+          ? undefined
+          : {
+              employeesNeedingAttention: mocks.attention,
+              hasEarningClassificationIssue: mocks.hasEarningClassificationIssue,
+            },
+      isError: !skip && mocks.attentionFailed,
+      refetch: mocks.retryAttention,
+    };
+  },
+  usePreviewEsiImpactQuery: (body: unknown, { skip }: { skip: boolean }) => {
+    if (!skip) mocks.preview(body);
+    return {
+      data: { summary: { employeesNeedingAttention: 99, coveredEmployeeCount: 99 } },
+      currentData:
+        skip || mocks.pending
+          ? undefined
+          : {
+              summary: {
+                employeesNeedingAttention: 3,
+                coveredEmployeeCount: 12,
+                employeeContributionTotal: 123,
+                employerContributionTotal: 456,
+                blockingIssues: [],
+              },
+            },
+      isError: !skip && mocks.draftFailed,
+      refetch: mocks.retryDraft,
+    };
+  },
   useGetEsiRuleQuery: () => ({
-    data: {
-      employeePercentage: 0.75,
-      employeeShareDailyWageExemption: 176,
-      employerPercentage: 3.25,
-      standardWageCeiling: 21000,
-      disabilityWageCeiling: 25000,
-    },
+    data: { employeePercentage: 99 },
+    currentData: mocks.pending
+      ? undefined
+      : {
+          employeePercentage: 0.75,
+          employeeShareDailyWageExemption: 176,
+          employerPercentage: 3.25,
+          standardWageCeiling: 21000,
+          disabilityWageCeiling: 25000,
+        },
   }),
   useGetEsiComponentTreatmentsQuery: () => ({ data: [] }),
 }));
@@ -75,9 +115,7 @@ vi.mock('src/redux/hr/esi-configuration-api', () => ({
     isError: mocks.error,
     refetch: vi.fn(),
   }),
-  usePreviewEsiConfigurationMutation: () => [mocks.preview, { isLoading: false }],
   useSaveEsiConfigurationMutation: () => [mocks.save, { isLoading: mocks.saving }],
-  useCancelEsiConfigurationMutation: () => [mocks.cancel, { isLoading: false }],
 }));
 
 const initial = {
@@ -96,6 +134,11 @@ const initial = {
 };
 describe('Compact ESIC settings', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.pending = false;
+    mocks.attentionFailed = false;
+    mocks.draftFailed = false;
+    mocks.hasEarningClassificationIssue = false;
     mocks.settings = structuredClone(initial);
     mocks.loading = false;
     mocks.saving = false;
@@ -106,7 +149,119 @@ describe('Compact ESIC settings', () => {
         Promise.resolve({ ...mocks.settings, current: { ...mocks.settings.current, ...body } }),
     }));
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  it('loads the scoped saved count and classification warning without previewing staff rows', async () => {
+    vi.useFakeTimers();
+    mocks.hasEarningClassificationIssue = true;
+    mocks.settings.hasSchoolWideScope = false;
+    render(<EsiStatutorySettings />);
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(mocks.readAttention).toHaveBeenCalledWith('09-2026');
+    expect(screen.getByRole('link', { name: 'Review earnings' })).toBeVisible();
+    expect(screen.getByText('0.75%')).toBeVisible();
+    expect(mocks.preview).not.toHaveBeenCalled();
+  });
+  it('skips staff status and impact when payroll is external', async () => {
+    vi.useFakeTimers();
+    mocks.settings.current.enabled = false;
+    render(<EsiStatutorySettings />);
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(mocks.readAttention).not.toHaveBeenCalled();
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Review Staff' })).toBeNull();
+  });
+  it.each([true, false])(
+    'uses the selected month when a scheduled policy switches calculation to %s',
+    async (enabled) => {
+      mocks.settings.current.enabled = !enabled;
+      mocks.settings.history = [
+        {
+          ...mocks.settings.current,
+          effectiveMonth: '2026-09',
+          id: 'next',
+          enabled,
+        },
+      ];
+      render(<EsiStatutorySettings />);
+      if (enabled) {
+        expect(mocks.readAttention).toHaveBeenCalledWith('09-2026');
+        expect(screen.getByRole('button', { name: 'Review Staff' })).toBeEnabled();
+      } else {
+        await act(async () => {
+          fireEvent.click(screen.getByRole('radio', { name: 'Calculate in ShikshaMitra' }));
+        });
+        expect(mocks.readAttention).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: 'Review Staff' })).toBeNull();
+      }
+    }
+  );
+  it('debounces valid edits and keeps saved staff review separate from draft totals', async () => {
+    vi.useFakeTimers();
+    render(<EsiStatutorySettings />);
+    const registration = screen.getByLabelText('ESIC registration number');
+    fireEvent.change(registration, { target: { value: 'ONE' } });
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    fireEvent.change(registration, { target: { value: 'TWO' } });
+    await act(async () => vi.advanceTimersByTimeAsync(499));
+    expect(mocks.preview).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(mocks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        monthYear: '09-2026',
+        configurationDraft: expect.objectContaining({ registrationNumber: 'TWO' }),
+      })
+    );
+    expect(screen.getByText(/12 staff covered.*123.*456.*3 staff need attention/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Review Staff' }));
+    expect(screen.getByText('Staff filter: all')).toBeVisible();
+    mocks.preview.mockClear();
+    fireEvent.change(registration, { target: { value: 'X'.repeat(101) } });
+    expect(screen.queryByText(/12 staff covered/)).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(mocks.preview).not.toHaveBeenCalled();
+  });
+  it('never reuses prior rates, attention or totals for a different payroll month', async () => {
+    vi.useFakeTimers();
+    mocks.attention = 2;
+    render(<EsiStatutorySettings />);
+    mocks.pending = true;
+    fireEvent.change(screen.getByLabelText('Changes effective from'), {
+      target: { value: '2026-06' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(mocks.readAttention).toHaveBeenLastCalledWith('06-2026');
+    expect(mocks.preview).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        monthYear: '06-2026',
+        configurationDraft: expect.objectContaining({ effectiveMonth: '2026-06' }),
+      })
+    );
+    expect(screen.getByRole('button', { name: 'Review Staff' })).toBeDisabled();
+    expect(screen.getByLabelText('Loading statutory rates')).toBeInTheDocument();
+    expect(screen.getByText(/Checking staff ESIC status/)).toBeVisible();
+    expect(screen.queryByText(/staff need attention|staff covered|99%/)).toBeNull();
+  });
+  it('retries the failed read and preserves valid draft input', async () => {
+    vi.useFakeTimers();
+    mocks.attentionFailed = true;
+    render(<EsiStatutorySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.retryAttention).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/No staff issues/)).toBeNull();
+    mocks.attentionFailed = false;
+    mocks.draftFailed = true;
+    fireEvent.change(screen.getByLabelText('ESIC registration number'), {
+      target: { value: 'EDIT' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.retryDraft).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('ESIC registration number')).toHaveValue('EDIT');
+    expect(screen.queryByText(/12 staff covered/)).toBeNull();
+  });
   it('saves June setup and preserves the selected month and registration after a protected-period rejection', async () => {
     mocks.save.mockReturnValue({
       unwrap: () =>
@@ -136,7 +291,7 @@ describe('Compact ESIC settings', () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
     expect(mocks.save.mock.calls[1][0]).toEqual(attempted);
   });
-  it('shows registration details only for payroll calculation', () => {
+  it('shows registration details only for payroll calculation', async () => {
     render(<EsiStatutorySettings />);
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByLabelText('Apply from')).toBeNull();
@@ -149,7 +304,9 @@ describe('Compact ESIC settings', () => {
     expect(screen.queryByText('Use administrator rate override')).toBeNull();
     expect(screen.queryByText('Earning classifications')).toBeNull();
     expect(screen.getByLabelText('Coverage start date')).toBeVisible();
-    fireEvent.click(screen.getByRole('radio', { name: 'Handle externally' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Handle externally' }));
+    });
     expect(screen.getByRole('radio', { name: 'Handle externally' })).toBeChecked();
     expect(screen.queryByLabelText('Coverage start date')).toBeNull();
     expect(screen.getByText('Unsaved changes', { exact: true })).toBeVisible();
@@ -177,11 +334,13 @@ describe('Compact ESIC settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review Staff' }));
     expect(screen.getByText('Staff filter: all')).toBeVisible();
   });
-  it('shows saved history on demand without changing the draft', () => {
+  it('shows saved history on demand without changing the draft', async () => {
     mocks.settings.history = [mocks.settings.current];
     render(<EsiStatutorySettings />);
-    fireEvent.change(screen.getByLabelText('ESIC registration number'), {
-      target: { value: 'DRAFT' },
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('ESIC registration number'), {
+        target: { value: 'DRAFT' },
+      });
     });
     fireEvent.click(screen.getByRole('button', { name: 'Change History' }));
     expect(screen.getByText('School default: Calculated in ShikshaMitra')).toBeVisible();

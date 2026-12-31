@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-27
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -225,7 +225,7 @@ Use this map to find the first screen and client:
 | I-card generation          | `/hr/i-card`                                                                | `employee-icard-template-api.ts`             |
 
 | Payroll component setup    | `/hr/payroll/setting/*`                                                     | `employee-payroll-api.ts`                    |
-| ESI statutory setup        | `/hr/payroll/setting/statutory-schemes`                                     | `statutory-scheme-api.ts`                    |
+| ESI statutory setup        | `/hr/payroll/setting/statutory-schemes`                                     | `esi-configuration-api.ts`, `statutory-scheme-api.ts` |
 | Compensation revisions     | `/hr/payroll/structure`                                                     | `compensation-revision-api.ts`                |
 | One-time adjustments | Monthly payroll from the salary editor | `src/screens/hr/payroll/structure/salary-editor-screen.tsx` |
 | Payroll run                | `/hr/payroll/run-payroll`                                                   | `runPayrollApi.ts`                           |
@@ -799,6 +799,9 @@ Retired filter and date keys are removed from the URL with a dismissible explana
 Forbidden sections are omitted.
 Unavailable and failed sections say so in words and never display zero, while real empty results do.
 Role names never substitute for a permission, and backend capabilities and section states constrain displayed content.
+For setup operators the first overview request waits for a selected academic year or confirmation that none is available.
+Changing the year requests the saved setup status for that year.
+Other readers can open the overview independently of year selection.
 Refresh performs a read and announces its result without announcing each background poll.
 Reads repeat every 60 seconds while focused, on focus return and after relevant cache invalidations.
 Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
@@ -877,14 +880,19 @@ The PF and ESIC registration list shows the answer, and filtering Pension member
 Enrollment failures and background refreshes preserve the open draft.
 Salary templates pair PF and ESIC under Statutory defaults.
 Choose Calculate in ShikshaMitra with a named policy, or Handled outside ShikshaMitra with a required reason.
-ESIC uses one compact Formik settings form with a calculation switch, conditional school registration fields, and standard Save/Cancel actions.
+In ESIC Setup, choose **Calculate in ShikshaMitra** to enter school registration details or **Handle externally** to hide them.
+The form opens at the suggested payroll month and uses the latest saved version effective for that month.
 The server persists an ESIC-on baseline for new schools with unknown legal registration facts left empty.
 Changes apply from the selected effective payroll month without rewriting locked payroll or issued payslips.
 Save is direct, without a separate confirmation step.
 Errors and background refreshes preserve the draft and original concurrency token.
 Older-month setup uses the same save command and server concurrency checks. Protected payroll failures explain the restriction and retain the month and entries. Rate/staff preview failures distinguish an unavailable effective policy from access or temporary request failures; retrying alone does not repair missing policy dates or assignments.
 Calculation help uses the ESIC section information control; Change History is an outlined section-header action.
-A compact staff status row provides one Review Staff action, initially filtering to attention items when present.
+The staff status shows the number of people needing attention under the saved settings for the selected month.
+**Review Staff** opens the saved results with the attention filter when any staff have issues, or all staff otherwise.
+Review earning classifications separately when prompted, even if no staff need attention.
+Valid unsaved changes show a separate draft impact with contribution totals and a count of staff needing attention.
+Staff review and exports continue to use saved settings until the changes are saved.
 Save and Cancel use compact shared button styling in the stationary bottom-right footer.
 Earning classification is managed beside each salary component through its ESIC treatment action.
 Employee attention items appear only when relevant.
@@ -1322,7 +1330,8 @@ The settings workspace places shared section cards beside a live A4 sample PDF o
 The sample starts at Fit page inside a bounded, keyboard-accessible PDF viewport, with Fit width, 25%-200% presets and Zoom in / Zoom out buttons outside the scrolling pages.
 Zooming reuses the rendered pages without requesting another PDF; appearance changes generate a new sample and return it to Fit page.
 The compact preview header holds Download sample PDF, with optional guidance in its information tooltip and one visible sample-data notice.
-Appearance edits debounce a read-only sample request.
+The first read-only sample starts as soon as settings load.
+Subsequent appearance edits debounce the sample request for 350 ms.
 The viewer and Download sample PDF use the same returned bytes from the backend issuance renderer.
 Switching a setting back during an update keeps the old download hidden until a fresh sample arrives.
 Samples contain explicitly synthetic staff/payroll data and current Institute Setup branding.

@@ -19,6 +19,7 @@ export default function PayslipSettingsPreview({
   const [preview] = usePreviewPayslipSettingsMutation();
   const [result, setResult] = useState<{ key: string; url?: string; error?: boolean }>();
   const [retry, setRetry] = useState(0);
+  const requestedSample = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const onReady = useCallback(() => {}, []);
   // Statement columns and delivery preferences do not affect the payslip PDF.
@@ -34,20 +35,24 @@ export default function PayslipSettingsPreview({
     let active = true;
     let url: string | undefined;
     let request: ReturnType<typeof preview> | undefined;
-    const timer = window.setTimeout(() => {
-      const { brandingKey: _, ...options } = JSON.parse(key);
-      request = preview(options);
-      request
-        .unwrap()
-        .then((blob) => {
-          if (!active) return;
-          url = URL.createObjectURL(blob);
-          setResult({ key, url });
-        })
-        .catch(() => {
-          if (active) setResult({ key, error: true });
-        });
-    }, 350);
+    const timer = window.setTimeout(
+      () => {
+        requestedSample.current = true;
+        const { brandingKey: _, ...options } = JSON.parse(key);
+        request = preview(options);
+        request
+          .unwrap()
+          .then((blob) => {
+            if (!active) return;
+            url = URL.createObjectURL(blob);
+            setResult({ key, url });
+          })
+          .catch(() => {
+            if (active) setResult({ key, error: true });
+          });
+      },
+      requestedSample.current ? 350 : 0
+    );
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -84,10 +89,7 @@ export default function PayslipSettingsPreview({
         <Alert
           severity="error"
           action={
-            <Button
-              size="small"
-              onClick={() => setRetry((value) => value + 1)}
-            >
+            <Button size="small" onClick={() => setRetry((value) => value + 1)}>
               Retry preview
             </Button>
           }

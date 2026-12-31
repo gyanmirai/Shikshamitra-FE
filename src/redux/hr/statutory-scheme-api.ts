@@ -112,6 +112,11 @@ export type EsiStatutoryOverride = {
   approvedAt: string;
 };
 
+export type EsiAttention = {
+  employeesNeedingAttention: number;
+  hasEarningClassificationIssue: boolean;
+};
+
 export type EsiImpactPreview = {
   schemeCode: 'ESI';
   monthYear: string;
@@ -153,6 +158,11 @@ export type EsiImpactPreviewRequest = {
 };
 
 export const esiStatutoryEndpoint = '/payroll/statutory-schemes/esi';
+
+export const buildEsiAttentionRequest = (monthYear: string) => ({
+  url: `${esiStatutoryEndpoint}/attention`,
+  params: { monthYear },
+});
 
 export const buildEsiImpactPreviewRequest = (body: EsiImpactPreviewRequest) => ({
   url: `${esiStatutoryEndpoint}/impact-preview`,
@@ -230,9 +240,15 @@ export const statutorySchemeApi = api.injectEndpoints({
         { type: payrollStructureType.statutoryScheme, id: `override-${employeeId}` },
       ],
     }),
+    getEsiAttention: builder.query<EsiAttention, string>({
+      query: buildEsiAttentionRequest,
+      providesTags: [payrollStructureType.statutoryScheme],
+      keepUnusedDataFor: 0,
+    }),
     previewEsiImpact: builder.query<EsiImpactPreview, EsiImpactPreviewRequest>({
       query: (body) => buildEsiImpactPreviewRequest(body),
       providesTags: [payrollStructureType.statutoryScheme],
+      keepUnusedDataFor: 0,
     }),
   }),
   overrideExisting: false,
@@ -245,5 +261,6 @@ export const {
   useUpdateEsiEnrollmentMutation,
   useGetEsiOverridesQuery,
   useCreateEsiOverrideMutation,
+  useGetEsiAttentionQuery,
   usePreviewEsiImpactQuery,
 } = statutorySchemeApi;

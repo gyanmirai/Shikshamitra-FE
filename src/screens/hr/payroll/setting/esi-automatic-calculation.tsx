@@ -6,7 +6,7 @@ import { esiRequestError } from './esi-request-error';
 import { formatEsiCurrency } from './esi-statutory-utils';
 
 type Props = {
-  rules: { data?: EsiRule; isError: boolean; error?: unknown; refetch: () => unknown };
+  rules: { currentData?: EsiRule; isError: boolean; error?: unknown; refetch: () => unknown };
 };
 
 export function EsiAutomaticCalculation({ rules }: Props) {
@@ -16,7 +16,7 @@ export function EsiAutomaticCalculation({ rules }: Props) {
         {esiRequestError(rules.error, 'Statutory rates could not be loaded. Retry to check again.')}
       </Alert>
     );
-  if (!rules.data)
+  if (!rules.currentData)
     return (
       <Skeleton
         variant="text"
@@ -25,7 +25,7 @@ export function EsiAutomaticCalculation({ rules }: Props) {
         aria-label="Loading statutory rates"
       />
     );
-  const rule = rules.data;
+  const rule = rules.currentData;
   return (
     <Stack direction="row" useFlexGap flexWrap="wrap" spacing={2}>
       <Typography variant="body2" color="text.secondary">

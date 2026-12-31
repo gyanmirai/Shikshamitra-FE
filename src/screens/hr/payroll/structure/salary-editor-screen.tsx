@@ -14,6 +14,7 @@ import { useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { statutoryProfileApi } from 'src/redux/hr/statutory-profile-api';
 import { Box, Card, Link, Alert, Button, Skeleton } from '@mui/material';
 
 import { SalaryEditorSkeleton } from './salary-editor-feedback';
@@ -126,6 +127,16 @@ function SalaryEditorWorkspace({
     isError,
     refetch,
   } = useGetEmployeeByIdQuery(employeeId);
+  const prefetchProfile = statutoryProfileApi.usePrefetch('getStaffStatutoryProfile', {
+    ifOlderThan: 30,
+  });
+  useEffect(() => {
+    // Start the editor's first profile while history loads. Without a month,
+    // the server chooses the school month and the form can adjust for joining.
+    if (employeeId && employee && !isError) {
+      prefetchProfile({ employeeId, month: initialMonth });
+    }
+  }, [employeeId, employee, isError, initialMonth, prefetchProfile]);
   const [actionContainer, setActionContainer] = useState<HTMLDivElement | null>(null);
   const [effectiveMonth, setEffectiveMonth] = useState(initialMonth);
   const formik = useFormik({

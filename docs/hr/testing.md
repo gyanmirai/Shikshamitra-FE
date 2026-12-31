@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-27
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -253,6 +253,24 @@ Repeat with a late failure.
 ### Delivery requester visibility
 
 Check requester labels for authorized users and the fallback for an unavailable account.
+
+### ESIC Setup and staff review
+
+Use a disposable school with synthetic staff and run `esi-statutory-settings.test.tsx` alongside `esi-statutory-employees.test.tsx`.
+The optional `e2e/hr/esi-configuration.guest.spec.ts` writes configuration and requires a local FullDemo environment with `ESI_LOCAL_E2E=1`.
+
+1. Open ESIC Setup with a fresh session and calculation enabled.
+   Check one configuration read, one rule read and one attention read for the suggested month, with no impact preview until review or editing.
+   Measure navigation to the staff count separately from opening **Review Staff** to the first usable rows.
+2. Compare the count with the review summary for an operator and a restricted viewer.
+   Check a warning-only employee, an empty staff list with an earning classification issue and the default review filter.
+3. Change months while a response is pending and retry a failed attention request.
+   Previous rates or totals must not appear for the new month, and a failed read must not report zero issues.
+   Include a scheduled version with a different calculation mode from the current school month.
+4. Edit registration details and compare the draft totals with saved staff review and export results.
+   Cancel the edit and confirm the draft disappears without a save.
+   With external handling selected, verify that rates and staff status are hidden.
+5. Save enrollment changes for a synthetic employee and check that the staff count and open review refresh together.
 
 ## E2E environment
 
