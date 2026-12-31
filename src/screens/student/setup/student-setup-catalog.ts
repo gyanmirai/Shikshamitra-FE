@@ -48,7 +48,7 @@ export const studentSetupWorkflows = [
     description: 'Capture and qualify an inquiry, then continue its configured journey from Pipeline.' },
   { title: 'Pipeline & Applications', path: studentPaths.enrollment.pipeline, permission: studentPermissions.enrollment.applications,
     description: 'Complete the configured Registration, assessment and document checks. Finalization hands the student to Onboarding. Supported special admissions can begin with Registration.' },
-  { title: 'Student Setup', path: studentPaths.onboarding.setup, permission: studentPermissions.onboarding.setup,
+  { title: 'Student Enrollment', path: studentPaths.onboarding.setup, permission: studentPermissions.onboarding.setup,
     description: 'Review the checks, assign Division and GR/Roll numbers, complete applicable fee work and activate enrollment. App Login selects recipients and sends credentials through its existing controls.' },
   { title: 'Student Records', path: studentPaths.records.studentList, permission: studentPermissions.records.studentList,
     description: 'Find activated students and maintain their profiles. Use existing governed workflows for year-end changes and returning students.' },

@@ -12,12 +12,17 @@ import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
-import { Box, Stack, Button, IconButton, Typography } from '@mui/material';
+import { Box, Stack, Alert, Button, IconButton, Typography } from '@mui/material';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 import { WorkflowStageCard } from './workflow-stage-card';
-import { getWorkflowFinalStageError } from '../workflow-final-stage';
-import { summarizeWorkflowRouteGap, suggestIncomingWorkflowRoute } from '../workflow-stage-graph';
+import { FINAL_DECISION_REQUIRED, getWorkflowFinalStageError } from '../workflow-final-stage';
+import {
+  summarizeWorkflowRouteGap,
+  getSequentialWorkflowRepair,
+  summarizeWorkflowRouteCycles,
+  suggestIncomingWorkflowRoute,
+} from '../workflow-stage-graph';
 
 type Props = {
   dirty?: boolean;
@@ -33,14 +38,15 @@ type Props = {
   issuesByStage?: Record<string, AdmissionWorkflowValidationIssue[]>;
   hasBlockingIssues?: boolean;
   pendingValidation?: boolean;
+  validationFailed?: boolean;
+  onRetryValidation?: () => void;
   workflowIssues?: AdmissionWorkflowValidationIssue[];
   onAdd: () => void;
   onEdit: (stage: AdmissionWorkflowStage) => void;
-  onDuplicate: (stage: AdmissionWorkflowStage) => void;
+  onFixConnections: () => void;
   onDelete: (stage: AdmissionWorkflowStage) => void;
   onAddPath: (stage: AdmissionWorkflowStage) => void;
   onEditPath: (transition: AdmissionWorkflowTransition) => void;
-  onDeletePath: (transitionId: string) => void;
 };
 
 export function WorkflowStageList({
@@ -57,24 +63,46 @@ export function WorkflowStageList({
   issuesByStage = {},
   hasBlockingIssues = false,
   pendingValidation = false,
+  validationFailed = false,
+  onRetryValidation,
   workflowIssues = [],
   onAdd,
   onEdit,
-  onDuplicate,
+  onFixConnections,
   onDelete,
   onAddPath,
   onEditPath,
-  onDeletePath,
 }: Props) {
   const orderedStages = [...stages].sort((left, right) => left.displayOrder - right.displayOrder);
   const graph = { stages, transitions };
-  const routeGap = summarizeWorkflowRouteGap(graph, issuesByStage);
-  const visibleIssuesByStage = routeGap?.issuesByStage ?? issuesByStage;
+  const sequenceRepair = !readOnly ? getSequentialWorkflowRepair(graph) : undefined;
+  const routeCycles = summarizeWorkflowRouteCycles(graph, issuesByStage);
+  const routeIssues = routeCycles?.issuesByStage ?? issuesByStage;
+  const routeGap = summarizeWorkflowRouteGap(graph, routeIssues);
+  const hasEndingStage = stages.some((stage) => stage.isTerminalStage);
+  // Without an ending stage, every upstream reachability error has the same cause.
+  // Keep all server blockers in hasBlockingIssues and display the prerequisite once.
+  const visibleIssuesByStage = Object.fromEntries(
+    Object.entries(routeGap?.issuesByStage ?? routeIssues).map(([stageId, issues]) => [
+      stageId,
+      issues.filter(
+        (issue) =>
+          (hasEndingStage || issue.code !== 'Admissions.WorkflowTerminalUnreachable') &&
+          (!sequenceRepair || ![
+            'Admissions.WorkflowOrphanStage',
+            'Admissions.WorkflowUnreachableStage',
+            'Admissions.WorkflowDeadEndStage',
+            'Admissions.WorkflowTerminalUnreachable',
+            'Admissions.WorkflowDuplicateTransition',
+            'Admissions.WorkflowDuplicateDefaultTransition',
+          ].includes(issue.code))
+      ),
+    ])
+  );
   const stageIds = new Set(stages.map((stage) => stage.id));
   const hasEntryStage = stages.filter((stage) => stage.isEntryStage).length === 1;
-  const hasTerminalStage = readOnly
-    ? stages.some((stage) => stage.isTerminalStage)
-    : !getWorkflowFinalStageError(stages, transitions);
+  const finalStageError = getWorkflowFinalStageError(stages, transitions);
+  const hasTerminalStage = readOnly ? hasEndingStage : !finalStageError;
   const incomingStageIds = new Set(transitions.map((route) => route.toStageId));
   const outgoingStageIds = new Set(transitions.map((route) => route.fromStageId));
   const hasCompleteRoutes = stages.every(
@@ -91,59 +119,39 @@ export function WorkflowStageList({
     hasTerminalStage &&
     hasCompleteRoutes &&
     hasValidDestinations &&
-    !hasBlockingIssues;
-  const journeyReady = journeyConnected && !pendingValidation;
+    !hasBlockingIssues &&
+    !routeCycles &&
+    !sequenceRepair;
+  const journeyReady = journeyConnected && !pendingValidation && !validationFailed;
   const checkingJourney = journeyConnected && pendingValidation;
-  const blockingStages = !journeyConnected
-    ? orderedStages.flatMap((stage) => {
-        const connection = routeGap?.route;
-        if (connection?.toStageId === stage.id) {
-          const source = stages.find((item) => item.id === connection.fromStageId);
-          if (source && !readOnly) {
-            return [
-              {
-                key: stage.id,
-                message: `Connect ${source.name} to ${stage.name} before publishing.`,
-                onClick: () => onEditPath(connection),
-              },
-            ];
-          }
-        }
-        const issue = visibleIssuesByStage[stage.id]?.find((item) => item.severity === 0);
-        if (issue) {
-          const route = transitions.find((item) => item.id === issue.transitionId);
-          return [
-            {
-              key: stage.id,
-              message: `${stage.name}: ${issue.message}`,
-              onClick: () => (route ? onEditPath(route) : onEdit(stage)),
-            },
-          ];
-        }
-        if (connection?.fromStageId === stage.id && !readOnly) return [];
-        if (!stage.isTerminalStage && !outgoingStageIds.has(stage.id)) {
-          return [
-            {
-              key: stage.id,
-              message: `Choose the next step for ${stage.name}.`,
-              onClick: () => (readOnly ? onEdit(stage) : onAddPath(stage)),
-            },
-          ];
-        }
-        if (stage.isEntryStage || incomingStageIds.has(stage.id)) return [];
-        return [
-          {
-            key: stage.id,
-            message: `Connect ${stage.name} to the journey.`,
-            onClick: () => onEdit(stage),
-          },
-        ];
-      })
-    : [];
+  const lastStage = orderedStages.at(-1);
+  let finalStageMessage = readOnly ? undefined : finalStageError;
+  if (finalStageMessage === FINAL_DECISION_REQUIRED) {
+    if (lastStage?.stageType !== 7) {
+      finalStageMessage = 'Add an Admission decision as the final stage before saving or publishing.';
+    } else if (!lastStage.isTerminalStage) {
+      finalStageMessage =
+        'Set the last Admission decision as the end of the journey before saving or publishing.';
+    }
+  }
   const blockingMessages = [
-    ...(!hasEntryStage ? ['Choose one entry stage.'] : []),
-    ...(!hasValidDestinations ? ['Review the routes that point to missing stages.'] : []),
-    ...new Set(workflowIssues.map((issue) => issue.message)),
+    ...new Set([
+      ...(finalStageMessage ? [finalStageMessage] : []),
+      ...(!hasEntryStage ? ['Choose one entry stage.'] : []),
+      ...(!hasValidDestinations && !sequenceRepair ? ['Review the routes that point to missing stages.'] : []),
+      ...workflowIssues
+        .filter((issue) => {
+          if (finalStageMessage && issue.code === 'Admissions.WorkflowInvalidFinalStage') return false;
+          if (!hasEntryStage && issue.code === 'Admissions.WorkflowInvalidInitialStage') return false;
+          if (routeCycles && issue.code === 'Admissions.WorkflowCycleDetected') return false;
+          return true;
+        })
+        .map((issue) =>
+          issue.code === 'Admissions.WorkflowCycleDetected'
+            ? 'Some next steps send applicants back to stages they have already completed. Review the next-step connections.'
+            : issue.message
+        ),
+    ]),
   ];
 
   return (
@@ -257,6 +265,7 @@ export function WorkflowStageList({
             <EmptyContent
               filled
               title="Build the Admission Journey"
+              description="Add stages and finish with an Admission decision."
               action={
                 !readOnly ? (
                   <Button
@@ -284,6 +293,85 @@ export function WorkflowStageList({
         )}
         {stages.length > 0 && (
           <Box sx={{ minWidth: 0, p: { xs: 1, sm: 2 }, pb: { xs: 1, sm: 1.5 } }}>
+            {(blockingMessages.length > 0 || routeCycles || sequenceRepair) && (
+              <Alert
+                severity="warning"
+                variant="outlined"
+                role="status"
+                sx={{
+                  mb: 1.25,
+                  py: 0,
+                  bgcolor: 'background.paper',
+                  borderColor: 'divider',
+                  color: 'text.primary',
+                  '& .MuiAlert-message': { width: 1, minWidth: 0 },
+                }}
+              >
+                <Stack spacing={0.5}>
+                  {blockingMessages.map((message) => (
+                    <Typography variant="body2" key={message} sx={{ overflowWrap: 'anywhere' }}>
+                      {message}
+                    </Typography>
+                  ))}
+                  {sequenceRepair && !routeCycles && (
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                          {sequenceRepair.missing.length === 1
+                            ? `Connect ${sequenceRepair.missing[0].source.name} to ${sequenceRepair.missing[0].destination.name}.`
+                            : 'Some stage connections do not follow the displayed order.'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Fix the connections to follow the displayed stage order.
+                        </Typography>
+                      </Box>
+                      <Button size="small" variant="outlined" onClick={onFixConnections} sx={{ flexShrink: 0 }}>
+                        Fix next step
+                      </Button>
+                    </Stack>
+                  )}
+                  {(sequenceRepair ? routeCycles?.routes.slice(0, 1) : routeCycles?.routes)?.map(({ route, source, destination }) => {
+                    const editable = !readOnly && route.isDefault && !route.conditionRuleJson;
+                    return (
+                      <Stack
+                        key={route.id}
+                        direction={{ xs: 'column', sm: 'row' }}
+                        alignItems={{ xs: 'flex-start', sm: 'center' }}
+                        spacing={0.5}
+                      >
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                            {source.id === destination.id
+                              ? `${source.name} sends applicants back to the same stage.`
+                              : `${source.name} sends applicants back to ${destination.name}, which already leads to ${source.name}.`}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                            {sequenceRepair && sequenceRepair.missing.length === 1
+                              ? `Change the next step after ${sequenceRepair.missing[0].source.name} to ${sequenceRepair.missing[0].destination.name}.`
+                              : sequenceRepair
+                                ? 'Fix the connections to follow the displayed stage order.'
+                              : editable && routeCycles?.suggestion
+                              ? `Change the next step after ${source.name} to ${routeCycles.suggestion.name}.`
+                              : editable
+                                ? `Choose a different next step after ${source.name} so applicants can complete admission.`
+                                : 'This saved next step needs to be corrected in an editable draft.'}
+                          </Typography>
+                        </Box>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => sequenceRepair ? onFixConnections() : onEditPath(route)}
+                          aria-label={`${editable ? 'Fix' : 'View'} next step after ${source.name}`}
+                          sx={{ flexShrink: 0 }}
+                        >
+                          {editable ? 'Fix next step' : 'View next step'}
+                        </Button>
+                      </Stack>
+                    );
+                  })}
+                </Stack>
+              </Alert>
+            )}
             <Stack
               component="ol"
               aria-label="Journey Stage Sequence"
@@ -311,24 +399,41 @@ export function WorkflowStageList({
                   stages={stages}
                   transitions={transitions.filter((item) => item.fromStageId === stage.id)}
                   stepNumber={index + 1}
+                  nextStage={orderedStages[index + 1]}
+                  sequenceRepairRequired={Boolean(sequenceRepair)}
                   readOnly={readOnly}
                   issues={visibleIssuesByStage[stage.id] ?? []}
+                  missingIncomingRoute={
+                    !stage.isEntryStage &&
+                    !sequenceRepair &&
+                    !incomingStageIds.has(stage.id) &&
+                    routeCycles?.suggestion?.id !== stage.id
+                  }
                   incomingRoute={
                     !readOnly &&
-                    issuesByStage[stage.id]?.some(
-                      (issue) => issue.code === 'Admissions.WorkflowOrphanStage'
-                    )
+                    !sequenceRepair &&
+                    routeCycles?.suggestion?.id !== stage.id &&
+                    ((!stage.isEntryStage && !incomingStageIds.has(stage.id)) ||
+                      routeIssues[stage.id]?.some(
+                        (issue) => issue.code === 'Admissions.WorkflowOrphanStage'
+                      ))
                       ? routeGap?.route.toStageId === stage.id
                         ? routeGap.route
                         : suggestIncomingWorkflowRoute(graph, stage)
                       : undefined
                   }
+                  missingNextRoute={
+                    !sequenceRepair && !stage.isTerminalStage && orderedStages[index + 1] &&
+                    !outgoingStageIds.has(stage.id) &&
+                    suggestIncomingWorkflowRoute(graph, orderedStages[index + 1])?.fromStageId !== stage.id
+                      ? { id: '', fromStageId: stage.id, toStageId: orderedStages[index + 1].id,
+                          priority: 0, isDefault: true }
+                      : undefined
+                  }
                   onEdit={() => onEdit(stage)}
-                  onDuplicate={() => onDuplicate(stage)}
                   onDelete={() => onDelete(stage)}
-                  onAddPath={() => onAddPath(stage)}
+                  onAddNextStage={() => onAddPath(stage)}
                   onEditPath={onEditPath}
-                  onDeletePath={onDeletePath}
                 />
               ))}
             </Stack>
@@ -351,7 +456,7 @@ export function WorkflowStageList({
         }}
       >
         {stages.length > 0 ? (
-          <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+          <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
             <Stack
               role="status"
               aria-label="Journey Validation Summary"
@@ -371,37 +476,24 @@ export function WorkflowStageList({
                 fontWeight={600}
                 color={journeyReady ? 'success.main' : 'warning.main'}
               >
-                {checkingJourney
-                  ? 'Checking Journey…'
-                  : journeyReady
-                    ? 'Journey Connected'
-                    : 'Journey Needs Attention'}
+                {validationFailed
+                  ? 'Journey Validation Unavailable'
+                  : checkingJourney
+                    ? 'Checking Journey…'
+                    : journeyReady
+                      ? 'Journey Connected'
+                      : 'Journey Needs Attention'}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 · {stages.length} Stages · {transitions.length} Routes
               </Typography>
               {dirty && <Label color="warning">Unsaved Changes</Label>}
+              {validationFailed && onRetryValidation && (
+                <Button size="small" onClick={onRetryValidation}>
+                  Retry validation
+                </Button>
+              )}
             </Stack>
-            {(blockingStages.length > 0 || blockingMessages.length > 0) && (
-              <Box
-                component="ul"
-                aria-label="Publish blockers"
-                sx={{ m: 0, pl: 2.5, maxHeight: 96, overflowY: 'auto' }}
-              >
-                {blockingStages.map(({ key, message, onClick }) => (
-                  <li key={key}>
-                    <Button size="small" onClick={onClick} sx={{ p: 0, textAlign: 'left' }}>
-                      {message}
-                    </Button>
-                  </li>
-                ))}
-                {blockingMessages.map((message) => (
-                  <Typography component="li" variant="body2" key={message}>
-                    {message}
-                  </Typography>
-                ))}
-              </Box>
-            )}
           </Stack>
         ) : (
           <Box />

@@ -9,9 +9,9 @@ import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
-import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import {
   useActivateStudentOnboardingMutation,
   useLazyGetStudentOnboardingCaseQuery,
@@ -27,6 +27,7 @@ import StudentQuickSetupSection from './student-quick-setup-section';
 import { runStudentQuickSetupSave } from './student-quick-setup-save';
 import StudentQuickSetupAcademic from './student-quick-setup-academic';
 import StudentIdentityCard from '../../components/student-identity-card';
+import { getEnrollmentDocumentStatus } from './student-enrollment-status';
 import StudentQuickSetupFeesSection from './student-quick-setup-fees-section';
 import { useStudentQuickSetupAcademic } from './use-student-quick-setup-academic';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
@@ -60,6 +61,7 @@ type Props = {
   initialSection?: StudentSetupView | null;
   onClose: () => void;
   onShowDetails: () => void;
+  onShowFees: () => void;
   onNext?: () => void;
   onStateChange: (state: StudentQuickSetupPageState) => void;
 };
@@ -90,6 +92,7 @@ export default function StudentQuickSetupPage({
   initialSection,
   onClose,
   onShowDetails,
+  onShowFees,
   onNext,
   onStateChange,
 }: Props) {
@@ -147,11 +150,6 @@ export default function StudentQuickSetupPage({
       ? document.activeElement
       : null
   );
-  const status = enrolled
-    ? { label: 'Student active', color: 'success' as const }
-    : cancelled
-      ? { label: 'Cancelled', color: 'default' as const }
-      : { label: 'Setup pending', color: 'warning' as const };
   const onboardingStatus = studentSetupStatusMeta[activeStudent.status];
   const [loginOpen, setLoginOpen] = useState(initialSection === 'credentials');
   const [documentsOpen, setDocumentsOpen] = useState(false);
@@ -186,11 +184,11 @@ export default function StudentQuickSetupPage({
         blockers.some((blocker) => isActive || !inactiveDocumentStageNotices.has(blocker))
       )
     );
-  const resolvedDocumentLabel = documentRequirements.some(({ status: value }) => value === 'waived')
-    ? 'Resolved'
-    : documentRequirements.some(({ status: value }) => value === 'accepted')
-      ? 'Approved'
-      : undefined;
+  const documentStatus = !documentRequirements.length && !activeStudent.hasDocumentRequirementsSnapshot && activeStudent.documentsRequired > 0
+    ? activeStudent.documentsPassed === activeStudent.documentsRequired
+      ? ({ label: 'Approved', color: 'success' } as const)
+      : ({ label: 'Pending', color: 'warning' } as const)
+    : getEnrollmentDocumentStatus(documentRequirements, documentsNeedAttention);
 
   useEffect(() => {
     setLoginOpen(initialSection === 'credentials');
@@ -306,6 +304,7 @@ export default function StudentQuickSetupPage({
           },
           getCase: () => getCase(student.id, false).unwrap(),
           previewActivation: () => previewActivation(student.id, false).unwrap(),
+          getDocuments: () => documentSummary.refetch().unwrap(),
           activateStudent: (preview, idempotencyKey) =>
             activate({
               id: student.id,
@@ -489,7 +488,7 @@ export default function StudentQuickSetupPage({
       }}
     >
       <StudentIdentityCard
-        name={editor.permissionDenied ? 'Student Setup' : activeStudent.studentName}
+        name={editor.permissionDenied ? 'Student Enrollment' : activeStudent.studentName}
         studentId={editor.permissionDenied ? undefined : activeStudent.studentId}
         avatarFallback={editor.permissionDenied ? '—' : undefined}
         titleId="student-quick-setup-title"
@@ -509,12 +508,10 @@ export default function StudentQuickSetupPage({
         actions={
           !editor.permissionDenied && (
             <>
-              <Label color={status.color}>{status.label}</Label>
-              {enrolled && (
-                <Label color={onboardingStatus.color}>
-                  {getStudentSetupStatusDisplayLabel(activeStudent.status)}
-                </Label>
-              )}
+              {enrolled && <Label color="success">Student active</Label>}
+              <Label color={onboardingStatus.color}>
+                {getStudentSetupStatusDisplayLabel(activeStudent.status)}
+              </Label>
               {enrolled && !cancelled && current?.status !== 4 && canManage && (
                 <LoadingButton
                   size="small"
@@ -699,6 +696,7 @@ export default function StudentQuickSetupPage({
                     canManage={canManage}
                     editorRef={feesRef}
                     onStateChange={setFeesState}
+                    onOpenAssignment={onShowFees}
                     compact
                     disabled={
                       Boolean(saving) ||
@@ -725,15 +723,7 @@ export default function StudentQuickSetupPage({
                     <Skeleton width={120} height={24} aria-label="Loading documents" />
                   ) : (
                     <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
-                      {documentsNeedAttention ? (
-                        <Label color="warning">
-                          {pendingDocuments
-                            ? `${pendingDocuments} ${pendingDocuments === 1 ? 'document' : 'documents'} to review`
-                            : 'Review documents'}
-                        </Label>
-                      ) : (
-                        resolvedDocumentLabel && <Label color="success">{resolvedDocumentLabel}</Label>
-                      )}
+                      <Label color={documentStatus.color}>{documentStatus.label}</Label>
                       {pendingOriginals.length > 0 && (
                         <Stack spacing={0.25} alignItems="flex-end">
                           <Label color="warning">

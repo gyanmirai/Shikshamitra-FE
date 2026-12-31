@@ -108,7 +108,7 @@ export const getStudentSetupAssignmentValue = (
     type
   );
 
-const closedSetupReason = 'This student is no longer editable in Student Setup.';
+const closedSetupReason = 'This student is no longer editable in Student Enrollment.';
 
 const closedReason = (student: StudentOnboardingItem): string | undefined => {
   if (student.source !== 'onboarding-case') return 'Manage this student through Student Records.';

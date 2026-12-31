@@ -2335,7 +2335,7 @@
           "access": "You need Admissions access to preview a number and permission to update Admissions to save the school-wide rule.",
           "steps": [
             "Select Numbering.",
-            "Choose Simple, School Prefix, Academic Year or Custom. Enter the format, starting number and reset choices that are available.",
+            "Choose Simple, School Prefix, Academic Year or Custom in Choose a Numbering Style. Board-wise presets include the selected board prefix. Enter the format, starting number and reset choices that are available.",
             "Select the academic year for Number Preview. Check the next available number and review any conflicting starting number. Select Refresh to check again.",
             "Confirm and save the rule. Open History to review previous versions."
           ],
@@ -2680,6 +2680,30 @@
       "area": "admissions",
       "folder": "Settings",
       "actions": [
+        {
+          "id": "preview-admission-workflow",
+          "title": "Preview a saved admission journey",
+          "location": "Student › Admissions › Settings › Admission Stage",
+          "access": "Admission Stage View.",
+          "steps": [
+            "Find the workflow and version you want to inspect. Open its row actions and choose Journey Preview.",
+            "Review the numbered stages and the Entry and Final labels. Choose Close to return to the list."
+          ],
+          "result": "The saved journey opens in a read-only drawer.",
+          "sources": ["src/screens/student/admissions/workflow-list/workflow-read-drawer.tsx", "src/screens/student/admissions/workflow-list/workflow-row-actions.tsx"]
+        },
+        {
+          "id": "view-admission-workflow-usage",
+          "title": "View where a workflow is used",
+          "location": "Student › Admissions › Settings › Admission Stage",
+          "access": "Admission Stage View; Offering View is required to see linked offerings.",
+          "steps": [
+            "Find the workflow and version. Open its row actions and choose View Usage.",
+            "Review its linked offerings, their active or inactive status, and the total application count. Choose Close to return to the list."
+          ],
+          "result": "The usage drawer shows the selected version and the offerings you have permission to view.",
+          "sources": ["src/screens/student/admissions/workflow-list/workflow-read-drawer.tsx", "src/screens/student/admissions/workflow-list/workflow-row-actions.tsx"]
+        },
         {
           "id": "build-admission-journey",
           "title": "Build an admission workflow",
@@ -6821,8 +6845,8 @@
             "Select the Academic Year. Check the Date, then select one Board, Medium, Class and Division.",
             "To find a student, search by name, roll no. or GR no.",
             "In the Attendance column, mark each eligible student Present, Absent or Half-day when available. Use Pending to clear a draft mark. Enter optional remarks under Details for an absent student. Read the parent reason in Details when one has been submitted.",
-            "To apply a mark to the register in bulk, use the matching icon under the class counts in the Attendance header. Check individual exceptions before saving.",
-            "Select Save draft to keep your marks and finish the register later."
+            "To apply a mark to the register in bulk, use the matching icon beside its class count at the top of the attendance actions column. Check individual exceptions before saving.",
+            "Select Draft to keep your marks and finish the register later."
           ],
           "result": "Saved marks remain in the draft. The counts show how many eligible students are still Pending.",
           "help": "Bulk marking applies to eligible rows across all search results and pages in the selected register. It skips students with approved leave and rows requiring a correction. For individual students who cannot be marked, check Details for the reason.",
@@ -6920,7 +6944,7 @@
                 "label": "Division",
                 "purpose": "Selects the class division for this register.",
                 "requirement": "Required to mark",
-                "details": "Choose one division after Class. An incomplete selection can show a view-only roster."
+                "details": "Changing Class selects its first permitted division when available. You can choose another division. An incomplete selection can show a view-only roster."
               },
               {
                 "label": "Search students by name, roll no. or GR no.",
@@ -6948,7 +6972,7 @@
             "steps": [
               "Open the intended date, Class 6 and Division A.",
               "Mark the confirmed students and leave the other two at Pending.",
-              "Select Save draft."
+              "Select Draft."
             ],
             "result": "The saved marks remain in the draft. The two Pending students still need marks before submission."
           }
@@ -7038,7 +7062,7 @@
             "Select Submit, review the confirmation and select Submit again."
           ],
           "result": "The submitted register reflects the new mark and records the correction reason.",
-          "help": "If the register changed, select Review latest. If the register is locked or the row shows Approval required or Leave correction needed, give the date, class and student to your attendance administrator for review.",
+          "help": "If the register changed, select Review latest in the notification or Refresh attendance register beside the table search. If the register is locked or the row shows Approval required or Leave correction needed, give the date, class and student to your attendance administrator for review.",
           "sources": [
             "docs/student/workflows.md",
             "src/screens/student/attendance/take-attendance/",

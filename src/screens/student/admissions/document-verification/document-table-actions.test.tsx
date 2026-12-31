@@ -82,7 +82,7 @@ describe('DocumentTableActions', () => {
     expect(tooltip).toHaveTextContent('Review uploaded versions, decisions and rejection reasons.');
     expect(tooltip.querySelector('.MuiTooltip-tooltipPlacementRight')).toBeInTheDocument();
   });
-  it('opens upload directly and leaves missing evidence View unavailable', async () => {
+  it('opens the requirement and upload separately when evidence is missing', async () => {
     const onAction = vi.fn();
     const onView = vi.fn();
     renderDocumentUi(
@@ -93,14 +93,15 @@ describe('DocumentTableActions', () => {
         onView={onView}
       />
     );
-    expect(
-      screen.getByRole('button', { name: 'View Document For Birth certificate' })
-    ).toBeDisabled();
+    const view = screen.getByRole('button', { name: 'View Document For Birth certificate' });
+    expect(view).toBeEnabled();
+    await userEvent.click(view);
+    expect(onView).toHaveBeenCalledOnce();
     const upload = screen.getByRole('button', { name: 'Upload document for Birth certificate' });
     expect(upload).toHaveTextContent('');
     await userEvent.click(upload);
     expect(onAction).toHaveBeenCalledExactlyOnceWith('upload');
-    expect(onView).not.toHaveBeenCalled();
+    expect(onView).toHaveBeenCalledOnce();
   });
 
   it('prioritizes physical receipt as the third direct action before Download and History', async () => {

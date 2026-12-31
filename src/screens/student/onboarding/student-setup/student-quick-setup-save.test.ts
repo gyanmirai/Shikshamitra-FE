@@ -186,6 +186,42 @@ describe('single-student setup save coordination', () => {
     expect(services.activateStudent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['missing', 'Upload the required Transfer certificate before activating the student.'],
+    ['pendingReview', 'Approve the Transfer certificate before activating the student.'],
+    [
+      'rejected',
+      'Upload a replacement Transfer certificate and complete its review before activating the student.',
+    ],
+  ] as const)(
+    'explains the %s document blocker using the current checklist',
+    async (status, message) => {
+      const services = {
+        ...makeServices(),
+        getDocuments: vi.fn(async () => [
+          {
+            requirements: [
+              {
+                name: 'Transfer certificate',
+                isRequired: true,
+                status,
+                blockers: ['Document incomplete.'],
+              },
+            ],
+          },
+        ]),
+      };
+      services.previewActivation.mockResolvedValue(
+        makeCase({ status: 1, lastError: 'Documents and compliance' })
+      );
+      await expect(
+        runStudentQuickSetupSave({ activate: true, idempotencyKey: 'attempt', services })
+      ).rejects.toThrow(message);
+      expect(services.getDocuments).toHaveBeenCalledOnce();
+      expect(services.activateStudent).not.toHaveBeenCalled();
+    }
+  );
+
   it('returns committed activation with pending access without turning it into an activation error', async () => {
     const services = makeServices();
     const enrolled = makeCase({

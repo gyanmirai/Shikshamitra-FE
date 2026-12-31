@@ -3,8 +3,8 @@ import { mswServer } from 'src/test/mswServer';
 import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { setPermissions } from 'src/redux/auth/authSlice';
-import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
+import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import {
   documentPath,
   documentSummary,
@@ -47,6 +47,15 @@ async function openReview() {
 }
 
 describe('document review commands', { timeout: 15000 }, () => {
+  it('opens an uncollected requirement with the shared empty preview and collection action', async () => {
+    mswServer.use(http.get(documentStagePath, () => HttpResponse.json(documentSummary)));
+    const dialog = await openReview();
+    expect(dialog.getByText('No Document Uploaded')).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Upload Document' })).toBeEnabled();
+    expect(dialog.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+
   it('shows approval request failures only as a toast and keeps the review open for retry', async () => {
     const summary = reviewSummary();
     let attempts = 0;

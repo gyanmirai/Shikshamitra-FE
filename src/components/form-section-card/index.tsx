@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Theme, SxProps } from '@mui/material/styles';
 
-import { useId, useState, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { useId, useState, useEffect } from 'react';
 import { Card, Stack, Button, Tooltip, Collapse, IconButton } from '@mui/material';
 
 import { FormSectionHeader, type FormSectionHeaderProps } from './section-header';
@@ -29,6 +29,7 @@ export function FormSectionCard({
   icon,
   iconSize,
   iconContainerSize,
+  iconSx,
   title,
   titleTypographyProps,
   description,
@@ -80,6 +81,7 @@ export function FormSectionCard({
           icon={icon}
           iconSize={iconSize}
           iconContainerSize={iconContainerSize}
+          iconSx={iconSx}
           title={title}
           titleTypographyProps={titleTypographyProps}
           description={description}

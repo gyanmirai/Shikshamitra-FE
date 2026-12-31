@@ -348,7 +348,7 @@ describe('Required document evidence without bypass', () => {
 
   it('keeps an uploaded required document awaiting verification without offering an override', async () => {
     const { container } = render(<StudentOnboardingDocuments caseId="case-1" enabled canManage />);
-    expect(screen.getByText('Awaiting verification')).toBeInTheDocument();
+    expect(screen.getByText('Pending review')).toBeInTheDocument();
     const file = new File(['evidence'], 'birth.pdf', { type: 'application/pdf' });
     const input = container.querySelector<HTMLInputElement>('input[type="file"]');
     expect(input).not.toBeNull();
@@ -361,8 +361,8 @@ describe('Required document evidence without bypass', () => {
         file,
       })
     );
-    expect(screen.getByText('Awaiting verification')).toBeInTheDocument();
-    expect(screen.queryByText('Verified')).not.toBeInTheDocument();
+    expect(screen.getByText('Pending review')).toBeInTheDocument();
+    expect(screen.queryByText('Approved')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Override/ })).not.toBeInTheDocument();
     expect(mocks.override).not.toHaveBeenCalled();
   });
@@ -375,8 +375,8 @@ describe('Required document evidence without bypass', () => {
       isRequired: false,
     });
     const { rerender } = render(<StudentOnboardingDocuments caseId="case-1" enabled canManage />);
-    expect(screen.getByText('Required')).toBeInTheDocument();
-    expect(screen.getByText('Optional')).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByText('Not applicable')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Override/ })).not.toBeInTheDocument();
     mocks.documents.data.canOverride = false;
     rerender(<StudentOnboardingDocuments caseId="case-1" enabled={false} canManage={false} />);
@@ -389,7 +389,7 @@ describe('Required document evidence without bypass', () => {
     mocks.documents.data.documents[0].overrideReason = 'Historical school decision';
     render(<StudentOnboardingDocuments caseId="case-1" enabled canManage />);
     expect(screen.getByText('Override note: Historical school decision')).toBeInTheDocument();
-    expect(screen.getByText('Overridden')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Override/ })).not.toBeInTheDocument();
     expect(mocks.override).not.toHaveBeenCalled();

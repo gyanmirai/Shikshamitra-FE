@@ -158,8 +158,10 @@ vi.mock('./student-onboarding-fees', async () => {
     default: function MockFeeEditor({
       editorRef,
       onStateChange,
+      onOpenAssignment,
     }: {
       editorRef: React.Ref<{ save: typeof mocks.saveFees }>;
+      onOpenAssignment: () => void;
       onStateChange: (state: {
         dirty: boolean;
         busy: boolean;
@@ -171,7 +173,12 @@ vi.mock('./student-onboarding-fees', async () => {
       useEffect(() => {
         onStateChange({ dirty: false, busy: false, loading: mocks.feeLoading, canSave: true });
       }, [onStateChange]);
-      return <p>Published fee structure</p>;
+      return (
+        <>
+          <p>Published fee structure</p>
+          <button type="button" onClick={onOpenAssignment}>Assign fee structure</button>
+        </>
+      );
     },
   };
 });
@@ -270,6 +277,7 @@ const renderPage = (overrides = {}) => {
     academicYearId: 'year-1',
     onClose: vi.fn(),
     onShowDetails: vi.fn(),
+    onShowFees: vi.fn(),
     onStateChange: vi.fn(),
     ...overrides,
   };
@@ -277,6 +285,12 @@ const renderPage = (overrides = {}) => {
 };
 
 describe('single-student setup page', () => {
+  it('delegates the pending fee action to the Enrollment Fees drawer', () => {
+    const { props } = renderPage({ initialSection: 'fees' });
+    fireEvent.click(screen.getByRole('button', { name: 'Assign fee structure' }));
+    expect(props.onShowFees).toHaveBeenCalledOnce();
+    expect(mocks.saveFees).not.toHaveBeenCalled();
+  });
   it('shows a disabled send action in open App Login when no eligible recipient is selected', () => {
     mocks.current = makeCase({ studentEnrollmentId: 'enrollment-1', status: 4 });
     mocks.deliverySent = true;
@@ -314,7 +328,7 @@ describe('single-student setup page', () => {
       unwrap: async () => makeCase({ lastError: 'Verify the required transfer certificate.' }),
     });
     renderPage();
-    expect(screen.getByText('1 document to review')).toBeVisible();
+    expect(screen.getByText('Pending')).toBeVisible();
     expect(screen.queryByText('Approved', { exact: true })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Collapse Admission & Documents' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Activate' }));
@@ -360,7 +374,7 @@ describe('single-student setup page', () => {
       'Verify the required transfer certificate.',
     ];
     renderPage();
-    expect(screen.getByText('Review documents')).toBeVisible();
+    expect(screen.getByText('Pending review')).toBeVisible();
     expect(screen.queryByText('Approved', { exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Collapse Admission & Documents' })).toHaveAttribute(
       'aria-expanded',
@@ -458,7 +472,7 @@ describe('single-student setup page', () => {
     renderPage({ student: mapOnboardingCaseToItem(mocks.current) });
 
     expect(screen.getByText('Student active')).toBeInTheDocument();
-    expect(screen.getByText('Setup needs attention')).toBeInTheDocument();
+    expect(screen.getByText('Needs attention')).toBeInTheDocument();
   });
 
   it('shows setup complete after required onboarding work is reconciled', () => {
@@ -466,7 +480,7 @@ describe('single-student setup page', () => {
     renderPage({ student: mapOnboardingCaseToItem(mocks.current) });
 
     expect(screen.getByText('Student active')).toBeInTheDocument();
-    expect(screen.getByText('Setup complete')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
   });
 
   it('keeps academic fields, fees and App Login in one page with the lifecycle actions', () => {
@@ -606,7 +620,7 @@ describe('single-student setup page', () => {
     const { props } = renderPage();
     const namePlate = screen.getByRole('heading', { name: 'Aarav UXTest' }).closest('header')!;
     const openDetails = within(namePlate).getByRole('button', { name: 'Details & History' });
-    expect(within(namePlate).getByText('Setup pending')).toBeInTheDocument();
+    expect(within(namePlate).getByText('Pending')).toBeInTheDocument();
     expect(
       within(screen.getByRole('region', { name: 'Admission & Documents' })).queryByRole('button', {
         name: 'Details & History',
@@ -818,7 +832,7 @@ describe('single-student setup page', () => {
       message: 'Division 8-A is full. Select another division and try again.',
     });
     expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
-    expect(screen.getByText('Setup pending')).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(mocks.error).not.toHaveBeenCalled();
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.activate).not.toHaveBeenCalled();
@@ -854,7 +868,7 @@ describe('single-student setup page', () => {
         message: 'Division 8-A is full. Select another division and try again.',
       });
       expect(mocks.refreshPlacements).toHaveBeenCalledOnce();
-      expect(screen.getByText('Setup pending')).toBeInTheDocument();
+      expect(screen.getByText('Pending')).toBeInTheDocument();
       expect(mocks.error).not.toHaveBeenCalled();
       expect(mocks.success).not.toHaveBeenCalled();
       expect(mocks.activate).toHaveBeenCalledTimes(request === 'placement' ? 0 : 1);

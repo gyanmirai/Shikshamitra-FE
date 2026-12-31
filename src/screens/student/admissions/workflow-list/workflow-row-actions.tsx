@@ -7,6 +7,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { isAdmissionWorkflowPublishable } from '../workflow-access';
 
 export type WorkflowActionPermissions = {
+  canView?: boolean;
   canEdit: boolean;
   canDelete: boolean;
   canCreateVersion: boolean;
@@ -23,6 +24,8 @@ type Props = WorkflowActionPermissions & {
   onReopen: () => void;
   onDelete: () => void;
   onPublish?: () => void;
+  onPreview?: () => void;
+  onViewUsage?: () => void;
   publishing?: boolean;
   creatingVersion?: boolean;
   busy?: boolean;
@@ -30,6 +33,7 @@ type Props = WorkflowActionPermissions & {
 
 export function WorkflowRowActions({
   workflow,
+  canView,
   canEdit,
   canDelete,
   canCreateVersion,
@@ -45,6 +49,8 @@ export function WorkflowRowActions({
   onReopen,
   onDelete,
   onPublish,
+  onPreview,
+  onViewUsage,
 }: Props) {
   const actions: AdaptiveThreeDotsAction[] = [];
   const showPublish = Boolean(canPublish && isAdmissionWorkflowPublishable(workflow.status));
@@ -101,6 +107,10 @@ export function WorkflowRowActions({
       onClick: onArchive,
     });
   if (canDelete && workflow.status !== 0) actions.push(deleteAction);
+  if (canView && onPreview)
+    actions.push({ id: 'preview', label: 'Journey Preview', icon: 'mdi:sitemap-outline', onClick: onPreview });
+  if (canView && onViewUsage)
+    actions.push({ id: 'usage', label: 'View Usage', icon: 'mdi:chart-box-outline', onClick: onViewUsage });
 
   return (
     <AdaptiveThreeDotsActions

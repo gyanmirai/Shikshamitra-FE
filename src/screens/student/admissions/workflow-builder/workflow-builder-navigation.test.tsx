@@ -23,11 +23,10 @@ vi.mock('src/components/iconify', () => ({
 const handlers = {
   onAddStage: vi.fn(),
   onEditStage: vi.fn(),
-  onDuplicateStage: vi.fn(),
+  onFixConnections: vi.fn(),
   onDeleteStage: vi.fn(),
   onAddTransition: vi.fn(),
   onEditTransition: vi.fn(),
-  onDeleteTransition: vi.fn(),
   onUndo: vi.fn(),
   onRedo: vi.fn(),
 };
@@ -151,12 +150,10 @@ describe('WorkflowBuilderCanvas', () => {
     };
     render(<Canvas stages={[stage, next]} transitions={[usual]} />, { wrapper: Wrapper });
     expect(screen.queryByRole('button', { name: 'Add special outcome' })).not.toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', { name: 'Edit Route To Next stage' })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Route To Next stage' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Usual path/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Route To Next stage' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Add special outcome' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Route To Next stage' }));
-    expect(handlers.onEditTransition).toHaveBeenCalledWith(usual);
   });
   it('shows the journey directly and keeps empty-state creation usable', () => {
     render(<Canvas />, { wrapper: Wrapper });
@@ -213,8 +210,7 @@ describe('WorkflowBuilderCanvas', () => {
     expect(
       screen.queryByRole('button', { name: `Actions for ${stage.name}` })
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: `Duplicate ${stage.name}` }));
-    expect(handlers.onDuplicateStage).toHaveBeenCalledWith(stage);
+    expect(screen.queryByRole('button', { name: `Duplicate ${stage.name}` })).not.toBeInTheDocument();
     const deleteButton = screen.getByRole('button', { name: `Delete ${stage.name}` });
     expect(deleteButton.querySelector('[data-icon]')).toHaveAttribute(
       'data-icon',
@@ -245,11 +241,10 @@ describe('WorkflowBuilderCanvas', () => {
         onRedo={handlers.onRedo}
         onAdd={handlers.onAddStage}
         onEdit={handlers.onEditStage}
-        onDuplicate={handlers.onDuplicateStage}
+        onFixConnections={handlers.onFixConnections}
         onDelete={handlers.onDeleteStage}
         onAddPath={handlers.onAddTransition}
         onEditPath={handlers.onEditTransition}
-        onDeletePath={handlers.onDeleteTransition}
       />,
       { wrapper: Wrapper }
     );

@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
 import { Stack, Skeleton, Typography } from '@mui/material';
 
+import { getFinanceFeeStatus } from './student-setup-fee-status';
 import StudentQuickSetupSection from './student-quick-setup-section';
 
 import type { StudentOnboardingFeesState } from './student-onboarding-fees';
@@ -28,6 +29,9 @@ export default function StudentQuickSetupFeesSection({
   useEffect(() => {
     if (state.hasError || state.dirty) setOpened(true);
   }, [caseId, state.dirty, state.hasError]);
+  const status = state.hasError
+    ? getFinanceFeeStatus('NeedsAttention')
+    : (state.assignmentStatus ?? getFinanceFeeStatus(state.confirmed ? 'Assigned' : 'Unassigned'));
   return (
     <StudentQuickSetupSection
       title="Fees"
@@ -49,14 +53,12 @@ export default function StudentQuickSetupFeesSection({
             useFlexGap
             flexWrap="wrap"
           >
-            {!state.hasError && (
-              <Label color={state.confirmed ? 'success' : 'warning'}>
-                {state.confirmed ? 'Confirmed' : 'Fees pending'}
-              </Label>
+            <Label color={status.color}>{status.label}</Label>
+            {state.structureName && (
+              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                {state.structureName}
+              </Typography>
             )}
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              {state.hasError ? 'Review fees' : state.structureName || 'Not assigned'}
-            </Typography>
           </Stack>
         )
       }

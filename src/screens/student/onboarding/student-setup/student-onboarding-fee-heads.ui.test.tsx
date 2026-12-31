@@ -4,6 +4,8 @@ import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 
 import StudentOnboardingFees from './student-onboarding-fees';
 
+vi.mock('./student-enrollment-payment-status', () => ({ StudentEnrollmentPaymentStatus: () => null }));
+
 import type { StudentOnboardingFeesHandle } from './student-onboarding-fees';
 
 const mocks = vi.hoisted(() => ({

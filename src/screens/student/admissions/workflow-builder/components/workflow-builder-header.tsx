@@ -69,9 +69,10 @@ export function WorkflowLifecycleActions({
       flexWrap="wrap"
       justifyContent="flex-end"
       alignItems="center"
+      sx={{ flexShrink: 0 }}
     >
       {finalStageError && (
-        <Typography id={finalStageHelpId} color="text.secondary" variant="caption">
+        <Typography id={finalStageHelpId} hidden>
           {finalStageError}
         </Typography>
       )}
@@ -80,7 +81,7 @@ export function WorkflowLifecycleActions({
           size="small"
           variant="outlined"
           loading={saving}
-          disabled={!dirty || busy || Boolean(finalStageError)}
+          disabled={!dirty || busy || !journeyReady || Boolean(finalStageError)}
           aria-describedby={finalStageError ? finalStageHelpId : undefined}
           startIcon={<Iconify icon="mdi:content-save-outline" />}
           onClick={onSave}

@@ -103,15 +103,13 @@ export default function StudentOnboardingDocuments({
                 )}
               </Stack>
               <Label color={satisfied ? 'success' : document.isRequired ? 'warning' : 'default'}>
-                {document.isOverridden
-                  ? 'Overridden'
-                  : satisfied
-                    ? 'Verified'
-                    : document.hasStudentUpload
-                      ? 'Awaiting verification'
-                      : document.isRequired
-                        ? 'Required'
-                        : 'Optional'}
+                {satisfied
+                  ? 'Approved'
+                  : document.hasStudentUpload
+                    ? 'Pending review'
+                    : document.isRequired
+                      ? 'Pending'
+                      : 'Not applicable'}
               </Label>
             </Stack>
           );

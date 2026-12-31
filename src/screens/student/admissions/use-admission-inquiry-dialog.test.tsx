@@ -196,7 +196,17 @@ it.each([
       await result.current.formik.submitForm();
     });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(result.current.formik.dirty).toBe(false);
+    expect(onClose).toHaveBeenCalledWith({
+      boardId: 'board',
+      mediumId: 'medium',
+      standardId: 'class-a',
+    });
+    await act(async () => {
+      await result.current.formik.submitForm();
+    });
     expect(created).toBe(1);
+    expect(onClose).toHaveBeenCalledOnce();
     expect(result.current.matches).toEqual([]);
     expect(communicationRequests).toBe(0);
     expect(shikshaMitraToast.success).toHaveBeenCalledWith({ message: 'Inquiry created' });

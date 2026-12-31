@@ -3,7 +3,20 @@ import { studentAdmissionsCrmType } from 'src/redux/tagTypes';
 
 export type NumberYearFormat = 0 | 1 | 2;
 export type NumberResetPolicy = 0 | 1 | 2;
+export type AdmissionNumberKind = 0 | 1;
+export type AdmissionNumberScope = 0 | 1;
+export type AdmissionNumberingBoard = { boardType: number; code: string };
+export type AdmissionNumberingContext = {
+  kind: AdmissionNumberKind;
+  scope?: AdmissionNumberScope;
+  boardType?: number | null;
+  academicYearId?: string;
+};
 export type SaveAdmissionNumbering = {
+  kind?: AdmissionNumberKind;
+  scope?: AdmissionNumberScope;
+  boardType?: number | null;
+  academicYearId?: string;
   expectedVersion: number;
   beginNewSeries?: boolean;
   prefix: string;
@@ -17,6 +30,8 @@ export type SaveAdmissionNumbering = {
 export type AdmissionNumbering = SaveAdmissionNumbering & {
   isConfigured: boolean;
   sequenceLocked: boolean;
+  activeScope?: AdmissionNumberScope;
+  availableBoards?: AdmissionNumberingBoard[];
 };
 export type PreviewAdmissionNumbering = SaveAdmissionNumbering & { academicYearId?: string };
 export type AdmissionNumberPreview = {
@@ -28,6 +43,9 @@ export type AdmissionNumberingHistoryEntry = Pick<
   SaveAdmissionNumbering,
   'prefix' | 'suffix' | 'separator' | 'yearFormat' | 'resetPolicy' | 'digits' | 'startingNumber'
 > & {
+  kind?: AdmissionNumberKind;
+  scope?: AdmissionNumberScope;
+  boardType?: number | null;
   version: number;
   creationTime: string;
   changedByName: string | null;
@@ -38,10 +56,14 @@ const tag = { type: studentAdmissionsCrmType.admissionCycle, id: 'APPLICATION_NU
 
 export const admissionNumberingApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getAdmissionNumberingHistory: builder.query<AdmissionNumberingHistoryEntry[], void>({
-      query: () => ({
+    getAdmissionNumberingHistory: builder.query<
+      AdmissionNumberingHistoryEntry[],
+      AdmissionNumberKind | void
+    >({
+      query: (kind) => ({
         url: '/student/enrollment/admissions/application-numbering/history',
         method: 'GET',
+        params: kind === undefined ? undefined : { kind },
       }),
       transformResponse: (
         response: AdmissionNumberingHistoryEntry[] | { data: AdmissionNumberingHistoryEntry[] }
@@ -57,8 +79,12 @@ export const admissionNumberingApi = api.injectEndpoints({
       transformResponse: (response: AdmissionNumberPreview | { data: AdmissionNumberPreview }) =>
         'data' in response ? response.data : response,
     }),
-    getAdmissionNumbering: builder.query<AdmissionNumbering, void>({
-      query: () => ({ url: '/student/enrollment/admissions/application-numbering', method: 'GET' }),
+    getAdmissionNumbering: builder.query<AdmissionNumbering, AdmissionNumberingContext | void>({
+      query: (context) => ({
+        url: '/student/enrollment/admissions/application-numbering',
+        method: 'GET',
+        params: context ? { ...context, boardType: context.boardType ?? undefined } : undefined,
+      }),
       transformResponse: unwrap,
       providesTags: [tag],
     }),

@@ -43,14 +43,14 @@ it('keeps confirmed fees compact and preserves drafts while expanding and collap
 
 it('shows unassigned fees separately without claiming confirmation', () => {
   render(view({ ...base, confirmed: false, structureName: undefined }));
-  expect(screen.getByText('Fees pending')).toBeVisible();
-  expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
+  expect(screen.getByText('Not assigned')).toBeVisible();
+  expect(screen.queryByText('Assigned')).not.toBeInTheDocument();
 });
 
 it('shows the saved fee structure name when confirmation is pending', () => {
   render(view({ ...base, confirmed: false }));
   expect(screen.getByText('Class 1 Fees')).toBeVisible();
-  expect(screen.getByText('Fees pending')).toBeVisible();
+  expect(screen.getByText('Not assigned')).toBeVisible();
 });
 
 it('lets staff open secondary details from their summary text', () => {

@@ -120,6 +120,10 @@ it('shows exact task counts and leaves only scoped records and actions after fil
   expect(evaluations).toBeVisible();
   const registerTable = screen.getByRole('table', { name: 'Registers to submit table' });
   expect(within(registerTable).getAllByRole('row')).toHaveLength(3);
+  expect(screen.getByRole('textbox', { name: 'Search task records' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
   expect(
     within(registerTable).getByRole('link', { name: 'Open attendance register for Class 7 · A' })
   ).toHaveAttribute('href', registerHref);
@@ -133,6 +137,13 @@ it('shows exact task counts and leaves only scoped records and actions after fil
   expect(onQueueChange).toHaveBeenLastCalledWith('evaluations');
 
   rerender(view(team, 'evaluations'));
+  expect(screen.getByText('3 tasks · 9 pending evaluations')).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search task records' }), {
+    target: { value: 'Fractions' },
+  });
+  expect(screen.getByText('1 task · 2 pending evaluations')).toBeVisible();
+  expect(screen.queryByText('Lab report')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
   expect(screen.getByText('3 tasks · 9 pending evaluations')).toBeVisible();
   rerender(view(team, 'evaluations', 'Neha Patel'));
   const evaluationTable = screen.getByRole('table', { name: 'Pending evaluations table' });

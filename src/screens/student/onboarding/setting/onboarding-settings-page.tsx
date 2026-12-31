@@ -31,12 +31,12 @@ export default function OnboardingSettingsPage() {
   return (
     <Stack spacing={1} sx={{ minWidth: 0, minHeight: 0, height: 1 }}>
       <CustomBreadcrumbs
-        heading="Onboarding Settings"
+        heading="Settings"
         description="Configure GR number series and roll number rules."
         links={[
           { name: 'Student', href: studentPaths.dashboard },
           { name: 'Onboarding', href: studentPaths.onboarding.setup },
-          { name: 'Onboarding Settings' },
+          { name: 'Settings' },
         ]}
       />
       <Paper variant="outlined" sx={{ flexShrink: 0, overflow: 'hidden' }}>

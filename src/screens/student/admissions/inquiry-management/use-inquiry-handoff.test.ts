@@ -62,6 +62,37 @@ it.each([false, undefined])(
   }
 );
 
+it.each(['CBSE', 'GSEB'])('opens %s Pipeline with the inquiry academic scope', async (board) => {
+  mocks.start.mockReturnValue({
+    unwrap: () => Promise.resolve({ id: 'application-1', hasReachedDecision: false }),
+  });
+  const { result } = renderHook(useInquiryHandoff);
+  await act(async () => {
+    await result.current.move({
+      ...inquiry,
+      boardId: board,
+      mediumId: `${board}-English`,
+      standardId: `${board}-Class2`,
+    });
+  });
+  expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
+    `/student/admissions/pipeline?board=${board}&medium=${board}-English&class=${board}-Class2&application=application-1`
+  );
+});
+
+it('retains the scoped list board and medium when an older list response omits them', async () => {
+  mocks.start.mockReturnValue({
+    unwrap: () => Promise.resolve({ id: 'application-1', hasReachedDecision: false }),
+  });
+  const { result } = renderHook(() => useInquiryHandoff({ boardId: 'GSEB', mediumId: 'English' }));
+  await act(async () => {
+    await result.current.move({ ...inquiry, standardId: 'Class2' });
+  });
+  expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
+    '/student/admissions/pipeline?board=GSEB&medium=English&class=Class2&application=application-1'
+  );
+});
+
 const archivedForm = {
   code: 'InquiryFormNotPublished',
   message: "Inquiry Form 'DM 8th INQ FORM' is archived. Restore it in Admission forms.",

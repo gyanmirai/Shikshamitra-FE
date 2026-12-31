@@ -27,29 +27,17 @@ export type StudentSetupSummary = {
 };
 
 export const studentSetupStatusMeta: Record<OnboardingItemStatus, StudentSetupSummary['status']> = {
-  'to-prepare': { label: 'Setup pending', color: 'warning' },
-  'awaiting-approval': { label: 'In progress', color: 'info' },
+  'to-prepare': { label: 'Pending', color: 'warning' },
+  'awaiting-approval': { label: 'Pending', color: 'warning' },
   'ready-to-activate': { label: 'Ready to activate', color: 'success' },
   'action-required': { label: 'Needs attention', color: 'error' },
-  provisioning: { label: 'Finishing setup', color: 'info' },
-  completed: { label: 'Setup complete', color: 'success' },
+  provisioning: { label: 'Pending', color: 'warning' },
+  completed: { label: 'Completed', color: 'success' },
   cancelled: { label: 'Cancelled', color: 'default' },
 };
 
-export const getStudentSetupStatusDisplayLabel = (status: OnboardingItemStatus) => {
-  switch (status) {
-    case 'action-required':
-      return 'Setup needs attention';
-    case 'awaiting-approval':
-      return 'Setup in progress';
-    case 'provisioning':
-      return 'Setup finishing';
-    case 'completed':
-      return 'Setup complete';
-    default:
-      return studentSetupStatusMeta[status].label;
-  }
-};
+export const getStudentSetupStatusDisplayLabel = (status: OnboardingItemStatus) =>
+  studentSetupStatusMeta[status].label;
 
 // Keep existing task destinations, including the legacy combined finance/accounts check.
 export const pendingTaskView = (key: string): StudentSetupView => {

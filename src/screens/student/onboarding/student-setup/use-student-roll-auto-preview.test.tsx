@@ -109,7 +109,7 @@ it('reports a request failure once and retries only when explicitly requested', 
   const { result, rerender } = renderHook(() => useStudentRollAutoPreview(defaults()));
   await waitFor(() => expect(result.current.status).toBe('failed'));
   expect(feedback.error).toHaveBeenCalledExactlyOnceWith({
-    message: 'Roll number preview could not be loaded. Select Auto to try again.',
+    message: 'Roll number preview could not be loaded. Select Retry to try again.',
   });
   rerender();
   expect(preview).toHaveBeenCalledOnce();

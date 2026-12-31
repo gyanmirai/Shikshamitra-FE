@@ -446,7 +446,7 @@ describe('signed-in notification inbox', () => {
       label: 'Review Registration',
       relativeLink: `/student/admissions/applications/${applicationId}`,
     },
-    { eventKey: 'Student.Onboarding.CaseReady', sourceType: null, label: 'Open Student Setup', relativeLink: setupLink },
+    { eventKey: 'Student.Onboarding.CaseReady', sourceType: null, label: 'Open Student Enrollment', relativeLink: setupLink },
     {
       eventKey: 'Student.Onboarding.LoginDeliveryFailed',
       sourceType: 'Student.Onboarding.LoginDelivery',

@@ -8,6 +8,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
 import { useStartAdmissionApplicationMutation } from 'src/redux/student/admissions/admission-applications-api';
 
 import { getAdmissionFormAccess } from '../form-access';
@@ -31,7 +32,7 @@ export function inquiryHandoffBlocker(inquiry: AdmissionInquiry): string | undef
   return undefined;
 }
 
-export function useInquiryHandoff() {
+export function useInquiryHandoff(scope?: { boardId: string; mediumId: string }) {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canMove = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage);
@@ -66,11 +67,16 @@ export function useInquiryHandoff() {
           ? 'Inquiry moved to Applications. Continue the admission decision.'
           : 'Inquiry moved to Pipeline. Continue the application.',
       });
+      const academicParams = studentAcademicFilterParams({
+        board: inquiry.boardId || scope?.boardId || undefined,
+        medium: inquiry.mediumId || scope?.mediumId || undefined,
+        class: inquiry.standardId,
+      });
       startNavigation(() =>
         router.push(
           application.hasReachedDecision
             ? getApplicationWorkspaceUrl(application.id, studentPaths.enrollment.pipeline, true)
-            : admissionPipelineApplicationUrl(application.id, new URLSearchParams())
+            : admissionPipelineApplicationUrl(application.id, academicParams)
         )
       );
       return true;

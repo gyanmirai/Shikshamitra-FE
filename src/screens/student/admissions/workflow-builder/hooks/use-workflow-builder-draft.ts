@@ -22,6 +22,7 @@ import {
   removeWorkflowStage,
   updateWorkflowStage,
   duplicateWorkflowStage,
+  repairSequentialWorkflow,
 } from '../workflow-stage-graph';
 
 import type { WorkflowSidePanel } from '../workflow-builder-types';
@@ -168,6 +169,10 @@ export function useWorkflowBuilderDraft(
     applyGraphChange(removeWorkflowStage({ stages, transitions }, stageId));
   const duplicateStage = (stageId: string) =>
     applyGraphChange(duplicateWorkflowStage({ stages, transitions }, stageId));
+  const fixConnections = () => {
+    const repaired = repairSequentialWorkflow({ stages, transitions });
+    return repaired.transitions !== transitions && applyGraphChange(repaired);
+  };
   const saveTransition = (transition: AdmissionWorkflowTransition) => {
     recordHistory();
     setTransitions((current) => {
@@ -241,6 +246,7 @@ export function useWorkflowBuilderDraft(
     saveStage,
     deleteStage,
     duplicateStage,
+    fixConnections,
     saveTransition,
     applyWorkflowTemplate,
     resetDraft,

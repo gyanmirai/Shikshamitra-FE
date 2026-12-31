@@ -12,8 +12,8 @@ import { ADMISSION_APPLICATION_PERMISSIONS } from '../../admissions/admission-ap
 import {
   AdminDashboardPanel,
   DashboardActionLink,
-  DashboardMetricIcon,
   DashboardRetryButton,
+  StudentDashboardMetricIcon,
 } from './admin-dashboard-panel';
 
 import type { StudentSectionQueries } from '../hooks/use-student-dashboard-sections';
@@ -178,7 +178,7 @@ export function AdminDashboardAttention({
                   py: 0.75,
                 }}
               >
-                <DashboardMetricIcon icon={item.icon} />
+                <StudentDashboardMetricIcon icon={item.icon} />
                 <Typography variant="subtitle2">{item.label}</Typography>
                 {item.status && (
                   <Box

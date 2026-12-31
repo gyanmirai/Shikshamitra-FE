@@ -9,22 +9,17 @@ import type {
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { readAdmissionDocumentPolicy } from 'src/redux/student/admissions/admission-document-policy';
 import {
   Box,
   Card,
   Stack,
-  Alert,
   Button,
   Avatar,
   ButtonBase,
-  IconButton,
   Typography,
 } from '@mui/material';
-
-import { getTransitionSummary } from '../../workflow-builder-utils';
 
 type Props = {
   stage: AdmissionWorkflowStage;
@@ -33,13 +28,15 @@ type Props = {
   stepNumber: number;
   readOnly: boolean;
   issues: AdmissionWorkflowValidationIssue[];
+  missingIncomingRoute: boolean;
   incomingRoute?: AdmissionWorkflowTransition;
+  missingNextRoute?: AdmissionWorkflowTransition;
+  nextStage?: AdmissionWorkflowStage;
+  sequenceRepairRequired: boolean;
   onEdit: () => void;
-  onDuplicate: () => void;
   onDelete: () => void;
-  onAddPath: () => void;
+  onAddNextStage: () => void;
   onEditPath: (transition: AdmissionWorkflowTransition) => void;
-  onDeletePath: (transitionId: string) => void;
 };
 
 const textActionFocusSx = {
@@ -57,13 +54,15 @@ export function WorkflowStageCard({
   stepNumber,
   readOnly,
   issues,
+  missingIncomingRoute,
   incomingRoute,
+  missingNextRoute,
+  nextStage,
+  sequenceRepairRequired,
   onEdit,
-  onDuplicate,
   onDelete,
-  onAddPath,
+  onAddNextStage,
   onEditPath,
-  onDeletePath,
 }: Props) {
   const orderedTransitions = transitions
     .slice()
@@ -73,10 +72,14 @@ export function WorkflowStageCard({
     );
   const getDestination = (path: AdmissionWorkflowTransition) =>
     stages.find((item) => item.id === path.toStageId)?.name ?? 'Missing stage';
-  const canChooseNextStep =
-    !readOnly && !stage.isTerminalStage && !orderedTransitions.some((path) => path.isDefault);
+  const canAddNextStage =
+    !readOnly && !nextStage && !stage.isTerminalStage && !orderedTransitions.some((path) => path.isDefault);
+  const specialPaths = orderedTransitions.filter((path) => !path.isDefault || path.conditionRuleJson);
+  const unusualPath = !sequenceRepairRequired && orderedTransitions.find(
+    (path) => path.isDefault && !path.conditionRuleJson && path.toStageId !== nextStage?.id
+  );
   const hasMissingNextStep = !stage.isTerminalStage && orderedTransitions.length === 0;
-  const hasMissingIncomingRoute = issues.some(
+  const hasMissingIncomingRoute = missingIncomingRoute || issues.some(
     (issue) => issue.code === 'Admissions.WorkflowOrphanStage'
   );
   const source = incomingRoute && stages.find((item) => item.id === incomingRoute.fromStageId);
@@ -98,49 +101,48 @@ export function WorkflowStageCard({
     issue.code === 'Admissions:Documents:InvalidPolicy' &&
     /configure between 1 and 30 document requirements/i.test(issue.message) &&
     (!documentPolicy || documentPolicy.requirements.length === 0);
-  const issueCount = visibleIssues.filter((issue) => !isMissingDocumentIssue(issue)).length;
   const renderIssue = (issue: AdmissionWorkflowValidationIssue, index: number) => {
-    if (isMissingDocumentIssue(issue)) {
-      return (
-        <Typography
-          key={`missing-documents-${index}`}
-          variant="caption"
-          color="error.main"
-          sx={{ display: 'block', mt: 0.5 }}
-        >
-          At least one document is required for this stage.
-        </Typography>
-      );
-    }
     const issueTransition = transitions.find((item) => item.id === issue.transitionId);
-    let action = onEdit;
-    let actionLabel = readOnly ? 'View Stage' : 'Edit Stage';
-    if (issueTransition) {
-      action = () => onEditPath(issueTransition);
-      actionLabel = readOnly ? 'View Route' : 'Edit Route';
-    } else if (stage.stageType === 5 && issue.code === 'Admissions:Documents:InvalidPolicy') {
-      actionLabel = readOnly ? 'View Document Setup' : 'Edit Document Setup';
-    }
+    const missingDocument = isMissingDocumentIssue(issue);
+    const blocking = issue.severity === 0;
+    const actionLabel = readOnly ? 'View Route' : 'Edit Route';
     return (
-      <Alert
+      <Stack
         key={`${issue.code}-${issue.transitionId ?? issue.stageId ?? 'workflow'}-${index}`}
-        severity={issue.severity === 0 ? 'error' : 'warning'}
-        variant="outlined"
-        action={
-          <Button size="small" onClick={action} aria-label={`${actionLabel} for ${stage.name}`}>
+        direction="row"
+        alignItems="center"
+        useFlexGap
+        gap={0.5}
+        flexWrap="wrap"
+        sx={{ mt: 0.5, minWidth: 0 }}
+      >
+        <Iconify
+          icon="mdi:alert-circle-outline"
+          width={16}
+          color={blocking && !missingDocument ? 'error.main' : 'warning.main'}
+          sx={{ flexShrink: 0 }}
+        />
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+        >
+          {missingDocument
+            ? 'At least one document is required for this stage.'
+            : issue.code === 'Admissions.WorkflowTerminalUnreachable'
+              ? 'Applicants cannot reach Admission finalization. Review the next steps.'
+              : issue.message}
+        </Typography>
+        {issueTransition && (
+          <Button
+            size="small"
+            onClick={() => onEditPath(issueTransition)}
+            aria-label={`${actionLabel} for ${stage.name}`}
+          >
             {actionLabel}
           </Button>
-        }
-        sx={{
-          mt: 1,
-          alignItems: 'center',
-          bgcolor: 'background.paper',
-          '& .MuiAlert-message': { overflowWrap: 'anywhere' },
-          '& .MuiAlert-action': { alignItems: 'center', pt: 0 },
-        }}
-      >
-        {issue.message}
-      </Alert>
+        )}
+      </Stack>
     );
   };
 
@@ -154,8 +156,8 @@ export function WorkflowStageCard({
         minWidth: 0,
         borderRadius: 2,
         bgcolor: 'background.paper',
-        borderColor: issueCount > 0 ? 'warning.main' : 'divider',
-        '&:hover': { borderColor: issueCount > 0 ? 'warning.main' : 'text.disabled' },
+        borderColor: 'divider',
+        '&:hover': { borderColor: 'text.disabled' },
       }}
     >
       <Stack
@@ -211,15 +213,6 @@ export function WorkflowStageCard({
               </Label>
             )}
             {stage.isTerminalStage && <Label variant="soft">Final</Label>}
-            {issueCount > 0 && (
-              <Label
-                color="warning"
-                variant="soft"
-                startIcon={<Iconify icon="mdi:alert-outline" />}
-              >
-                {issueCount} {issueCount === 1 ? 'Issue' : 'Issues'}
-              </Label>
-            )}
           </Stack>
           {stage.description && (
             <Typography
@@ -235,6 +228,16 @@ export function WorkflowStageCard({
             </Typography>
           )}
           {visibleIssues.map(renderIssue)}
+          {!readOnly && missingNextRoute && (
+            <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={0.5}>
+              <Typography variant="caption" color="text.secondary">
+                Connect this stage to the next step.
+              </Typography>
+              <Button size="small" onClick={() => onEditPath(missingNextRoute)} aria-label={`Fix next step after ${stage.name}`}>
+                Fix next step
+              </Button>
+            </Stack>
+          )}
           {hasMissingIncomingRoute && (
             <Stack
               direction="row"
@@ -265,70 +268,37 @@ export function WorkflowStageCard({
                 <Button
                   size="small"
                   onClick={() => onEditPath(incomingRoute)}
-                  aria-label={`Connect Route for ${stage.name}`}
+                    aria-label={`Fix next step for ${stage.name}`}
                 >
-                  Connect Route
+                    Fix next step
                 </Button>
               )}
             </Stack>
           )}
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.25, minWidth: 0 }}>
-            <Iconify
-              icon={stage.isTerminalStage ? 'mdi:flag-checkered' : 'mdi:arrow-right'}
-              width={16}
-              color={hasMissingNextStep ? 'warning.main' : 'text.disabled'}
-            />
-            {stage.isTerminalStage ? (
-              <Typography variant="caption" color="text.secondary">
-                End of Journey
-              </Typography>
-            ) : hasMissingNextStep ? (
-              <Typography variant="caption" color="warning.main">
-                Choose the Next Step Before Publishing
-              </Typography>
-            ) : (
-              <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.5} sx={{ minWidth: 0 }}>
-                {orderedTransitions.map((path) => (
-                  <Stack key={path.id} direction="row" alignItems="center" sx={{ minWidth: 0 }}>
-                    <ButtonBase
-                      aria-label={`${readOnly || !path.isDefault ? 'View' : 'Edit'} Route To ${getDestination(path)}`}
-                      onClick={() => onEditPath(path)}
-                      sx={{
-                        ...textActionFocusSx,
-                        typography: 'caption',
-                        color: 'text.secondary',
-                        textAlign: 'left',
-                        borderRadius: 0.5,
-                        overflowWrap: 'anywhere',
-                        '&:hover': { textDecoration: 'underline' },
-                      }}
-                    >
-                      {getTransitionSummary(path)} → {getDestination(path)}
-                    </ButtonBase>
-                    {!readOnly && path.isDefault && (
-                      <CustomTooltip title={`Remove Route To ${getDestination(path)}`}>
-                        <IconButton
-                          size="small"
-                          aria-label={`Remove Route To ${getDestination(path)}`}
-                          onClick={() => onDeletePath(path.id)}
-                        >
-                          <Iconify icon="mdi:close" width={16} />
-                        </IconButton>
-                      </CustomTooltip>
-                    )}
-                  </Stack>
-                ))}
-              </Stack>
-            )}
-          </Stack>
+          {unusualPath && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              Saved next step: {getDestination(unusualPath)}
+            </Typography>
+          )}
+          {specialPaths.map((path) => (
+            <ButtonBase
+              key={path.id}
+              aria-label={`View Route To ${getDestination(path)}`}
+              onClick={() => onEditPath(path)}
+              sx={{ ...textActionFocusSx, typography: 'caption', color: 'text.secondary',
+                display: 'flex', mt: 0.5, textAlign: 'left', overflowWrap: 'anywhere' }}
+            >
+              View saved path to {getDestination(path)}
+            </ButtonBase>
+          ))}
         </Box>
 
-        {canChooseNextStep && (
+        {canAddNextStage && (
           <Button
             size="small"
             variant="outlined"
             startIcon={<Iconify icon="mdi:source-branch-plus" width={17} />}
-            onClick={onAddPath}
+            onClick={onAddNextStage}
             sx={{
               flexShrink: 0,
               gridColumn: '1 / -1',
@@ -336,7 +306,7 @@ export function WorkflowStageCard({
               justifySelf: 'start',
             }}
           >
-            Choose Next Step
+            Add next stage
           </Button>
         )}
 
@@ -351,13 +321,6 @@ export function WorkflowStageCard({
                 ariaLabel: `Edit ${stage.name}`,
                 icon: GlobalIcons.edit,
                 onClick: onEdit,
-              },
-              {
-                id: 'duplicate',
-                label: 'Duplicate Stage',
-                ariaLabel: `Duplicate ${stage.name}`,
-                icon: 'mdi:content-copy',
-                onClick: onDuplicate,
               },
               {
                 id: 'delete',

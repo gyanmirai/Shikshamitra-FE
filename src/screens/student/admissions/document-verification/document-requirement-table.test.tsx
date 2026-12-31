@@ -153,7 +153,11 @@ describe('admission document table', { timeout: 15000 }, () => {
     };
     renderTable({ ...documentSummary, requirements: [requirement] }, ['View'], true);
     expect(await screen.findByText('Received', { exact: true })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'View Document For Birth certificate' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'View Document For Birth certificate' }));
+    const preview = await screen.findByRole('dialog', { name: 'Birth certificate · Document Review' });
+    expect(within(preview).getByText('No Document Uploaded')).toBeVisible();
+    expect(within(preview).queryByRole('button', { name: 'Upload Document' })).not.toBeInTheDocument();
+    await userEvent.click(within(preview).getByRole('button', { name: /^close$/i }));
     expect(screen.queryByRole('button', { name: 'Mark physical copy received' })).not.toBeInTheDocument();
     await openHistory();
     expect(await screen.findByText('Physical copy received')).toBeVisible();
@@ -224,7 +228,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(screen.queryByText(/Complete These pending Documents/)).not.toBeInTheDocument();
   });
 
-  it('opens upload directly from the table and disables View until evidence exists', async () => {
+  it('opens upload directly from the table and allows viewing a missing requirement', async () => {
     renderTable();
     const view = await screen.findByRole('button', { name: 'View Document For Birth certificate' });
     const table = screen.getByRole('table');
@@ -233,7 +237,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     );
     expect(within(table).queryByText('Accepted: PDF')).not.toBeInTheDocument();
     expect(within(table).getByText('Missing')).toBeInTheDocument();
-    expect(view).toBeDisabled();
+    expect(view).toBeEnabled();
     expect(view).toHaveTextContent('');
     const upload = screen.getByRole('button', { name: 'Upload document for Birth certificate' });
     expect(upload).toBeEnabled();

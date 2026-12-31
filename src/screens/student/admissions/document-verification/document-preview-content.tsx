@@ -1,25 +1,31 @@
 import type { AdmissionDocumentEvidence } from 'src/redux/student/admissions/admission-document-types';
 
 import { useState } from 'react';
+import { Iconify } from 'src/components/iconify';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Button, Skeleton, Typography } from '@mui/material';
+import { Box, Stack, Button, Tooltip, Skeleton, Typography, IconButton } from '@mui/material';
 
 import { useDocumentPreview } from './use-document-preview';
+import { DocumentDownloadButton } from './document-download-button';
 
 /** Authorized file viewer shared by read-only preview and document review. */
 export function DocumentPreviewContent({
   evidence,
   name,
   showFileName = true,
+  showTools = false,
 }: {
   evidence: AdmissionDocumentEvidence;
   name: string;
   showFileName?: boolean;
+  showTools?: boolean;
 }) {
   const { preview, retry } = useDocumentPreview(evidence);
   const [imageFailed, setImageFailed] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const retryPreview = () => {
     setImageFailed(false);
+    setZoom(1);
     retry();
   };
   return (
@@ -33,6 +39,57 @@ export function DocumentPreviewContent({
         gap: 1.5,
       }}
     >
+      {showTools && (
+        <Stack direction="row" alignItems="center" spacing={0.5}>
+          {preview.status === 'ready' &&
+            preview.contentType !== 'application/pdf' &&
+            !imageFailed && (
+              <>
+                <Tooltip title="Zoom out">
+                  <span>
+                    <IconButton
+                      size="small"
+                      aria-label="Zoom out"
+                      disabled={zoom <= 0.5}
+                      onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))}
+                    >
+                      <Iconify icon="mdi:magnify-minus-outline" width={18} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Typography variant="caption" aria-live="polite">
+                  {Math.round(zoom * 100)}%
+                </Typography>
+                <Tooltip title="Zoom in">
+                  <span>
+                    <IconButton
+                      size="small"
+                      aria-label="Zoom in"
+                      disabled={zoom >= 3}
+                      onClick={() => setZoom((value) => Math.min(3, value + 0.25))}
+                    >
+                      <Iconify icon="mdi:magnify-plus-outline" width={18} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title="Fit to page">
+                  <IconButton size="small" aria-label="Fit to page" onClick={() => setZoom(1)}>
+                    <Iconify icon="mdi:fit-to-screen-outline" width={18} />
+                  </IconButton>
+                </Tooltip>
+              </>
+            )}
+          <Box sx={{ flex: 1 }} />
+          {evidence.fileName && (
+            <DocumentDownloadButton
+              compact
+              evidenceId={evidence.id}
+              fileName={evidence.fileName}
+              label={`Download ${name}`}
+            />
+          )}
+        </Stack>
+      )}
       {showFileName && (
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
           {evidence.fileName}
@@ -103,8 +160,9 @@ export function DocumentPreviewContent({
                   m: 'auto',
                   flexShrink: 0,
                   objectFit: 'contain',
-                  width: 1,
-                  height: 1,
+                  width: showTools && zoom !== 1 ? `${zoom * 100}%` : 1,
+                  height: showTools && zoom !== 1 ? 'auto' : 1,
+                  ...(showTools && zoom !== 1 && { maxWidth: 'none', maxHeight: 'none' }),
                 }}
               />
             </Box>

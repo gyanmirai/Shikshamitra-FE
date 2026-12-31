@@ -35,6 +35,7 @@ type Props = {
   readOnly: boolean;
   simpleNextStep?: boolean;
   lockFromStage?: boolean;
+  destinationError?: string;
   conditionFields?: WorkflowConditionField[];
   competingPaths?: number;
   formsLoading?: boolean;
@@ -48,6 +49,7 @@ export function WorkflowTransitionFields({
   readOnly,
   simpleNextStep = false,
   lockFromStage = false,
+  destinationError,
   conditionFields = [],
   competingPaths = 0,
   formsLoading,
@@ -88,6 +90,7 @@ export function WorkflowTransitionFields({
             formik={formik}
             field="toStageId"
             label="Continue To *"
+            immediateError={destinationError}
             stages={stages}
             readOnly={readOnly}
           />
@@ -139,6 +142,7 @@ export function WorkflowTransitionFields({
           formik={formik}
           field="toStageId"
           label="Continue To *"
+          immediateError={destinationError}
           stages={stages}
           readOnly={readOnly}
         />

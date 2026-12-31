@@ -11,7 +11,6 @@ import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import { formatDateOnly } from 'src/utils/date-only';
 import CustomSelect from 'src/components/custom-select';
 import { fNumber, fPercent } from 'src/utils/format-number';
@@ -31,6 +30,11 @@ import {
   Typography,
   ListItemButton,
 } from '@mui/material';
+import {
+  DashboardTaskLayout,
+  dashboardTaskPanelSx,
+  dashboardTaskTableSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 
 import { teacherClassLabels } from './teacher-dashboard-class-labels';
 import { liveDashboardOptions } from '../admin-workspace/admin-phase2-model';
@@ -40,9 +44,7 @@ import {
   DashboardWorkspaceLink,
 } from '../admin-workspace/admin-dashboard-panel';
 import {
-  AdminRecordCount,
   dashboardSafeHref,
-  AdminRecordsSearch,
   useDashboardRecordsSearch,
 } from '../admin-workspace/admin-phase2-records';
 
@@ -192,7 +194,15 @@ function taskColumns(queue: TeacherTaskQueue): IColumn[] {
       excludeFromExport: true,
       render: (_value: unknown, row: IData) => rowAction(queue, row),
     } as IColumn,
-  ].map((column) => ({ ...column, isSort: false, isFilter: false }));
+  ].map((column) => ({
+    ...column,
+    isSort: false,
+    isFilter: false,
+    ...(['status', 'action'].includes(column.id) && {
+      sticky: true,
+      stickyPosition: 'right' as const,
+    }),
+  }));
 }
 
 const leaveColumns: IColumn[] = [
@@ -208,6 +218,8 @@ const leaveColumns: IColumn[] = [
     align: 'right',
     minWidth: 64,
     width: 64,
+    sticky: true,
+    stickyPosition: 'right',
     excludeFromExport: true,
     render: (_value: unknown, row: IData) => (
       <DashboardActionLink
@@ -279,7 +291,7 @@ function LeaveTask({
   const [selection, setSelection] = useState<string>();
   const options = classes.filter((item) => dashboardSafeHref(item.pendingLeaveHref));
   const selected = options.find((item) => item.divisionId === selection) ?? options[0];
-  const paging = useDashboardRecordsSearch();
+  const paging = useDashboardRecordsSearch(true);
   const query = useGetStudentLeaveQuery(
     {
       identityKey,
@@ -302,7 +314,7 @@ function LeaveTask({
   const label = selected ? classLabels.get(selected.divisionId) : undefined;
   const rows = (page?.items ?? []).map((row) => ({ ...row, classLabel: label, href }));
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0, p: 1.5 }}>
+    <Stack spacing={1.5} sx={{ ...dashboardTaskPanelSx, p: 1.5 }}>
       <TaskHeading
         queue={queue}
         description={
@@ -313,8 +325,8 @@ function LeaveTask({
       />
       {selected ? (
         <>
-          <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'center' }}>
-            {options.length > 1 && (
+          {options.length > 1 && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'center' }}>
               <CustomSelect
                 label="Class"
                 size="small"
@@ -329,13 +341,8 @@ function LeaveTask({
                 }}
                 formControlProps={{ sx: { minWidth: { xs: 0, sm: 170 } } }}
               />
-            )}
-            <AdminRecordsSearch
-              label="Search pending leave requests"
-              value={paging.input}
-              onChange={paging.setInput}
-            />
-          </Stack>
+            </Stack>
+          )}
           <CustomizableTable
             variant="embedded"
             tableId="student-teacher-tasks-leave"
@@ -346,12 +353,24 @@ function LeaveTask({
             isLoading={!page && !query.isError}
             isRefreshing={Boolean(page && query.isFetching)}
             refreshIndicator="none"
-            isSearch={false}
+            isSearch
+            serverSideSearch
+            searchTerm={paging.input}
+            onSearchInputChange={paging.setInput}
+            onServerSearch={paging.applyTableSearch}
+            searchFieldProps={{
+              placeholder: 'Search pending leave requests',
+              inputProps: { 'aria-label': 'Search pending leave requests' },
+            }}
             isFilter={false}
-            showToolbar={false}
+            showColumns
+            showExport
+            showFullScreen
+            exportScope="loaded"
+            exportLabel="Export page"
             showCheckbox={false}
             isShowedDense={false}
-            isPagination={Boolean(page && (page.totalCount > paging.pageSize || paging.page > 0))}
+            isPagination
             serverSidePagination
             totalCount={page?.totalCount ?? 0}
             page={paging.page}
@@ -372,9 +391,9 @@ function LeaveTask({
                 </Stack>
               ) : undefined
             }
-            wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
+            wrapperProps={{ sx: dashboardTaskTableSx }}
+            tableContainerProps={{ sx: { height: 1 } }}
           />
-          {page && <AdminRecordCount count={page.totalCount} />}
           {page && options.length > 1 && (
             <Typography variant="caption" color="text.secondary">
               Results for {label}. Select another class to view its requests.
@@ -415,13 +434,17 @@ function ClassTask({
   partial?: boolean;
 }) {
   const [search, setSearch] = useState('');
-  const filtered = rows.filter((row) =>
-    `${row.name} ${row.classLabel ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())
+  const searchableRows = rows.map((row) => ({
+    ...row,
+    searchText: `${row.name} ${row.classLabel ?? ''}`,
+  }));
+  const filtered = searchableRows.filter((row) =>
+    row.searchText.toLowerCase().includes(search.toLowerCase())
   );
   return (
     <Stack
       spacing={1.5}
-      sx={{ flex: 1, minWidth: 0, p: 1.5 }}
+      sx={{ ...dashboardTaskPanelSx, p: 1.5 }}
       aria-busy={Boolean(loading || fetching)}
     >
       <TaskHeading queue={queue} href={href} description={description} />
@@ -446,32 +469,41 @@ function ClassTask({
         <EmptyContent title="Details are unavailable with your current access" sx={{ py: 2 }} />
       ) : (
         <>
-          <AdminRecordsSearch value={search} onChange={setSearch} label="Search student or class" />
           <CustomizableTable
             variant="embedded"
             tableId={`student-teacher-tasks-${queue.id}`}
             tableTitle={queue.label}
             columns={taskColumns(queue.id)}
-            data={filtered}
+            data={searchableRows}
             getRowKey={(row) => String(row.id)}
             isRefreshing={fetching}
             refreshIndicator="none"
             isFilter={false}
-            isSearch={false}
-            showToolbar={false}
+            isSearch
+            searchTerm={search}
+            onSearchInputChange={setSearch}
+            searchableFields={['searchText']}
+            searchFieldProps={{
+              placeholder: 'Search student or class',
+              inputProps: { 'aria-label': 'Search student or class' },
+            }}
+            showColumns
+            showExport
+            showFullScreen
+            exportScope="all"
+            exportLabel={partial ? 'Export visible records' : 'Export'}
             showCheckbox={false}
             isShowedDense={false}
-            isPagination={filtered.length > 10}
+            isPagination
             noDataText="No matching records."
-            wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
+            wrapperProps={{ sx: dashboardTaskTableSx }}
+            tableContainerProps={{ sx: { height: 1 } }}
           />
-          {partial ? (
+          {partial && (
             <Typography variant="body2" color="text.secondary">
               Showing {fNumber(filtered.length)} visible records of {fNumber(queue.count)}. Open the
               class register for details.
             </Typography>
-          ) : (
-            <AdminRecordCount count={filtered.length} />
           )}
         </>
       )}
@@ -670,28 +702,9 @@ export function TeacherPhase2Tasks({
   }
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        display: 'flex',
-        flexDirection: { xs: 'column', md: 'row' },
-        borderRadius: 2,
-        minWidth: 0,
-        overflow: 'hidden',
-      }}
-    >
-      <Scrollbar
-        ariaLabel="Teacher task queues"
-        sx={{
-          width: { xs: 1, md: 260, lg: 300 },
-          flex: { xs: '0 0 auto', md: '0 0 260px', lg: '0 0 300px' },
-          maxHeight: { xs: 300, md: 'none' },
-          borderRight: { md: 1 },
-          borderBottom: { xs: 1, md: 0 },
-          borderColor: 'divider',
-          p: 1,
-        }}
-      >
+    <DashboardTaskLayout
+      queueLabel="Teacher task queues"
+      queues={
         <Stack spacing={1}>
           {groups.map((group) => {
             const items = queues.filter((item) => item.group === group.id);
@@ -737,7 +750,8 @@ export function TeacherPhase2Tasks({
             );
           })}
         </Stack>
-      </Scrollbar>
+      }
+    >
       {selected.id === 'leave' ? (
         <LeaveTask
           key={`${identityKey}:${academicYearId}:${divisionId ?? 'all'}`}
@@ -761,6 +775,6 @@ export function TeacherPhase2Tasks({
           retry={retry}
         />
       )}
-    </Paper>
+    </DashboardTaskLayout>
   );
 }

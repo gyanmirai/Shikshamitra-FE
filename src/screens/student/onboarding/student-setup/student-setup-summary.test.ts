@@ -213,7 +213,7 @@ describe('Student Setup summary', () => {
       const summary = getStudentSetupSummary(
         buildStudent({ status: 'provisioning', studentEnrollmentId })
       );
-      expect(summary.status.label).toBe('Finishing setup');
+      expect(summary.status.label).toBe('Pending');
       expect(summary.action).toEqual({ label: 'Check completion', primary: false });
       expect(summary.pendingText).toBe('Completion check pending');
     }
@@ -226,7 +226,7 @@ describe('Student Setup summary', () => {
       credentialsPending: true,
     });
     expect(getStudentSetupSummary(student)).toMatchObject({
-      status: { label: 'Setup complete', color: 'success' },
+      status: { label: 'Completed', color: 'success' },
       pendingText: 'App login needs setup',
       action: { label: 'Open App Login', view: 'credentials', primary: false },
     });
@@ -258,7 +258,7 @@ describe('Student Setup summary', () => {
       primary: false,
     });
     expect(getStudentSetupSummary(buildStudent())).toMatchObject({
-      status: { label: 'In progress' },
+      status: { label: 'Pending' },
       pendingText: 'Review student setup',
       action: { label: 'Review setup', primary: false },
     });

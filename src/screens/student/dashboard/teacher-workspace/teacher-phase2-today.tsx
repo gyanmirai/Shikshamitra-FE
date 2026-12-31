@@ -1,15 +1,16 @@
 import type { TeacherStudentDashboard } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import Link from 'next/link';
+import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
 import { Chart, useChart } from 'src/components/chart';
 import { EmptyContent } from 'src/components/empty-content';
-import { useTheme } from '@mui/material/styles';
 import { Box, Grid, Stack, Button, Typography, LinearProgress } from '@mui/material';
 
 import { registerNeedsSubmission } from './teacher-dashboard-attendance';
 import { dashboardSafeHref } from '../admin-workspace/admin-phase2-records';
+import { StudentDashboardIcon } from '../components/student-dashboard-icon';
 import { AdminDashboardPanel } from '../admin-workspace/admin-dashboard-panel';
 
 export function TeacherDailyAttendance({
@@ -224,7 +225,7 @@ export function TeacherQuickActions({
               fullWidth
               variant="outlined"
               color="inherit"
-              startIcon={<Iconify icon={action.icon} width={20} />}
+              startIcon={<StudentDashboardIcon icon={action.icon} size={24} />}
               endIcon={<Iconify icon="mdi:chevron-right" />}
               sx={{
                 justifyContent: 'space-between',

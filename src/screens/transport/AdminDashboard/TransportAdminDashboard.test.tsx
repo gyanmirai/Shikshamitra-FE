@@ -323,6 +323,10 @@ describe('Transport Dashboard Phase 2 workspace', () => {
       'href',
       '/transport/application-management?requestId=request-1&action=review'
     );
+    expect(screen.getByRole('heading', { name: 'Task queues' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Export page' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Unmarked student attendance, 2 due today' })
     ).not.toBeInTheDocument();

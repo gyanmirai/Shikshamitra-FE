@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocumentActionExecutor } from 'src/screens/student/admissions/document-verification/use-document-actions';
 import type {
   DocumentAction,
   DocumentActionValues,
@@ -24,6 +25,8 @@ import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-
 import { DocumentActionFields } from 'src/screens/student/admissions/document-verification/document-action-fields';
 import { useDocumentPermissions } from 'src/screens/student/admissions/document-verification/use-document-permissions';
 import { DocumentChecklistContent } from 'src/screens/student/admissions/document-verification/document-checklist-content';
+import { DocumentRequirementTable } from 'src/screens/student/admissions/document-verification/document-requirement-table';
+import { DocumentPhysicalReceiptDialog } from 'src/screens/student/admissions/document-verification/document-physical-receipt-dialog';
 import {
   documentActionSchema,
   documentActionLabels,
@@ -34,6 +37,7 @@ import {
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
+  useRecordStudentOnboardingWorkflowPhysicalReceiptMutation,
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
 import StudentOnboardingDocuments from './student-onboarding-documents';
@@ -46,18 +50,15 @@ type Selection = {
   requirement: AdmissionDocumentRequirement;
 };
 function WorkflowDocumentAction({
-  caseId,
   selection,
   onClose,
+  executeAction,
 }: {
-  caseId: string;
   selection: Selection;
   onClose: () => void;
+  executeAction: DocumentActionExecutor;
 }) {
   const router = useRouter();
-  const [upload] = useUploadStudentOnboardingWorkflowDocumentMutation();
-  const [original] = useRecordStudentOnboardingWorkflowOriginalMutation();
-  const [review] = useReviewStudentOnboardingWorkflowDocumentMutation();
   const [snapshot] = useState(selection);
   const { action, summary, requirement } = snapshot;
   const policy = summary.policy?.requirements.find((item) => item.code === requirement.code);
@@ -69,35 +70,7 @@ function WorkflowDocumentAction({
     validationSchema: documentActionSchema(action, extensions, maxFileSizeMb),
     onSubmit: async (values) => {
       try {
-        const key = { id: caseId, concurrencyStamp: summary.concurrencyStamp };
-        if (action === 'upload' && values.file)
-          await upload({
-            ...key,
-            stageId: summary.stageInstanceId,
-            code: requirement.code,
-            file: values.file,
-            notes: values.notes,
-          }).unwrap();
-        else if (action === 'original')
-          await original({
-            ...key,
-            stageId: summary.stageInstanceId,
-            code: requirement.code,
-            notes: values.notes,
-          }).unwrap();
-        else {
-          const evidence = requirement.evidence.at(-1);
-          if (!evidence) {
-            form.setStatus('No evidence is available to review.');
-            return;
-          }
-          await review({
-            ...key,
-            evidenceId: evidence.id,
-            decision: action === 'accept' ? 'accepted' : 'rejected',
-            reason: values.notes || undefined,
-          }).unwrap();
-        }
+        await executeAction(summary, requirement, action, values);
         shikshaMitraToast.success({ message: 'Document updated.' });
         onClose();
       } catch (error) {
@@ -201,6 +174,43 @@ export default function StudentOnboardingWorkflowDocuments({
 }) {
   const query = useGetStudentOnboardingWorkflowDocumentsQuery(caseId);
   const permissions = useDocumentPermissions();
+  const [upload] = useUploadStudentOnboardingWorkflowDocumentMutation();
+  const [original] = useRecordStudentOnboardingWorkflowOriginalMutation();
+  const [review] = useReviewStudentOnboardingWorkflowDocumentMutation();
+  const [recordReceipt] = useRecordStudentOnboardingWorkflowPhysicalReceiptMutation();
+  const [receiptSelection, setReceiptSelection] = useState<{
+    summary: ApplicationDocumentVerification;
+    requirement: AdmissionDocumentRequirement;
+  } | null>(null);
+  const executeAction: DocumentActionExecutor = async (summary, requirement, action, values) => {
+    if (!canManage) throw new Error('You do not have permission to update this document.');
+    const key = { id: caseId, concurrencyStamp: summary.concurrencyStamp };
+    const notes = values.notes.trim();
+    if (action === 'upload' && values.file)
+      return upload({
+        ...key,
+        stageId: summary.stageInstanceId,
+        code: requirement.code,
+        file: values.file,
+        notes,
+      }).unwrap();
+    if (action === 'original')
+      return original({
+        ...key,
+        stageId: summary.stageInstanceId,
+        code: requirement.code,
+        notes,
+      }).unwrap();
+    const evidence = requirement.evidence.at(-1);
+    if ((action === 'accept' || action === 'reject') && evidence)
+      return review({
+        ...key,
+        evidenceId: evidence.id,
+        decision: action === 'accept' ? 'accepted' : 'rejected',
+        reason: notes || undefined,
+      }).unwrap();
+    throw new Error('Refresh the checklist before trying this action again.');
+  };
   const [selection, setSelection] = useState<Selection | null>(null);
   const [checkOriginal] = useCheckStudentOnboardingPhysicalOriginalMutation();
   const checkingOriginal = useRef(false);
@@ -209,8 +219,14 @@ export default function StudentOnboardingWorkflowDocuments({
     stageId: string,
     requirement: AdmissionDocumentRequirement
   ) => {
-    if (!canManage || !permissions.original || !requirement.canCheckPhysicalOriginal ||
-      query.isFetching || checkingOriginal.current) return;
+    if (
+      !canManage ||
+      !permissions.original ||
+      !requirement.canCheckPhysicalOriginal ||
+      query.isFetching ||
+      checkingOriginal.current
+    )
+      return;
 
     checkingOriginal.current = true;
     setCheckingKey(`${stageId}/${requirement.code}`);
@@ -219,7 +235,10 @@ export default function StudentOnboardingWorkflowDocuments({
       shikshaMitraToast.success({ message: 'Physical original marked as checked.' });
     } catch (error) {
       shikshaMitraToast.error({
-        message: getOnboardingErrorMessage(error, 'The original check could not be saved. Try again.'),
+        message: getOnboardingErrorMessage(
+          error,
+          'The original check could not be saved. Try again.'
+        ),
       });
     } finally {
       checkingOriginal.current = false;
@@ -242,7 +261,19 @@ export default function StudentOnboardingWorkflowDocuments({
       </StudentFeedback>
     );
   if (!query.currentData)
-    return (
+    return presentation === 'workspace' ? (
+      <Stack role="status" aria-label="Loading admission documents" sx={{ minWidth: 0 }}>
+        <DocumentRequirementTable
+          applicationId={caseId}
+          stageInstanceId="loading"
+          permissions={{ ...permissions, waive: false }}
+          enrollment={{}}
+          isLoading
+          disabled
+          readOnly
+        />
+      </Stack>
+    ) : (
       <Stack role="status" aria-label="Loading Offering documents">
         <Skeleton height={64} />
         <Skeleton height={64} />
@@ -265,7 +296,9 @@ export default function StudentOnboardingWorkflowDocuments({
             summary={{ ...summary, canComplete: false }}
             permissions={{ ...permissions, waive: false }}
             disabled={query.isFetching || !canManage}
+            isRefreshing={query.isFetching}
             readOnly={!canManage}
+            executeAction={executeAction}
             checkingOriginalCode={
               checkingKey?.startsWith(`${summary.stageInstanceId}/`)
                 ? checkingKey.slice(summary.stageInstanceId.length + 1)
@@ -273,11 +306,16 @@ export default function StudentOnboardingWorkflowDocuments({
             }
             checkOriginalDisabled={Boolean(checkingKey) || query.isFetching}
             onCheckOriginal={
-              canManage ? (requirement) => markOriginalChecked(summary.stageInstanceId, requirement) : undefined
+              canManage
+                ? (requirement) => markOriginalChecked(summary.stageInstanceId, requirement)
+                : undefined
             }
             onAction={(action, requirement) => {
               if (action !== 'waive' && canManage) setSelection({ action, summary, requirement });
             }}
+            onRecordPhysicalReceipt={
+              canManage ? (requirement) => setReceiptSelection({ summary, requirement }) : undefined
+            }
           />
         ) : (
           <DocumentChecklistContent
@@ -289,15 +327,45 @@ export default function StudentOnboardingWorkflowDocuments({
             onAction={(action, requirement) => {
               if (action !== 'waive' && canManage) setSelection({ action, summary, requirement });
             }}
+            onRecordPhysicalReceipt={
+              canManage ? (requirement) => setReceiptSelection({ summary, requirement }) : undefined
+            }
           />
         )
       )}
       {selection && (
         <WorkflowDocumentAction
           key={`${selection.summary.stageInstanceId}-${selection.requirement.code}-${selection.action}`}
-          caseId={caseId}
           selection={selection}
+          executeAction={executeAction}
           onClose={() => setSelection(null)}
+        />
+      )}
+      {receiptSelection && (
+        <DocumentPhysicalReceiptDialog
+          documentName={receiptSelection.requirement.name}
+          target={{
+            applicationId: receiptSelection.summary.applicationId,
+            stageInstanceId: receiptSelection.summary.stageInstanceId,
+            code: receiptSelection.requirement.code,
+            concurrencyStamp: receiptSelection.summary.concurrencyStamp,
+          }}
+          canSubmit={Boolean(
+            canManage && permissions.view && permissions.original && !query.isFetching &&
+              query.currentData
+                .find((stage) => stage.stageInstanceId === receiptSelection.summary.stageInstanceId)
+                ?.requirements.find((requirement) => requirement.code === receiptSelection.requirement.code)
+                ?.canRecordPhysicalReceipt
+          )}
+          executeReceipt={(target) =>
+            recordReceipt({
+              id: caseId,
+              stageId: target.stageInstanceId,
+              code: target.code,
+              concurrencyStamp: target.concurrencyStamp,
+            }).unwrap()
+          }
+          onClose={() => setReceiptSelection(null)}
         />
       )}
     </Stack>

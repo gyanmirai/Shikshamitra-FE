@@ -16,7 +16,7 @@ export const studentLifecycleNotifications = {
     recipient: 'Onboarding staff',
     templateRecipientKind: 'OnboardingStaff',
     recipientDetails: 'Onboarding staff with access to the case receive an in-app notice when admission is finalized and the setup case is created.',
-    actionLabel: 'Open Student Setup',
+    actionLabel: 'Open Student Enrollment',
     destination: 'setup',
   },
   'Student.Onboarding.LoginDeliveryFailed': {

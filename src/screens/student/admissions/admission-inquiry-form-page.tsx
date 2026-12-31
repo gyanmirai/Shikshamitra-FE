@@ -16,6 +16,7 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
+import { studentAcademicFilterParams } from 'src/utils/student-academic-filter-query';
 import {
   Box,
   Paper,
@@ -51,7 +52,17 @@ export default function AdmissionInquiryFormPage() {
   const returnUrl = searchParams.toString()
     ? `${studentPaths.enrollment.inquiries}?${searchParams.toString()}`
     : studentPaths.enrollment.inquiries;
-  const controller = useAdmissionInquiryDialog(() => router.replace(returnUrl));
+  const [createdDestination, setCreatedDestination] = useState<string | null>(null);
+  const navigatedDestination = useRef<string | null>(null);
+  const controller = useAdmissionInquiryDialog((scope) => {
+    const query = studentAcademicFilterParams({
+      board: scope.boardId,
+      medium: scope.mediumId,
+      class: scope.standardId,
+    });
+    setCreatedDestination(`${studentPaths.enrollment.inquiries}?${query}`);
+  });
+  const saved = Boolean(createdDestination);
   const { formik } = controller;
   useAdmissionAddressSync(
     controller.sections,
@@ -59,7 +70,7 @@ export default function AdmissionInquiryFormPage() {
     (changes) => {
       formik.setValues((current) => ({ ...current, fields: { ...current.fields, ...changes } }));
     },
-    controller.busy
+    controller.busy || saved
   );
   const ageFeedback = useAdmissionInquiryAge({
     sections: controller.sections,
@@ -75,8 +86,23 @@ export default function AdmissionInquiryFormPage() {
   const lastFocusedSubmit = useRef(0);
   const lastPreferredClassToast = useRef('');
   const [interestExpanded, setInterestExpanded] = useState(true);
-  const guard = useAdmissionCloseGuard(formik.dirty, controller.busy, true, { push: router.push });
-  const handleCancel = () => guard.requestNavigation(() => router.push(returnUrl));
+  const guard = useAdmissionCloseGuard(!saved && formik.dirty, controller.busy, true, {
+    push: router.push,
+  });
+  useEffect(() => {
+    if (
+      createdDestination &&
+      !controller.busy &&
+      navigatedDestination.current !== createdDestination
+    ) {
+      navigatedDestination.current = createdDestination;
+      router.replace(createdDestination);
+    }
+  }, [createdDestination, controller.busy, router]);
+  const handleCancel = () => {
+    if (createdDestination) router.replace(createdDestination);
+    else guard.requestNavigation(() => router.push(returnUrl));
+  };
   const fieldErrors = formik.errors.fields as Record<string, string> | undefined;
   const touchedFields = formik.touched.fields as Record<string, boolean> | undefined;
   const validationMessages = collectValidationMessages(formik.errors);
@@ -103,6 +129,10 @@ export default function AdmissionInquiryFormPage() {
     shikshaMitraToast.warning({ message: preferredClassError.message });
   };
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (saved) {
+      event.preventDefault();
+      return;
+    }
     ageFeedback.notify();
     notifyPreferredClassError();
     formik.handleSubmit(event);
@@ -189,7 +219,12 @@ export default function AdmissionInquiryFormPage() {
           aria-label="Inquiry Form Fields"
           sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 1.5, sm: 2 } }}
         >
-          <FormBusyRegion busy={controller.busy} label="Saving Inquiry…" showLabel={false}>
+          <FormBusyRegion
+            busy={controller.busy || saved}
+            label={saved ? 'Inquiry created' : 'Saving Inquiry…'}
+            showOverlay={!saved}
+            showLabel={false}
+          >
             <Stack spacing={2}>
               {controller.offeringsError && !hierarchySelected && (
                 <StudentFeedback
@@ -603,31 +638,33 @@ export default function AdmissionInquiryFormPage() {
             size="small"
             variant="outlined"
             disabled={controller.busy}
-            startIcon={<Iconify icon="mdi:close" />}
+            startIcon={<Iconify icon={saved ? 'mdi:arrow-left' : 'mdi:close'} />}
             onClick={handleCancel}
           >
-            Cancel
+            {saved ? 'Back to Inquiries' : 'Cancel'}
           </Button>
-          <LoadingButton
-            type="submit"
-            size="small"
-            variant="contained"
-            disabled={
-              controller.busy ||
-              !controller.canCreateInquiry ||
-              controller.academicError ||
-              controller.formLoading ||
-              controller.workflowLoading ||
-              controller.runtimeLoading ||
-              controller.runtimeError ||
-              controller.offeringsLoading ||
-              controller.offeringsError
-            }
-            loading={controller.busy}
-            startIcon={<Iconify icon="mdi:account-plus-outline" />}
-          >
-            Create Inquiry
-          </LoadingButton>
+          {!saved && (
+            <LoadingButton
+              type="submit"
+              size="small"
+              variant="contained"
+              disabled={
+                controller.busy ||
+                !controller.canCreateInquiry ||
+                controller.academicError ||
+                controller.formLoading ||
+                controller.workflowLoading ||
+                controller.runtimeLoading ||
+                controller.runtimeError ||
+                controller.offeringsLoading ||
+                controller.offeringsError
+              }
+              loading={controller.busy}
+              startIcon={<Iconify icon="mdi:account-plus-outline" />}
+            >
+              Create Inquiry
+            </LoadingButton>
+          )}
         </Stack>
       </Paper>
       {controller.primaryContactConfirmation}

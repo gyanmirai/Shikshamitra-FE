@@ -13,8 +13,12 @@ import { Chart, useChart } from 'src/components/chart';
 import { EmptyContent } from 'src/components/empty-content';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import {
+  dashboardTaskPanelSx,
+  dashboardTaskTableSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 
-import { AdminRecordCount, dashboardSafeHref, AdminRecordsSearch } from './admin-phase2-records';
+import { dashboardSafeHref } from './admin-phase2-records';
 import {
   AdminReadState,
   AdminDashboardPanel,
@@ -64,11 +68,13 @@ function InsightTable({
   queue,
   compact = false,
   search = '',
+  onSearch,
 }: {
   data: PrincipalAttendanceInsights;
   queue: InsightQueue;
   compact?: boolean;
   search?: string;
+  onSearch?: (value: string) => void;
 }) {
   const absences = queue === 'repeated-absences';
   const rows = absences
@@ -84,9 +90,10 @@ function InsightTable({
         classLabel: classLabel(row),
         name: classLabel(row),
       }));
-  const filtered = rows.filter((row) =>
-    `${row.name} ${row.classLabel}`.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const searchableRows = rows.map((row) => ({
+    ...row,
+    searchText: `${row.name} ${row.classLabel}`,
+  }));
   const columns = [
     ...(absences ? [{ id: 'name', label: 'Student', rowHeader: true }] : []),
     { id: 'classLabel', label: 'Class', rowHeader: !absences },
@@ -116,6 +123,9 @@ function InsightTable({
       id: 'action',
       label: 'Action',
       align: 'right',
+      sticky: true,
+      stickyPosition: 'right',
+      excludeFromExport: true,
       render: (_value: unknown, row: IData) => (
         <DashboardActionLink
           href={dashboardSafeHref(row.href)}
@@ -125,26 +135,37 @@ function InsightTable({
     },
   ].map((column) => ({ ...column, isSort: false, isFilter: false }) as IColumn);
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1} sx={!compact ? dashboardTaskPanelSx : undefined}>
       <CustomizableTable
         variant={compact ? 'compact' : 'embedded'}
         tableId={`student-principal-${queue}-${compact ? 'preview' : 'tasks'}`}
         tableTitle={absences ? 'Repeated absences' : 'Classes with low attendance'}
         columns={columns}
-        data={compact ? filtered.slice(0, 3) : filtered}
+        data={compact ? searchableRows.slice(0, 3) : searchableRows}
         getRowKey={(row) => row.id}
-        isSearch={false}
+        isSearch={!compact}
+        searchTerm={!compact ? search : undefined}
+        onSearchInputChange={onSearch}
+        searchableFields={['searchText']}
+        searchFieldProps={{
+          placeholder: 'Search student or class',
+          inputProps: { 'aria-label': 'Search student or class' },
+        }}
         isFilter={false}
-        isPagination={!compact && filtered.length > 10}
-        showToolbar={false}
+        isPagination={!compact}
+        showToolbar={!compact}
+        showColumns={!compact}
+        showExport={!compact}
+        showFullScreen={!compact}
+        exportScope="all"
         showCheckbox={false}
         isShowedDense={false}
         noDataText={
           absences ? 'No confirmed repeated absences' : 'No confirmed low-attendance classes'
         }
-        wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
+        wrapperProps={{ sx: compact ? { minWidth: 0, boxShadow: 'none' } : dashboardTaskTableSx }}
+        tableContainerProps={!compact ? { sx: { height: 1 } } : undefined}
       />
-      {!compact && <AdminRecordCount count={filtered.length} />}
     </Stack>
   );
 }
@@ -211,13 +232,13 @@ export function PrincipalAttendanceTask({
   const [search, setSearch] = useState('');
   const absences = queue === 'repeated-absences';
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0, p: 1.5 }}>
+    <Stack spacing={1.5} sx={{ ...dashboardTaskPanelSx, p: 1.5 }}>
       <AdminReadState query={query}>
         {(data) => (
           <>
             <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'center' }}>
               <Box sx={{ flex: 1 }}>
-                <Typography variant="h6">
+                <Typography component="h2" variant="h6">
                   {absences ? 'Repeated absences' : 'Classes with low attendance'} ·{' '}
                   {absences ? data.repeatedAbsenceStudentCount : data.lowAttendanceClassCount}
                 </Typography>
@@ -234,12 +255,7 @@ export function PrincipalAttendanceTask({
                 icon="mdi:chart-box-outline"
               />
             </Stack>
-            <AdminRecordsSearch
-              label="Search student or class"
-              value={search}
-              onChange={setSearch}
-            />
-            <InsightTable data={data} queue={queue} search={search} />
+            <InsightTable data={data} queue={queue} search={search} onSearch={setSearch} />
           </>
         )}
       </AdminReadState>

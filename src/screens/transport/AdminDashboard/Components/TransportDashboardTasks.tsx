@@ -13,7 +13,6 @@ import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import { Scrollbar } from 'src/components/scrollbar';
 import { formatDateOnly } from 'src/utils/date-only';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
@@ -30,6 +29,11 @@ import {
   Typography,
   ListItemButton,
 } from '@mui/material';
+import {
+  DashboardTaskLayout,
+  dashboardTaskPanelSx,
+  dashboardTaskTableSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 
 import {
   dashboardHref,
@@ -135,6 +139,8 @@ export function TaskDetails({
       id: 'status',
       label: 'Status',
       minWidth: 105,
+      sticky: true,
+      stickyPosition: 'right',
       render: (value) => {
         if (!value) return '—';
         const status = String(value);
@@ -195,7 +201,10 @@ export function TaskDetails({
       : undefined;
 
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0, p: 1.5 }}>
+    <Stack
+      spacing={1.5}
+      sx={{ ...(snapshot ? { flex: 1, minWidth: 0 } : dashboardTaskPanelSx), p: 1.5 }}
+    >
       {snapshot ? (
         <Typography variant="body2" color="text.secondary" role="status">
           {data
@@ -251,6 +260,7 @@ export function TaskDetails({
         refreshIndicator="none"
         isFilter={false}
         isSearch
+        showCheckbox={false}
         showColumns
         showExport
         showFullScreen
@@ -277,8 +287,11 @@ export function TaskDetails({
         error={query.isError ? query.error : undefined}
         onRetry={query.refetch}
         wrapperProps={{
-          sx: { flex: 1, minWidth: 0, minHeight: { xs: 340, md: 550 }, boxShadow: 'none' },
+          sx: snapshot
+            ? { flex: 1, minWidth: 0, minHeight: { xs: 340, md: 550 }, boxShadow: 'none' }
+            : dashboardTaskTableSx,
         }}
+        tableContainerProps={!snapshot ? { sx: { height: 1 } } : undefined}
       />
     </Stack>
   );
@@ -336,28 +349,8 @@ export function TransportDashboardTasks({
     );
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        display: 'flex',
-        flexDirection: { xs: 'column', lg: 'row' },
-        minWidth: 0,
-        overflow: 'hidden',
-        borderRadius: 2,
-      }}
-    >
-      <Scrollbar
-        ariaLabel="Task queues"
-        sx={{
-          flex: { lg: '0 0 230px', xl: '0 0 285px' },
-          width: { xs: 1, lg: 230, xl: 285 },
-          maxHeight: { xs: 300, lg: 'none' },
-          borderRight: { lg: 1 },
-          borderBottom: { xs: 1, lg: 0 },
-          borderColor: 'divider',
-          p: 1,
-        }}
-      >
+    <DashboardTaskLayout
+      queues={
         <Stack spacing={1}>
           {taskPriorities.map((priority) => {
             const group = queues.filter((queue) => queue.priority === priority.id);
@@ -406,13 +399,14 @@ export function TransportDashboardTasks({
             );
           })}
         </Stack>
-      </Scrollbar>
+      }
+    >
       <TaskDetails
         key={`${scope.identityKey}:${scope.academicYearId}:${scope.date ?? ''}:${scope.routeId ?? ''}:${scope.direction ?? ''}:${selected.id}`}
         scope={scope}
         queue={selected}
         access={access}
       />
-    </Paper>
+    </DashboardTaskLayout>
   );
 }

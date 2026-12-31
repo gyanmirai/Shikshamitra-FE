@@ -50,7 +50,7 @@ describe('onboarding staff messages', () => {
         fallback
       )
     ).toBe(
-      'The GR series limit of 5 has been reached. Ask your administrator to increase or remove the limit in Onboarding Settings.'
+      'The GR series limit of 5 has been reached. Ask your administrator to increase or remove the limit in Onboarding → Settings.'
     );
   });
 
@@ -66,7 +66,7 @@ describe('onboarding staff messages', () => {
         fallback
       )
     ).toBe(
-      'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding Settings.'
+      'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding → Settings.'
     );
   });
   it.each([

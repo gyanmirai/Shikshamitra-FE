@@ -1,10 +1,11 @@
 import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import Link from 'next/link';
-import { Iconify } from 'src/components/iconify';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
 import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 import { DashboardSectionCard } from 'src/screens/academic/AcademicDashboard/Components/DashboardSectionCard';
+
+import { StudentDashboardIcon } from './student-dashboard-icon';
 
 export default function StudentDashboardShortcuts({
   links,
@@ -50,7 +51,7 @@ export default function StudentDashboardShortcuts({
               },
             }}
           >
-            <Iconify icon={link.icon} width={24} sx={{ flexShrink: 0, color: 'text.secondary' }} />
+            <StudentDashboardIcon icon={link.icon} size={26} />
             <Stack spacing={0.25} sx={{ minWidth: 0 }}>
               <Typography variant="subtitle2">{link.label}</Typography>
               <Typography variant="caption" color="text.secondary">

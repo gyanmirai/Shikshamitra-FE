@@ -34,11 +34,13 @@ const segmentGridSx = {
   maxWidth: 230,
   p: 0.25,
   gap: 0.25,
+  bgcolor: 'background.neutral',
+  borderRadius: 0.75,
 } as const;
 
 const segmentButtonSx = {
   width: 1,
-  height: { xs: 44, sm: 32 },
+  height: { xs: 44, sm: 30 },
   borderRadius: 0.5,
   '&.Mui-focusVisible': {
     outline: '2px solid',
@@ -50,12 +52,14 @@ const segmentButtonSx = {
 function AttendanceColumnHeader({
   counts,
   canBulkMark,
+  selectedBulkMark,
   allowHalfDay,
   submitted,
   onBulkMark,
 }: {
   counts: AttendanceCounts;
   canBulkMark: boolean;
+  selectedBulkMark?: AttendanceMarkChoice;
   allowHalfDay?: boolean;
   submitted: boolean;
   onBulkMark: (mark: AttendanceMarkChoice) => void;
@@ -67,65 +71,71 @@ function AttendanceColumnHeader({
     absent: counts.absent,
   };
   return (
-    <Stack role="group" aria-label="Attendance" spacing={0.25} sx={{ width: 1, maxWidth: 230 }}>
-      <Typography variant="subtitle2" color="text.secondary" textAlign="left">
-        Attendance
-      </Typography>
+    <Stack
+      role="group"
+      aria-label="Attendance"
+      direction="row"
+      alignItems="center"
+      sx={{ width: 1 }}
+    >
       <Box
         role="group"
         aria-label="Class attendance counts"
         aria-live="polite"
         aria-atomic
-        sx={segmentGridSx}
+        sx={{ flex: 1, minWidth: 0 }}
       >
-        {marks.map((mark) => (
-          <CustomTooltip
-            key={mark.value}
-            title={`${mark.label}: ${totals[mark.value]}`}
-            arrow
-            disableInteractive
-          >
-            <Label
-              color={mark.color}
-              aria-label={`${mark.label}: ${totals[mark.value]}`}
-              sx={{ width: 1 }}
-            >
-              {totals[mark.value]}
-            </Label>
-          </CustomTooltip>
-        ))}
-      </Box>
-      <Box role="group" aria-label="Bulk attendance actions" sx={segmentGridSx}>
-        {marks.map((mark) => {
-          const label = `Mark all eligible students as ${mark.label}`;
-          const restriction = getAttendanceMarkRestriction(mark.value, allowHalfDay, submitted);
-          return (
-            <CustomTooltip
-              key={mark.value}
-              title={restriction || label}
-              arrow
-              placement="top"
-              disableInteractive
-            >
-              <span>
-                <ButtonBase
-                  type="button"
-                  aria-label={label}
-                  disabled={!canBulkMark || Boolean(restriction)}
-                  onClick={() => onBulkMark(mark.value)}
-                  sx={{
-                    ...segmentButtonSx,
-                    color: 'text.secondary',
-                    '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
-                    '&.Mui-disabled': { color: 'text.disabled' },
-                  }}
-                >
-                  <Iconify icon={mark.icon} width={20} />
-                </ButtonBase>
-              </span>
-            </CustomTooltip>
-          );
-        })}
+        <Box
+          role="group"
+          aria-label="Bulk attendance actions"
+          sx={{ ...segmentGridSx, mx: 'auto' }}
+        >
+          {marks.map((mark) => {
+            const label = `Mark all eligible students as ${mark.label}`;
+            const countLabel = `${mark.label}: ${totals[mark.value]}`;
+            const restriction = getAttendanceMarkRestriction(mark.value, allowHalfDay, submitted);
+            const selected = selectedBulkMark === mark.value && !restriction;
+            return (
+              <CustomTooltip
+                key={mark.value}
+                title={restriction || `${label} · ${countLabel}`}
+                arrow
+                placement="top"
+                disableInteractive
+              >
+                <span>
+                  <ButtonBase
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={selected}
+                    disabled={!canBulkMark || Boolean(restriction)}
+                    onClick={() => onBulkMark(mark.value)}
+                    sx={{
+                      ...segmentButtonSx,
+                      gap: 0.375,
+                      px: 0.5,
+                      bgcolor: selected ? `${mark.color}.main` : 'transparent',
+                      color: selected ? `${mark.color}.contrastText` : 'text.secondary',
+                      '&:hover': { bgcolor: selected ? `${mark.color}.dark` : 'action.hover' },
+                      '&.Mui-disabled': { cursor: 'default', '& svg': { opacity: 0.48 } },
+                    }}
+                  >
+                    <Iconify icon={mark.icon} width={16} />
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      fontWeight="fontWeightSemiBold"
+                      aria-label={countLabel}
+                      sx={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {totals[mark.value]}
+                    </Typography>
+                  </ButtonBase>
+                </span>
+              </CustomTooltip>
+            );
+          })}
+        </Box>
       </Box>
     </Stack>
   );
@@ -146,6 +156,7 @@ type Options = {
   counts: AttendanceCounts;
   editable: boolean;
   canBulkMark: boolean;
+  selectedBulkMark?: AttendanceMarkChoice;
   broad: boolean;
   registerNotExpectedReason?: string;
   submitted: boolean;
@@ -158,6 +169,7 @@ export const buildAttendanceColumns = ({
   counts,
   editable,
   canBulkMark,
+  selectedBulkMark,
   broad,
   registerNotExpectedReason,
   submitted,
@@ -168,6 +180,7 @@ export const buildAttendanceColumns = ({
   {
     id: 'name',
     label: 'Student',
+    exportValue: (_value, item) => attendanceStudentName(item as AttendanceStudent),
     minWidth: 200,
     filterType: 'string',
     isFilter: false,
@@ -300,13 +313,16 @@ export const buildAttendanceColumns = ({
       <AttendanceColumnHeader
         counts={counts}
         canBulkMark={canBulkMark}
+        selectedBulkMark={selectedBulkMark}
         allowHalfDay={policy?.allowHalfDay}
         submitted={submitted}
         onBulkMark={onBulkMark}
       />
     ),
+    visibilityLabel: 'Attendance',
+    exportValue: (_value, item) => attendanceStatusLabel(item as AttendanceStudent),
     width: 264,
-    minWidth: 216,
+    minWidth: broad ? 216 : 264,
     align: 'center',
     cellSx: { px: { xs: 0.5, sm: 2 } },
     headerSx: { px: { xs: 0.5, sm: 2 } },
@@ -345,19 +361,10 @@ export const buildAttendanceColumns = ({
       const rowBlocked = !editable || !canEditAttendanceRow(row);
       return (
         <Stack spacing={0.5} alignItems="center">
-          {rowBlocked && (
-            <Typography variant="caption" color="text.secondary">
-              {attendanceStatusLabel(row)}
-            </Typography>
-          )}
           <Box
             role="group"
             aria-label={`Attendance: ${attendanceStudentName(row)}`}
-            sx={{
-              ...segmentGridSx,
-              bgcolor: 'background.neutral',
-              borderRadius: 0.75,
-            }}
+            sx={segmentGridSx}
           >
             {marks.map((mark) => {
               const selected =

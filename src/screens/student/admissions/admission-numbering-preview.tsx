@@ -36,10 +36,11 @@ export function AdmissionNumberingPreview({
   const missingSchoolPrefix = requirePrefix && !values.prefix.trim();
   const validFormat = numberingSchema.isValidSync(values);
   const valid = validFormat && !missingSchoolPrefix;
-  const example = missingSchoolPrefix && validFormat
-    ? `PREFIX${values.separator}${values.startingNumber.padStart(values.digits, '0')}`
-    : undefined;
-  const needsYear = values.yearFormat === 2 && !academicYear;
+  const example =
+    missingSchoolPrefix && validFormat
+      ? `PREFIX${values.separator}${values.startingNumber.padStart(values.digits, '0')}`
+      : undefined;
+  const needsYear = (values.yearFormat === 2 || values.scope === 1) && !academicYear;
   const requestKey = JSON.stringify({
     ...values,
     academicYearId: academicYear?.id,
@@ -64,7 +65,7 @@ export function AdmissionNumberingPreview({
       } catch (failure) {
         if (active)
           setError(
-            parseApiProblemDetail(failure).detail || 'Unable to load the next application number.'
+            parseApiProblemDetail(failure).detail || 'Unable to load the next admission number.'
           );
       } finally {
         if (active) setLoading(false);
@@ -78,9 +79,19 @@ export function AdmissionNumberingPreview({
 
   return (
     <Stack spacing={0.5} aria-busy={loading}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5} flexWrap="wrap">
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={0.5}
+        flexWrap="wrap"
+      >
         <Typography variant="caption" color="text.secondary">
-          {example ? 'Format Example' : 'Next Available Number'}
+          {example
+            ? 'Format Example'
+            : values.kind === 0
+              ? 'Next Inquiry Number'
+              : 'Next Registration Number'}
           {values.yearFormat === 2 && academicYear ? ` · ${academicYear.name}` : ''}
         </Typography>
         {valid && !needsYear && !error && (

@@ -1,10 +1,13 @@
 import { createRef } from 'react';
 import { vi, it, expect, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { FormPrerequisiteNavigationContext } from 'src/components/form-prerequisites';
 
 import StudentOnboardingFees from './student-onboarding-fees';
 
 import type { StudentOnboardingFeesHandle } from './student-onboarding-fees';
+
+vi.mock('./student-enrollment-payment-status', () => ({ StudentEnrollmentPaymentStatus: () => null }));
 
 vi.mock('src/components/iconify', () => ({
   Iconify: ({ icon }: { icon: string }) => <span aria-hidden="true" data-icon={icon} />,
@@ -13,6 +16,7 @@ vi.mock('src/components/iconify', () => ({
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   refreshCase: vi.fn(),
+  refreshCandidates: vi.fn(),
   state: vi.fn(),
   confirmed: false,
   automatic: false,
@@ -109,6 +113,10 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
       concurrencyStamp: 'cached-stamp',
       status: 0,
       applicationId: 'app-1',
+      intendedBoardName: 'CBSE',
+      intendedMediumName: 'English',
+      intendedStandardName: 'Class 2',
+      academicYearName: '2026-2027',
     },
     refetch: mocks.refreshCase,
     isError: mocks.readingError,
@@ -121,6 +129,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   }),
   useGetStudentOnboardingFeeCandidatesQuery: () => ({
     currentData: mocks.candidates ? [mocks.optional ? optionalStructure : structure] : [],
+    refetch: mocks.refreshCandidates,
     isError: false,
     isFetching: false,
     isLoading: false,
@@ -147,6 +156,7 @@ function setup(
   props: {
     disabled?: boolean;
     canManage?: boolean;
+    onOpenAssignment?: () => void;
     onConfirmationErrorChange?: (caseId: string, hasError: boolean) => void;
   } = {}
 ) {
@@ -166,6 +176,7 @@ function setup(
 
 it('saves the selected fee using a fresh case stamp from the parent footer', async () => {
   const ref = setup({ disabled: true });
+  expect(screen.getByRole('button', { name: 'Assign fee structure' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Fee structure'), { target: { value: 'structure-1' } });
   await waitFor(() => expect(screen.getByText('Class 1 · Revision 2')).toBeVisible());
   const changeStructure = screen.getByRole('button', { name: 'Change fee structure' });
@@ -209,6 +220,107 @@ it('submits a chosen fee structure from the standalone editor footer', async () 
   );
 });
 
+it('uses the shared assignment sections and confirms selected optional heads via Onboarding before activation', async () => {
+  mocks.optional = true;
+  render(
+    <>
+      <StudentOnboardingFees caseId="case-1" canManage compact formId="fees-editor" financeDrawerLayout />
+      <button type="submit" form="fees-editor">Confirm fee structure</button>
+    </>
+  );
+  fireEvent.change(screen.getByLabelText('Fee structure'), { target: { value: 'structure-1' } });
+  expect(screen.getByText('Mandatory Fee Heads')).toBeVisible();
+  expect(screen.getByText('Tuition')).toBeVisible();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Trip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm fee structure' }));
+  await waitFor(() => expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith({
+    id: 'case-1',
+    concurrencyStamp: 'fresh-stamp',
+    structureId: 'structure-1',
+    optionalHeadIds: ['trip'],
+  }));
+});
+
+it('shows the shared Finance prerequisite and supports in-place settings and refresh without an enrollment', () => {
+  mocks.candidates = false;
+  const open = vi.fn();
+  render(
+    <FormPrerequisiteNavigationContext.Provider value={{ href: '/finance/settings/fee-structure', open }}>
+      <StudentOnboardingFees caseId="case-1" canManage compact formId="fees-editor" financeDrawerLayout />
+    </FormPrerequisiteNavigationContext.Provider>
+  );
+  expect(screen.getByText('Publish a fee structure first')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Set up fee structure' }));
+  expect(open).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh options' }));
+  expect(mocks.refreshCandidates).toHaveBeenCalledOnce();
+  expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
+it('keeps fee structure settings unavailable without the Finance setup grant', () => {
+  mocks.candidates = false;
+  const open = vi.fn();
+  render(
+    <FormPrerequisiteNavigationContext.Provider value={{ href: '/finance/settings/fee-structure', open, disabled: true }}>
+      <StudentOnboardingFees caseId="case-1" canManage compact formId="fees-editor" financeDrawerLayout />
+    </FormPrerequisiteNavigationContext.Provider>
+  );
+  expect(screen.getByRole('button', { name: 'Set up fee structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Refresh options' })).toBeEnabled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it('assigns the selected fee structure before activation from the Enrollment fees section', async () => {
+  setup();
+  const action = screen.getByRole('button', { name: 'Assign fee structure' });
+  expect(action).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Fee Structure' }));
+  expect(screen.getByRole('button', { name: 'Expand Fee Structure' })).toBeInTheDocument();
+  fireEvent.click(action);
+  expect(screen.getByRole('button', { name: 'Collapse Fee Structure' })).toBeInTheDocument();
+  const confirmAction = screen.getByRole('button', { name: 'Confirm fee structure' });
+  expect(confirmAction).toBeDisabled();
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Fee structure'), { target: { value: 'structure-1' } });
+  await waitFor(() => expect(confirmAction).toBeEnabled());
+  fireEvent.click(confirmAction);
+  await waitFor(() => expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith({
+    id: 'case-1',
+    concurrencyStamp: 'fresh-stamp',
+    structureId: 'structure-1',
+    optionalHeadIds: [],
+  }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Assign fee structure' })).not.toBeInTheDocument());
+});
+
+it('opens assignment before activation but prevents confirmation with no published structure', () => {
+  mocks.candidates = false;
+  setup();
+  const action = screen.getByRole('button', { name: 'Assign fee structure' });
+  expect(action).toBeEnabled();
+  fireEvent.click(action);
+  expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
+  expect(screen.getByText('No fee structure available')).toBeVisible();
+  expect(screen.getByText('CBSE · English · Class 2 · 2026-2027')).toBeVisible();
+  expect(screen.getByText(/You can complete enrollment and assign fees later/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Refresh fee structures' })).toBeEnabled();
+  expect(mocks.state).toHaveBeenLastCalledWith(expect.objectContaining({ hasMatchingStructures: false }));
+  expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('opens the drawer from the Enrollment summary with matching candidates: %s', async (hasCandidates) => {
+  mocks.candidates = hasCandidates;
+  const onOpenAssignment = vi.fn();
+  const ref = setup({ onOpenAssignment });
+  fireEvent.click(screen.getByRole('button', { name: 'Assign fee structure' }));
+  expect(onOpenAssignment).toHaveBeenCalledOnce();
+  expect(screen.queryByLabelText('Fee structure')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirm fee structure' })).not.toBeInTheDocument();
+  if (!hasCandidates) expect(screen.getByText('No fee structure available')).toBeVisible();
+  await act(() => ref.current!.save({ allowIncomplete: true }));
+  expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
 it('does not reconfirm a completed Admissions selection even without manage permission', async () => {
   mocks.confirmed = true;
   mocks.automatic = true;
@@ -226,7 +338,7 @@ it('allows optional blank fees but validates an explicit standalone confirmation
     await expect(ref.current!.save()).rejects.toThrow('Choose a published fee structure.');
   });
   expect(mocks.confirm).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent('No published fee structure matches');
+  expect(screen.getByRole('alert')).toHaveTextContent('No fee structure available');
 });
 
 it('allows optional empty fees through the activation save without confirming or reading a new case stamp', async () => {
@@ -314,6 +426,7 @@ it('rejects fee confirmation when query refresh failed', async () => {
 
 it('does not submit an unconfirmed structure without manage permission', async () => {
   const ref = setup({ canManage: false });
+  expect(screen.queryByRole('button', { name: 'Assign fee structure' })).not.toBeInTheDocument();
   await act(async () => {
     await expect(ref.current!.save()).rejects.toThrow('You do not have permission');
   });

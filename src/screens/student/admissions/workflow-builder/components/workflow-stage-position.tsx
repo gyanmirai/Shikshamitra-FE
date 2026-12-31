@@ -62,7 +62,7 @@ export function WorkflowStagePosition({
       <FormSectionCard
         title="Journey Position"
         icon="mdi:source-branch"
-        descriptionTooltip="Choose where to insert the stage. The builder connects the usual path and keeps existing special paths."
+        descriptionTooltip="Choose where to place the stage. The surrounding stages connect automatically. Existing special paths are preserved."
       >
         <ShakingTextField>
           <CustomSelect

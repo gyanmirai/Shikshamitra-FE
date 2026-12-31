@@ -279,8 +279,7 @@ it('shows the matched GR series and the backend roll rule before assigning numbe
   }));
   render(<Harness />);
   const table = screen.getByRole('table', { name: 'Class & Numbers' });
-  const roll = within(table).getByRole('group', { name: 'Roll number assignment method' });
-  fireEvent.click(within(roll).getByRole('button', { name: 'Auto' }));
+  expect(within(table).queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
   expect(within(table).getByRole('textbox', { name: 'GR number' })).toHaveValue('001');
   expect(within(table).queryByRole('group', { name: 'GR number assignment method' })).toBeNull();
   expect(screen.getByText('Series: GR')).toBeVisible();
@@ -298,16 +297,12 @@ it('opens manual GR entry with Edit and restores the automatic preview on cancel
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAccessibleDescription(
     '19 seats available'
   );
-  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
   const grEdit = screen.getByRole('button', { name: 'Change GR number' });
   const grField = screen.getByRole('textbox', { name: 'GR number' });
-  const rollAuto = within(roll).getByRole('button', { name: 'Auto' });
 
   expect(grField).toHaveAttribute('readonly');
   expect(grEdit).toHaveTextContent(/^$/);
-  expect(rollAuto).toHaveTextContent(/^$/);
   await act(async () => fireEvent.click(grEdit));
-  expect(rollAuto).toHaveAttribute('aria-pressed', 'true');
   expect(grField).not.toHaveAttribute('readonly');
   expect(grField).toHaveFocus();
   expect(screen.queryByRole('textbox', { name: 'GR change reason' })).not.toBeInTheDocument();
@@ -434,7 +429,7 @@ it('offers compact number edit actions without assigning until the existing save
   expect(await screen.findByRole('textbox', { name: 'Roll number' })).not.toHaveAttribute(
     'readonly'
   );
-  expect(screen.getByRole('group', { name: 'Roll number assignment method' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cancel roll number edit' })).toBeEnabled();
   expect(mocks.roll).not.toHaveBeenCalled();
   expect(mocks.gr).not.toHaveBeenCalled();
 });
@@ -499,14 +494,47 @@ it('shows an Auto preview in the compact academic card without assigning anythin
   await waitFor(() =>
     expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveValue('7')
   );
-  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
-  fireEvent.click(within(roll).getByRole('button', { name: 'Manual' }));
+  expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Preview only · confirmed when saved.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Change roll number' }));
   expect(await screen.findByRole('textbox', { name: 'Roll number' })).toHaveValue('');
   expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveAttribute('placeholder', '0');
   expect(mocks.gr).not.toHaveBeenCalled();
   expect(mocks.roll).not.toHaveBeenCalled();
   expect(mocks.preview).toHaveBeenCalledOnce();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Roll number' }), { target: { value: '12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel roll number edit' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveValue('7'));
+  expect(mocks.roll).not.toHaveBeenCalled();
   expect(mocks.place).not.toHaveBeenCalled();
+});
+
+it('recovers a failed automatic roll preview using a retry action', async () => {
+  mocks.preview.mockImplementationOnce(() => ({
+    unwrap: async () => { throw new Error('Unavailable'); },
+  }));
+  render(<Harness />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry roll number preview' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveValue('7'));
+  expect(mocks.roll).not.toHaveBeenCalled();
+});
+
+it('preserves manual-only roll rules and requires the edit action', async () => {
+  mocks.caseQuery.currentData = makeCase({ rollAssignmentMode: 'manual' });
+  render(<Harness />);
+  expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveValue('0');
+  expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveAttribute('readonly');
+  fireEvent.click(screen.getByRole('button', { name: 'Change roll number' }));
+  expect(screen.getByRole('textbox', { name: 'Roll number' })).not.toHaveAttribute('readonly');
+  expect(mocks.preview).not.toHaveBeenCalled();
+});
+
+it('does not show the pencil when only automatic roll assignment is allowed', async () => {
+  mocks.caseQuery.currentData = makeCase({ rollAssignmentMode: 'automatic' });
+  render(<Harness />);
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveValue('7'));
+  expect(screen.queryByRole('button', { name: 'Change roll number' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
 });
 
 it('keeps zero and plain prerequisite guidance when no division is selected', async () => {
@@ -524,11 +552,10 @@ it('offers the GR preview and Edit while Roll methods are disabled without a div
   mocks.caseQuery.currentData = makeCase({ divisionId: null });
   render(<Harness />);
   const grEdit = await screen.findByRole('button', { name: 'Change GR number' });
-  const roll = screen.getByRole('group', { name: 'Roll number assignment method' });
   expect(screen.getByRole('textbox', { name: 'GR number' })).toHaveValue('001');
   expect(grEdit).toBeEnabled();
-  expect(within(roll).getByRole('button', { name: 'Auto' })).toBeDisabled();
-  expect(within(roll).getByRole('button', { name: 'Manual' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Auto' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Change roll number' })).toBeDisabled();
   fireEvent.click(grEdit);
   const grField = screen.getByRole('textbox', { name: 'GR number' });
   expect(grField).toBeEnabled();
@@ -699,9 +726,9 @@ it('preserves manual-only school policy and disables all edit controls during an
   });
   render(<Harness disabled />);
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'GR number' })).toBeDisabled());
-  screen
-    .getAllByRole('button', { name: /Auto|Manual/ })
-    .forEach((button) => expect(button).toBeDisabled());
+  expect(screen.getByRole('textbox', { name: 'Roll number' })).toHaveAttribute('readonly');
+  expect(screen.queryByRole('button', { name: 'Change GR number' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Change roll number' })).not.toBeInTheDocument();
 });
 
 it('rejects invalid manual Roll before any server reads or writes', async () => {

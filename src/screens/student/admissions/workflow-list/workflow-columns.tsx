@@ -23,7 +23,7 @@ export const STATUS_LABELS: Record<AdmissionWorkflowStatus, string> = {
   6: 'Scheduled',
   7: 'Previous version',
 };
-const STATUS_COLORS: Record<
+export const STATUS_COLORS: Record<
   AdmissionWorkflowStatus,
   'default' | 'success' | 'error' | 'info' | 'warning' | 'primary' | 'secondary'
 > = {
@@ -44,6 +44,8 @@ type Handlers = {
   onReopen: (workflow: AdmissionWorkflow) => void;
   onDelete: (workflow: AdmissionWorkflow) => void;
   onPublish: (workflow: AdmissionWorkflow) => void;
+  onPreview?: (workflow: AdmissionWorkflow) => void;
+  onViewUsage?: (workflow: AdmissionWorkflow) => void;
   publishingId?: string | null;
   creatingVersionId?: string | null;
 };
@@ -156,6 +158,8 @@ export function createWorkflowColumns(
             onReopen={() => handlers.onReopen(workflow)}
             onDelete={() => handlers.onDelete(workflow)}
             onPublish={() => handlers.onPublish(workflow)}
+            onPreview={handlers.onPreview ? () => handlers.onPreview?.(workflow) : undefined}
+            onViewUsage={handlers.onViewUsage ? () => handlers.onViewUsage?.(workflow) : undefined}
             publishing={handlers.publishingId === workflow.id}
             creatingVersion={handlers.creatingVersionId === workflow.id}
             busy={Boolean(handlers.publishingId || handlers.creatingVersionId)}

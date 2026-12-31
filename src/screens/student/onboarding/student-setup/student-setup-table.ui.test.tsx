@@ -415,8 +415,8 @@ describe('Student Setup table task interactions', () => {
   });
 
   it.each([
-    ['provisioning', 'Setup in progress', 'Completion check pending', 'Check completion'],
-    ['completed', 'Setup complete', 'No pending work', 'View details'],
+    ['provisioning', 'Pending', 'Completion check pending', 'Check completion'],
+    ['completed', 'Completed', 'No pending work', 'View details'],
     ['cancelled', 'Cancelled', 'Setup cancelled', 'View details'],
   ] as const)(
     'keeps %s separate from other lifecycle states',
@@ -445,7 +445,7 @@ describe('Student Setup table task interactions', () => {
       ],
     };
     render(tableElement(input));
-    expect(screen.getByText('Setup complete')).toBeVisible();
+    expect(screen.getByText('Completed')).toBeVisible();
     expect(screen.getByText('App login needs setup')).toBeVisible();
     fireEvent.click(
       screen.getByRole('button', { name: `Open App Login for ${student.studentName}` })
@@ -531,13 +531,13 @@ describe('Student Setup table task interactions', () => {
       'provisioning',
     ];
     const labels = [
-      'Setup in progress',
-      'Setup in progress',
+      'Pending',
+      'Pending',
       'Ready to activate',
       'Needs attention',
-      'Setup complete',
+      'Completed',
       'Cancelled',
-      'Setup in progress',
+      'Pending',
     ];
     const input = {
       ...props(),
@@ -556,10 +556,10 @@ describe('Student Setup table task interactions', () => {
     const tableProps = vi.mocked(CustomizableTable).mock.lastCall?.[0];
     expect(tableProps?.columns.find((column) => column.id === 'statusLabel')?.enumOptions).toEqual(
       [
-        'Setup in progress',
+        'Pending',
         'Needs attention',
         'Ready to activate',
-        'Setup complete',
+        'Completed',
         'Cancelled',
       ].map((label) => ({ label, value: label }))
     );
@@ -970,8 +970,8 @@ describe('Student Setup table task interactions', () => {
     );
     const table = vi.mocked(CustomizableTable).mock.lastCall?.[0];
     expect(table?.data.map(({ feesTask }) => feesTask)).toEqual([
-      'Not confirmed',
-      'Confirmed',
+      'Not assigned',
+      'Assigned',
       'Needs attention',
     ]);
     expect(table?.columns.some(({ id }) => id === 'statusLabel')).toBe(false);
@@ -1013,7 +1013,7 @@ describe('Student Setup table task interactions', () => {
       })
     );
     expect(screen.getByText('Not required').tagName).toBe('P');
-    ['Ready', 'Pending', 'Needs attention'].forEach((label) =>
+    ['Account linked', 'Pending setup', 'Failed'].forEach((label) =>
       expect(screen.getByText(label)).toBeVisible()
     );
     expect(screen.queryByRole('columnheader', { name: 'Setup status' })).not.toBeInTheDocument();

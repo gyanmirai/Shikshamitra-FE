@@ -90,3 +90,34 @@ it('preserves saved special routes as read-only and blocks form submission', asy
   await waitFor(() => expect(screen.queryByText('Saving...')).not.toBeInTheDocument());
   expect(onSave).not.toHaveBeenCalled();
 });
+
+it('explains why a next step cannot send applicants back into an already connected stage', async () => {
+  const graph = getAdmissionWorkflowTemplate('standard', 'form-1');
+  const documents = graph.stages.find((stage) => stage.stageType === 5)!;
+  const payment = graph.stages.find((stage) => stage.stageType === 4)!;
+  const final = graph.stages.find((stage) => stage.isTerminalStage)!;
+  const paymentRoute = graph.transitions.find((route) => route.fromStageId === payment.id)!;
+  const onSave = vi.fn();
+  renderDocumentUi(
+    <AdmissionWorkflowTransitionDrawer
+      open
+      simpleNextStep
+      readOnly={false}
+      transition={{ ...paymentRoute, toStageId: documents.id }}
+      transitions={graph.transitions.map((route) =>
+        route.id === paymentRoute.id ? { ...route, toStageId: documents.id } : route
+      )}
+      stages={graph.stages}
+      onClose={vi.fn()}
+      onSave={onSave}
+    />
+  );
+  expect(screen.getByText(/Document verification already leads to Payment/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save path' })).toBeDisabled();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('combobox', { name: 'Continue To *' }));
+  await user.click(screen.getByRole('option', { name: final.name }));
+  await user.click(screen.getByRole('button', { name: 'Save path' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+  expect(onSave.mock.calls[0][0]).toMatchObject({ fromStageId: payment.id, toStageId: final.id });
+});

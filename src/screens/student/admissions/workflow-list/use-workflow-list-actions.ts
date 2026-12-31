@@ -53,6 +53,7 @@ export function useWorkflowListActions(returnTo?: string) {
   const workflowAccess = getAdmissionWorkflowAccess(permissions);
   const publication = useWorkflowListPublish(workflowAccess.canManage);
   const allowed = {
+    canView: workflowAccess.canView,
     canCreate: workflowAccess.canManage,
     canEdit: workflowAccess.canManage,
     canDelete: workflowAccess.canDelete,
@@ -69,11 +70,13 @@ export function useWorkflowListActions(returnTo?: string) {
   const [reopenWorkflow] = useReopenAdmissionWorkflowMutation();
   const confirmingRef = useRef(false);
   const [getLatestWorkflow] = useLazyGetAdmissionWorkflowQuery();
-  const navigate = (workflow: AdmissionWorkflow) =>
-    navigation.navigate(
+  const navigate = (workflow: AdmissionWorkflow, edit = false) => {
+    const details = edit && allowed.canEdit && [0, 3].includes(workflow.status);
+    return navigation.navigate(
       workflow.id,
-      withReturn(`${studentPaths.enrollment.settings.workflows}/${workflow.id}`)
+      withReturn(`${studentPaths.enrollment.settings.workflows}/${workflow.id}${details ? '?step=details' : ''}`)
     );
+  };
   const create = async ({
     starterJourney,
     registrationFormDefinitionId,
@@ -191,7 +194,7 @@ export function useWorkflowListActions(returnTo?: string) {
         const result = await createWorkflowVersion(workflow.id).unwrap();
         shikshaMitraToast.success({ message: 'New workflow version created' });
         clearConfirmation();
-        navigate(result);
+        navigate(result, true);
         return;
       }
       const latest = await getLatestWorkflow(workflow.id, false).unwrap();
@@ -218,7 +221,10 @@ export function useWorkflowListActions(returnTo?: string) {
         const draftId = readExistingDraftId(error);
         if (problem.errorCode === 'Admissions.WorkflowDraftRequired' && draftId) {
           clearConfirmation();
-          navigation.navigate(draftId, withReturn(`${studentPaths.enrollment.settings.workflows}/${draftId}`));
+          navigation.navigate(
+            draftId,
+            withReturn(`${studentPaths.enrollment.settings.workflows}/${draftId}?step=details`)
+          );
         } else {
           shikshaMitraToast.error({
             message: problem.detail || 'Unable to create the workflow draft.',
@@ -269,6 +275,7 @@ export function useWorkflowListActions(returnTo?: string) {
   return {
     publishingId: publication.publishingId,
     allowed,
+    canViewOfferings: hasGrantedPermission(permissions, studentPermissions.enrollment.settings.offerings),
     createDialog,
     createCloseRef,
     cloneDialog,

@@ -444,11 +444,29 @@ describe('application answer validation timing', () => {
     expect(result.current.hasUnsavedAnswers).toBe(false);
   });
 
+  it.each(['save', 'next'] as const)(
+    'keeps registration %s feedback clear of the fixed form footer',
+    async (intent) => {
+      const { result } = renderHook(() => useApplicationDetail('application'));
+      await act(async () => result.current.setFieldValue('FirstName', 'Saved student'));
+      await act(async () => expect(await result.current.save(intent)).toBe(true));
+
+      expect(requests.update).toHaveBeenCalledOnce();
+      expect(toast.success).toHaveBeenCalledWith({
+        message: 'Application saved',
+        avoidBottomActions: true,
+      });
+    }
+  );
+
   it('keeps a normal unchanged form a no-op and preserves typed data on a failed save', async () => {
     const { result } = renderHook(() => useApplicationDetail('application'));
     await act(async () => expect(await result.current.save()).toBe(true));
     expect(requests.update).not.toHaveBeenCalled();
-    expect(toast.info).toHaveBeenCalledWith({ message: 'No changes to save' });
+    expect(toast.info).toHaveBeenCalledWith({
+      message: 'No changes to save',
+      avoidBottomActions: true,
+    });
     toast.info.mockClear();
     await act(async () => expect(await result.current.save('next')).toBe(true));
     expect(toast.info).not.toHaveBeenCalled();
@@ -462,6 +480,9 @@ describe('application answer validation timing', () => {
     await act(async () => expect(await result.current.save()).toBe(false));
     expect(result.current.currentValues.FirstName).toBe('Typed student');
     expect(result.current.hasUnsavedAnswers).toBe(true);
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.objectContaining({ avoidBottomActions: true })
+    );
   });
 
   it('blocks a draft save with invalid populated answers and keeps required blanks optional', async () => {

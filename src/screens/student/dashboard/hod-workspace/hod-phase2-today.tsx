@@ -1,12 +1,12 @@
 import type { HodStudentDashboard } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
-import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
 import { EmptyContent } from 'src/components/empty-content';
 import { Box, Grid, Stack, Button, Typography, LinearProgress } from '@mui/material';
 
 import { hodDashboardCounts } from './hod-dashboard-data';
 import { dashboardProgressSx } from './hod-dashboard-attendance';
+import { StudentDashboardIcon } from '../components/student-dashboard-icon';
 import {
   AdminDashboardPanel,
   DashboardActionButton,
@@ -135,7 +135,7 @@ export function HodQuickActions({
                   px: 1,
                 }}
               >
-                <Iconify icon={icon} width={24} />
+                <StudentDashboardIcon icon={icon} size={26} />
                 {label}
               </Button>
             </Grid>

@@ -12,7 +12,7 @@ import type {
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
@@ -28,7 +28,7 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Card, Stack, Button, TextField, Typography } from '@mui/material';
+import { Box, Card, Stack, Button, TextField, IconButton, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import StudentDirectoryFilterFields from 'src/screens/student/records/student-directory-filter-fields';
 
@@ -49,6 +49,10 @@ function DailyAttendanceWorkspace({
 }) {
   const v = useDailyAttendance(academicYearOverride);
   const { snapshot } = v;
+  const latestRefresh = useRef(v.refresh);
+  useEffect(() => {
+    latestRefresh.current = v.refresh;
+  }, [v.refresh]);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const [correction, setCorrection] = useState<{
     student: AttendanceStudent;
@@ -68,45 +72,45 @@ function DailyAttendanceWorkspace({
     hasGrantedPermission(permissions, 'Students.Attendance.LeaveAndAbsent.Add')
   );
   const columns: IColumn[] = canRequestCorrection
-    ? [
-        ...v.columns,
-        {
-          id: 'actions',
-          label: 'Actions',
-          isFilter: false,
-          excludeFromExport: true,
-          minWidth: 72,
-          render: (_value, item) => {
+    ? v.columns.map((column) => {
+        if (column.id !== 'remarks') return column;
+        return {
+          ...column,
+          render: (value, item) => {
             const row = item as AttendanceStudent;
+            const details = column.render?.(value, item);
             if (!row.isExpected || (!row.requiresCorrectionApproval && !row.needsCreditCorrection))
-              return null;
+              return details;
             return (
-              <AdaptiveThreeDotsActions
-                actions={[
-                  {
-                    id: 'request-correction',
-                    label: 'Request correction',
-                    ariaLabel: 'Request correction',
-                    icon: 'mdi:pencil-outline',
-                    onClick: () =>
-                      setCorrection({
-                        student: row,
-                        policy: snapshot!.policy,
-                        revision: snapshot!.revision!,
-                        scope: {
-                          academicYearId: v.year!.id,
-                          standardId: v.selection.standard,
-                          divisionId: v.selection.division,
-                          date: v.selection.date,
-                        },
-                      }),
-                  },
-                ]}
-              />
+              <Stack direction="row" alignItems="flex-start" spacing={0.5}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>{details}</Box>
+                <AdaptiveThreeDotsActions
+                  actions={[
+                    {
+                      id: 'request-correction',
+                      label: 'Request correction',
+                      ariaLabel: 'Request correction',
+                      icon: 'mdi:pencil-outline',
+                      onClick: () =>
+                        setCorrection({
+                          student: row,
+                          policy: snapshot!.policy,
+                          revision: snapshot!.revision!,
+                          scope: {
+                            academicYearId: v.year!.id,
+                            standardId: v.selection.standard,
+                            divisionId: v.selection.division,
+                            date: v.selection.date,
+                          },
+                        }),
+                    },
+                  ]}
+                />
+              </Stack>
             );
           },
-        },
-      ]
+        };
+      })
     : v.columns;
   const showRegisterStatus =
     v.classRegister && snapshot && !v.busy && !v.blockingError && !v.contextQuery.isFetching;
@@ -130,10 +134,18 @@ function DailyAttendanceWorkspace({
       registerNotice = 'Submission is unavailable for this register.';
     }
   }
-  const pending = v.counts.unmarked;
-  const showPending =
-    v.editable && !v.needsCreditCorrection && v.submissionAvailable && pending > 0;
+  const hasPendingMarks = v.counts.unmarked > 0;
   const showBulkHint = v.editable && !v.canBulkMark && v.counts.expected > 0 && !registerNotice;
+  const noticeScope = JSON.stringify([
+    v.year?.id,
+    v.selection.date,
+    v.selection.standard,
+    v.selection.division,
+  ]);
+  const registerNoticeSeverity =
+    v.stale || (v.editable && (v.needsCreditCorrection || snapshot?.needsReview))
+      ? 'warning'
+      : 'info';
   const registerActions = (
     <Stack
       direction="row"
@@ -151,22 +163,12 @@ function DailyAttendanceWorkspace({
         loading={v.saving && !v.retryPayload?.submit}
         onClick={() => v.save(false)}
       >
-        Save draft
-      </Button>
-      <Button
-        size="small"
-        variant="contained"
-        startIcon={<Iconify icon={GlobalIcons.submit} width={16} />}
-        disabled={!v.canSubmit}
-        loading={v.saving && !!v.retryPayload?.submit}
-        onClick={() => v.setDecision('submit')}
-      >
-        Submit
+        Draft
       </Button>
       {v.canManageLock && (
         <CustomTooltip
           title={
-            v.editable && !registerNotice && !showPending && !snapshot?.isSubmitted
+            v.editable && !registerNotice && !hasPendingMarks && !snapshot?.isSubmitted
               ? 'Submit attendance before locking.'
               : ''
           }
@@ -185,6 +187,16 @@ function DailyAttendanceWorkspace({
           </span>
         </CustomTooltip>
       )}
+      <Button
+        size="small"
+        variant="contained"
+        startIcon={<Iconify icon={GlobalIcons.submit} width={16} />}
+        disabled={!v.canSubmit}
+        loading={v.saving && !!v.retryPayload?.submit}
+        onClick={() => v.setDecision('submit')}
+      >
+        Submit
+      </Button>
     </Stack>
   );
   return (
@@ -225,12 +237,39 @@ function DailyAttendanceWorkspace({
           presentation="toast"
           severity="error"
           toastAction={
-            <Button color="inherit" onClick={v.refresh} disabled={v.busy}>
+            <Button color="inherit" onClick={() => latestRefresh.current()} disabled={v.busy}>
               Review latest
             </Button>
           }
         >
           {v.failure.message}
+        </StudentFeedback>
+      )}
+      {registerNotice && !(v.stale && v.failure) && (
+        <StudentFeedback
+          notificationKey="attendance-register-status"
+          scopeKey={noticeScope}
+          presentation="toast"
+          severity={registerNoticeSeverity}
+          toastAction={
+            v.stale ? (
+              <Button size="small" color="inherit" onClick={() => latestRefresh.current()}>
+                Review latest
+              </Button>
+            ) : undefined
+          }
+        >
+          {registerNotice}
+        </StudentFeedback>
+      )}
+      {showBulkHint && (
+        <StudentFeedback
+          notificationKey="attendance-bulk-marking-unavailable"
+          scopeKey={noticeScope}
+          presentation="toast"
+          severity="info"
+        >
+          No students are available for bulk marking.
         </StudentFeedback>
       )}
       <Card component="section" aria-label="Attendance controls" sx={{ p: 1, flexShrink: 0 }}>
@@ -294,68 +333,28 @@ function DailyAttendanceWorkspace({
               }
             />
           </Box>
-          {!v.reasonRequired && !registerNotice && !showPending && !showBulkHint && (
-            <Box role="group" aria-label="Attendance actions" sx={{ ml: 'auto' }}>
-              {registerActions}
-            </Box>
-          )}
+          <Box role="group" aria-label="Attendance actions" sx={{ ml: 'auto' }}>
+            {registerActions}
+          </Box>
         </Stack>
-        {(v.reasonRequired || registerNotice || showPending || showBulkHint) && (
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            alignItems={{ xs: 'stretch', sm: 'center' }}
-            gap={1}
-            sx={{ mt: 1 }}
+        {v.reasonRequired && (
+          <ShakingTextField
+            error={!v.reasonValid}
+            animateOnError={false}
+            sx={{ mt: 1, width: { xs: 1, sm: '50%' } }}
           >
-            {v.reasonRequired && (
-              <ShakingTextField
-                error={!v.reasonValid}
-                animateOnError={false}
-                sx={{ width: { xs: 1, sm: '50%' }, flexShrink: 0 }}
-              >
-                <TextField
-                  size="small"
-                  fullWidth
-                  required
-                  error={!v.reasonValid}
-                  label="Correction reason"
-                  value={v.correctionReason}
-                  disabled={v.busy}
-                  onChange={(event) => v.changeReason(event.target.value)}
-                  slotProps={{ htmlInput: { maxLength: 2000 } }}
-                />
-              </ShakingTextField>
-            )}
-            {(registerNotice || showPending || showBulkHint) && (
-              <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0, flex: { sm: 1 } }}>
-                <Stack role="status" spacing={0.5} alignItems="flex-start">
-                  {registerNotice && (
-                    <Typography variant="body2" color="text.secondary">
-                      {registerNotice}
-                    </Typography>
-                  )}
-                  {showPending && (
-                    <Typography variant="body2" color="text.secondary">
-                      {`${pending} ${pending === 1 ? 'student' : 'students'} pending. Mark them to submit.`}
-                    </Typography>
-                  )}
-                  {showBulkHint && (
-                    <Typography variant="body2" color="text.secondary">
-                      No students are available for bulk marking.
-                    </Typography>
-                  )}
-                </Stack>
-                {v.stale && (
-                  <Button size="small" color="inherit" onClick={v.refresh} disabled={v.busy}>
-                    Review latest
-                  </Button>
-                )}
-              </Stack>
-            )}
-            <Box role="group" aria-label="Attendance actions" sx={{ ml: { sm: 'auto' } }}>
-              {registerActions}
-            </Box>
-          </Stack>
+            <TextField
+              size="small"
+              fullWidth
+              required
+              error={!v.reasonValid}
+              label="Correction reason"
+              value={v.correctionReason}
+              disabled={v.busy}
+              onChange={(event) => v.changeReason(event.target.value)}
+              slotProps={{ htmlInput: { maxLength: 2000 } }}
+            />
+          </ShakingTextField>
         )}
       </Card>
       <Box
@@ -425,6 +424,19 @@ function DailyAttendanceWorkspace({
           isSearch
           isPagination
           isFilter={false}
+          showColumns
+          showExport
+          showFullScreen
+          exportScope="all"
+          onExport={v.exportAttendance}
+          exportDisabled={
+            !v.validSelection ||
+            v.busy ||
+            v.initializing ||
+            v.stale ||
+            v.activeQuery.isFetching ||
+            (v.classRegister ? !v.classTable.total : !v.workspaceQuery.currentData?.totalCount)
+          }
           serverSidePagination
           serverSideSearch
           serverSideSort
@@ -457,6 +469,22 @@ function DailyAttendanceWorkspace({
             inputProps: { 'aria-label': 'Search daily attendance', maxLength: 150 },
             title: 'Search by student name, roll number or GR number',
           }}
+          toolbarFilters={
+            v.stale ? (
+              <CustomTooltip title="Refresh attendance register">
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label="Refresh attendance register"
+                    disabled={v.busy}
+                    onClick={v.refresh}
+                  >
+                    <Iconify icon="mdi:refresh" width={18} />
+                  </IconButton>
+                </span>
+              </CustomTooltip>
+            ) : undefined
+          }
           wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
           tableContainerProps={{ sx: { height: 1 }, 'aria-label': 'Daily attendance students' }}
           noDataText={

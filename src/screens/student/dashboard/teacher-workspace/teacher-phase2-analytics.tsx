@@ -1,4 +1,4 @@
-import type { IColumn, IData } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type {
   TeacherStudentDashboard,
   TeacherStudentDashboardTrend,
@@ -6,26 +6,26 @@ import type {
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { useState } from 'react';
-import { fNumber, fPercent } from 'src/utils/format-number';
-import { Chart, useChart } from 'src/components/chart';
+import { useTheme } from '@mui/material/styles';
 import { formatDateOnly } from 'src/utils/date-only';
+import { Chart, useChart } from 'src/components/chart';
 import CustomSelect from 'src/components/custom-select';
+import { fNumber, fPercent } from 'src/utils/format-number';
 import { EmptyContent } from 'src/components/empty-content';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
-import { useTheme } from '@mui/material/styles';
 import { Box, Card, Grid, Stack, Button, Typography } from '@mui/material';
+import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 
 import { TeacherDashboardTrend } from './teacher-dashboard-trend';
 import { dashboardSafeHref } from '../admin-workspace/admin-phase2-records';
 import {
-  AdminDashboardPanel,
   AdminReadState,
-  DashboardActionButton,
+  AdminDashboardPanel,
   DashboardActionLink,
-  DashboardMetricIcon,
+  DashboardActionButton,
   DashboardWorkspaceLink,
   type DashboardReadState,
+  StudentDashboardMetricIcon,
 } from '../admin-workspace/admin-dashboard-panel';
 
 const count = (value: unknown) => (typeof value === 'number' ? fNumber(value) : '—');
@@ -434,7 +434,7 @@ export function TeacherPhase2Analytics({
                 gap: 1,
               }}
             >
-              <DashboardMetricIcon icon={summary.icon} />
+              <StudentDashboardMetricIcon icon={summary.icon} />
               <Stack sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2">{summary.label}</Typography>
                 <Typography variant="h4">{summary.value}</Typography>

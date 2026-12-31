@@ -393,14 +393,14 @@ const studentModule = () => ({
           icon: menuIconView('mdi:account-arrow-right-outline'),
           children: [
             {
-              title: 'Student Setup',
+              title: 'Student Enrollment',
               path: studentPaths.onboarding.setup,
               _action: 'student-onboarding-setup',
               permissionName: studentPermissions.onboarding.setup,
               icon: menuIconView('mdi:account-cog-outline'),
             },
             {
-              title: 'Onboarding Settings',
+              title: 'Settings',
               path: studentPaths.onboarding.settings,
               _action: 'student-onboarding-settings',
               permissionName: studentPermissions.onboarding.settings,

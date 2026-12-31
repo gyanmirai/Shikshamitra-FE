@@ -38,6 +38,41 @@ const routeTo = (
   isDefault: true,
 });
 
+export function getSequentialWorkflowRepair(graph: WorkflowGraph) {
+  const stages = orderedStages(graph.stages);
+  if (
+    !stages.length ||
+    !stages[0].isEntryStage ||
+    stages.filter((stage) => stage.isEntryStage).length !== 1 ||
+    new Set(stages.map((stage) => stage.displayOrder)).size !== stages.length ||
+    stages.slice(0, -1).some((stage) => stage.isTerminalStage) ||
+    stages.some((stage) => !isApplicationStageType(stage.stageType)) ||
+    graph.transitions.some((route) => !isPlainDefault(route))
+  ) {
+    return undefined;
+  }
+  const connections = stages.slice(0, -1).map((source, index) => {
+    const destination = stages[index + 1];
+    const outgoing = graph.transitions.filter((route) => route.fromStageId === source.id);
+    const existing = outgoing.find((route) => route.toStageId === destination.id) ?? outgoing[0];
+    return { source, destination, existing };
+  });
+  const missing = connections.filter(({ existing, destination }) => existing?.toStageId !== destination.id);
+  if (!missing.length && graph.transitions.length === connections.length) return undefined;
+  return { connections, missing };
+}
+
+export function repairSequentialWorkflow(graph: WorkflowGraph): WorkflowGraphChange {
+  const repair = getSequentialWorkflowRepair(graph);
+  if (!repair) return graph;
+  return {
+    stages: graph.stages,
+    transitions: repair.connections.map(({ source, destination, existing }) =>
+      existing ? { ...existing, toStageId: destination.id } : routeTo(source.id, destination.id)
+    ),
+  };
+}
+
 export function getWorkflowEntryForInsertion({ stages, transitions }: WorkflowGraph) {
   const entries = stages.filter((stage) => stage.isEntryStage);
   const entry = orderedStages(stages)[0];
@@ -64,6 +99,80 @@ function canReach(transitions: AdmissionWorkflowTransition[], from: string, to: 
     }
   }
   return false;
+}
+
+export function wouldCreateWorkflowCycle(
+  route: Pick<AdmissionWorkflowTransition, 'id' | 'fromStageId' | 'toStageId'>,
+  transitions: AdmissionWorkflowTransition[]
+) {
+  if (!route.fromStageId || !route.toStageId) return false;
+  return canReach(
+    transitions.filter((item) => !route.id || item.id !== route.id),
+    route.toStageId,
+    route.fromStageId
+  );
+}
+
+export function summarizeWorkflowRouteCycles(
+  graph: WorkflowGraph,
+  issuesByStage: Record<string, AdmissionWorkflowValidationIssue[]>
+) {
+  const { stages, transitions } = graph;
+  const ordered = orderedStages(stages);
+  // Each loop has at least one connection back to an earlier or the same stage.
+  const routes = transitions.flatMap((route) => {
+    const source = stages.find((stage) => stage.id === route.fromStageId);
+    const destination = stages.find((stage) => stage.id === route.toStageId);
+    return source && destination && source.displayOrder >= destination.displayOrder &&
+      wouldCreateWorkflowCycle(route, transitions)
+      ? [{ route, source, destination }]
+      : [];
+  });
+  if (!routes.length) return undefined;
+
+  const finals = stages.filter((stage) => stage.isTerminalStage);
+  const entry = stages.find((stage) => stage.isEntryStage);
+  const [loop] = routes;
+  const next = ordered[ordered.findIndex((stage) => stage.id === loop.source.id) + 1];
+  // Suggest a repair only where a single usual route can connect the next stage
+  // safely and restore access to the end of the journey.
+  const suggestion =
+    routes.length === 1 &&
+    isPlainDefault(loop.route) &&
+    next &&
+    isApplicationStageType(next.stageType) &&
+    !next.isEntryStage &&
+    !transitions.some((route) => route.toStageId === next.id) &&
+    !wouldCreateWorkflowCycle({ ...loop.route, toStageId: next.id }, transitions) &&
+    finals.some((stage) => canReach(transitions, next.id, stage.id))
+      ? next
+      : undefined;
+  const repaired = suggestion
+    ? transitions.map((route) =>
+        route.id === loop.route.id ? { ...route, toStageId: suggestion.id } : route
+      )
+    : null;
+
+  const visibleIssues = Object.fromEntries(
+    Object.entries(issuesByStage).map(([stageId, issues]) => [
+      stageId,
+      issues.filter((issue) => {
+        if (issue.severity !== 0) return true;
+        if (issue.code === 'Admissions.WorkflowTerminalUnreachable') {
+          if (repaired) return !finals.some((stage) => canReach(repaired, stageId, stage.id));
+          return !routes.some(({ source }) => canReach(transitions, stageId, source.id));
+        }
+        if (repaired && issue.code === 'Admissions.WorkflowUnreachableStage' && entry) {
+          return !canReach(repaired, entry.id, stageId);
+        }
+        if (issue.code === 'Admissions.WorkflowOrphanStage' && stageId === suggestion?.id) {
+          return false;
+        }
+        return true;
+      }),
+    ])
+  );
+  return { routes, suggestion, issuesByStage: visibleIssues };
 }
 
 export function suggestIncomingWorkflowRoute(
@@ -347,13 +456,6 @@ export function removeWorkflowStage(graph: WorkflowGraph, stageId: string): Work
     lastRemaining?.stageType === 7 && lastRemaining.id === incoming[0]?.fromStageId
       ? lastRemaining
       : undefined;
-  if (
-    stage.isTerminalStage &&
-    stage.stageType === 7 &&
-    isLastWorkflowStage(stages, stage.id) &&
-    !replacement
-  )
-    return reject(graph, FINAL_DECISION_REPLACEMENT);
   if (!remaining.length)
     return {
       stages: [],
@@ -387,7 +489,7 @@ export function removeWorkflowStage(graph: WorkflowGraph, stageId: string): Work
   }
   if (
     stage.isTerminalStage &&
-    (!previous || outgoing.length || kept.some((route) => route.fromStageId === previous.id))
+    (outgoing.length || (previous && kept.some((route) => route.fromStageId === previous.id)))
   ) {
     return reject(
       graph,

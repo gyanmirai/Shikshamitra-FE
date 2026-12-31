@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
-import { LoadingButton } from 'src/components/loading-button';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -18,13 +17,17 @@ import { CustomTabs } from 'src/components/custom-tabs';
 import { studentPaths } from 'src/constants/student-menu';
 import { fDateTime, formatStr } from 'src/utils/format-time';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { useId, useRef, useState, useEffect, type ReactNode } from 'react';
+import { financePaths, financePermissions } from 'src/constants/finance-menu';
+import { useId, useRef, useMemo, useState, useEffect, type ReactNode } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { FormPrerequisiteNavigationContext } from 'src/components/form-prerequisites';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
+import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
 import {
   useGetStudentOnboardingCaseQuery,
   usePreviewStudentOnboardingActivationQuery,
@@ -47,12 +50,14 @@ import {
 } from '@mui/material';
 
 import StudentOnboardingFees from './student-onboarding-fees';
+import { studentSetupStatusMeta } from './student-setup-summary';
 import { StudentSetupLoadingFields } from './student-setup-loading';
 import StudentPhotoAvatar from '../../components/student-photo-avatar';
 import OnboardingFinanceAssignment from './onboarding-finance-assignment';
 import { hasAssignedDivision, type StudentSetupView } from './student-setup-view';
 import StudentOnboardingPortalAccounts from './student-onboarding-portal-accounts';
 import StudentOnboardingCaseOperations from './student-onboarding-case-operations';
+import StudentFeeStructureSettingsDrawer from './student-fee-structure-settings-drawer';
 import StudentOnboardingStepWaiverDialog from './student-onboarding-step-waiver-dialog';
 import StudentOnboardingWorkflowDocuments from './student-onboarding-workflow-documents';
 import { ApplicationJourneyHistory } from '../../admissions/application-detail/application-journey-history';
@@ -62,7 +67,6 @@ import {
 } from '../../components/activity-history-timeline';
 import {
   onboardingCheckMeta,
-  onboardingStageMeta,
   getReadinessSummary,
   mapOnboardingEventToActivity,
 } from './student-onboarding-model';
@@ -95,6 +99,7 @@ type StudentSetupDrawerProps = {
   taskView?: StudentSetupView;
   initialView?: DrawerView;
   presentation?: 'workflow' | 'details' | 'task';
+  feeAssignmentLayout?: boolean;
 };
 
 const displayValue = (value?: string | number | null) =>
@@ -207,6 +212,7 @@ export default function StudentSetupDrawer({
   taskView = 'readiness',
   initialView,
   presentation = 'workflow',
+  feeAssignmentLayout = false,
 }: StudentSetupDrawerProps) {
   const detailsOnly = presentation === 'details';
   const isFeesTask = presentation === 'task' && taskView === 'fees';
@@ -224,11 +230,13 @@ export default function StudentSetupDrawer({
   const [showPassedChecks, setShowPassedChecks] = useState(false);
   const [credentialsBusy, setCredentialsBusy] = useState(false);
   const [feesState, setFeesState] = useState<StudentOnboardingFeesState>();
+  const [feeSettingsOpen, setFeeSettingsOpen] = useState(false);
   const [parentState, setParentState] = useState<StudentParentSiblingActivationState>();
   const [parentValidationAttempt, setParentValidationAttempt] = useState(0);
   const drawerBusy =
     primaryActionLoading || credentialsBusy || Boolean(isFeesTask && feesState?.busy);
   const permissions = useSelector((state: RootState) => state.auth?.permissions);
+  const currentYearId = useSelector((state: RootState) => state.globalState?.currentYear?.id);
   const canViewAdmissions = hasGrantedPermission(
     permissions,
     'Students.Admissions.Applications.View'
@@ -267,6 +275,28 @@ export default function StudentSetupDrawer({
     canManage &&
     !taskCase?.studentEnrollmentId &&
     ![4, 5, 6].includes(taskCase?.status ?? -1);
+  const useFeeAssignmentLayout =
+    feeAssignmentLayout && isFeesTask && !financeFeeCase && !activeStudent?.studentEnrollmentId;
+  const settingPermissions = financePermissions.fees.settings.feeStructureActions;
+  const canSetUpFeeStructure =
+    useFeeAssignmentLayout &&
+    taskScopeReady &&
+    currentYearId === academicYearId &&
+    hasGrantedPermission(permissions, settingPermissions.view) &&
+    hasGrantedPermission(permissions, settingPermissions.create);
+  const prerequisiteNavigation = useMemo(
+    () =>
+      useFeeAssignmentLayout
+        ? {
+            href: financePaths.fees.settings.feeStructure,
+            open: () => {
+              if (canSetUpFeeStructure && !drawerBusy) setFeeSettingsOpen(true);
+            },
+            disabled: !canSetUpFeeStructure || drawerBusy,
+          }
+        : null,
+    [useFeeAssignmentLayout, canSetUpFeeStructure, drawerBusy]
+  );
   const { requestNavigation, confirmation } = useUnsavedNavigation(
     Boolean(open && taskScopeReady && isFeesTask && feesState?.dirty),
     {
@@ -276,7 +306,7 @@ export default function StudentSetupDrawer({
     }
   );
   const close = () => {
-    if (drawerBusy) return;
+    if (drawerBusy || feeSettingsOpen) return;
     if (taskTitle) requestNavigation(onClose);
     else onClose();
   };
@@ -324,12 +354,18 @@ export default function StudentSetupDrawer({
   }, [view]);
 
   useEffect(() => {
-    if (!taskScopeReady) setFeesState(undefined);
+    if (!taskScopeReady) {
+      setFeesState(undefined);
+    }
   }, [taskScopeReady]);
+
+  useEffect(() => {
+    if (!open || !canSetUpFeeStructure) setFeeSettingsOpen(false);
+  }, [open, canSetUpFeeStructure]);
 
   if (!activeStudent) return null;
 
-  const status = onboardingStageMeta[activeStudent.status];
+  const status = studentSetupStatusMeta[activeStudent.status];
   const readiness = getReadinessSummary(activeStudent);
   const canOpenActivation =
     activeStudent.source === 'onboarding-case' &&
@@ -398,12 +434,14 @@ export default function StudentSetupDrawer({
         onExited?.();
       }}
       PaperProps={{
-        inert: !open || undefined,
+        inert: !open || feeSettingsOpen || undefined,
         role: detailsOnly || taskTitle ? 'dialog' : undefined,
         'aria-modal': detailsOnly || taskTitle ? true : undefined,
         'aria-labelledby': 'student-setup-drawer-title',
         sx: {
-          width: { xs: '100%', sm: 'min(800px, 96vw)' },
+          width: useFeeAssignmentLayout
+            ? { xs: '100%', sm: 'min(900px, 95vw)' }
+            : { xs: '100%', sm: 'min(800px, 96vw)' },
           maxWidth: '100%',
           display: 'flex',
           flexDirection: 'column',
@@ -411,82 +449,92 @@ export default function StudentSetupDrawer({
         },
       }}
     >
-      <Stack
-        component="header"
-        direction="row"
-        alignItems="flex-start"
-        spacing={1}
-        sx={{
-          px: { xs: 1.5, sm: 2 },
-          py: 1.5,
-          flexShrink: 0,
-          bgcolor: 'background.paper',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
-          <StudentPhotoAvatar
-            studentId={open || exiting ? activeStudent.studentId : undefined}
-            alt={activeStudent.studentName}
-            sx={{ bgcolor: 'action.selected', color: 'text.secondary', width: 44, height: 44 }}
-          >
-            {activeStudent.studentName.charAt(0).toUpperCase()}
-          </StudentPhotoAvatar>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Stack direction="row" alignItems="center" flexWrap="wrap" columnGap={0.5}>
-              <Typography
-                id="student-setup-drawer-title"
-                component="h2"
-                variant="h6"
-                sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-              >
-                {taskTitle ?? activeStudent.studentName}
-              </Typography>
-              {!taskTitle && (
-                <Label color={status.color} variant="outlined">
-                  {status.label}
-                </Label>
-              )}
-              <InfoTooltipIcon
-                title={
-                  isFeesTask
-                    ? 'Review this student’s optional fee structure and collections.'
-                    : isAppLoginTask
-                      ? 'Review the saved login emails for this student and their parent or guardian.'
-                      : detailsOnly
-                        ? 'Saved admission details, academic placement and assigned student numbers.'
-                        : activeStudent.source === 'onboarding-case'
-                          ? 'This live case saves readiness and activation changes to the onboarding service. Actions require the appropriate permission.'
-                          : 'This Student Records view cannot change admission readiness, approvals, or account state.'
-                }
-                label={
-                  taskTitle ? `${taskTitle} information` : 'Student onboarding case information'
-                }
-              />
-            </Stack>
-            {!taskTitle && (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                noWrap
-                sx={{ display: 'block', overflowWrap: 'anywhere' }}
-              >
-                {activeStudent.applicationNumber} · {activeStudent.standardName} /{' '}
-                {activeStudent.divisionName}
-              </Typography>
-            )}
-          </Box>
-        </Stack>
-        <IconButton
-          aria-label={`Close ${taskTitle ?? 'Student Setup'}`}
-          onClick={close}
-          disabled={drawerBusy}
-          sx={{ width: 44, height: 44, flexShrink: 0 }}
+      {useFeeAssignmentLayout ? (
+        <FinancePolicyDrawerHeader
+          title={`Assign Fee Structure for ${activeStudent.studentName}`}
+          titleId="student-setup-drawer-title"
+          helpText="Choose the published fee structure and included fee heads for this student's admission."
+          onClose={close}
+          disabled={drawerBusy || feeSettingsOpen}
+        />
+      ) : (
+        <Stack
+          component="header"
+          direction="row"
+          alignItems="flex-start"
+          spacing={1}
+          sx={{
+            px: { xs: 1.5, sm: 2 },
+            py: 1.5,
+            flexShrink: 0,
+            bgcolor: 'background.paper',
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+          }}
         >
-          <Iconify icon={GlobalIcons.cancel} width={20} />
-        </IconButton>
-      </Stack>
+          <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
+            <StudentPhotoAvatar
+              studentId={open || exiting ? activeStudent.studentId : undefined}
+              alt={activeStudent.studentName}
+              sx={{ bgcolor: 'action.selected', color: 'text.secondary', width: 44, height: 44 }}
+            >
+              {activeStudent.studentName.charAt(0).toUpperCase()}
+            </StudentPhotoAvatar>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Stack direction="row" alignItems="center" flexWrap="wrap" columnGap={0.5}>
+                <Typography
+                  id="student-setup-drawer-title"
+                  component="h2"
+                  variant="h6"
+                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                >
+                  {taskTitle ?? activeStudent.studentName}
+                </Typography>
+                {!taskTitle && (
+                  <Label color={status.color} variant="outlined">
+                    {status.label}
+                  </Label>
+                )}
+                <InfoTooltipIcon
+                  title={
+                    isFeesTask
+                      ? 'Review this student’s optional fee structure and collections.'
+                      : isAppLoginTask
+                        ? 'Review the saved login emails for this student and their parent or guardian.'
+                        : detailsOnly
+                          ? 'Saved admission details, academic placement and assigned student numbers.'
+                          : activeStudent.source === 'onboarding-case'
+                            ? 'This live case saves readiness and activation changes to the onboarding service. Actions require the appropriate permission.'
+                            : 'This Student Records view cannot change admission readiness, approvals, or account state.'
+                  }
+                  label={
+                    taskTitle ? `${taskTitle} information` : 'Student onboarding case information'
+                  }
+                />
+              </Stack>
+              {!taskTitle && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                >
+                  {activeStudent.applicationNumber} · {activeStudent.standardName} /{' '}
+                  {activeStudent.divisionName}
+                </Typography>
+              )}
+            </Box>
+          </Stack>
+          <IconButton
+            aria-label={`Close ${taskTitle ?? 'Student Enrollment'}`}
+            onClick={close}
+            disabled={drawerBusy}
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <Iconify icon={GlobalIcons.cancel} width={20} />
+          </IconButton>
+        </Stack>
+      )}
 
       {!detailsOnly && taskView === 'readiness' && (
         <CustomTabs
@@ -520,7 +568,11 @@ export default function StudentSetupDrawer({
 
       <Scrollbar
         ref={scrollRef}
-        sx={{ p: { xs: 1.5, sm: 2 }, flex: 1, minHeight: 0, bgcolor: 'background.neutral' }}
+        sx={
+          useFeeAssignmentLayout
+            ? { px: { xs: 2, sm: 3 }, py: 2, flex: 1, minHeight: 0 }
+            : { p: { xs: 1.5, sm: 2 }, flex: 1, minHeight: 0, bgcolor: 'background.neutral' }
+        }
       >
         {taskUnavailable ? (
           taskNotice
@@ -536,17 +588,20 @@ export default function StudentSetupDrawer({
                     variant="section"
                   />
                 )}
-                <StudentOnboardingFees
-                  key={activeStudent.id}
-                  caseId={activeStudent.id}
-                  canManage={canManage}
-                  compact
-                  showInlineHelp={false}
-                  formId={feesFormId}
-                  showAdmissionFeesOnly={Boolean(financeFeeCase)}
-                  onStateChange={setFeesState}
-                  onConfirmationErrorChange={onFeeConfirmationErrorChange}
-                />
+                <FormPrerequisiteNavigationContext.Provider value={prerequisiteNavigation}>
+                  <StudentOnboardingFees
+                    key={activeStudent.id}
+                    caseId={activeStudent.id}
+                    canManage={canManage}
+                    compact
+                    showInlineHelp={false}
+                    formId={feesFormId}
+                    financeDrawerLayout={useFeeAssignmentLayout}
+                    showAdmissionFeesOnly={Boolean(financeFeeCase)}
+                    onStateChange={setFeesState}
+                    onConfirmationErrorChange={onFeeConfirmationErrorChange}
+                  />
+                </FormPrerequisiteNavigationContext.Provider>
               </>
             ) : taskView === 'fees' ? (
               <SectionCard
@@ -727,6 +782,7 @@ export default function StudentSetupDrawer({
                       <StudentOnboardingWorkflowDocuments
                         caseId={activeStudent.id}
                         canManage={canManage}
+                        presentation="workspace"
                         hasDocumentRequirementsSnapshot={
                           capturedFieldsQuery.data?.hasDocumentRequirementsSnapshot ??
                           activeStudent.hasDocumentRequirementsSnapshot
@@ -922,6 +978,7 @@ export default function StudentSetupDrawer({
                             <StudentOnboardingWorkflowDocuments
                               caseId={activeStudent.id}
                               canManage={canManage}
+                              presentation="workspace"
                               hasDocumentRequirementsSnapshot={
                                 capturedFieldsQuery.data?.hasDocumentRequirementsSnapshot ??
                                 activeStudent.hasDocumentRequirementsSnapshot
@@ -1181,8 +1238,8 @@ export default function StudentSetupDrawer({
             justifyContent="space-between"
             gap={1}
             sx={{
-              px: taskTitle ? { xs: 1.5, sm: 2 } : 2,
-              py: 1.5,
+              px: useFeeAssignmentLayout ? { xs: 2, sm: 3 } : taskTitle ? { xs: 1.5, sm: 2 } : 2,
+              py: useFeeAssignmentLayout ? 1.75 : 1.5,
               flexShrink: 0,
               bgcolor: 'background.paper',
             }}
@@ -1194,9 +1251,13 @@ export default function StudentSetupDrawer({
             )}
             <Stack
               direction="row"
-              justifyContent="flex-end"
+              justifyContent={useFeeAssignmentLayout ? 'space-between' : 'flex-end'}
               gap={1}
-              sx={{ flexShrink: 0, ml: 'auto' }}
+              sx={{
+                flexShrink: 0,
+                ml: useFeeAssignmentLayout ? 0 : 'auto',
+                width: useFeeAssignmentLayout ? '100%' : undefined,
+              }}
             >
               <Button
                 type="button"
@@ -1211,7 +1272,7 @@ export default function StudentSetupDrawer({
               >
                 {canEditFeeTask ? 'Cancel' : 'Close'}
               </Button>
-              {canEditFeeTask && (
+              {canEditFeeTask && feesState?.hasMatchingStructures !== false && (
                 <Button
                   type="submit"
                   form={feesFormId}
@@ -1371,6 +1432,9 @@ export default function StudentSetupDrawer({
         />
       ) : null}
       {confirmation}
+      {open && feeSettingsOpen && canSetUpFeeStructure && (
+        <StudentFeeStructureSettingsDrawer onClose={() => setFeeSettingsOpen(false)} />
+      )}
     </Drawer>
   );
 }

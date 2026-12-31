@@ -163,7 +163,7 @@ export async function saveQuickAcademic({
   }
   let expectedRoll = baseline.rollNumber ?? null;
   if (current.studentEnrollmentId || [4, 5, 6].includes(current.status))
-    throw new Error('This student is no longer editable in Student Setup.');
+    throw new Error('This student is no longer editable in Student Enrollment.');
 
   let dependentWrite = false;
   const refresh = async () => {
@@ -222,7 +222,7 @@ export async function saveQuickAcademic({
         throw new Error(
           available.length
             ? 'Select the GR numbering rule.'
-            : 'No published GR series covers this student. Ask your administrator to check the academic path in Onboarding Settings.'
+            : 'No published GR series covers this student. Ask your administrator to check the academic path in Onboarding → Settings.'
         );
       current = await services.assignGr({
         id: current.id,

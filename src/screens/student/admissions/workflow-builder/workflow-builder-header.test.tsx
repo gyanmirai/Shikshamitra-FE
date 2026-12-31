@@ -90,6 +90,16 @@ describe('WorkflowBuilderHeader', () => {
 });
 
 describe('WorkflowLifecycleActions', () => {
+  it('disables both actions until the entire journey is valid', () => {
+    const { rerender } = render(<WorkflowLifecycleActions {...actions} journeyReady={false} />, {
+      wrapper: Wrapper,
+    });
+    expect(screen.getByRole('button', { name: 'Save Draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    rerender(<WorkflowLifecycleActions {...actions} journeyReady />);
+    expect(screen.getByRole('button', { name: 'Save Draft' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+  });
   it.each([
     { pending: { saving: true }, active: 'Save Draft', inactive: 'Publish' },
     { pending: { publishing: true, validating: true }, active: 'Publish', inactive: 'Save Draft' },

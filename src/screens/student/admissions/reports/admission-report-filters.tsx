@@ -110,7 +110,7 @@ const documentStatuses = {
 };
 const documentSections = {
   admissions: 'Admissions',
-  setup: 'Student Setup',
+  setup: 'Student Enrollment',
 } as const;
 const defaultDateLabel = {
   Inquiry: 'Inquiry dates',

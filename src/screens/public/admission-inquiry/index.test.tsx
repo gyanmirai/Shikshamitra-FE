@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { shikshaMitraToast } from 'src/components/toast';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import PublicAdmissionInquiryScreen from './index';
 
@@ -122,11 +122,7 @@ describe('public admission availability gate', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('requires security verification, renews it after a failed submit, and retains the inquiry draft', async () => {
-    const widget = vi.fn(
-      (_container: HTMLElement, _options: { callback: (token: string) => void }) => 'widget'
-    );
-    vi.stubGlobal('turnstile', { render: widget, remove: vi.fn() });
+  it('submits directly and retains the inquiry draft and request ID when retrying a failed request', async () => {
     const posts: RequestInit[] = [];
     vi.stubGlobal(
       'fetch',
@@ -136,7 +132,7 @@ describe('public admission availability gate', () => {
           return posts.length === 1
             ? {
                 ok: false,
-                json: async () => ({ errorCode: 'Admissions.PublicInquiry.CaptchaInvalid' }),
+                json: async () => ({ detail: 'Inquiry service temporarily unavailable.' }),
               }
             : { ok: true, json: async () => ({ inquiryNumber: 'INQ-TEST' }) };
         }
@@ -166,19 +162,15 @@ describe('public admission availability gate', () => {
     );
     fireEvent.click(screen.getByRole('checkbox'));
     const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toBeDisabled();
-    await waitFor(() => expect(widget).toHaveBeenCalled());
-    act(() => widget.mock.lastCall![1].callback('first-test-token'));
+    expect(submit).toBeEnabled();
     fireEvent.click(submit);
-    expect(await screen.findByText('Complete the security check again and retry.')).toBeVisible();
-    expect(submit).toBeDisabled();
+    expect(await screen.findByText('Inquiry service temporarily unavailable.')).toBeVisible();
+    expect(submit).toBeEnabled();
     expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
-    await waitFor(() => expect(widget).toHaveBeenCalledTimes(2));
-    act(() => widget.mock.lastCall![1].callback('second-test-token'));
     fireEvent.click(submit);
     await screen.findByText('INQ-TEST');
-    expect(posts[0].headers).toMatchObject({ 'X-Turnstile-Token': 'first-test-token' });
-    expect(posts[1].headers).toMatchObject({ 'X-Turnstile-Token': 'second-test-token' });
+    expect(posts[0].headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(posts[1].headers).toEqual(posts[0].headers);
     expect(posts[1].body).toBe(posts[0].body);
   });
   it('keeps public Guardian pending school confirmation and never relabels a previous parent', async () => {

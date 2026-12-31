@@ -12,6 +12,13 @@ import {
 
 import type { DocumentAction, DocumentActionValues } from './document-action-model';
 
+export type DocumentActionExecutor = (
+  summary: ApplicationDocumentVerification,
+  requirement: AdmissionDocumentRequirement,
+  action: DocumentAction,
+  values: DocumentActionValues
+) => Promise<unknown>;
+
 export function useDocumentActions(
   summary: ApplicationDocumentVerification,
   requirement: AdmissionDocumentRequirement

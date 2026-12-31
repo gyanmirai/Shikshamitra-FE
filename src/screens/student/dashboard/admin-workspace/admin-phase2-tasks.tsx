@@ -11,9 +11,12 @@ import type {
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
-import { Scrollbar } from 'src/components/scrollbar';
 import { EmptyContent } from 'src/components/empty-content';
 import { useGetAdminDashboardTaskRecordsQuery } from 'src/redux/student/dashboard/student-admin-dashboard-api';
+import {
+  DashboardTaskLayout,
+  dashboardTaskPanelSx,
+} from 'src/components/dashboard/dashboard-task-layout';
 import {
   Box,
   List,
@@ -28,18 +31,16 @@ import {
 import { DashboardWorkspaceLink } from './admin-dashboard-panel';
 import { principalInsightQueues, PrincipalAttendanceTask } from './principal-phase2-insights';
 import {
+  dashboardSafeHref,
+  AdminPhase2Records,
+  useDashboardRecordsSearch,
+} from './admin-phase2-records';
+import {
   includesModule,
   adminTaskPriorities,
   liveDashboardOptions,
   updateDashboardQuery,
 } from './admin-phase2-model';
-import {
-  AdminRecordCount,
-  dashboardSafeHref,
-  AdminPhase2Records,
-  AdminRecordsSearch,
-  useDashboardRecordsSearch,
-} from './admin-phase2-records';
 
 import type { PrincipalReadState } from './principal-phase2-insights';
 
@@ -59,7 +60,7 @@ const moduleIcon = {
 };
 
 function TaskDetails({ scope, queue }: { scope: AdminDashboardInput; queue: AdminTaskQueue }) {
-  const paging = useDashboardRecordsSearch();
+  const paging = useDashboardRecordsSearch(true);
   const query = useGetAdminDashboardTaskRecordsQuery(
     {
       ...scope,
@@ -73,7 +74,7 @@ function TaskDetails({ scope, queue }: { scope: AdminDashboardInput; queue: Admi
   const data = query.isError ? undefined : query.currentData;
   const status = adminTaskPriorities.find((item) => item.id === queue.priority);
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0, p: 1.5 }}>
+    <Stack spacing={1.5} sx={{ ...dashboardTaskPanelSx, p: 1.5 }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'center' }}>
         <Stack sx={{ flex: 1, minWidth: 0 }} spacing={0.25}>
           <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
@@ -95,8 +96,8 @@ function TaskDetails({ scope, queue }: { scope: AdminDashboardInput; queue: Admi
           text={`View all ${queue.count.toLocaleString()}`}
         />
       </Stack>
-      <AdminRecordsSearch value={paging.input} onChange={paging.setInput} />
       <AdminPhase2Records
+        workspaceTable
         registerQueue={queue.id.startsWith('registers-')}
         rows={data?.items ?? []}
         kind="task"
@@ -108,9 +109,6 @@ function TaskDetails({ scope, queue }: { scope: AdminDashboardInput; queue: Admi
         pagination={paging}
         title={queue.label}
       />
-      {(data || query.isError) && (
-        <AdminRecordCount count={data?.totalCount ?? 0} available={Boolean(data)} />
-      )}
     </Stack>
   );
 }
@@ -188,7 +186,7 @@ export function AdminPhase2Tasks({
       }));
 
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={1.5} sx={dashboardTaskPanelSx}>
       {insights?.isError && (
         <Stack direction="row" alignItems="center" justifyContent="space-between">
           <Typography variant="body2" color="text.secondary">
@@ -225,28 +223,8 @@ export function AdminPhase2Tasks({
           <EmptyContent title="No matching tasks" sx={{ py: 2 }} />
         </Paper>
       ) : (
-        <Paper
-          variant="outlined"
-          sx={{
-            display: 'flex',
-            flexDirection: { xs: 'column', md: 'row' },
-            borderRadius: 2,
-            minWidth: 0,
-            overflow: 'hidden',
-          }}
-        >
-          <Scrollbar
-            ariaLabel="Task queues"
-            sx={{
-              width: { xs: 1, md: 280, lg: 320 },
-              flex: { xs: '0 0 auto', md: '0 0 280px', lg: '0 0 320px' },
-              maxHeight: { xs: 300, md: 'none' },
-              borderRight: { md: 1 },
-              borderBottom: { xs: 1, md: 0 },
-              borderColor: 'divider',
-              p: 1,
-            }}
-          >
+        <DashboardTaskLayout
+          queues={
             <Stack spacing={1}>
               {groups.map((group) => {
                 const items = queues.filter(group.matches);
@@ -320,7 +298,8 @@ export function AdminPhase2Tasks({
                 );
               })}
             </Stack>
-          </Scrollbar>
+          }
+        >
           {insights &&
           (selected.id === 'repeated-absences' || selected.id === 'low-attendance-classes') ? (
             <PrincipalAttendanceTask
@@ -335,7 +314,7 @@ export function AdminPhase2Tasks({
               queue={selected}
             />
           )}
-        </Paper>
+        </DashboardTaskLayout>
       )}
     </Stack>
   );

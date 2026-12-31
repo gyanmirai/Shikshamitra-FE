@@ -204,6 +204,7 @@ export function useApplicationDetail(
     if (application?.id !== id || !application?.concurrencyStamp) {
       shikshaMitraToast.error({
         message: 'The application changed or is still loading. Refresh it before saving.',
+        avoidBottomActions: true,
       });
       return false;
     }
@@ -215,6 +216,7 @@ export function useApplicationDetail(
       shikshaMitraToast.error({
         message:
           'This application changed while you were editing. Your answers are retained. Discard the draft and refresh the latest form before saving.',
+        avoidBottomActions: true,
       });
       return false;
     }
@@ -261,7 +263,8 @@ export function useApplicationDetail(
       ([fieldCode, value]) => value !== baseline.current[fieldCode] || projectedCodes.has(fieldCode)
     );
     if (!changedValues.length) {
-      if (intent === 'save') shikshaMitraToast.info({ message: 'No changes to save' });
+      if (intent === 'save')
+        shikshaMitraToast.info({ message: 'No changes to save', avoidBottomActions: true });
       return true;
     }
     savingRef.current = true;
@@ -302,11 +305,13 @@ export function useApplicationDetail(
       latestValues.current = merged;
       formik.resetForm({ values: savedValues });
       formik.setValues(merged, false);
-      if (intent !== 'submit') shikshaMitraToast.success({ message: 'Application saved' });
+      if (intent !== 'submit')
+        shikshaMitraToast.success({ message: 'Application saved', avoidBottomActions: true });
       return true;
     } catch (error) {
       shikshaMitraToast.error({
         message: parseApiProblemDetail(error).detail || 'Unable to save application',
+        avoidBottomActions: true,
       });
       return false;
     } finally {
@@ -468,11 +473,13 @@ export function useApplicationDetail(
             applicationQuery.data?.status === 1
               ? 'Application moved to the next admission step'
               : 'Application submitted',
+          avoidBottomActions: true,
         });
       }
     } catch (error) {
       shikshaMitraToast.error({
         message: parseApiProblemDetail(error).detail || 'Unable to submit application',
+        avoidBottomActions: true,
       });
     } finally {
       submittingRef.current = false;
@@ -500,10 +507,11 @@ export function useApplicationDetail(
   const reopenApplication = async () => {
     try {
       await reopen(id).unwrap();
-      shikshaMitraToast.success({ message: 'Application reopened' });
+      shikshaMitraToast.success({ message: 'Application reopened', avoidBottomActions: true });
     } catch (error) {
       shikshaMitraToast.error({
         message: parseApiProblemDetail(error).detail || 'Unable to reopen application',
+        avoidBottomActions: true,
       });
     }
   };

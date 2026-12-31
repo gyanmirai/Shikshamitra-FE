@@ -4,6 +4,7 @@ import type {
 } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { getStageOutcomeRule } from './workflow-runtime-route-rules';
+import { wouldCreateWorkflowCycle } from './workflow-stage-graph';
 import { isApplicationStageType } from './workflow-stage-configuration';
 
 export function simpleRouteKey(json?: string): string | undefined {
@@ -57,6 +58,8 @@ export function getRouteSaveError(
     )
   )
     return 'This condition already leads to another next step. Edit that path or choose a different condition.';
+  const cycleError = getRouteCycleError(route, stages, transitions);
+  if (cycleError) return cycleError;
   const source = stages.find((item) => item.id === route.fromStageId);
   const outcome = source && getStageOutcomeRule(source);
   if (
@@ -74,6 +77,20 @@ export function getRouteSaveError(
   )
     return 'This outcome cannot complete the source stage. Choose a supported outcome or update its completion settings.';
   return undefined;
+}
+
+export function getRouteCycleError(
+  route: Pick<AdmissionWorkflowTransition, 'id' | 'fromStageId' | 'toStageId'>,
+  stages: AdmissionWorkflowStage[],
+  transitions: AdmissionWorkflowTransition[]
+) {
+  if (!wouldCreateWorkflowCycle(route, transitions)) return undefined;
+  const source = stages.find((stage) => stage.id === route.fromStageId);
+  const destination = stages.find((stage) => stage.id === route.toStageId);
+  if (!source || !destination) return undefined;
+  return source.id === destination.id
+    ? 'Choose a different next step so applicants can continue their admission journey.'
+    : `${destination.name} already leads to ${source.name}. Choose a different next step so applicants do not repeat these stages.`;
 }
 
 export function getSequentialAppendRoute(

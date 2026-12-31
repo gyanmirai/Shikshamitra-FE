@@ -86,7 +86,7 @@ export function useStudentRollAutoPreview({
         shikshaMitraToast.error({
           message: getOnboardingErrorMessage(
             error,
-            'Roll number preview could not be loaded. Select Auto to try again.'
+            'Roll number preview could not be loaded. Select Retry to try again.'
           ),
         });
       });

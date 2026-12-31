@@ -77,7 +77,8 @@ export function DocumentTableActions({
             label: 'View document',
             ariaLabel: `View Document For ${requirement.name}`,
             icon: GlobalIcons.eye,
-            disabled: !permissions.view || !hasEvidence || !onView,
+            disabled: !permissions.view || !onView,
+            tooltip: !hasEvidence ? 'View document requirement' : undefined,
             onClick: onView,
           },
           ...(canUpload
