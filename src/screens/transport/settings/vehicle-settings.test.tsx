@@ -1,4 +1,6 @@
 import type { PropsWithChildren } from 'react';
+import type { DeletionReview } from 'src/types/deletion-review';
+import type { TransportSettingDeletionTarget } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
 
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -21,6 +23,8 @@ const api = vi.hoisted(() => ({
   add: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  deletionReview: vi.fn(),
+  refetchReview: vi.fn(),
   refetch: vi.fn(),
   seatLayouts: vi.fn(),
   saveLayout: vi.fn(),
@@ -51,6 +55,7 @@ vi.mock('src/redux/transport/vehicle-management/vehicleSettingsApi', () => ({
   useDeleteVehicleTypeMutation: () => [api.remove, {}],
   useDeleteRequiredVehicleDocumentMutation: () => [api.remove, {}],
   useDeleteServiceTypeMutation: () => [api.remove, {}],
+  useGetTransportSettingDeletionReviewQuery: api.deletionReview,
 }));
 vi.mock('src/redux/transport/seat-layout-api', () => ({
   useGetSeatLayoutsQuery: api.seatLayouts,
@@ -92,6 +97,22 @@ const vehicleDocument = {
 };
 
 const theme = createTheme(defaultSettings);
+
+const deletionTargets = {
+  'vehicle-type': { name: oldVehicle.name, label: 'Vehicle Type' },
+  'vehicle-document': { name: vehicleDocument.name, label: 'Vehicle Document' },
+  'servicing-type': { name: servicingType.name, label: 'Servicing Type' },
+};
+
+function eligibleDeletion({ id, kind }: TransportSettingDeletionTarget): DeletionReview {
+  const metadata = deletionTargets[kind as keyof typeof deletionTargets];
+  return {
+    target: { id, kind, ...metadata, concurrencyStamp: 'review-stamp' },
+    canDelete: true,
+    dependencies: [],
+    records: [],
+  };
+}
 
 function setup(ui: React.ReactElement, grants = permissions) {
   const store = configureStore({
@@ -155,6 +176,13 @@ beforeEach(() => {
   api.add.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
   api.update.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
   api.remove.mockImplementation(() => ({ unwrap: () => Promise.resolve() }));
+  api.refetchReview.mockReturnValue({ unwrap: async () => ({}) });
+  api.deletionReview.mockImplementation((target: TransportSettingDeletionTarget) => ({
+    currentData: eligibleDeletion(target),
+    isFetching: false,
+    isLoading: false,
+    refetch: api.refetchReview,
+  }));
   api.seatLayouts.mockReturnValue(result([]));
   api.saveLayout.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
 });
@@ -183,7 +211,7 @@ describe('Transport Vehicle Settings', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Minibus' }));
     fireEvent.click(within(drawer).getByRole('checkbox', { name: 'Full-width last row' }));
     expect(within(drawer).getByRole('spinbutton', { name: /Last row seats/i })).toHaveValue(5);
-    expect(within(drawer).getByText('25 physical seats')).toBeInTheDocument();
+    expect(await within(drawer).findByText('25 physical seats')).toBeInTheDocument();
     fireEvent.mouseDown(within(drawer).getByRole('combobox', { name: 'Seat type' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Unavailable' }));
     fireEvent.click(within(drawer).getByRole('button', { name: 'Seat 6E, Student seat' }));
@@ -219,11 +247,16 @@ describe('Transport Vehicle Settings', () => {
       ]);
       fireEvent.click(screen.getByRole('button', { name: `Delete ${name}` }));
       expect(api.remove).not.toHaveBeenCalled();
+      expect(api.deletionReview).toHaveBeenCalledWith(
+        expect.objectContaining({ academicYearId: 'year-1' }),
+        { refetchOnMountOrArgChange: true }
+      );
       const dialog = screen.getByRole('dialog', { name: /delete/i });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
       expect(api.remove).toHaveBeenCalledWith({
         academicYearId: 'year-1',
+        concurrencyStamp: 'review-stamp',
         [idField]: {
           vehicle: oldVehicle.id,
           documents: vehicleDocument.id,
@@ -261,7 +294,51 @@ describe('Transport Vehicle Settings', () => {
     });
   });
 
-  it('keeps a linked vehicle type and shows the backend reason', async () => {
+  it.each([
+    ['vehicle', 'VehicleType', 'vehicle-type', 'Minibus', 'Vehicle Type'],
+    [
+      'documents',
+      'VehicleDocument',
+      'vehicle-document',
+      'Insurance certificate',
+      'Vehicle Document',
+    ],
+    ['servicing', 'ServicingType', 'servicing-type', 'Regular', 'Servicing Type'],
+  ] as const)(
+    'blocks linked %s records before confirmation',
+    async (tab, grant, kind, name, label) => {
+      const reason = `This ${label.toLowerCase()} is in use.`;
+      api.servicingTypes.mockReturnValue(result([servicingType]));
+      api.deletionReview.mockImplementation((target: TransportSettingDeletionTarget) => ({
+        currentData: {
+          ...eligibleDeletion(target),
+          canDelete: false,
+          blockedReason: reason,
+          records: [{ label: 'Vehicle', number: 'BUS-001' }],
+        },
+        isFetching: false,
+        isLoading: false,
+        refetch: api.refetchReview,
+      }));
+      setupCatalog(tab, [...permissions, `Transport.Settings.${grant}.Delete`]);
+      fireEvent.click(screen.getByRole('button', { name: `Delete ${name}` }));
+      const dialog = screen.getByRole('dialog', { name: `${label} Deletion Blocked` });
+      expect(within(dialog).getByText('BUS-001')).toBeVisible();
+      expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      expect(api.deletionReview).toHaveBeenCalledWith(
+        expect.objectContaining({ kind, academicYearId: 'year-1' }),
+        { refetchOnMountOrArgChange: true }
+      );
+      expect(api.remove).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+          expect.objectContaining({ message: reason })
+        )
+      );
+    }
+  );
+
+  it('refreshes the review and retains a vehicle type linked after confirmation was opened', async () => {
     api.remove.mockReturnValue({
       unwrap: () =>
         Promise.reject(
@@ -274,10 +351,14 @@ describe('Transport Vehicle Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Minibus' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete Vehicle Type?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'This vehicle type is in use.'
+    await waitFor(() =>
+      expect(shikshaMitraToast.error).toHaveBeenCalledWith({
+        message: 'This vehicle type is in use.',
+      })
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(api.refetchReview).toHaveBeenCalled();
+    const review = await screen.findByRole('dialog', { name: 'Review Vehicle Type Deletion' });
+    fireEvent.click(within(review).getByRole('button', { name: 'close' }));
     expect(await screen.findByRole('row', { name: /Minibus/ })).toBeInTheDocument();
   });
   it('opens the first task with a View grant', async () => {
@@ -506,17 +587,21 @@ describe('Transport Vehicle Settings', () => {
     );
   });
 
-  it('validates the seat range in the editor', async () => {
+  it('omits the approximate seat range from the vehicle type table and editor', async () => {
     setupCatalog('vehicle');
+    expect(screen.queryByText('Approximate seat range')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /add vehicle type/i }));
+    expect(screen.queryByLabelText(/min seats/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/max seats/i)).not.toBeInTheDocument();
     change(/vehicle type name/i, 'School van');
-    change(/min seats/i, '30');
-    change(/max seats/i, '12');
     submit();
-    expect(
-      await screen.findByText('Maximum seats must be at least the minimum.')
-    ).toBeInTheDocument();
-    expect(api.add).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(api.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ name: 'School van', approxSittingRange: null }),
+        })
+      )
+    );
   });
 
   it('keeps entered values when a server duplicate arrives after the list was loaded', async () => {

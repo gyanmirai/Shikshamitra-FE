@@ -284,12 +284,11 @@ export function usePolicySaveCommands({
     const body = attendancePayload;
     const full = Number(formToSave.fullDayThresholdPercentage);
     const half = Number(formToSave.halfDayThresholdPercentage);
-    const absent = Number(formToSave.absentThresholdPercentage);
     if (!body?.name || !body.workCalendarPolicyId) {
       setFormError('Name and active work calendar are required.');
       return;
     }
-    if (!isAttendanceThresholdOrderValid(full, half, absent)) {
+    if (!isAttendanceThresholdOrderValid(full, half)) {
       setFormError('');
       return;
     }

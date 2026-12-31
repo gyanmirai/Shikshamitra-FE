@@ -88,7 +88,7 @@ describe('HR production menu', () => {
     });
     expect(items.find((item) => item.title === 'Run Payroll')).toMatchObject({
       path: hrPaths.payroll.runPayroll,
-      permissionName: 'HR.PayrollManagement.RunPayroll',
+      permissionName: ['HR.PayrollManagement.RunPayroll.View', 'HR.PayrollManagement.RunPayroll.ReviewSection'],
     });
     const policyMenu = items.find((item) => item.title === 'Policies & Rules');
     expect(policyMenu?.children?.[0]).toMatchObject({

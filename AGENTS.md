@@ -2,6 +2,10 @@
 
 ShikshaMitra frontend is a multi-tenant school operating UI built with Next.js, React, TypeScript, Redux Toolkit Query, and MUI.
 
+## Secure development
+
+Before planning, implementing, or reviewing application code, read and apply the [Shikshamitra secure development skill](.agents/skills/shikshamitra-secure-development/SKILL.md) and follow its verification guidance before handoff. Apply it alongside the applicable repository-local security review skills, canonical module contracts, and existing contributor rules.
+
 ## Superpowers integration
 
 Use the installed Superpowers skills for applicable planning, debugging, implementation, review, and verification.
@@ -14,6 +18,19 @@ Within project guidance, this guide, applicable nested `AGENTS.md` files, and `D
 - Preserve unrelated local changes and existing implementation. Do not delete existing code to retrofit a test-first workflow. Follow the existing Git hygiene, worktree tooling, publishing approval, and main-only GitHub Actions rules.
 - Run the relevant local checks, including `npm run ts` for TypeScript changes and focused tests where applicable. Follow the in-app browser requirement below when browser validation is part of the task. Report source checks, automated tests, browser results, and unverified states separately; Superpowers review alone is not proof of completion.
 
+## ECC integration
+
+Use these repository-local adaptations of ECC (Everything Claude Code) as supplemental guidance for the relevant task. Existing ShikshaMitra rules, nested `AGENTS.md` files, `DESIGN.md`, module documentation, and installed Superpowers and frontend skills take precedence. The ECC review and verification checklist fits within the existing Superpowers workflow.
+
+| Task | Local ECC skill |
+| --- | --- |
+| Playwright and browser regression testing | [ECC E2E testing](.agents/skills/ecc-fe-e2e-testing/SKILL.md) |
+| React and RTK Query component tests | [ECC React testing](.agents/skills/ecc-fe-react-testing/SKILL.md) |
+| Frontend security and permission review | [ECC security review](.agents/skills/ecc-fe-security-review/SKILL.md) |
+| Code review and verification | [ECC review and verification](.agents/skills/ecc-fe-review-verification/SKILL.md) |
+
+For API contract design, follow the [backend ECC API design skill](../Shikshamitra-BE/.agents/skills/ecc-be-api-design/SKILL.md) alongside the owning backend documentation when that repository is available. These skills contain reviewed local adaptations with pinned upstream sources. Keep automatic hooks, external MCP servers, and global ECC configuration outside this integration.
+
 ## Publishing approval
 
 Commits and feature-branch pushes for authorized work do not require a separate permission request.
@@ -21,22 +38,44 @@ Always obtain explicit user approval before merging a pull request into `main`.
 Approval to push is not approval to merge; do not bypass this requirement with a direct push to `main`.
 Approval applies only to the specific pull requests and scope the user approved.
 
+## Pull request titles
+
+Use `[Module] [Type] Short action summary` for every PR, including drafts.
+Check the title against the final diff before opening the PR and again if the scope changes.
+
+- Use the owning module, such as `[HR]`, `[Finance]` or `[Transport]`, based on the behavior changed.
+- Name both modules when they share the change, as in `[HR + Finance]`.
+- Use `[All]` for product changes shared across the application and `[General]` for repository-wide tooling, CI or maintenance.
+- Choose one primary type.
+  Use `[Feature]` to add a capability, `[Fix]` to correct a defect or `[Enhancement]` to improve existing behavior, performance or maintainability.
+- Start the summary with a verb and replace any old prefix instead of stacking labels.
+
+Examples include `[HR] [Fix] Keep leave tabs visible`, `[Finance] [Feature] Add fee refunds` and `[All] [Enhancement] Speed up school sign-in`.
+
+### GitHub Actions run titles
+
+For an approved merge to `main`, use the final PR title as the merge or squash commit subject and retain the PR number once, as in `[HR] [Fix] Keep leave tabs visible (#1892)`.
+If the merge tool takes a commit title, set it explicitly.
+Where rebase merging is enabled, check the final commit subject before merging.
+The [Actions run name](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#run-name) for a push comes from the commit on `main`.
+Renaming the PR later leaves existing runs unchanged.
+
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
-Pushes to `main` start validation.
+Pushes to `main` only build the app.
 Staging deployment requires a manual run of `.github/workflows/deploy.yml` on `main`.
 Do not add pull-request, feature-branch, tag, scheduled, or other manual-dispatch triggers.
 Every job, including reusable workflow callers and called jobs, must have `if: github.ref == 'refs/heads/main'` to reject calls from every other ref.
 Keep optional validation workflows reusable-only; do not add standalone triggers.
-Keep security and release gates on `main`, and run relevant checks locally before merging feature work.
+Run the type, test, documentation and security checks locally before merging feature work; the deployment workflow does not run them.
 Do not restore PR build requirements or broaden workflow triggers without explicit user authorization.
 
 ## Start here
 
 Before changing permissions, navigation guards, identity, scope, or security-related seeders, read [the canonical backend security standard](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/security/permission-consistency.md).
 Follow its mandatory checklist and [frontend Security documentation](docs/security/README.md).
-Run the Security Regression checks locally before merge and require the reusable security gate on `main` before deployment.
+Run the Security Regression checks locally before merge.
 Review incidental permission changes and reverts explicitly.
 For the security-permission-consistency release, preserve the existing Role and User UI, including separate Module Permission and Set Module Visibility dialogs.
 Do not reintroduce the catalogue-editor redesign without explicit approval.

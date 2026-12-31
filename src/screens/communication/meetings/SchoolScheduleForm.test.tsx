@@ -10,6 +10,8 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/rea
 import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
 import SchoolScheduleForm from './SchoolScheduleForm';
+import ScheduleDateField from './ScheduleDateField';
+import { defaultRepeat, formatRepeatDescription } from './ScheduleRepeatFields';
 
 vi.mock('../hooks/use-communication-year-guard', () => ({
   useCommunicationYearGuard: () => null,
@@ -22,7 +24,7 @@ afterEach(() => {
   emailEnabled = false;
 });
 
-const renderForm = () =>
+const renderForm = (calendarDate?: string) =>
   render(
     <Provider store={configureStore({ reducer: { confirmPopup } })}>
       <ThemeProvider theme={theme}>
@@ -30,6 +32,7 @@ const renderForm = () =>
           <SchoolScheduleForm
             yearId="year-id"
             dateRange={{ minDate: '2026-04-01', maxDate: '2027-03-31' }}
+            calendarDate={calendarDate}
             onClose={vi.fn()}
             onSaved={vi.fn()}
           />
@@ -76,6 +79,39 @@ vi.mock('src/redux/communication/setting/notificationChannelSettingsApi', () => 
 }));
 
 describe('Meeting and event form', () => {
+  it('formats the recurrence summary with the meeting date and 12-hour times', () => {
+    const date = '2026-12-30';
+    const repeat = defaultRepeat('Yearly', date);
+
+    expect(formatRepeatDescription(repeat, date, '05:00', '06:00')).toBe(
+      'Repeats every year on 30 December, 5:00 AM to 6:00 AM, from Wed, 30/12/2026 until the end of the academic year.'
+    );
+    expect(formatRepeatDescription(repeat, date, '00:00', '12:00')).toContain(
+      '12:00 AM to 12:00 PM'
+    );
+    expect(formatRepeatDescription(null, date, '05:00', '06:00')).toBeUndefined();
+  });
+
+  it('shows the meridiem in a meeting time field and its clock picker', async () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <LocalizationProvider>
+          <ScheduleDateField
+            label="Start time"
+            timeOnly
+            value="17:00"
+            range={{ minDate: '2026-04-01', maxDate: '2027-03-31' }}
+            onChange={vi.fn()}
+          />
+        </LocalizationProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('spinbutton', { name: /meridiem/i })).toHaveTextContent('PM');
+    fireEvent.click(screen.getByRole('button', { name: /choose time/i }));
+    expect(await screen.findByRole('button', { name: 'AM' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'PM' })).toBeVisible();
+  });
+
   it.each(['Meeting', 'Event'])('allows Email to be selected for %s when enabled', async (kind) => {
     emailEnabled = true;
     renderForm();
@@ -112,6 +148,9 @@ describe('Meeting and event form', () => {
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Repeat' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
+    expect((screen.getByLabelText(/^Schedule/) as HTMLTextAreaElement).value).toMatch(
+      /\d{2}\/\d{2}\/\d{4}.*(?:AM|PM).*–.*(?:AM|PM)/
+    );
     const meetingType = screen.getByRole('combobox', { name: /^Meeting type/ });
     fireEvent.mouseDown(meetingType);
     fireEvent.click(await screen.findByRole('option', { name: 'Staff activity' }));
@@ -121,9 +160,10 @@ describe('Meeting and event form', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/^Schedule/));
     fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
-    await pick(/^Repeat frequency/, 'Custom');
-    expect(await screen.findByRole('dialog', { name: 'Repeat Settings' })).toBeInTheDocument();
+    await pick(/^Repeat(?! ends)/, 'Custom');
+    expect(await screen.findByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Repeat every/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Monday' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /^Repeat ends/ })).toBeInTheDocument();
@@ -138,9 +178,63 @@ describe('Meeting and event form', () => {
     expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /^Venue/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/^Schedule/));
+    const schedule = within(await screen.findByRole('dialog', { name: 'Edit schedule' }));
+    expect(schedule.getByText('Start date and time', { selector: 'label' })).toBeVisible();
+    expect(schedule.getByText('End date and time', { selector: 'label' })).toBeVisible();
+    expect(schedule.queryByRole('combobox', { name: 'Repeat' })).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText(/Co-organizers|Find people|Time zone|Response|Show as|Reminders/)
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the schedule summary inside the field and applies recurrence only when confirmed', async () => {
+    renderForm('2027-03-30');
+    fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
+    const schedule = screen.getByLabelText(/^Schedule/);
+    expect((schedule as HTMLTextAreaElement).value).toContain('30/03/2027');
+    expect(screen.queryByText('Start time')).not.toBeInTheDocument();
+
+    fireEvent.click(schedule);
+    const dialog = await screen.findByRole('dialog', { name: 'Edit schedule' });
+    expect(within(dialog).getByText('Meeting date', { selector: 'label' })).toBeVisible();
+    const endTime = within(dialog).getByText('End time', { selector: 'label' });
+    const recurringButton = within(dialog).getByRole('button', { name: 'Recurring' });
+    expect(
+      endTime.compareDocumentPosition(recurringButton) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeVisible();
+    expect(
+      within(dialog).queryByRole('combobox', { name: /^Repeat frequency/ })
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Recurring' }));
+    expect((schedule as HTMLTextAreaElement).value).toContain('Repeats every week');
+    // Opening the select on mouse-down can retarget the trailing click to its portal.
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: /^Repeat frequency/ }));
+    const daily = await screen.findByRole('option', { name: 'Daily' });
+    fireEvent.mouseUp(document.body);
+    fireEvent.click(document.body);
+    expect(schedule).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(daily);
+    fireEvent.mouseUp(daily);
+    fireEvent.click(daily);
+    expect(schedule).toHaveAttribute('aria-expanded', 'true');
+    expect((schedule as HTMLTextAreaElement).value).toContain('Repeats every day');
+    await pick(/^Repeat(?! ends)/, 'Weekly');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect((schedule as HTMLTextAreaElement).value).toContain('Repeats every week')
+    );
+
+    fireEvent.click(schedule);
+    fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
+    expect((schedule as HTMLTextAreaElement).value).not.toContain('Repeats every week');
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Edit schedule' })).getByRole('button', {
+        name: 'Cancel',
+      })
+    );
+    expect((schedule as HTMLTextAreaElement).value).toContain('Repeats every week');
   });
 
   it.each([
@@ -152,13 +246,16 @@ describe('Meeting and event form', () => {
   ])('shows the fields that apply to %s', async (frequency, interval, days) => {
     renderForm();
     fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
+    fireEvent.click(screen.getByLabelText(/^Schedule/));
     fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
-    await pick(/^Repeat frequency/, frequency);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Repeat Settings' }));
+    await pick(/^Repeat(?! ends)/, frequency);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit schedule' }));
     expect(Boolean(dialog.queryByLabelText(/Repeat every/))).toBe(interval);
     expect(Boolean(dialog.queryByRole('button', { name: 'Monday' }))).toBe(days);
     if (frequency === 'Monthly' || frequency === 'Yearly')
-      expect(dialog.getByRole('radio', { name: 'On the start date' })).toBeInTheDocument();
+      expect(
+        dialog.getByRole('radio', { name: /On (the start date|day \d+|\d+ [A-Za-z]+)/ })
+      ).toBeInTheDocument();
   });
 
   it('shows required errors together and clears recipient and title errors when corrected', async () => {
@@ -169,9 +266,6 @@ describe('Meeting and event form', () => {
     [
       'Enter a title.',
       'Choose at least one recipient type.',
-      'Choose a meeting date.',
-      'Choose a start time.',
-      'Choose an end time.',
       'Enter a venue.',
       'Select at least one delivery channel.',
     ].forEach((text) => {

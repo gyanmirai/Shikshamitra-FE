@@ -133,6 +133,7 @@ export default function VehicleSeatLayoutCreate({
           <SeatLayoutPreview
             definition={definition}
             registeredCapacity={capacity}
+            stabilizeWhileEditing
             onSeatClick={
               disabled
                 ? undefined

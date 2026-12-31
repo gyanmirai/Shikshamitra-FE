@@ -275,7 +275,7 @@ export function SuccessOverview({ data }: SuccessOverviewProps) {
           ? `${attendance.presentDays || 0} days present out of ${attendance.totalDays || 0} tracked sessions.`
           : 'No attendance records are currently available. Configure attendance to view performance.',
       color:
-        attendance?.percentage !== undefined && attendance.percentage >= 75 ? 'success' : 'warning',
+        attendance?.percentage != null && attendance.percentage >= 75 ? 'success' : 'warning',
     },
     {
       id: 'exams',

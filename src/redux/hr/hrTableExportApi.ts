@@ -1,5 +1,9 @@
 import { api } from 'src/redux/service';
 
+import { saveExport } from './hr-export-download';
+
+import type { ExportTransfer } from './hr-export-download';
+
 export type HrTableExportStatus = {
   id: string;
   name?: string;
@@ -23,11 +27,16 @@ export const hrTableExportApi = api.injectEndpoints({
     hrTableExportStatus: builder.query<HrTableExportStatus, string>({
       query: (id) => `/hr/table-exports/${id}`,
     }),
-    downloadHrTableExport: builder.mutation<Blob, string>({
-      query: (id) => ({
-        url: `/hr/table-exports/${id}/download`,
-        responseHandler: (response) => response.blob(),
-      }),
+    downloadHrTableExport: builder.mutation<void, ExportTransfer>({
+      extraOptions: { binaryDownload: true },
+      async queryFn(transfer, { signal }, _options, baseQuery) {
+        const result = await baseQuery({
+          url: `/hr/table-exports/${encodeURIComponent(transfer.id)}/download`,
+          cache: 'no-store',
+        });
+        if (result.error) return { error: result.error };
+        return saveExport(result.data, transfer, signal);
+      },
     }),
     cancelHrTableExport: builder.mutation<void, string>({
       query: (id) => ({ url: `/hr/table-exports/${id}/cancel`, method: 'POST' }),

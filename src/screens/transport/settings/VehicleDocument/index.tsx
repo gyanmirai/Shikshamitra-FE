@@ -88,8 +88,15 @@ export default function VehicleDocumentWorkspace({
       {canDelete && academicYearId && deleteTarget && (
         <SettingDeleteDialog
           label="Vehicle Document"
-          name={deleteTarget.name || deleteTarget.documentName || 'this document'}
-          onDelete={() => deleteDocument({ documentId: deleteTarget.id, academicYearId }).unwrap()}
+          target={{ id: deleteTarget.id, kind: 'vehicle-document', academicYearId }}
+          onDelete={(concurrencyStamp) =>
+            deleteDocument({
+              documentId: deleteTarget.id,
+              academicYearId,
+              concurrencyStamp,
+            }).unwrap()
+          }
+          onListRefresh={query.refetch}
           onClose={() => setDeleteTarget(null)}
         />
       )}

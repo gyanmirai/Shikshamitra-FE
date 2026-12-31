@@ -22,6 +22,10 @@ import ScopedStudentReportPreview from './ScopedStudentReportPreview';
 import { useScopedStudentReportForm } from '../hooks/use-scoped-student-report-form';
 import StudentReportScopeFields, { StudentReportFilterFields } from './StudentReportScopeFields';
 import {
+  studentListScopeLabels,
+  studentListFilterDescriptions,
+} from '../utils/student-list-report-model';
+import {
   formatReportExitDates,
   formatReportBirthdayDates,
   formatReportAdmissionDates,
@@ -65,35 +69,63 @@ export default function ScopedStudentReportForm({
   const hasReportFilters =
     editor.showAgeAsOf ||
     editor.showExitDates ||
+    editor.showUdiseDates ||
     editor.showBirthdayDates ||
     (editor.showStudent && editor.canRead && Boolean(editor.year?.id)) ||
     editor.showAdmissionDates ||
-    editor.showAdmissionTrack;
+    editor.showAdmissionTrack ||
+    editor.listReportFilters.length > 0;
   const { request } = editor;
   const busy = editor.isQueueing || editor.form.isSubmitting;
   const actionsDisabled = busy || !editor.scopeReady || !editor.validScope;
   const admissionDates = request && formatReportAdmissionDates(request);
   const scopeLabel = [
     editor.year?.name,
-    scopeOptionLabel(
-      request?.boardId,
-      editor.boards,
-      'Selected board',
-      reportType === 'GujaratCompliance' ? 'All available GSEB boards' : 'All available boards'
-    ),
-    scopeOptionLabel(request?.mediumId, editor.mediums, 'Selected medium', 'All available mediums'),
-    scopeOptionLabel(
-      request?.standardId,
-      editor.standards,
-      'Selected class',
-      'All available classes'
-    ),
-    scopeOptionLabel(
-      request?.divisionId,
-      editor.divisions,
-      'Selected division',
-      'All available divisions'
-    ),
+    ...(request?.listFilters
+      ? [
+          ...studentListScopeLabels(request.listFilters, editor.boards, 'boardIds'),
+          ...studentListScopeLabels(request.listFilters, editor.mediums, 'mediumIds', [
+            editor.boards,
+          ]),
+          ...studentListScopeLabels(request.listFilters, editor.standards, 'standardIds', [
+            editor.mediums,
+            editor.boards,
+          ]),
+          ...studentListScopeLabels(request.listFilters, editor.divisions, 'divisionIds', [
+            editor.standards,
+            editor.mediums,
+            editor.boards,
+          ]),
+          ...studentListFilterDescriptions(request.reportType, request.listFilters),
+        ]
+      : [
+          scopeOptionLabel(
+            request?.boardId,
+            editor.boards,
+            'Selected board',
+            reportType === 'GujaratCompliance'
+              ? 'All available GSEB boards'
+              : 'All available boards'
+          ),
+          scopeOptionLabel(
+            request?.mediumId,
+            editor.mediums,
+            'Selected medium',
+            'All available mediums'
+          ),
+          scopeOptionLabel(
+            request?.standardId,
+            editor.standards,
+            'Selected class',
+            'All available classes'
+          ),
+          scopeOptionLabel(
+            request?.divisionId,
+            editor.divisions,
+            'Selected division',
+            'All available divisions'
+          ),
+        ]),
     request?.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf, 'DD-MM-YYYY')}`,
     request?.reportType === 'BirthdayWishList' &&
       `Birthday dates ${formatReportBirthdayDates(request)}`,
@@ -129,9 +161,12 @@ export default function ScopedStudentReportForm({
                 : 'Choose the board, medium, class or division to include. Change the academic year in the header, then reopen the report to use it.'
             }
           />
-          <Typography variant="body2" color="text.secondary">
-            {editor.year?.name ?? 'Select an academic year in the header, then reopen this report.'}
-          </Typography>
+          {(savedRequest || !editor.enhanced || !editor.year?.name) && (
+            <Typography variant="body2" color="text.secondary">
+              {editor.year?.name ??
+                'Select an academic year in the header, then reopen this report.'}
+            </Typography>
+          )}
           {!editor.canRead && (
             <StudentFeedback
               notificationKey="student-scoped-report-access"
@@ -214,18 +249,16 @@ export default function ScopedStudentReportForm({
         )}
       </ReportConfigurationBody>
       <ReportConfigurationFooter>
-        {editor.form.dirty && (
-          <Button
+        <Button
             type="button"
             size="small"
             variant="outlined"
             startIcon={<Iconify icon={GlobalIcons.resetFilter} />}
-            disabled={busy}
+            disabled={busy || !editor.form.dirty}
             onClick={editor.resetFilters}
           >
             Reset filters
           </Button>
-        )}
         <Button
           type="submit"
           variant={editor.canGenerate ? 'outlined' : 'contained'}

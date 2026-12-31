@@ -9,7 +9,7 @@ export function registerStatusOptions(income: boolean) {
 
 export function toRegisterTableRow(row: AccountsActivityRow) {
   const hasCounterparty =
-    row.source === 'Income' || row.source === 'Expense' || row.source === 'Cash deposit';
+    row.source === 'Income' || row.source === 'Expense' || row.source === 'Cash deposit' || row.source === 'Payroll';
   return {
     ...row,
     studentIdentity: row.studentId

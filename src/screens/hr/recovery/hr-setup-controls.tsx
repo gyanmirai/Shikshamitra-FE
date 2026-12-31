@@ -16,10 +16,12 @@ export function HrSetupLink({
   setup,
   employeeId,
   disabled = false,
+  showAccessHint = true,
 }: {
   setup: HrSetup;
   employeeId?: string;
   disabled?: boolean;
+  showAccessHint?: boolean;
 }) {
   const { permissions, loading, permissionsInitialized } = useSelector(
     (state: RootState) => state.auth
@@ -43,11 +45,11 @@ export function HrSetupLink({
     >
       {action.label} (new tab)
     </Button>
-  ) : (
+  ) : showAccessHint ? (
     <Typography variant="body2">
       Ask your HR administrator to review this setup; you do not have access to that page.
     </Typography>
-  );
+  ) : null;
 }
 
 export function HrSetupRefresh({

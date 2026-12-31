@@ -2,14 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 import { SplashScreen } from 'src/components/loading-screen';
-import {
-  isStudentDashboardPath,
-  StudentDashboardSkeleton,
-} from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
+import { HRSessionLoading } from 'src/screens/hr/hr-workspace-loading';
 
 // ----------------------------------------------------------------------
 
 export default function Loading() {
   const pathname = usePathname();
-  return isStudentDashboardPath(pathname) ? <StudentDashboardSkeleton /> : <SplashScreen />;
+  if (pathname?.startsWith('/hr/')) return <HRSessionLoading />;
+  return <SplashScreen />;
 }

@@ -6,12 +6,12 @@ import AttendanceNotificationBookmark from 'src/app/(auth-route)/hr/(Attendance-
 
 import HRNotificationScreen from './index';
 
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn(),
+  useSearchParams: () => new URLSearchParams('tab=retired&deliveryStatus=PENDING'),
+}));
 vi.mock('src/components/custom-tabs', async () => ({
   CustomTabs: (await import('@mui/material')).Tabs,
-}));
-vi.mock('src/hooks/use-search-param', () => ({
-  useSearchParam: () => [{ tab: 'retired' }, vi.fn()],
 }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
 vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => null }));
@@ -21,15 +21,28 @@ vi.mock('src/components/form-slider', () => ({
 vi.mock('./Components/EmployeeNoticationManagement', () => ({
   default: () => <div>Staff notifications</div>,
 }));
+vi.mock('./Components/hr-event-settings', () => ({ default: () => <div>HR events</div> }));
 vi.mock('./Components/AttendanceLeaveNotificationManagement', () => ({
   default: () => <div>Attendance notifications</div>,
 }));
 
-it('opens the default staff panel when a notification bookmark has an unknown tab', () => {
+it('opens the default events panel when a notification bookmark has an unknown tab', () => {
   renderWithProviders(<HRNotificationScreen />);
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Staff notifications');
-  expect(screen.getByRole('tab', { name: 'Staff' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Staff');
+  expect(screen.getByRole('tabpanel')).toHaveTextContent('HR events');
+  expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('HR Events');
+  expect(screen.getByRole('tab', { name: 'Delivery History' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=deliveries&deliveryStatus=PENDING'
+  );
+  expect(screen.getByRole('tab', { name: 'Attendance' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING'
+  );
+  expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=events&deliveryStatus=PENDING'
+  );
 });
 
 it('redirects the former attendance history bookmark to the guarded attendance tab', () => {

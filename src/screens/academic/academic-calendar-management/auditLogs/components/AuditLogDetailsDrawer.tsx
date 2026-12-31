@@ -2,11 +2,10 @@
 
 import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import HelpTooltip from 'src/components/help-tooltip';
 import { alpha, useTheme } from '@mui/material/styles';
 import { shikshaMitraToast } from 'src/components/toast';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { Box, Stack, Drawer, Avatar, Tooltip, IconButton, Typography } from '@mui/material';
 
 import AuditDiffViewer from './AuditDiffViewer';
@@ -15,7 +14,7 @@ import AuditReviewNotes from './AuditReviewNotes';
 import AuditRiskBadge from './badges/AuditRiskBadge';
 import AuditMetadataPanel from './AuditMetadataPanel';
 import AuditApprovalTrail from './AuditApprovalTrail';
-import AuditActionBadge from './badges/AuditActionBadge';
+import { getAuditActionAppearance } from './badges/AuditActionBadge';
 import { AuditApprovalStatus } from '../types/auditLogs.types';
 import { AuditDetailSection as Section } from './AuditDetailSection';
 import { getUserInitials, formatAuditTimestamp } from '../utils/auditFormatters';
@@ -55,8 +54,6 @@ const AuditLogDetailsDrawer = ({
 }: Props) => {
   const theme = useTheme();
 
-  const ts = log ? formatAuditTimestamp(log.timestamp) : null;
-
   const handleCopyId = () => {
     if (!log) return;
     navigator.clipboard.writeText(log.id);
@@ -69,13 +66,8 @@ const AuditLogDetailsDrawer = ({
     shikshaMitraToast.success({ message: 'Review note added' });
   };
 
-  // Skip rows that would just repeat the header or show nothing.
-  const showRecordRow = Boolean(log && log.entityName && log.entityName !== log.actionLabel);
-  const approvalStatus = log?.approvalStatus ?? AuditApprovalStatus.NotRequired;
-  const approvalLabel = APPROVAL_LABELS[approvalStatus];
-  const showApprovalChip =
-    approvalStatus !== AuditApprovalStatus.NotRequired && Boolean(approvalLabel);
-  const hasStatusChips = Boolean(log && (log.riskLevel != null || showApprovalChip));
+  const recordName =
+    log?.entityName && log.entityName !== log.actionLabel ? log.entityName : undefined;
 
   return (
     <Drawer
@@ -105,16 +97,16 @@ const AuditLogDetailsDrawer = ({
     >
       {/* Header */}
       <Box
+        component="header"
         sx={{
           p: 2,
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          background: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.06)} 0%, ${alpha(
-            theme.palette.primary.light,
-            0.02
-          )} 100%)`,
+          flexShrink: 0,
+          borderBottom: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
         }}
       >
-        {loading || !log || !ts ? (
+        {loading || !log ? (
           <Box sx={{ py: 2, textAlign: 'center' }}>
             <Iconify icon="svg-spinners:90-dots-with-circle" width={28} />
             <Typography variant="caption" color="text.secondary" display="block" mt={1}>
@@ -122,65 +114,7 @@ const AuditLogDetailsDrawer = ({
             </Typography>
           </Box>
         ) : (
-          <>
-            <Stack direction="row" alignItems="flex-start" justifyContent="space-between" gap={1.5}>
-              <Box sx={{ minWidth: 0 }}>
-                <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
-                  <AuditActionBadge action={log.action} variant="inline" />
-                </Stack>
-                <Stack direction="row" alignItems="center" gap={0.75} sx={{ mt: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.25 }} noWrap>
-                    {log.actionLabel}
-                  </Typography>
-                  <HelpTooltip
-                    label="Calendar audit information"
-                    title="Comprehensive audit trail log details"
-                    placement="right"
-                    arrow
-                  >
-                    <Iconify
-                      icon={GlobalIcons.info}
-                      color="info.main"
-                      width={16}
-                      height={16}
-                      sx={{ cursor: 'pointer' }}
-                    />
-                  </HelpTooltip>
-                </Stack>
-                {showRecordRow ? (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                    {log.entityType} · <b>{log.entityName}</b>
-                  </Typography>
-                ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                    {log.entityType}
-                  </Typography>
-                )}
-              </Box>
-              <IconButton
-                aria-label="Close calendar audit details"
-                onClick={onClose}
-                sx={{ p: 0.5, color: 'text.secondary' }}
-              >
-                <Iconify icon="mdi:close" />
-              </IconButton>
-            </Stack>
-
-            {hasStatusChips && (
-              <Stack direction="row" alignItems="center" gap={1} sx={{ mt: 1.5 }} flexWrap="wrap">
-                <AuditRiskBadge level={log.riskLevel} />
-                {showApprovalChip && (
-                  <Label
-                    variant="soft"
-                    color={APPROVAL_COLOR_KEYS[approvalStatus] as any}
-                    sx={{ fontWeight: 600, fontSize: 10 }}
-                  >
-                    {approvalLabel}
-                  </Label>
-                )}
-              </Stack>
-            )}
-          </>
+          <AuditRecordHeader log={log} recordName={recordName} onClose={onClose} />
         )}
       </Box>
 
@@ -188,6 +122,7 @@ const AuditLogDetailsDrawer = ({
       <Box
         sx={{
           flex: 1,
+          minHeight: 0,
           overflow: 'auto',
           p: 2,
           backgroundColor: alpha(theme.palette.grey[500], 0.06),
@@ -195,59 +130,6 @@ const AuditLogDetailsDrawer = ({
       >
         {!loading && log && (
           <Stack spacing={1}>
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              alignItems={{ xs: 'flex-start', sm: 'center' }}
-              justifyContent="space-between"
-              gap={1.5}
-              sx={{
-                p: 1.5,
-                borderRadius: 1.5,
-                backgroundColor: 'background.paper',
-                border: `1px solid ${alpha(theme.palette.grey[500], 0.16)}`,
-              }}
-            >
-              <Stack direction="row" alignItems="center" gap={1}>
-                <Avatar
-                  sx={{
-                    width: 34,
-                    height: 34,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    backgroundColor: alpha(theme.palette.primary.main, 0.12),
-                    color: 'primary.main',
-                  }}
-                >
-                  {getUserInitials(log.changedByName ?? undefined)}
-                </Avatar>
-                <Box>
-                  <Typography variant="body2" fontWeight={700} lineHeight={1.3}>
-                    {log.changedByName}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {log.changedByRole}
-                  </Typography>
-                </Box>
-              </Stack>
-              <Tooltip title={ts?.full}>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  gap={1}
-                  sx={{
-                    px: 1,
-                    py: 0.5,
-                    borderRadius: 1,
-                    backgroundColor: alpha(theme.palette.primary.main, 0.08),
-                  }}
-                >
-                  <Iconify icon="mdi:clock-outline" width={13} color="text.secondary" />
-                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                    {ts?.label}
-                  </Typography>
-                </Stack>
-              </Tooltip>
-            </Stack>
             {/* Change Details */}
             <Section
               icon="mdi:clipboard-text-outline"
@@ -256,7 +138,7 @@ const AuditLogDetailsDrawer = ({
             >
               <Stack spacing={0}>
                 <DetailRow label="Action" value={log.actionLabel} />
-                {showRecordRow && <DetailRow label="Record" value={log.entityName ?? undefined} />}
+                {recordName && <DetailRow label="Record" value={recordName} />}
                 <DetailRow label="Record Type" value={log.entityType ?? undefined} />
                 <DetailRow
                   label="Reason"
@@ -386,6 +268,176 @@ const AuditLogDetailsDrawer = ({
     </Drawer>
   );
 };
+
+function AuditRecordHeader({
+  log,
+  recordName,
+  onClose,
+}: {
+  log: AuditLog;
+  recordName?: string;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const appearance = getAuditActionAppearance(log.action);
+  const actionColor =
+    appearance.colorKey === 'default'
+      ? theme.palette.text.secondary
+      : theme.palette[appearance.colorKey].main;
+  const timestamp = formatAuditTimestamp(log.timestamp);
+  const actorName = log.changedByName?.trim();
+  const actorRole = log.changedByRole?.trim();
+  const showActorRole = actorRole && actorRole.toLowerCase() !== actorName?.toLowerCase();
+  const approvalStatus = log.approvalStatus ?? AuditApprovalStatus.NotRequired;
+  const approvalLabel = APPROVAL_LABELS[approvalStatus];
+  const showApproval = approvalStatus !== AuditApprovalStatus.NotRequired && Boolean(approvalLabel);
+
+  return (
+    <Stack spacing={1.5}>
+      <Stack direction="row" alignItems="flex-start" spacing={1.25}>
+        <Avatar
+          variant="circular"
+          sx={{
+            width: 40,
+            height: 40,
+            flexShrink: 0,
+            bgcolor: alpha(actionColor, 0.12),
+            color: actionColor,
+          }}
+        >
+          <Iconify icon={appearance.icon} width={22} aria-hidden />
+        </Avatar>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" spacing={0.5} useFlexGap flexWrap="wrap">
+            <Typography
+              component="h2"
+              variant="h6"
+              sx={{ color: actionColor, lineHeight: 1.25, overflowWrap: 'anywhere', minWidth: 0 }}
+            >
+              {log.actionLabel}
+            </Typography>
+            <InfoTooltipIcon
+              label="Calendar audit information"
+              title="Review the recorded calendar change, its actor, and its timestamp."
+              compact
+            />
+          </Stack>
+          {(recordName || log.entityType) && (
+            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+              {recordName && (
+                <Box component="strong" sx={{ color: 'text.primary' }}>
+                  {recordName}
+                </Box>
+              )}
+              {recordName && log.entityType && ' · '}
+              {log.entityType}
+            </Typography>
+          )}
+        </Box>
+        <IconButton
+          type="button"
+          aria-label="Close calendar audit details"
+          onClick={onClose}
+          sx={{ flexShrink: 0 }}
+        >
+          <Iconify icon="mdi:close" width={20} aria-hidden />
+        </IconButton>
+      </Stack>
+
+      <Box
+        component="dl"
+        aria-label="Audit record"
+        sx={{
+          m: 0,
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 1.25,
+          bgcolor: 'background.neutral',
+        }}
+      >
+        <Stack spacing={0.5} sx={{ p: 1.25, minWidth: 0 }}>
+          <Typography component="dt" variant="caption" color="text.secondary">
+            Changed by
+          </Typography>
+          <Stack
+            component="dd"
+            direction="row"
+            alignItems="center"
+            gap={1}
+            sx={{ m: 0, minWidth: 0 }}
+          >
+            <Avatar
+              aria-hidden
+              sx={{
+                width: 28,
+                height: 28,
+                flexShrink: 0,
+                fontSize: 11,
+                fontWeight: 700,
+                bgcolor: alpha(theme.palette.primary.main, 0.12),
+                color: 'primary.main',
+              }}
+            >
+              {getUserInitials(actorName)}
+            </Avatar>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Typography variant="subtitle2">{actorName || 'User not recorded'}</Typography>
+              {showActorRole && (
+                <Typography variant="caption" color="text.secondary">
+                  {actorRole}
+                </Typography>
+              )}
+            </Box>
+          </Stack>
+        </Stack>
+        <Stack
+          spacing={0.5}
+          sx={{
+            p: 1.25,
+            minWidth: 0,
+            borderTop: { xs: 1, sm: 0 },
+            borderInlineStartWidth: { xs: 0, sm: 1 },
+            borderInlineStartStyle: 'solid',
+            borderColor: 'divider',
+          }}
+        >
+          <Typography component="dt" variant="caption" color="text.secondary">
+            Recorded at
+          </Typography>
+          <Box component="dd" sx={{ m: 0, minHeight: 28, display: 'flex', alignItems: 'center' }}>
+            <Tooltip title={timestamp.full}>
+              <Typography
+                component="time"
+                dateTime={log.timestamp}
+                variant="body2"
+                sx={{ overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}
+              >
+                {timestamp.label}
+              </Typography>
+            </Tooltip>
+          </Box>
+        </Stack>
+      </Box>
+
+      {(log.riskLevel != null || showApproval) && (
+        <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+          <AuditRiskBadge level={log.riskLevel} />
+          {showApproval && (
+            <Label
+              variant="soft"
+              color={APPROVAL_COLOR_KEYS[approvalStatus] as any}
+              sx={{ fontWeight: 600, fontSize: 10 }}
+            >
+              {approvalLabel}
+            </Label>
+          )}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
 
 const DetailRow = ({
   label,

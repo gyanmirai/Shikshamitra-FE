@@ -1,3 +1,5 @@
+import type { DeletionReview } from 'src/types/deletion-review';
+
 import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
@@ -5,6 +7,25 @@ import { transportApi } from '../transportApi';
 type AcademicYearQuery = {
   academicYearId?: string;
 };
+
+export type TransportSettingDeletionKind =
+  'vehicle-type' | 'fuel-type' | 'servicing-type' | 'vehicle-document' | 'zone-area';
+
+export type TransportSettingDeletionTarget = {
+  id: string;
+  kind: TransportSettingDeletionKind;
+  academicYearId: string;
+};
+
+export const buildTransportSettingDeletionReviewRequest = ({
+  id,
+  kind,
+  academicYearId,
+}: TransportSettingDeletionTarget) => ({
+  url: `/transport/settings/deletion-review/${kind}/${encodeURIComponent(id)}`,
+  method: 'GET',
+  params: { academicYearId },
+});
 
 export type RequiredVehicleDocumentBody = {
   name: string;
@@ -113,6 +134,16 @@ export const buildTransportMemberDuesRequest = (params?: TransportMemberDueQuery
 
 export const vehicleSettingsApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
+    getTransportSettingDeletionReview: builder.query<
+      DeletionReview,
+      TransportSettingDeletionTarget
+    >({
+      query: buildTransportSettingDeletionReviewRequest,
+      transformResponse: (result: DeletionReview | { data: DeletionReview }) =>
+        'data' in result ? result.data : result,
+      keepUnusedDataFor: 0,
+    }),
+
     getVehicleTypes: builder.query({
       query: buildVehicleTypeListRequest,
       transformResponse: unwrapResult,
@@ -142,10 +173,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
     }),
 
     deleteVehicleType: builder.mutation({
-      query: ({ vehicleTypeId, academicYearId }) => ({
+      query: ({ vehicleTypeId, academicYearId, concurrencyStamp }) => ({
         url: `/transport/vehicle-types/${vehicleTypeId}`,
         method: 'DELETE',
-        params: { academicYearId },
+        params: { academicYearId, concurrencyStamp },
       }),
       invalidatesTags: [transportType.vehicleTypes, transportType.vehicleTypeOptions],
     }),
@@ -188,11 +219,14 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.vehicleDocuments, transportType.documentRows],
     }),
 
-    deleteRequiredVehicleDocument: builder.mutation<void, RequiredVehicleDocumentKey>({
-      query: ({ documentId, academicYearId }) => ({
+    deleteRequiredVehicleDocument: builder.mutation<
+      void,
+      RequiredVehicleDocumentKey & { concurrencyStamp?: string }
+    >({
+      query: ({ documentId, academicYearId, concurrencyStamp }) => ({
         url: `/transport/required-vehicle-documents/${documentId}`,
         method: 'DELETE',
-        params: { academicYearId },
+        params: { academicYearId, concurrencyStamp },
       }),
       invalidatesTags: [transportType.vehicleDocuments, transportType.documentRows],
     }),
@@ -232,10 +266,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.serviceTypes],
     }),
     deleteServiceType: builder.mutation({
-      query: ({ servicingTypeId, academicYearId }) => ({
+      query: ({ servicingTypeId, academicYearId, concurrencyStamp }) => ({
         url: `/transport/servicing-types/${servicingTypeId}`,
         method: 'DELETE',
-        params: { academicYearId },
+        params: { academicYearId, concurrencyStamp },
       }),
       invalidatesTags: [transportType.serviceTypes],
     }),
@@ -272,10 +306,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
     deleteFuelType: builder.mutation({
-      query: ({ fuelTypeId, academicYearId }) => ({
+      query: ({ fuelTypeId, academicYearId, concurrencyStamp }) => ({
         url: `/transport/fuel-types/${fuelTypeId}`,
         method: 'DELETE',
-        params: { academicYearId },
+        params: { academicYearId, concurrencyStamp },
       }),
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
@@ -306,10 +340,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.zoneAreaOptions],
     }),
     deleteZoneAreaOptions: builder.mutation({
-      query: ({ zoneAreaId, academicYearId }) => ({
+      query: ({ zoneAreaId, academicYearId, concurrencyStamp }) => ({
         url: `/transport/zones-areas/${zoneAreaId}`,
         method: 'DELETE',
-        params: { academicYearId },
+        params: { academicYearId, concurrencyStamp },
       }),
       invalidatesTags: [transportType.zoneAreaOptions],
     }),
@@ -327,6 +361,7 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
 });
 
 export const {
+  useGetTransportSettingDeletionReviewQuery,
   useGetVehicleTypesQuery,
   useAddVehicleTypeMutation,
   useUpdateVehicleTypeMutation,

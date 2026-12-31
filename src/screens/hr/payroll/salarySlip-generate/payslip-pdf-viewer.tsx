@@ -1,7 +1,7 @@
 'use client';
 
 import type { RefObject } from 'react';
-import type { RenderTask, PDFDocumentLoadingTask } from 'pdfjs-dist';
+import type { PDFWorker, RenderTask, PDFDocumentLoadingTask } from 'pdfjs-dist';
 
 import { useRef, useState, useEffect } from 'react';
 import {
@@ -73,6 +73,7 @@ export default function PayslipPdfViewer({
     let task: PDFDocumentLoadingTask | undefined;
     let render: RenderTask | undefined;
     let worker: Worker | undefined;
+    let pdfWorker: PDFWorker | undefined;
     const container = pagesRef.current;
     container?.replaceChildren();
     if (viewportRef.current) {
@@ -83,13 +84,51 @@ export default function PayslipPdfViewer({
     setLoading(true);
     onReady(null);
 
+    const dispose = () => {
+      if (cancelled) return;
+      cancelled = true;
+      render?.cancel();
+      container?.replaceChildren();
+      if (!worker) return;
+      worker.onerror = null;
+      worker.onmessageerror = null;
+      const terminate = () => {
+        if (!worker) return;
+        pdfWorker?.destroy();
+        worker.terminate();
+        worker = undefined;
+      };
+      if (!task) {
+        terminate();
+        return;
+      }
+      // Give PDF.js time to acknowledge document destruction, even if the port failed.
+      const deadline = window.setTimeout(terminate, 1000);
+      const finish = () => {
+        window.clearTimeout(deadline);
+        terminate();
+      };
+      task.destroy().then(finish, finish);
+    };
+    const fail = () => {
+      if (cancelled) return;
+      dispose();
+      onReady(null);
+      setError(true);
+      setLoading(false);
+    };
     const load = async () => {
-      const pdfjs = await import('src/components/preview-document/pdf-preview/pdfjs');
+      // Skip cancelled mounts, then fetch the worker and the renderer in parallel.
+      await Promise.resolve();
       if (cancelled) return;
       worker = new Worker(new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url), {
         type: 'module',
       });
-      const pdfWorker = pdfjs.PDFWorker.create({ port: worker });
+      worker.onerror = fail;
+      worker.onmessageerror = fail;
+      const pdfjs = await import('src/components/preview-document/pdf-preview/pdfjs');
+      if (cancelled) return;
+      pdfWorker = pdfjs.PDFWorker.create({ port: worker });
       task = pdfjs.getDocument({ url, worker: pdfWorker });
       const pdf = await task.promise;
       const emittedSpans = new Set<string>();
@@ -110,6 +149,7 @@ export default function PayslipPdfViewer({
         canvas.setAttribute('aria-hidden', 'true');
         render = page.render({ canvas, viewport });
         await render.promise;
+        if (cancelled) return;
         const [text, structure] = await Promise.all([
           page.getTextContent({ includeMarkedContent: true }),
           page.getStructTree(),
@@ -134,20 +174,8 @@ export default function PayslipPdfViewer({
         onReady(url);
       }
     };
-    load().catch(() => {
-      if (!cancelled) {
-        setError(true);
-        setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-      render?.cancel();
-      task?.destroy().catch(() => {
-      });
-      worker?.terminate();
-      container?.replaceChildren();
-    };
+    load().catch(fail);
+    return dispose;
   }, [url, retry, onReady]);
 
   return (

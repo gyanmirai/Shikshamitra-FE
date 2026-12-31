@@ -9,7 +9,6 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useRouter } from 'src/routes/hooks';
 import { useRef, useState, useEffect } from 'react';
-import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 import {
@@ -22,12 +21,15 @@ import {
 } from 'src/redux/hr/payslip-api';
 
 import { payslipActionError } from './payslip-action-error';
+import { correctionApprovalMessage } from './correction-approval-message';
+import { correctionLineDrafts, correctionLinesPayload } from './payslip-correction-lines';
 import {
   correctionAttendanceDraft,
   correctionAttendancePayload,
   frozenCorrectionAttendanceEdits,
 } from './payslip-correction-attendance';
 
+import type { CorrectionLineDraft } from './payslip-correction-lines';
 import type { CorrectionAttendanceDraft } from './payslip-correction-attendance';
 
 export type PayslipCorrectionProps = {
@@ -39,8 +41,13 @@ export type PayslipCorrectionProps = {
   onRetry?: () => void;
   onClose: () => void;
 };
-type Values = { reason: string; attendance: CorrectionAttendanceDraft[] };
-const empty: Values = { reason: '', attendance: [] };
+type Values = { reason: string; attendance: CorrectionAttendanceDraft[]; lines: CorrectionLineDraft[] };
+const empty: Values = { reason: '', attendance: [], lines: [] };
+const savedValues = (correction: PayslipCorrection): Values => ({
+  reason: correction.reason,
+  attendance: correctionAttendanceDraft(correction.attendance),
+  lines: correctionLineDrafts(correction.adjustments),
+});
 const activeStatuses = ['DRAFT', 'CALCULATED', 'REVIEWED'];
 export function usePayslipCorrection({
   document,
@@ -48,7 +55,6 @@ export function usePayslipCorrection({
   canReview,
   canApply,
   disabledReason,
-
   onClose,
 }: PayslipCorrectionProps) {
   const router = useRouter();
@@ -65,6 +71,8 @@ export function usePayslipCorrection({
   const paid = document.paymentStatus === 'Paid';
   const [newDate, setNewDate] = useState('');
   const [newStatus, setNewStatus] = useState<'' | PayslipCorrectionAttendance['status']>('');
+  const [tab, setTab] = useState<'attendance' | 'amounts'>('attendance');
+  const [pendingLine, setPendingLine] = useState(false);
   const [saved, setSaved] = useState<PayslipCorrection | null>(null);
   const observed = useRef<PayslipCorrection[] | undefined>(undefined);
   const latestHistory = useRef(history.currentData);
@@ -77,6 +85,9 @@ export function usePayslipCorrection({
   const focusedSubmit = useRef(0);
   const current = history.currentData?.find((item) => activeStatuses.includes(item.status));
   const correction = saved && (!current || saved.id === current.id) ? saved : current;
+  const approval = correction?.status === 'REVIEWED' ? correction.approval : undefined;
+  // The server decides who completes a correction when the school requires payroll approval.
+  const canComplete = canApply && (approval?.canComplete ?? canEdit);
   const usesFrozenAttendance = correction?.attendanceEvidenceVersion === 2;
   const clockPattern = usesFrozenAttendance
     ? /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/
@@ -117,12 +128,17 @@ export function usePayslipCorrection({
         setError('Add or clear the new attendance entry before recalculating.');
         return;
       }
+      if (pendingLine) {
+        setError('Save or cancel the open amount before recalculating.');
+        return;
+      }
       try {
         let result: PayslipCorrection;
         if (correction)
           result = await calculate({
             id: correction.id,
             concurrencyStamp: correction.concurrencyStamp,
+            ...correctionLinesPayload(values.lines, correction.adjustments),
             ...(usesFrozenAttendance
               ? {
                   attendanceEdits: frozenCorrectionAttendanceEdits(
@@ -154,20 +170,22 @@ export function usePayslipCorrection({
     setSaved(result);
     observed.current = latestHistory.current;
     ignoredReadRequestId.current = latestReadRequestId.current;
-    baseline.current = {
-      reason: result.reason,
-      attendance: correctionAttendanceDraft(result.attendance),
-    };
+    baseline.current = savedValues(result);
     form.resetForm({ values: baseline.current });
   }
   const { isSubmitting, dirty, resetForm } = form;
   useEffect(() => {
     if (!form.submitCount) focusedSubmit.current = 0;
     else if (!isSubmitting && !form.isValidating && form.submitCount > focusedSubmit.current) {
+      // A hidden field cannot take focus.
+      if (form.errors.attendance && tab !== 'attendance') {
+        setTab('attendance');
+        return;
+      }
       focusedSubmit.current = form.submitCount;
       focusFirstFormikError(form.errors);
     }
-  }, [form.submitCount, form.isValidating, form.errors, isSubmitting]);
+  }, [form.submitCount, form.isValidating, form.errors, isSubmitting, tab]);
   useEffect(() => {
     if (
       !history.currentData ||
@@ -180,9 +198,7 @@ export function usePayslipCorrection({
       return;
     observed.current = history.currentData;
     if (history.requestId && history.requestId === ignoredReadRequestId.current) return;
-    baseline.current = current
-      ? { reason: current.reason, attendance: correctionAttendanceDraft(current.attendance) }
-      : empty;
+    baseline.current = current ? savedValues(current) : empty;
     if (!dirty) {
       setSaved(current ?? null);
       resetForm({ values: baseline.current });
@@ -202,20 +218,19 @@ export function usePayslipCorrection({
   const pendingAttendance = !!newDate || newStatus !== '';
   const blockingHistoryLoad = history.isLoading || (!saved && history.isFetching && !form.dirty);
   const { requestNavigation, confirmation } = useUnsavedNavigation(
-    form.dirty || pendingAttendance || settlementDirty,
+    form.dirty || pendingAttendance || pendingLine || settlementDirty,
     { push: router.push }
   );
   const close = () => {
-    if (!saving && !blockingHistoryLoad) requestNavigation(onClose);
+    if (!saving) requestNavigation(onClose);
   };
   const action = async (mode: 'review' | 'cancel' | 'apply') => {
     if (
       !correction ||
       saving ||
-      !canEdit ||
       disabledReason ||
-      (mode === 'review' && !canReview) ||
-      (mode === 'apply' && !canApply)
+      (mode === 'apply' ? !canComplete : !canEdit) ||
+      (mode === 'review' && !canReview)
     )
       return;
     setBusy(true);
@@ -233,11 +248,11 @@ export function usePayslipCorrection({
       setBusy(false);
     }
   };
-  const candidate = correction?.candidate;
-  const attentionIssues =
-    candidate?.issueCodes.filter((code) => PAYROLL_ISSUE_LABELS[code]?.severity !== 'INFO') ?? [];
-  const blocked =
-    !canEdit || !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
+  const unavailable =
+    !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
+  const blocked = !canEdit || unavailable;
+  const completionBlocked = unavailable || !canComplete || form.dirty || pendingAttendance || pendingLine;
+  const approvalMessage = approval && correctionApprovalMessage(approval);
   const addAttendance = () => {
     if (!correction || !newDate || newStatus === '' || blocked) return;
     const original = correction.attendance.find((record) => record.date === newDate);
@@ -271,30 +286,47 @@ export function usePayslipCorrection({
   const previousCorrections =
     history.currentData?.filter((item) => !activeStatuses.includes(item.status)) ?? [];
   return {
-    previousCorrections,
-    history,
+    history: {
+      loading: blockingHistoryLoad,
+      isError: history.isError,
+      isSuccess: history.isSuccess,
+      refetch: history.refetch,
+      showForm: !blockingHistoryLoad && (!history.isError || Boolean(saved) || form.dirty),
+      previousCorrections,
+    },
     error,
-    setSettlementBusy,
-    setSettlementDirty,
-    paid,
-    newDate,
-    setNewDate,
-    newStatus,
-    setNewStatus,
-    saved,
     correction,
-    usesFrozenAttendance,
     form,
-    saving,
-    pendingAttendance,
-    blockingHistoryLoad,
-    requestNavigation,
-    confirmation,
-    close,
-    action,
-    candidate,
-    attentionIssues,
+    paid,
     blocked,
-    addAttendance,
+    saving,
+    approvalMessage,
+    attendance: {
+      form,
+      blocked,
+      usesFrozenAttendance,
+      newDate,
+      setNewDate,
+      newStatus,
+      setNewStatus,
+      addAttendance,
+    },
+    settlement: {
+      disabled: completionBlocked,
+      onSettled: onClose,
+      onBusy: setSettlementBusy,
+      onDirty: setSettlementDirty,
+    },
+    editor: { tab, setTab, pendingLine, setPendingLine },
+    actions: {
+      close,
+      cancel: () => requestNavigation(() => action('cancel')),
+      review: () => action('review'),
+      apply: () => action('apply'),
+      canRecalculate: !blocked && !pendingAttendance && !pendingLine,
+      canReview: !blocked && canReview && !form.dirty && !pendingAttendance && !pendingLine,
+      canApply: !completionBlocked,
+    },
+    confirmation,
   };
 }

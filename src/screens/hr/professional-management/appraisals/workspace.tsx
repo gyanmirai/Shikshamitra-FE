@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -29,6 +30,7 @@ import {
 
 import { AppraisalInsights } from './insights';
 import { statuses, statusLabel } from './fields';
+import { useLinkedRecord } from '../../hooks/use-linked-record';
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
 import { firstPilotPage, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
 
@@ -37,7 +39,13 @@ const CycleDialog = dynamic(() => import('./cycle-dialog'), { loading });
 const ReviewDialog = dynamic(() => import('./review-dialog'), { loading });
 
 const columns: IColumn[] = [
-  { id: 'employeeName', label: 'Staff member', filterType: 'string', rowHeader: true },
+  {
+    id: 'employeeName',
+    label: 'Staff member',
+    filterType: 'string',
+    rowHeader: true,
+    render: (name: string, row) => (row.isHistorical ? `${name} (read-only)` : name),
+  },
   { id: 'cycleName', label: 'Cycle', filterType: 'string' },
   { id: 'reviewerName', label: 'Reviewer', filterType: 'string' },
   {
@@ -61,7 +69,7 @@ const columns: IColumn[] = [
   },
 ];
 
-function Reviews({ owner, year }: { owner: string; year: Year }) {
+function Reviews({ owner, year }: { owner: string; year?: Year }) {
   const [page, setPage] = useState(firstPilotPage);
   const [filters, setFilters] = useState<IParams['filters']>([]);
   const [sorts, setSorts] = useState<IParams['sorts']>([]);
@@ -69,6 +77,8 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState('');
+  const [linkedId, clearLinked] = useLinkedRecord('review');
+  const openId = selected || linkedId;
   useDebounceEffect(
     () => {
       if (search !== input.trim()) {
@@ -80,16 +90,18 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
     [input]
   );
   const records = useAppraisalReviewsQuery(
-    {
-      owner,
-      academicYearId: year.id,
-      search: search || undefined,
-      status: status || undefined,
-      sortBy: sorts[0]?.column,
-      descending: sorts[0]?.direction === 'desc',
-      filters: filters.map(({ column, type, value }) => ({ column, type, value })),
-      ...page,
-    },
+    year
+      ? {
+          owner,
+          academicYearId: year.id,
+          search: search || undefined,
+          status: status || undefined,
+          sortBy: sorts[0]?.column,
+          descending: sorts[0]?.direction === 'desc',
+          filters: filters.map(({ column, type, value }) => ({ column, type, value })),
+          ...page,
+        }
+      : skipToken,
     freshPilotQuery
   );
   return (
@@ -133,7 +145,10 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
               <PilotQueryError error={records.error} retry={records.refetch} />
             ) : undefined
           }
-          isLoading={records.isFetching}
+          isLoading={!year || (records.isFetching && !records.currentData)}
+          isRefreshing={records.isFetching && Boolean(records.currentData)}
+          refreshIndicator="none"
+          paginationDisabled={!year || records.isFetching}
           isPagination
           serverSidePagination
           isSearch={false}
@@ -168,8 +183,17 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
             onClick: () => setSelected((row as Review).id),
           })}
         />
-        {selected && !records.isError && (
-          <ReviewDialog owner={owner} year={year} id={selected} close={() => setSelected('')} />
+        {year && openId && !records.isError && (
+          <ReviewDialog
+            key={openId}
+            owner={owner}
+            year={year}
+            id={openId}
+            close={() => {
+              setSelected('');
+              clearLinked();
+            }}
+          />
         )}
       </Box>
     </>
@@ -216,9 +240,7 @@ function Appraisals({ owner }: { owner: string }) {
       />
       {years.isError ? (
         <PilotQueryError error={years.error} retry={years.refetch} />
-      ) : !years.currentData ? (
-        loading()
-      ) : !year ? (
+      ) : years.currentData && !year ? (
         <Alert severity="info">No academic year is available.</Alert>
       ) : (
         <>
@@ -228,20 +250,26 @@ function Appraisals({ owner }: { owner: string }) {
               select
               size="small"
               label="Academic year"
-              value={year.id}
+              value={year?.id ?? ''}
+              disabled={!year}
               onChange={(e) => setYearId(e.target.value)}
               sx={{ maxWidth: 320, minWidth: 0 }}
             >
-              {years.currentData.map((item) => (
+              {!year && (
+                <MenuItem value="" disabled>
+                  Loading academic years…
+                </MenuItem>
+              )}
+              {years.currentData?.map((item) => (
                 <MenuItem value={item.id} key={item.id}>
                   {item.name}
                 </MenuItem>
               ))}
             </TextField>
-            {manage && <AppraisalInsights academicYearId={year.id} />}
+            {manage && year && <AppraisalInsights academicYearId={year.id} />}
           </Stack>
-          <Reviews key={year.id} owner={owner} year={year} />
-          {manage && create && (
+          <Reviews key={yearId} owner={owner} year={year} />
+          {manage && year && create && (
             <CycleDialog
               key={`cycle-${year.id}`}
               owner={owner}

@@ -6,7 +6,7 @@ import type {
 import { it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
-import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import {
   mountAdmin,
@@ -94,6 +94,107 @@ function principalSection(key: StudentDashboardSectionKey, query: URLSearchParam
 const servePrincipal = (requests: URLSearchParams[] = []) => {
   mswServer.use(
     http.get('*/api/students/dashboard/context', () => HttpResponse.json(principalContext)),
+    http.get('*/api/students/dashboard/principal/attendance-insights', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      requests.push(query);
+      const href = `/student/attendance/reports?${scope}`;
+      const empty = query.get('divisionId') === 'division-b';
+      return HttpResponse.json({
+        generatedAt: '2026-12-05T12:00:00Z',
+        schoolDate: query.get('schoolDate'),
+        timeZone: 'Asia/Kolkata',
+        from: query.get('from') ?? '2026-11-06',
+        to: query.get('schoolDate'),
+        reportHref: href,
+        lowAttendanceClassCount: empty ? 0 : 1,
+        lowAttendanceClasses: empty
+          ? []
+          : [
+              {
+                standardId: 'class-5',
+                className: 'Class 5',
+                divisionId: 'division-a',
+                divisionName: 'A',
+                expectedRegisters: 10,
+                submittedRegisters: 10,
+                coverage: 100,
+                attendanceRate: 85,
+                href,
+              },
+            ],
+        repeatedAbsenceDetailsVisible: true,
+        repeatedAbsenceStudentCount: empty ? 0 : 1,
+        repeatedAbsences: empty
+          ? []
+          : [
+              {
+                studentId: 'student-1',
+                enrollmentId: 'enrollment-1',
+                studentName: 'Arjun Test',
+                standardId: 'class-5',
+                divisionId: 'division-a',
+                className: 'Class 5',
+                divisionName: 'A',
+                consecutiveDays: 3,
+                from: '2026-12-03',
+                to: '2026-12-05',
+                href,
+              },
+            ],
+      });
+    }),
+    http.get('*/api/students/dashboard/principal/enrollment-growth', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      requests.push(query);
+      return HttpResponse.json({
+        from: query.get('from'),
+        to: query.get('to'),
+        groupBy: query.get('groupBy'),
+        generatedAt: '2026-12-05T12:00:00Z',
+        points: [
+          { from: query.get('from'), to: query.get('to'), newEnrollments: 3, activeStudents: 111 },
+        ],
+        verifiedEnrollmentCount: 3,
+        unknownEnrollmentDates: 0,
+        currentActiveStudents: 111,
+        netGrowth: 3,
+        headcountHistoryComplete: true,
+        href: `/student/records/directory?${scope}`,
+      });
+    }),
+    http.get('*/api/students/dashboard/admin/tasks', ({ request }) => {
+      requests.push(new URL(request.url).searchParams);
+      return HttpResponse.json({
+        generatedAt: '2026-12-05T12:00:00Z',
+        schoolDate: '2026-12-05',
+        queues: [
+          {
+            id: 'setup-overdue',
+            module: 'onboarding',
+            priority: 'overdue',
+            label: 'Overdue student setup',
+            count: 5,
+            href: `/student/onboarding/setup?dashboard=overdue&${scope}`,
+          },
+          {
+            id: 'admission-decisions',
+            module: 'admissions',
+            priority: 'pending',
+            label: 'Admission decisions',
+            count: 4,
+            href: `/student/admissions/applications?dashboard=admission-decisions&${scope}`,
+          },
+          {
+            id: 'registers-not-submitted',
+            module: 'attendance',
+            priority: 'pending',
+            label: 'Registers not submitted',
+            count: 3,
+            href: `/student/attendance/take-attendance?status=not-submitted&${scope}`,
+          },
+        ],
+      });
+    }),
     http.get('*/api/students/dashboard/sections/:section', ({ request, params }) => {
       const query = new URL(request.url).searchParams;
       requests.push(query);
@@ -104,52 +205,52 @@ const servePrincipal = (requests: URLSearchParams[] = []) => {
   );
 };
 
-it('uses the approved Principal layout and sends the selected hierarchy to its summary queries', async () => {
+const principalPermissions = [
+  ...adminPermissions,
+  { name: 'Students.Attendance.Reports.View', isGranted: true },
+];
+
+it('opens Principal Today, Analytics and Tasks with the same selected scope and birthday list', async () => {
   const requests: URLSearchParams[] = [];
   servePrincipal(requests);
-  mountAdmin(adminPermissions, `year=year-1&${scope}`);
+  mountAdmin(principalPermissions, `year=year-1&date=2026-12-05&${scope}`);
 
-  const board = await screen.findByRole('combobox', { name: 'Board' });
-  const totals = await screen.findByRole('link', {
-    name: 'Ready for activation: 6. Open workspace',
-  });
-  const attendance = await screen.findByRole('heading', { name: 'Today’s Attendance' });
-  const dashboard = screen.getByRole('region', { name: 'Student dashboard' });
-  const positions = Array.from(dashboard.querySelectorAll('*'));
   expect(
-    positions.filter((element) => [board, totals, attendance].includes(element as HTMLElement))
-  ).toEqual([board, totals, attendance]);
-  expect(totals).toHaveAttribute('href', `/student/onboarding/setup?dashboard=ready&${scope}`);
-  expect(await screen.findByText('640 students in submitted registers')).toBeVisible();
-  expect(screen.getByRole('progressbar', { name: 'Registers submitted' })).toHaveAttribute(
-    'aria-valuetext',
-    expect.stringMatching(/\d+ of \d+ registers submitted/)
-  );
+    await screen.findByRole(
+      'button',
+      { name: 'Ready for activation: 6. View details' },
+      { timeout: 10000 }
+    )
+  ).toBeVisible();
+  expect(await screen.findByRole('heading', { name: "Today's birthdays" })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Classes with low attendance' })).toBeVisible();
+  expect(await screen.findByText('Arjun Test')).toBeVisible();
   expect(await screen.findByRole('link', { name: 'View registers' })).toHaveAttribute(
     'href',
     `/student/attendance/take-attendance?dashboard=pending-registers&status=all&year=year-1&${scope}&date=2026-12-05`
   );
-  expect(await screen.findByText('111 active students')).toBeVisible();
-  const strength = within(await screen.findByRole('table', { name: 'Class-wise strength table' }));
-  expect(strength.getAllByRole('columnheader').map((cell) => cell.textContent?.trim())).toEqual([
-    'Class',
-    'Boys',
-    'Girls',
-    'Not recorded',
-    'Total students',
-    'Action',
-  ]);
-  const attention = within(await screen.findByRole('list', { name: 'Work needing attention' }));
-  expect(attention.getAllByRole('listitem')).toHaveLength(3);
-  expect(attention.getByRole('link', { name: 'View overdue student setup' })).toHaveAttribute(
-    'href',
-    `/student/onboarding/setup?dashboard=overdue&${scope}`
+  expect(screen.queryByText('Attendance corrections')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+  expect(await screen.findByRole('heading', { name: 'Enrollment growth' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Attendance follow-up' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Class-wise strength' })).toBeVisible();
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Today' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'View all repeated absences' }));
+  expect(await screen.findByRole('tab', { name: 'Tasks' })).toHaveAttribute(
+    'aria-selected',
+    'true'
   );
-  expect(attention.queryByText('Attendance corrections')).not.toBeInTheDocument();
+  expect(await screen.findByText('1 matching records')).toBeVisible();
+  expect(await screen.findByText('Not started')).toBeVisible();
   expect(
-    screen.queryByRole('heading', { name: /birthdays|admission stages/i })
-  ).not.toBeInTheDocument();
-  expect(requests).toHaveLength(3);
+    await screen.findByRole('link', { name: 'View attendance for Arjun Test' })
+  ).toHaveAttribute('href', expect.stringContaining('division=division-a'));
+  expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('CBSE');
+  expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
+  expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 5');
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent('A');
   requests.forEach((request) => {
     expect(Object.fromEntries(request)).toMatchObject({
       academicYearId: 'year-1',
@@ -159,9 +260,19 @@ it('uses the approved Principal layout and sends the selected hierarchy to its s
       divisionId: 'division-a',
     });
   });
-});
+  fireEvent.click(screen.getByRole('tab', { name: 'Today' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Division' }));
+  fireEvent.click(screen.getByRole('option', { name: 'B' }));
+  await waitFor(() =>
+    expect(
+      requests.some((query) => query.get('schoolDate') && query.get('divisionId') === 'division-b')
+    ).toBe(true)
+  );
+  await waitFor(() => expect(screen.queryByText('Arjun Test')).not.toBeInTheDocument());
+  expect(await screen.findByText('No confirmed repeated absences')).toBeVisible();
+}, 60000);
 
-it('reapplies the four filters from the UI and hides decisions without the owning action grant', async () => {
+it('reapplies all four filters and withholds attendance insights and decisions without grants', async () => {
   const requests: URLSearchParams[] = [];
   servePrincipal(requests);
   mountAdmin(
@@ -177,28 +288,21 @@ it('reapplies the four filters from the UI and hides decisions without the ownin
   await select('Class', 'Class 5');
   await select('Division', 'A');
 
-  const filters = {
-    boardId: 'board-1',
-    mediumId: 'medium-1',
-    standardId: 'class-5',
-    divisionId: 'division-a',
-  };
-  await waitFor(() => {
+  await waitFor(() =>
     expect(
-      requests.filter((query) =>
-        Object.entries(filters).every(([key, value]) => query.get(key) === value)
+      requests.some(
+        (query) =>
+          query.get('boardId') === 'board-1' &&
+          query.get('mediumId') === 'medium-1' &&
+          query.get('standardId') === 'class-5' &&
+          query.get('divisionId') === 'division-a'
       )
-    ).toHaveLength(3);
-  });
-  const attention = within(await screen.findByRole('list', { name: 'Work needing attention' }));
-  expect(attention.queryByText('Admission decisions')).not.toBeInTheDocument();
-  expect(await screen.findByRole('link', { name: 'View students in Class 5' })).toHaveAttribute(
-    'href',
-    expect.stringContaining('division=division-a')
+    ).toBe(true)
   );
-});
-
-it('shows one startup skeleton while Principal filters load', async () => {
+  expect(screen.queryByText('Admission decisions')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Repeated absences' })).not.toBeInTheDocument();
+}, 60000);
+it('shows Principal summaries while unfiltered choices load', async () => {
   servePrincipal();
   const filters = deferAdminResponse();
   const requestFilters = vi.fn();
@@ -209,10 +313,22 @@ it('shows one startup skeleton while Principal filters load', async () => {
       return HttpResponse.json({ data: adminOptions });
     })
   );
-  mountAdmin();
+  mountAdmin(principalPermissions);
   await waitFor(() => expect(requestFilters).toHaveBeenCalledOnce());
-  expect(screen.getAllByRole('status', { name: 'Loading student dashboard' })).toHaveLength(1);
-  expect(screen.queryByRole('combobox', { name: 'Board' })).not.toBeInTheDocument();
-  act(() => filters.release());
-  expect(await screen.findByRole('combobox', { name: 'Board' })).toBeVisible();
-});
+  try {
+    expect(
+      await screen.findByRole('heading', { name: 'Classes with low attendance' })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('status', { name: 'Loading student dashboard' })
+    ).not.toBeInTheDocument();
+  } finally {
+    act(() => filters.release());
+  }
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Board' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+  );
+}, 30000);

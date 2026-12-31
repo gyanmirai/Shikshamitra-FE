@@ -695,11 +695,12 @@ describe('Daily Attendance workspace', () => {
   });
   it('keeps remarks and all mark controls read-only on locked attendance', async () => {
     const register = day({ isLocked: true, canMark: false, canSubmit: false });
-    register.students[0] = { ...register.students[0], status: 2, remarks: 'Medical leave' };
+    register.students[0] = { ...register.students[0], status: 2, remarks: 'Medical leave', guardianAbsenceReason: 'Doctor appointment' };
     mocks.query = { ...mocks.query, currentData: register };
     render(<TakeAttendanceScreen />);
     expect(await screen.findByRole('textbox', { name: 'Remarks: Aarav' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Remarks: Aarav' })).toHaveValue('Medical leave');
+    expect(screen.getByText('Doctor appointment', { exact: false })).toBeVisible();
     expect(screen.getByText('Absent', { exact: true })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Absent: Aarav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Present: Meera' })).toBeDisabled();
@@ -805,27 +806,23 @@ describe('Daily Attendance workspace', () => {
     render(<TakeAttendanceScreen />);
     expect(await screen.findByRole('button', { name: 'Lock' })).toBeEnabled();
   });
-  it('requires an audit reason for changing submitted attendance without a correction queue', async () => {
+  it('routes same-day submitted marks through the correction request dialog', async () => {
+    mocks.permissions.push({ name: 'Students.Attendance.LeaveAndAbsent.Add', isGranted: true });
     const register = day({ isSubmitted: true, attendanceDayId: 'day' });
     register.students.forEach((row) => {
       row.status = 1;
+      row.requiresCorrectionApproval = true;
     });
-    register.policy.sameDayCorrectionRequiresReason = true;
     mocks.query = { ...mocks.query, currentData: register };
     render(<TakeAttendanceScreen />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Absent: Aarav' }));
+    expect(await screen.findByRole('button', { name: 'Absent: Aarav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Correction reason' }), {
-      target: { value: 'Corrected after class confirmation' },
-    });
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(mocks.mark).toHaveBeenCalledOnce());
-    expect(mocks.mark.mock.calls[0][0]).toMatchObject({
-      correctionReason: 'Corrected after class confirmation',
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Request correction' })[0]);
+    expect(
+      screen.getByRole('dialog', { name: 'Request attendance correction' })
+    ).toBeInTheDocument();
+    expect(mocks.mark).not.toHaveBeenCalled();
   });
   it('opens a teachers single assigned register when no academic filters are selected', async () => {
     mocks.params = new URLSearchParams('date=2026-09-30');
@@ -1090,9 +1087,7 @@ describe('Daily Attendance workspace', () => {
     render(<TakeAttendanceScreen />);
     expect(await screen.findByRole('button', { name: 'Absent: Aarav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Present: Meera' })).toBeEnabled();
-    expect(
-      screen.queryByRole('button', { name: /Request attendance correction/ })
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request correction' })).toBeEnabled();
   });
   it('keeps recorded readonly marks protected without a correction dialog', async () => {
     const registered = day({ canMark: false, canSubmit: false, attendanceDayId: 'day' });

@@ -16,7 +16,7 @@ vi.mock('src/redux/student/admissions/admission-reports-api', () => ({
   useGetAdmissionReportHistoryQuery: getHistory,
   useDownloadAdmissionReportMutation: () => [vi.fn(), {}],
 }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/iconify', () => ({ Iconify: ({ icon }: { icon: string }) => <span data-icon={icon} /> }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: AdmissionReportJob[] }) => {
     const actions = columns.find(({ id }) => id === 'actions');
@@ -26,7 +26,7 @@ vi.mock('src/components/customizabaleTable', () => ({
       <>
         <table>
           <thead>
-            <tr>{columns.map(({ id, label }) => <th key={id}>{label}</th>)}</tr>
+            <tr>{columns.map(({ id, label, headerAlign }) => <th key={id} style={{ textAlign: headerAlign }}>{label}</th>)}</tr>
           </thead>
         </table>
         {data.map((job) => (
@@ -58,12 +58,13 @@ const request = {
 function showJob(
   status: AdmissionReportJob['status'],
   canDownload: boolean,
-  format?: 'pdf' | 'excel'
+  format?: 'pdf' | 'excel',
+  requestFormat?: 'pdf' | 'excel'
 ) {
   const job: AdmissionReportJob = {
     id: 'job-1',
     reportType: 'Inquiry',
-    request,
+    request: { ...request, format: requestFormat },
     status,
     creationTime: '2026-12-08T12:00:00Z',
     canDownload,
@@ -80,11 +81,12 @@ it('opens a history preview with the original request and exposes ready Excel do
   expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
     'Report type', 'File name', 'Created', 'Rows', 'Actions',
   ]);
-  expect(screen.getByText('Inquiry Register and Follow-ups - 08-12-2026.xlsx')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveStyle({ textAlign: 'left' });
+  expect(screen.getByText('Inquiries & Follow-ups - 08-12-2026.xlsx')).toBeInTheDocument();
   expect(screen.getByText(/08-12-2026 \d{1,2}:\d{2} [AP]M/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^View report for/ }));
   expect(screen.getByRole('dialog')).toHaveTextContent('saved-year · saved-cycle · saved search');
-  expect(screen.getByRole('button', { name: /^Download Excel for/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Download Excel for/ }).querySelector('[data-icon="mdi:microsoft-excel"]')).toBeTruthy();
   expect(onOpenFilters).not.toHaveBeenCalled();
 });
 
@@ -102,7 +104,7 @@ it('filters the history from the card beside the generation action', () => {
   const controls = within(screen.getByRole('region', { name: 'Report history controls' }));
   expect(controls.getByRole('button', { name: 'Generate report' })).toBeInTheDocument();
   fireEvent.mouseDown(controls.getByRole('combobox', { name: 'Report type' }));
-  fireEvent.click(screen.getByRole('option', { name: 'Inquiry Register and Follow-ups' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Inquiries & Follow-ups' }));
   expect(replace).toHaveBeenCalledWith('/student/admissions/reports?type=Inquiry', {
     scroll: false,
   });
@@ -139,11 +141,13 @@ it('shows the accepted row with a loader before the first history response', () 
   expect(screen.queryByRole('button', { name: /^Open PDF/ })).not.toBeInTheDocument();
 });
 
-it('opens a completed PDF in a separate browser tab', () => {
+it.each([['pdf', undefined], [undefined, 'pdf']] as const)('opens completed PDFs in a separate browser tab using the saved format (%s, %s)', (format, requestFormat) => {
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   try {
-    const { job } = showJob('Completed', true, 'pdf');
-    fireEvent.click(screen.getByRole('button', { name: /^Open PDF for/ }));
+    const { job } = showJob('Completed', true, format, requestFormat);
+    const action = screen.getByRole('button', { name: /^Open PDF for/ });
+    expect(action.querySelector('[data-icon="mdi:file-pdf-box"]')).toBeTruthy();
+    fireEvent.click(action);
     expect(open).toHaveBeenCalledWith(
       `/api/admissions-reports/${  job.id  }/pdf`,
       '_blank',

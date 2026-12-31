@@ -53,6 +53,12 @@ const activeRoutes: RouteCase[] = [
     CURRICULUM,
     `${CURRICULUM}.Settings`
   ),
+  route(
+    'curriculumSetting/remarkCategories',
+    'Academics.StudentDiary.View',
+    CURRICULUM,
+    `${CURRICULUM}.Settings`
+  ),
   route('newTimetable', 'Academics.Timetable.TimetableManagement.View', TIMETABLE),
   route('roomAvailability', 'Academics.Timetable.TimetableManagement.View', TIMETABLE),
   route('substitutionManagement', 'Academics.Timetable.TimetableManagement.View', TIMETABLE),

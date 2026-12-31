@@ -32,6 +32,7 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
   canAdd = true,
   canView = true,
   canDelete = true,
+  canReviewReminders = false,
 }) => {
   /**
    * Memoization Justification:
@@ -232,6 +233,10 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
                 onPublish: () => onSwitchToggle(assignment),
                 onClose: () => onClose(assignment),
                 onViewSubmissions: () => onViewSubmission(assignment),
+                onReviewReminders:
+                  canReviewReminders && actions.canViewSubmissions
+                    ? () => onViewSubmission(assignment)
+                    : undefined,
                 onDelete: () => onDelete(assignment),
               });
 

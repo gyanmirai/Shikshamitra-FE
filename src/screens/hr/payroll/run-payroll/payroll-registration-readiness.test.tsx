@@ -39,6 +39,21 @@ describe('payroll readiness server search', () => {
     expect(captured.exportQuery).toEqual({ month: '2026-10', search: 'Synthetic' });
     expect(captured.table.searchTerm).toBe('Synthetic');
   });
+  it.each([
+    [{ applyPf: true, pensionMember: null }, 'Needs answer'],
+    [{ applyPf: true }, 'Needs answer'],
+    [{ applyPf: true, pensionMember: true }, 'Yes'],
+    [{ applyPf: true, pensionMember: false }, 'No'],
+    [{ applyPf: false }, 'Not applicable'],
+    [{ applyPf: true, pfHandledExternally: true }, 'Not applicable'],
+  ])('lists the pension answer for %o as %s', (row, label) => {
+    render(<PayrollRegistrationReadiness month="2026-12" />);
+    fireEvent.click(screen.getByRole('button', { name: 'View registrations' }));
+    const column = captured.table.columns.find((entry: any) => entry.id === 'pensionMember');
+    expect(column.enumOptions.map((option: any) => option.value)).toContain(label);
+    render(column.render(null, row));
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
   it('resets pagination when the owning payroll month changes', () => {
     const view = render(<PayrollRegistrationReadiness month="2026-10" />);
     fireEvent.click(screen.getByRole('button', { name: 'View registrations' }));

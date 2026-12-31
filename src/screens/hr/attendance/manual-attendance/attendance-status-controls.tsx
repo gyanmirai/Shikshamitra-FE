@@ -4,6 +4,7 @@ import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Typography } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
 import {
+  OWN_ATTENDANCE_READ_ONLY,
   APPROVED_LEAVE_EDIT_REASON,
   canEditManualAttendanceRow,
   MANUAL_ATTENDANCE_UI_STATUS as STATUS,
@@ -250,6 +251,14 @@ type RowProps = {
 };
 
 export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
+  if (row.isOwnAttendance && !row.canEditOwnAttendance) {
+    return (
+      <Stack alignItems="flex-start">
+        <Label color="info">{row.approvedLeaveLabel || value}</Label>
+        <Typography variant="caption">{OWN_ATTENDANCE_READ_ONLY}</Typography>
+      </Stack>
+    );
+  }
   if (
     !canEditManualAttendanceRow(row) ||
     (value === STATUS.OnLeave && !row.hasApprovedShiftRelativeHalfDay)

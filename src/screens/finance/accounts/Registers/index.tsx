@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { fDateTime } from 'src/utils/format-time';
+import { fDate } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useRef, useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
@@ -185,20 +185,14 @@ function RegisterContent({
   );
   const columns: IColumn[] = (
     [
+      { id: 'rollNumber', label: 'Roll No.', filterType: 'number', minWidth: 110, sticky: true, stickyPosition: 'left', render: (value) => value ?? '—' },
+      { id: 'studentName', label: 'Student Name', filterType: 'string', minWidth: 200, sticky: true, stickyPosition: 'left', render: (value, row) => row.studentId || row.financeFeeAccountId ? value || '—' : '—' },
+      { id: 'grNumber', label: 'GR No.', filterType: 'string', minWidth: 130, render: (value) => value || '—' },
       {
         id: 'reference',
         label: income ? 'Income Reference' : 'Expense Reference',
         minWidth: 230,
         filterType: 'string',
-        sticky: true,
-        stickyPosition: 'left',
-      },
-      {
-        id: 'studentIdentity',
-        label: 'Student (GR No.)',
-        filterType: 'string',
-        render: (value: string) => value || '—',
-        minWidth: 220,
       },
       {
         id: 'classDivision',
@@ -242,7 +236,7 @@ function RegisterContent({
         label: 'Transaction Date',
         filterType: 'date',
         minWidth: 210,
-        render: (value: string) => fDateTime(value),
+        render: (value: string) => fDate(value),
       },
       {
         id: 'sourceStatus',
@@ -272,7 +266,9 @@ function RegisterContent({
     isFilter: column.id !== 'actions',
     isSort: [
       'reference',
-      'studentIdentity',
+      'rollNumber',
+      'studentName',
+      'grNumber',
       'classDivision',
       'categoryName',
       'bankLabel',

@@ -14,6 +14,10 @@ import { Skeleton, Typography } from '@mui/material';
 import { styled, useTheme } from '@mui/material/styles';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
+import {
+  useAcademicPickerDeferred,
+  useWorkspaceReadsDeferred,
+} from 'src/components/auth-route-layout/initial-workspace-reads';
 
 import { HeaderSection } from './header-section';
 // import { Searchbar } from '../components/searchbar';
@@ -22,8 +26,8 @@ import { SignInButton } from '../components/sign-in-button';
 import { AccountDrawer } from '../components/account-drawer';
 import { SettingsButton } from '../components/settings-button';
 import { SchoolBrandingLogo } from '../components/school-branding-logo';
-import { NotificationsDrawer } from '../components/notifications-drawer';
 import { GlobalPeopleSearch } from '../components/global-people-search';
+import { NotificationsDrawer } from '../components/notifications-drawer';
 import { type WorkspacesPopoverProps } from '../components/workspaces-popover';
 import GlobalAcademicSearch from '../components/global-academic-search/route-aware-search';
 
@@ -116,6 +120,8 @@ export function HeaderBase({
   const theme = useTheme();
   const session: any = useSession();
   const { data: user } = session;
+  const deferred = useWorkspaceReadsDeferred();
+  const deferPicker = useAcademicPickerDeferred();
   const isHost = useSelector(
     (state: RootState) => state.auth.sessionContext?.accountMode === 'host'
   );
@@ -125,7 +131,7 @@ export function HeaderBase({
     currentQueryAndMutation: useGetTenantByIdQuery,
     params: user?.profile?.tenantid,
     options: {
-      skip: !user?.profile?.tenantid,
+      skip: deferred || !user?.profile?.tenantid,
     },
   });
   const schoolName = isHost ? 'Platform administrator' : tenantData?.extraProperties?.InstituteName;
@@ -163,7 +169,7 @@ export function HeaderBase({
 
             {/* -- Workspace popover -- */}
             {/* {workspaces && <WorkspacesPopover data-slot="workspaces" data={data?.workspaces} />} */}
-            {isLoading ? (
+            {deferred || isLoading ? (
               <Box sx={{ width: 200, display: { xs: 'none', sm: 'block' } }}>
                 <Skeleton animation="wave" />
               </Box>
@@ -213,7 +219,11 @@ export function HeaderBase({
               {workspaces && !isHost && (
                 <>
                   <GlobalPeopleSearch />
-                  <GlobalAcademicSearch />
+                  {deferPicker ? (
+                    <Skeleton variant="rounded" height={56} sx={{ width: { xs: 136, md: 200 } }} />
+                  ) : (
+                    <GlobalAcademicSearch />
+                  )}
                 </>
               )}
               {/* Search Module is temporarily hidden.
@@ -229,9 +239,12 @@ export function HeaderBase({
               {/* {localization && <LanguagePopover data-slot="localization" data={data?.langs} />} */}
 
               {/* -- Notifications popover -- */}
-              {notifications && (
-                <NotificationsDrawer />
-              )}
+              {notifications &&
+                (deferred ? (
+                  <Skeleton variant="circular" width={40} height={40} />
+                ) : (
+                  <NotificationsDrawer />
+                ))}
 
               {/* -- Contacts popover -- */}
               {/* {contacts && <ContactsPopover data-slot="contacts" data={data?.contacts} />} */}

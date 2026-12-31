@@ -229,7 +229,10 @@ export const ProfessionalTaxForm = ({
                     if (source === 'event') formik.setFieldValue('toSalary', value);
                   }}
                   error={Boolean(formik.touched.toSalary && formik.errors.toSalary)}
-                  helperText={(formik.touched.toSalary && formik.errors.toSalary) || 'Optional'}
+                  helperText={
+                    (formik.touched.toSalary && formik.errors.toSalary) ||
+                    'Optional. Paise up to the next range are included. If tax starts just above ₹12,000, start the next range at 12,000.01.'
+                  }
                 />
               </Grid>
               <Grid size={12}>

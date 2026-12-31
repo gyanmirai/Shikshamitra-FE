@@ -5,6 +5,7 @@ import type {
   RecordsReportInput,
   RecordsReportFormat,
   ScopedRecordsReportType,
+  RecordsStudentListFilters,
   RecordsReportAdmissionTrack,
 } from 'src/redux/student/records/student-record-reports-api';
 
@@ -15,8 +16,19 @@ import { useSelector } from 'react-redux';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
 
-import { getBirthdayDateRange } from '../../records/student-birthday-filters';
 import { useStudentReportScopeOptions } from './use-student-report-scope-options';
+import {
+  parseBirthdayDate,
+  birthdaySchoolClock,
+  birthdayPresetDates,
+  getBirthdayDateRange,
+} from '../../records/student-birthday-filters';
+import {
+  listScopeFields,
+  isEnhancedStudentList,
+  studentListReportFilters,
+  initializeStudentListFilters,
+} from '../utils/student-list-report-model';
 import {
   requiresReportAgeAsOf,
   reportRegenerationInput,
@@ -25,12 +37,19 @@ import {
   reportAdmissionTrackLabels,
 } from '../utils/compliance-report-model';
 
+import type {
+  StudentListFilterKey,
+  StudentListScopeField,
+} from '../utils/student-list-report-model';
+
 type StudentReportAcademicScope = {
   academicYearId: string;
   format: RecordsReportFormat;
   ageAsOf: Dayjs | null;
   exitFrom: Dayjs | null;
   exitTo: Dayjs | null;
+  udiseExportFrom: Dayjs | null;
+  udiseExportTo: Dayjs | null;
   birthdayDates: DateRange;
   studentId: string;
   admissionDates: DateRange;
@@ -39,6 +58,7 @@ type StudentReportAcademicScope = {
   mediumId: string;
   standardId: string;
   divisionId: string;
+  listFilters: RecordsStudentListFilters;
 };
 
 const emptyAcademicFilters = { boardId: '', mediumId: '', standardId: '', divisionId: '' };
@@ -68,12 +88,19 @@ export function useScopedStudentReportForm(
   const yearId = capturedYear?.id;
   const submitAction = useRef<SubmitAction>('preview');
   const [request, setRequest] = useState<RecordsReportInput | null>(null);
-  const showAgeAsOf = requiresReportAgeAsOf(reportType);
   const showExitDates = reportType === 'LeftStudentList';
+  const showUdiseDates = reportType === 'UdiseBaseline';
   const showBirthdayDates = reportType === 'BirthdayWishList';
+  const showAgeAsOf = requiresReportAgeAsOf(reportType) || showBirthdayDates;
+  const showAgeRange = requiresReportAgeAsOf(reportType);
+  const [schoolDate] = useState(() =>
+    parseBirthdayDate(birthdaySchoolClock(Date.now()).schoolDate)!
+  );
   const showStudent = reportType === 'StudentDetailForm';
   const showAdmissionDates = reportType === 'NewStudentAdmissions';
-  const showAdmissionTrack = reportType === 'AdmissionCategoryList';
+  const enhanced = isEnhancedStudentList(reportType);
+  const showAdmissionTrack = reportType === 'AdmissionCategoryList' && !enhanced;
+  const listReportFilters = studentListReportFilters[reportType] ?? [];
   const canRead = ['Students.Records.Reports.View', ...studentReportSourceGrants(reportType)].every(
     (grant) => hasGrantedPermission(permissions, grant)
   );
@@ -87,13 +114,15 @@ export function useScopedStudentReportForm(
     initialValues: {
       academicYearId: yearId ?? '',
       format: savedRequest?.format ?? studentReportExportFormat(reportType),
-      ageAsOf: parseDateOnly(savedRequest?.ageAsOf),
+      ageAsOf: parseDateOnly(savedRequest?.ageAsOf) ?? (showAgeAsOf ? schoolDate : null),
       exitFrom: parseDateOnly(savedRequest?.exitFrom),
       exitTo: parseDateOnly(savedRequest?.exitTo),
-      birthdayDates: [
-        parseDateOnly(savedRequest?.birthdayFrom),
-        parseDateOnly(savedRequest?.birthdayTo),
-      ],
+      udiseExportFrom: parseDateOnly(savedRequest?.listFilters?.lastUdiseExportFrom),
+      udiseExportTo: parseDateOnly(savedRequest?.listFilters?.lastUdiseExportTo),
+      birthdayDates:
+        showBirthdayDates && !savedRequest
+          ? birthdayPresetDates('next7Days', schoolDate)
+          : [parseDateOnly(savedRequest?.birthdayFrom), parseDateOnly(savedRequest?.birthdayTo)],
       studentId: savedRequest?.studentId ?? '',
       admissionDates: [
         parseDateOnly(savedRequest?.admissionFrom),
@@ -104,6 +133,7 @@ export function useScopedStudentReportForm(
       mediumId: savedRequest?.mediumId ?? '',
       standardId: savedRequest?.standardId ?? '',
       divisionId: savedRequest?.divisionId ?? '',
+      listFilters: initializeStudentListFilters(savedRequest),
     },
     validationSchema: Yup.object({
       academicYearId: Yup.string().required(
@@ -113,6 +143,14 @@ export function useScopedStudentReportForm(
         ageAsOf: Yup.mixed<Dayjs>()
           .required('Select the date to calculate age.')
           .test('valid-age-date', 'Enter a valid date.', (value) => value.isValid()),
+      }),
+      ...(showAgeRange && {
+        listFilters: Yup.object({
+          minimumAge: Yup.number().integer('Enter a whole number.').min(0).max(150),
+          maximumAge: Yup.number().integer('Enter a whole number.').min(0).max(150)
+            .test('age-range', 'Maximum age must be at least the minimum age.', (value, context) =>
+              value == null || context.parent.minimumAge == null || value >= context.parent.minimumAge),
+        }),
       }),
       ...(showExitDates && {
         exitFrom: optionalCalendarDate,
@@ -124,6 +162,13 @@ export function useScopedStudentReportForm(
             return !from?.isValid() || !value?.isValid() || !value.isBefore(from, 'day');
           }
         ),
+      }),
+      ...(showUdiseDates && {
+        udiseExportFrom: optionalCalendarDate,
+        udiseExportTo: optionalCalendarDate.test('udise-export-date-order', 'Export to must be on or after Export from.', (value, context) => {
+          const from: Dayjs | null = context.parent.udiseExportFrom;
+          return !from?.isValid() || !value?.isValid() || !value.isBefore(from, 'day');
+        }),
       }),
       ...(showBirthdayDates && {
         birthdayDates: Yup.mixed<DateRange>()
@@ -161,10 +206,18 @@ export function useScopedStudentReportForm(
         reportType,
         academicYearId: values.academicYearId,
         format: values.format,
-        boardId: values.boardId || undefined,
-        mediumId: values.mediumId || undefined,
-        standardId: values.standardId || undefined,
-        divisionId: values.divisionId || undefined,
+        ...(enhanced
+          ? { listFilters: showUdiseDates ? {
+              ...values.listFilters,
+              lastUdiseExportFrom: toDateOnly(values.udiseExportFrom) || undefined,
+              lastUdiseExportTo: toDateOnly(values.udiseExportTo) || undefined,
+            } : values.listFilters }
+          : {
+              boardId: values.boardId || undefined,
+              mediumId: values.mediumId || undefined,
+              standardId: values.standardId || undefined,
+              divisionId: values.divisionId || undefined,
+            }),
         ...(showAgeAsOf && { ageAsOf: toDateOnly(values.ageAsOf) }),
         ...(showBirthdayDates && {
           birthdayFrom: toDateOnly(values.birthdayDates[0]),
@@ -189,16 +242,29 @@ export function useScopedStudentReportForm(
       }
     },
   });
-  const boards = data?.boards ?? [];
+  const chosenScope = (
+    legacy: (typeof listScopeFields)[number][0],
+    field: StudentListScopeField
+  ) =>
+    enhanced
+      ? (form.values.listFilters[field] ?? [])
+      : form.values[legacy]
+        ? [form.values[legacy]]
+        : [];
+  const chosenBoards = chosenScope('boardId', 'boardIds');
+  const chosenMediums = chosenScope('mediumId', 'mediumIds');
+  const chosenStandards = chosenScope('standardId', 'standardIds');
+  const chosenDivisions = chosenScope('divisionId', 'divisionIds');
+  const boards = (data?.boards ?? []).filter((board) => reportType !== 'GujaratCompliance' || (board.boardType ?? board.name) === 'GSEB');
   const boardIds = new Set(
     boards
-      .filter((board) => !form.values.boardId || board.id === form.values.boardId)
+      .filter((board) => !chosenBoards.length || chosenBoards.includes(board.id))
       .map((board) => board.id)
   );
   const mediums = (data?.mediums ?? []).filter((medium) => boardIds.has(medium.parentId ?? ''));
   const mediumIds = new Set(
     mediums
-      .filter((medium) => !form.values.mediumId || medium.id === form.values.mediumId)
+      .filter((medium) => !chosenMediums.length || chosenMediums.includes(medium.id))
       .map((medium) => medium.id)
   );
   const standards = (data?.standards ?? []).filter((standard) =>
@@ -206,7 +272,7 @@ export function useScopedStudentReportForm(
   );
   const standardIds = new Set(
     standards
-      .filter((standard) => !form.values.standardId || standard.id === form.values.standardId)
+      .filter((standard) => !chosenStandards.length || chosenStandards.includes(standard.id))
       .map((standard) => standard.id)
   );
   const divisions = (data?.divisions ?? []).filter((division) =>
@@ -223,12 +289,48 @@ export function useScopedStudentReportForm(
     });
     setRequest(null);
   };
+  const changeListFilter = (field: StudentListFilterKey, values: string[]) => {
+    const next = { ...form.values.listFilters, [field]: values };
+    const displayOptions = [
+      boards,
+      data?.mediums ?? [],
+      data?.standards ?? [],
+      data?.divisions ?? [],
+    ];
+    const scopeIndex = listScopeFields.findIndex(([, key]) => key === field);
+    if (scopeIndex >= 0) {
+      let parents = new Set<string>();
+      listScopeFields.forEach(([, key], index) => {
+        const optionsAtLevel = displayOptions[index].filter(
+          (item) => index === 0 || parents.has(item.parentId ?? '')
+        );
+        const current = next[key] ?? [];
+        if (index > scopeIndex)
+          next[key] = current.filter((id) => optionsAtLevel.some((option) => option.id === id));
+        const selected = next[key] ?? [];
+        parents = new Set(
+          optionsAtLevel
+            .filter((option) => !selected.length || selected.includes(option.id))
+            .map((option) => option.id)
+        );
+      });
+    }
+    form.setValues({
+      ...form.values,
+      listFilters: next,
+      studentId: scopeIndex >= 0 ? '' : form.values.studentId,
+    });
+    setRequest(null);
+  };
   const clearFilters = () => {
     form.setValues({
       ...form.values,
       ...emptyAcademicFilters,
+      listFilters: initializeStudentListFilters(),
       exitFrom: null,
       exitTo: null,
+      udiseExportFrom: null,
+      udiseExportTo: null,
       admissionTrack: '',
       studentId: '',
     });
@@ -236,10 +338,10 @@ export function useScopedStudentReportForm(
   };
   const validScope =
     Boolean(yearOption) &&
-    (!form.values.boardId || boards.some((item) => item.id === form.values.boardId)) &&
-    (!form.values.mediumId || mediums.some((item) => item.id === form.values.mediumId)) &&
-    (!form.values.standardId || standards.some((item) => item.id === form.values.standardId)) &&
-    (!form.values.divisionId || divisions.some((item) => item.id === form.values.divisionId));
+    chosenBoards.every((id) => boards.some((item) => item.id === id)) &&
+    chosenMediums.every((id) => mediums.some((item) => item.id === id)) &&
+    chosenStandards.every((id) => standards.some((item) => item.id === id)) &&
+    chosenDivisions.every((id) => divisions.some((item) => item.id === id));
   return {
     form,
     year,
@@ -248,11 +350,18 @@ export function useScopedStudentReportForm(
     canRead,
     canGenerate,
     showAgeAsOf,
+    showAgeRange,
     showExitDates,
+    showUdiseDates,
     showBirthdayDates,
+    schoolDate,
     showStudent,
     showAdmissionDates,
     showAdmissionTrack,
+    enhanced,
+    reportType,
+    listReportFilters,
+    changeListFilter,
     options,
     boards,
     mediums,

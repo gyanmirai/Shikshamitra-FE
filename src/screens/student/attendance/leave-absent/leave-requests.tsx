@@ -71,12 +71,15 @@ import {
   useUpdateStudentLeaveMutation,
   useRejectStudentLeaveMutation,
   useApproveStudentLeaveMutation,
+  useGetStudentLeaveDetailsQuery,
   useGetStudentLeaveStatusCountsQuery,
 } from 'src/redux/student/student-leave/student-leave-api';
 
 import { LeaveRequestActions } from './leave-request-actions';
 import { SavedLeaveAttachment } from './saved-leave-attachment';
 import { useAttendanceContext } from '../setting/attendance-context';
+import { dashboardIdentityKey } from '../../dashboard/dashboard-access';
+import AttendanceCorrectionsDialog from './attendance-corrections-dialog';
 import {
   parseLeaveTableFilters,
   serializeLeaveTableFiltersForApi,
@@ -85,6 +88,10 @@ import {
 import type { IFormValues, LeaveDecisionContext } from './type';
 
 const overlappingLeaveCode = 'StudentAttendance:OverlappingApprovedLeave';
+const STUDENT_PICKER_PAGE_SIZE = 10;
+type LeaveStudent = Pick<IInquiryData, 'firstName' | 'middleName' | 'lastName'> & {
+  studentId: string;
+};
 const overlapMessage = (detail: string) =>
   detail && !isGenericApiProblemMessage(detail)
     ? detail
@@ -119,6 +126,7 @@ const LeaveAndAbsentScreen = ({
 }) => {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canWrite = hasGrantedPermission(permissions, 'Students.Attendance.LeaveAndAbsent.Add');
+  const [correctionsOpen, setCorrectionsOpen] = useState(false);
   // State to control the dialog visibility
   // Dialog control for add/edit form
   const dialog = useBoolean();
@@ -132,10 +140,13 @@ const LeaveAndAbsentScreen = ({
   const [viewData, setViewData] = useState<any>(null);
   const [editingLeave, setEditingLeave] = useState<any>(null);
   const { onTrue: openView } = viewDialog;
-  const showLeaveDetails = useCallback((row: LeaveDecisionContext) => {
-    setViewData(row);
-    openView();
-  }, [openView]);
+  const showLeaveDetails = useCallback(
+    (row: LeaveDecisionContext) => {
+      setViewData(row);
+      openView();
+    },
+    [openView]
+  );
 
   const [whichStatus, setWhichStatus] = useState<EmployeeLeaveStatusType | null>(null);
 
@@ -148,6 +159,33 @@ const LeaveAndAbsentScreen = ({
   });
 
   const context = useAttendanceContext();
+  const user = useSelector((state: RootState) => state.auth.user);
+  const identityKey = dashboardIdentityKey(user, permissions);
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const requestedLeave = context.params.get('leaveRequest') ?? '';
+  const requestedStudent = context.params.get('leaveStudent') ?? '';
+  const leaveStudent = guid.test(requestedStudent) ? requestedStudent : undefined;
+  const start = context.params.get('leaveStart') ?? '';
+  const end = context.params.get('leaveEnd') ?? '';
+  const validTimestamp = (value: string) =>
+    /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+  const selectedRange =
+    validTimestamp(start) && validTimestamp(end) && Date.parse(start) <= Date.parse(end)
+      ? { startDate: start, endDate: end }
+      : undefined;
+  const details = useGetStudentLeaveDetailsQuery(
+    { id: requestedLeave, identityKey },
+    {
+      skip:
+        !identityKey ||
+        !guid.test(requestedLeave) ||
+        !hasGrantedPermission(permissions, 'Students.Attendance.LeaveAndAbsent.View'),
+    }
+  );
+  useEffect(() => {
+    if (details.currentData?.id === requestedLeave && requestedLeave)
+      showLeaveDetails(details.currentData);
+  }, [details.currentData, requestedLeave, showLeaveDetails]);
   const requiresMediumSelection = context.params.get('dashboard') === 'pending' && !selectedMedium;
   const requestedStatus = context.params.get('leaveStatus');
   const selectedStatus: 'pending' | 'approved' | 'rejected' = [
@@ -193,6 +231,8 @@ const LeaveAndAbsentScreen = ({
     maxResultCount: rowsPerPage,
     status: statusValue,
     tableFilters: tableFiltersQuery,
+    studentId: leaveStudent,
+    ...selectedRange,
   };
   const {
     currentData: leaveData,
@@ -211,6 +251,8 @@ const LeaveAndAbsentScreen = ({
     ...scope,
     filterText: query.filterText,
     tableFilters: countTableFiltersQuery,
+    studentId: leaveStudent,
+    ...selectedRange,
   };
   const { currentData: statusCounts } = useQueryAndMutation({
     type: 'query',
@@ -370,23 +412,35 @@ const LeaveAndAbsentScreen = ({
               editDisabled={requiresMediumSelection}
               studentName={student}
               onView={() => showLeaveDetails(row)}
-              onApprove={canManage ? () => {
-                setDecisionLeave(row);
-                setWhichStatus(EmployeeLeaveStatusType.Approved);
-                setLeaveId(row.id);
-                confirmRejectDialog.onTrue();
-              } : undefined}
-              onReject={canManage ? () => {
-                setDecisionLeave(row);
-                setWhichStatus(EmployeeLeaveStatusType.Rejected);
-                setLeaveId(row.id);
-                confirmRejectDialog.onTrue();
-              } : undefined}
-              onEdit={canManage ? () => {
-                if (requiresMediumSelection) return;
-                setEditingLeave(row);
-                dialog.onTrue();
-              } : undefined}
+              onApprove={
+                canManage
+                  ? () => {
+                      setDecisionLeave(row);
+                      setWhichStatus(EmployeeLeaveStatusType.Approved);
+                      setLeaveId(row.id);
+                      confirmRejectDialog.onTrue();
+                    }
+                  : undefined
+              }
+              onReject={
+                canManage
+                  ? () => {
+                      setDecisionLeave(row);
+                      setWhichStatus(EmployeeLeaveStatusType.Rejected);
+                      setLeaveId(row.id);
+                      confirmRejectDialog.onTrue();
+                    }
+                  : undefined
+              }
+              onEdit={
+                canManage
+                  ? () => {
+                      if (requiresMediumSelection) return;
+                      setEditingLeave(row);
+                      dialog.onTrue();
+                    }
+                  : undefined
+              }
             />
           );
         },
@@ -460,13 +514,22 @@ const LeaveAndAbsentScreen = ({
               />
             ))}
           </Tabs>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ ml: 'auto' }}
+            disabled={!scope.academicYearId}
+            onClick={() => setCorrectionsOpen(true)}
+            startIcon={<Iconify icon="mdi:clipboard-check-outline" />}
+          >
+            Attendance corrections
+          </Button>
           {canWrite && (
             <Button
               size="small"
               variant="contained"
               disabled={requiresMediumSelection}
               startIcon={<Iconify icon="mdi:plus" />}
-              sx={{ ml: 'auto' }}
               onClick={() => {
                 setEditingLeave(null);
                 dialog.onTrue();
@@ -477,6 +540,43 @@ const LeaveAndAbsentScreen = ({
           )}
         </Box>
       </Card>
+      {selectedRange && (
+        <Chip
+          size="small"
+          variant="outlined"
+          sx={{ alignSelf: 'flex-start' }}
+          label={`Leave dates: ${context.params.get('leaveFrom') ?? start.slice(0, 10)} – ${context.params.get('leaveTo') ?? end.slice(0, 10)}`}
+          onDelete={() =>
+            context.update({
+              leaveStart: undefined,
+              leaveEnd: undefined,
+              leaveFrom: undefined,
+              leaveTo: undefined,
+              leavePage: undefined,
+            })
+          }
+        />
+      )}
+      {leaveStudent && (
+        <Chip
+          size="small"
+          variant="outlined"
+          label="Selected student"
+          sx={{ alignSelf: 'flex-start' }}
+          onDelete={() =>
+            context.update({
+              leaveStudent: undefined,
+              leaveRequest: undefined,
+              leavePage: undefined,
+            })
+          }
+        />
+      )}
+      {details.isError && requestedLeave && (
+        <StudentFeedback notificationKey="STU-0625" presentation="inline" severity="error">
+          Unable to open this leave request.
+        </StudentFeedback>
+      )}
       {canWrite && requiresMediumSelection && (
         <StudentFeedback notificationKey="STU-0624" presentation="inline" severity="info">
           Select a medium in the filters to add or edit leave requests. You can still review,
@@ -536,20 +636,25 @@ const LeaveAndAbsentScreen = ({
             )}
           </>
         }
-        emptyAction={canWrite && !context.params.get('leaveSearch') && !tableFilters.length && !hasDomainFilters ? (
-          <Button
-            size="small"
-            variant="contained"
-            disabled={requiresMediumSelection}
-            startIcon={<Iconify icon="mdi:plus" />}
-            onClick={() => {
-              setEditingLeave(null);
-              dialog.onTrue();
-            }}
-          >
-            Add leave request
-          </Button>
-        ) : undefined}
+        emptyAction={
+          canWrite &&
+          !context.params.get('leaveSearch') &&
+          !tableFilters.length &&
+          !hasDomainFilters ? (
+            <Button
+              size="small"
+              variant="contained"
+              disabled={requiresMediumSelection}
+              startIcon={<Iconify icon="mdi:plus" />}
+              onClick={() => {
+                setEditingLeave(null);
+                dialog.onTrue();
+              }}
+            >
+              Add leave request
+            </Button>
+          ) : undefined
+        }
         columns={columns}
         data={tableData || []}
         getRowAction={(row) => ({
@@ -597,6 +702,16 @@ const LeaveAndAbsentScreen = ({
           isError ? <Box role="region" aria-label="Leave requests unavailable" /> : undefined
         }
       />{' '}
+      {correctionsOpen && scope.academicYearId && (
+        <AttendanceCorrectionsDialog
+          scope={{
+            academicYearId: scope.academicYearId,
+            standardId: scope.standardId,
+            divisionId: scope.divisionId,
+          }}
+          onClose={() => setCorrectionsOpen(false)}
+        />
+      )}
       <CustomDialog
         maxWidth="md"
         open={dialog.value}
@@ -645,6 +760,7 @@ const LeaveAndAbsentScreen = ({
         handleClose={() => {
           viewDialog.onFalse();
           setViewData(null);
+          if (requestedLeave) context.update({ leaveRequest: undefined });
         }}
         title="Leave Request Details"
         titleInfo="Read-only details for the selected leave request."
@@ -699,7 +815,7 @@ const LeaveRequestForm = ({
   // State to store the selected division
   const [division, setDivision] = useState<string>('');
   // State to store the selected student
-  const [student, setStudent] = useState<IInquiryData | null>(null);
+  const [student, setStudent] = useState<LeaveStudent | null>(null);
   const [overlapError, setOverlapError] = useState('');
   // Selector to get the current board from Redux store
   const medium = selectedMedium;
@@ -972,10 +1088,12 @@ const LeaveRequestForm = ({
                   <CustomTooltip
                     placement="top"
                     title={
-                      student ? formatStudentName(student.firstName, student.lastName) : undefined
+                      student
+                        ? formatStudentName(student.firstName, student.middleName, student.lastName)
+                        : undefined
                     }
                   >
-                    <PaginatedSearchSelect
+                    <PaginatedSearchSelect<LeaveStudent>
                       key={`${organization}-${classes}-${division}`}
                       label="Student"
                       isLoading={isStudentsLoading}
@@ -983,49 +1101,32 @@ const LeaveRequestForm = ({
                       disabled={!division}
                       fetchOptions={async (query: string, page: number) => {
                         if (!division) return { data: [], hasMore: false };
-                        try {
-                          const res = await getStudents(division).unwrap();
+                        const skipCount = (page - 1) * STUDENT_PICKER_PAGE_SIZE;
+                        const res = await getStudents({
+                          divisionId: division,
+                          skipCount,
+                          maxResultCount: STUDENT_PICKER_PAGE_SIZE,
+                          searchTerm: query.trim(),
+                        }).unwrap();
+                        const items: LeaveStudent[] = res?.items ?? [];
 
-                          let filteredItems = res?.items || [];
-                          if (query) {
-                            const lowerQuery = query.toLowerCase();
-                            filteredItems = filteredItems.filter((item: any) =>
-                              formatStudentName(item.firstName, item.lastName, item.middleName)
-                                .toLowerCase()
-                                .includes(lowerQuery)
-                            );
-                          }
-
-                          return {
-                            data: filteredItems?.map((item: any) => ({
-                              label: formatStudentName(item.firstName, item.lastName),
-                              id: item.studentId,
-                              originalData: item,
-                            })),
-                            hasMore: false,
-                          };
-                        } catch {
-                          return { data: [], hasMore: false };
-                        }
+                        return {
+                          data: items,
+                          hasMore: items.length > 0 && skipCount + items.length < res.totalCount,
+                        };
                       }}
-                      value={
-                        student
-                          ? {
-                              label: formatStudentName(student.firstName, student.lastName),
-                              id: student.studentId as string,
-                            }
-                          : null
+                      value={student}
+                      isOptionEqualToValue={(option, value) => option.studentId === value.studentId}
+                      getOptionKey={(option) => option.studentId}
+                      getOptionLabel={(option) =>
+                        formatStudentName(option.firstName, option.middleName, option.lastName)
                       }
-                      isOptionEqualToValue={(option, value) => option.id === value?.id}
-                      getOptionLabel={(option: any) => option?.label || ''}
-                      renderOption={(prop, option: any) => (
-                        <li {...prop} key={option.id}>
-                          {option.label}
-                        </li>
-                      )}
+                      filterOptions={(options) => options}
                       minChars={0}
-                      onChange={(_, value: any) => {
-                        setStudent(value?.originalData || null);
+                      clearSearchOnOpen
+                      searchOnValueReset={false}
+                      onChange={(_, value) => {
+                        setStudent(value);
                         setOverlapError('');
                       }}
                       fullWidth
@@ -1214,9 +1315,11 @@ const LeaveRequestForm = ({
                     onChange={(value) =>
                       setFieldValue('docs', value instanceof File ? value : null)
                     }
-                    primaryText={editData?.hasAttachment && !values.removeAttachment
-                      ? 'Choose replacement document'
-                      : 'Choose supporting document'}
+                    primaryText={
+                      editData?.hasAttachment && !values.removeAttachment
+                        ? 'Choose replacement document'
+                        : 'Choose supporting document'
+                    }
                     disabled={isSaving}
                     parentsProps={{ role: 'group', 'aria-labelledby': supportingDocumentLabelId }}
                     dragProps={{ 'aria-describedby': supportingDocumentHelpId }}
@@ -1381,7 +1484,11 @@ const LeaveAbsent = ({
                 />
               </Box>
             )}
-            {overlapError && <Alert severity="error" sx={{ mb: 2 }}>{overlapError}</Alert>}
+            {overlapError && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {overlapError}
+              </Alert>
+            )}
             <ShakingTextField error={Boolean(touched.remarks && errors.remarks)}>
               <TextField
                 disabled={busy}
@@ -1594,7 +1701,6 @@ const StudentLeaveViewDetail = ({ data }: { data: any }) => {
           </FormSectionCard>
         </>
       )}
-
     </Stack>
   );
 };

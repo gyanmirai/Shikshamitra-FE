@@ -34,17 +34,40 @@ export type AnnouncementWorklistQuery = {
   search?: string;
 };
 
+export type AnnouncementDeliveryStatus = 'Sending' | 'Sent' | 'Failed';
+
+export interface AnnouncementDeliveryRow {
+  id: string;
+  recipientName: string;
+  recipientType: string;
+  grNumber?: string | null;
+  className?: string | null;
+  divisionName?: string | null;
+  channel: number | string;
+  status: number | string;
+  sentAt?: string | null;
+  failureReason?: string | null;
+  canRetry: boolean;
+  attemptNumber: number;
+}
+
+export type AnnouncementDeliverySelection = {
+  announcement: ISchoolWiseAnnouncement;
+  status: AnnouncementDeliveryStatus;
+};
+
 export type AnnouncementWorklist = {
   items: ISchoolWiseAnnouncement[];
   totalCount: number;
   counts: Partial<Record<string, number>>;
+  hasCompletedSending?: boolean;
 };
 
 const announcementStatusByName = {
   Draft: AnnouncementStatus.Draft,
   Scheduled: AnnouncementStatus.Scheduled,
-  Sending: AnnouncementStatus.Sending,
-  Failed: AnnouncementStatus.Failed,
+  Sending: AnnouncementStatus.Delivered,
+  Failed: AnnouncementStatus.Delivered,
   Delivered: AnnouncementStatus.Delivered,
   Completed: AnnouncementStatus.Completed,
   Deleted: AnnouncementStatus.Deleted,
@@ -69,9 +92,8 @@ function mapCampaignStatusToAnnouncementStatus(
     case CommunicationCampaignStatus.Queued:
     case CommunicationCampaignStatus.Sending:
     case CommunicationCampaignStatus.PartiallyFailed:
-      return AnnouncementStatus.Sending;
     case CommunicationCampaignStatus.Failed:
-      return AnnouncementStatus.Failed;
+      return AnnouncementStatus.Delivered;
     default:
       return AnnouncementStatus.Draft;
   }
@@ -156,6 +178,9 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     notification_preferences: (campaign.channels || []).map(channelLabel),
     isAllowAcknoledgement: campaign.requiresAcknowledgement,
     viewedBy: campaign.deliveredCount || 0,
+    sendingCount: campaign.sendingCount ?? 0,
+    sentCount: campaign.sentCount ?? 0,
+    failedCount: campaign.announcementFailedCount ?? 0,
   };
 };
 
@@ -255,9 +280,11 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
           ...params,
           ...scope,
           columnFilters: serializeCommunicationColumnFilters(
-            columnFilters?.map((filter) => filter.column === 'status'
-              ? { ...filter, value: AnnouncementStatus[filter.value as AnnouncementStatus] }
-              : filter)
+            columnFilters?.map((filter) =>
+              filter.column === 'status'
+                ? { ...filter, value: AnnouncementStatus[filter.value as AnnouncementStatus] }
+                : filter
+            )
           ),
         },
       }),
@@ -268,6 +295,34 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
         items: worklist.items.map(mapCampaignToAnnouncement),
       }),
       providesTags: [communicationType.schoolWiseAnnouncement],
+    }),
+    getAnnouncementDeliveries: builder.query<
+      { items: AnnouncementDeliveryRow[]; totalCount: number; retryableCount: number },
+      {
+        id: string;
+        academicYearId: string;
+        status: AnnouncementDeliveryStatus;
+        search?: string;
+        skipCount: number;
+        maxResultCount: number;
+      }
+    >({
+      keepUnusedDataFor: 0,
+      query: ({ id, ...params }) => ({ url: `/announcements/${id}/deliveries`, params }),
+      providesTags: [communicationType.schoolWiseAnnouncement],
+    }),
+    retryAnnouncementDeliveries: builder.mutation<
+      number,
+      { id: string; academicYearId: string; attemptId?: string }
+    >({
+      query: ({ id, academicYearId, attemptId }) => ({
+        url: `/announcements/${id}/deliveries/retry`,
+        method: 'POST',
+        params: { academicYearId },
+        body: { attemptId },
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [communicationType.schoolWiseAnnouncement],
     }),
     addAnnouncement: builder.mutation({
       query: ({ academicYearId, academicMediumId, data }) => ({
@@ -370,6 +425,8 @@ export const {
   useUploadAnnouncementAttachmentMutation,
   useGetAnnouncementsQuery,
   useGetAnnouncementWorklistQuery,
+  useGetAnnouncementDeliveriesQuery,
+  useRetryAnnouncementDeliveriesMutation,
   useAddAnnouncementMutation,
   useUpdateAnnouncementMutation,
   useDeleteAnnouncementMutation,

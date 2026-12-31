@@ -36,6 +36,18 @@ export default function StudentReportHistoryActions({
       onClick: () => history.openJob(job, canOpenPreview ? 'preview' : 'scope'),
     },
   ];
+  if (isPdf ? history.canOpenPdf(job) : allowed.download) {
+    const label = isPdf ? 'Open PDF' : 'Download Excel';
+    actions.push({
+      id: 'download',
+      icon: isPdf ? GlobalIcons.pdf : GlobalIcons.excel,
+      label,
+      ariaLabel: `${label} for ${title}`,
+      disabled: !isPdf && history.busy,
+      loading: !isPdf && history.isDownloading && history.downloadJobId === job.id,
+      onClick: () => (isPdf ? history.openPdf(job) : history.downloadFile(job)),
+    });
+  }
   if (allowed.regenerate)
     actions.push({
       id: 'generate-again',
@@ -48,18 +60,6 @@ export default function StudentReportHistoryActions({
         else history.openDecision('generate', job);
       },
     });
-  if (isPdf ? history.canOpenPdf(job) : allowed.download) {
-    const label = isPdf ? 'Open PDF' : 'Download Excel';
-    actions.push({
-      id: 'download',
-      icon: GlobalIcons.download,
-      label,
-      ariaLabel: `${label} for ${title}`,
-      disabled: !isPdf && history.busy,
-      loading: !isPdf && history.isDownloading && history.downloadJobId === job.id,
-      onClick: () => (isPdf ? history.openPdf(job) : history.downloadFile(job)),
-    });
-  }
   if (allowed.cancel)
     actions.push({
       id: 'cancel',
@@ -73,7 +73,7 @@ export default function StudentReportHistoryActions({
     <AdaptiveThreeDotsActions
       actions={actions}
       moreLabel={`Actions for ${title}`}
-      sx={{ justifyContent: 'flex-end' }}
+      sx={{ justifyContent: 'flex-start' }}
     />
   );
 }

@@ -12,7 +12,8 @@ export function getFinanceSetupPosition(
   setting: string | null,
   allowedKeys?: string[]
 ): FinanceSetupPosition {
-  const current = financeSetupStages.find((item) => item.key === stage) ?? financeSetupStages[0];
+  const stageKey = stage === 'assignment' ? 'operations' : stage;
+  const current = financeSetupStages.find((item) => item.key === stageKey) ?? financeSetupStages[0];
   const settings = financeSetupSettings.filter(
     (item) => item.stage === current.key && (!allowedKeys || allowedKeys.includes(item.key))
   );

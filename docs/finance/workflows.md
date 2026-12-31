@@ -94,6 +94,8 @@ on Submit.
 
 ## Review a bank account's activity
 
+When adding or editing a bank account, enter Payment information immediately after Account Purpose. The optional **Documents** section accepts one PDF, DOCX, PNG or JPG/JPEG file up to 5 MB. Select a new file to replace the existing document, or remove it before submitting the update. In the bank account view drawer, the Documents section shows the saved filename and download action.
+
 In Bank Accounts, open an active account's action menu and choose **Set as default**. After confirmation, the account displays a **Default** badge. Archiving the current default removes its Default badge. Staff can set another active bank account as the default.
 
 Open a row in Bank Accounts to view its activity. The right drawer opens immediately and shows loading or saved-selection recovery in its body. Close remains available during loading. The drawer
@@ -651,7 +653,10 @@ When the complete collection ledger has no collectible fees or charges, Collect 
 “No outstanding fees or charges to collect. Items with no outstanding balance cannot be selected.”
 as informational feedback instead of asking for a selection. Existing eligibility rules keep
 settled rows unavailable; unpaid charges and late fees remain selectable even when principal
-fees are settled. Display filters do not determine this state.
+fees are settled. Display filters do not determine this state. The Amount to collect field is
+disabled without validation feedback when the complete ledger has no collectible items.
+Payment methods appear in the order Cash, Cheque, UPI, Bank Transfer, Credit Card, Debit Card and
+Demand Draft, subject to the collection policy's online-payment setting.
 
 The Collect Fees student card lists class and division, GR number, and roll number. Its
 amounts include concessions, charges after waivers, and completed refunds when positive.
@@ -735,6 +740,9 @@ Concession and adjustment workflows should preserve approval and audit behavior.
 | Audit Trail | `src/screens/finance/AuditTrail/**` and `src/redux/finance/audit/financeAuditApi.ts`                                           |
 
 ### Concession Type and evidence lifecycle
+
+Document Name accepts punctuation and other special characters, with required, length and
+duplicate-name validation.
 
 Saving a used Concession Type opens the shared version dialog. **Create version for future use**
 keeps the name displayed on existing requests. **Create version and update existing uses** also
@@ -827,7 +835,7 @@ The form labels the demand date as **Invoice Date** and the coverage range as **
 
 1. The drawer exposes the same editable lifecycle as HR Attendance Policy: `Draft` or `Active`. Archive remains a separate guarded action.
 2. Saving as `Draft` keeps the schedule unassignable. Saving as `Active` atomically publishes an immutable version; the backend derives its activation date inside the selected board period.
-3. Every installment period and due date must be inside the selected board's own start/end dates, which may be narrower than the academic year. The installment range accepts typing or pasting `DD/MM/YYYY - DD/MM/YYYY`, with strict calendar-date, date-order, and board-period validation. Invalid or incomplete input clears the stored range and blocks saving until corrected. The calendar button remains available and initially opens at the selected range or, for an empty range, the board's start month. Payment Due Date and specific Invoice Date support keyboard entry as `DD/MM/YYYY`; calculated Invoice Dates remain read-only. Empty single-date calendars start at the installment start date, or the board start date when no installment start has been entered. Values retain the existing date-only API contract.
+3. Every installment period and any configured due date must be inside the selected board's own start/end dates, which may be narrower than the academic year. The installment range accepts typing or pasting `DD/MM/YYYY - DD/MM/YYYY`, with strict calendar-date, date-order, and board-period validation. Invalid or incomplete input clears the stored range and blocks saving until corrected. The calendar button remains available and initially opens at the selected range or, for an empty range, the board's start month. Payment Due Date and specific Invoice Date support keyboard entry as `DD/MM/YYYY`; calculated Invoice Dates remain read-only. Empty single-date calendars start at the installment start date, or the board start date when no installment start has been entered. Values retain the existing date-only API contract.
 4. Fee Structure lists published and superseded versions of active terms and stores the explicitly selected version ID. Existing pins never upgrade automatically; see [the active workspace flow](./references/fee-structure-workspace.md).
 5. Student fee assignment creates immutable DueFee schedule snapshots for the full year.
 6. The Payment Terms list marks the selected board's default with a yellow star. The editor keeps the saved default's switch on and only allows saving it as Active. To replace the default, select another Active payment term as default for the same board and confirm the change.
@@ -839,7 +847,7 @@ The form labels the demand date as **Invoice Date** and the coverage range as **
 
 The four bill-generation rules are: installment start date, X days before due date, due date, and a specific per-installment date. The frontend previews calculated dates, but the backend remains authoritative.
 
-Invoice dates must be on or after both the installment start and selected board start, and on or before the payment due date. Historical dates remain allowed for backfilled terms. Days Before Due accepts whole days from 1 through the smallest start-to-due gap across all installments and identifies the limiting installment. The date picker, inline validation, and Submit readiness use these same bounds. Create, Edit, Duplicate, and applied templates revalidate immediately; Submit stays disabled until all form checks pass, with a tooltip explaining the correction needed.
+A single-installment payment term can be saved with Payment Due Date empty; if another installment is added, every row requires a date. Invoice dates must be on or after both the installment start and selected board start, and on or before the payment due date when one is configured. Due-date-based invoice rules require a date; with no payment due date choose installment start or a specific invoice date. Historical dates remain allowed for backfilled terms. Days Before Due accepts whole days from 1 through the smallest start-to-due gap across all installments and identifies the limiting installment. The date picker, inline validation, and Submit readiness use these same bounds. Create, Edit, Duplicate, and applied templates revalidate immediately; Submit stays disabled until all form checks pass, with a tooltip explaining the correction needed.
 
 The Payment Term editor follows the Collection Policy drawer: a bounded width on desktop, full width on mobile, one scrolling form body, and fixed Cancel/Submit actions. Name/status and description/default controls share rows on desktop and stack on mobile. Drawer and section guidance uses keyboard-accessible information tooltips. Default replacement and mapped-term impact stay beside the related fields; the auxiliary live summary and validation-checklist sidebar are omitted. Loading and saving lock the form and close actions with a progress overlay, and closing a changed form requires a discard decision.
 
@@ -877,6 +885,7 @@ actions. General information pairs name/status and description/default controls.
 Drawer and section guidance is available through accessible information tooltips.
 Status uses the shared dropdown with option help; late-fee selectors have associated
 labels and consistent sentence-case field names.
+The escalation slab section allows up to 10 slabs and disables Add Slab when the limit is reached.
 The collection policy table omits Online Pay, and the create/edit form has no online-payment toggle.
 The late-fee switch supports keyboard interaction. The selected
 status still determines whether submission saves a draft or activates the policy.
@@ -971,8 +980,9 @@ share the next row on wider screens. The create/edit form has a neutral Submit a
 submit shortcut, and no policy-summary, balance-preview or completion-checklist sidebar.
 Collection, Concession, Refund, and Proration Policies can be archived while saved records reference them. Set a replacement before archiving the current default. Choose **Restore** from the policy row, then select **Restore as draft** in the confirmation. Review and activate the policy before using it again.
 
-All four policy editors trim names and collapse repeated internal whitespace at the payload
-boundary. Server duplicate-name rules appear inline under Policy name, retain entered values,
+All four policy editors accept punctuation and other special characters in Policy name, trim
+names and collapse repeated internal whitespace at the payload boundary. Server duplicate-name
+rules appear inline under Policy name, retain entered values,
 and explain that conflicts may exist in Current or Archived for the academic year. Row clones
 omit a proposed name so the server can choose an available copy name across both lists.
 Concession percentage and maximum-percentage entry preserves raw decimal text while typing,
@@ -1172,7 +1182,7 @@ Policy-fixed concessions keep their existing automatic calculation.
 
 ## Review Finance setup
 
-Open Finance > Setup guide to follow Accounts Setup, Fee Settings, Policies & Rules, Fee Structures, Student Fee Assignment, Finance Workflows and Review & Finish.
+Open Finance > Setup guide to follow Accounts Setup, Fee Settings, Policies & Rules, Fee Structures, Finance Workflows and Review & Finish.
 Accounts starts with Income Categories, then Expense Categories and Bank Accounts.
 Fee Category forms own the fee-head creation and income mappings; the guide does not expose a separate retired Fee Head menu item.
 Each configuration setting embeds its existing Finance management screen, including the native table and authorized add/edit dialogs or drawers. The active stage lists its permitted settings in the shared setup navigation on desktop. On smaller screens, use the Setup step selector and settings tabs.
@@ -1184,8 +1194,8 @@ The native form retains ownership of drafts, validation, exact action permission
 
 Active configuration available means relevant active records were found; it does not prove every class, mapping or payment method is ready.
 Do this later saves a deferred item without marking its configuration complete.
-Assignment and operational steps explain prerequisites and provide authorized links without requiring financial transactions.
-Finish review records the review separately from configuration presence; pending and inaccessible settings remain explicit.
+Finance Workflows explains prerequisites and provides authorized links. Staff can finish the guide before performing financial transactions.
+Finish review records the review separately from configuration presence and exits the guide after a successful save. Pending and inaccessible settings remain explicit.
 Saving progress does not change policy versions, assign fees, generate dues or approve requests.
 Changing the selected year remounts the guide, loads its own saved progress and discards stale year results.
 The backend [Finance workflows](../../../Shikshamitra-BE/docs/modules/finance/workflows.md) own persistence, scope and permission rules.

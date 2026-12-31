@@ -71,7 +71,7 @@ export function AdmissionApplicationPrintDialog({
           inquiryContextSections={form.inquiryContextSections}
           inquiryContextValues={form.inquiryContextValues}
           initialMode={
-            initialMode === 'auto' ? getSavedRegistrationPrintMode(persistedValues) : initialMode
+            initialMode === 'auto' ? getSavedRegistrationPrintMode(persistedValues, form.definition.sections) : initialMode
           }
           currentStepId={currentStepId}
           academicYearId={form.academicYearId}

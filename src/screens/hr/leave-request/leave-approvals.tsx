@@ -14,22 +14,34 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import { useGetLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { Box, Card, MenuItem, MenuList, TextField, Typography } from '@mui/material';
+import { useGetLeaveRequestsQuery, useGetLeaveRequestByIdQuery } from 'src/redux/hr/leaveApi';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   EmployeeLeaveStatusType,
   EmployeeLeaveStatusOptions,
 } from 'src/enums/employee-leave-status';
+import {
+  Box,
+  Card,
+  Button,
+  MenuItem,
+  MenuList,
+  TextField,
+  Typography,
+  DialogActions,
+} from '@mui/material';
 
 import { LeaveRequestForm } from './leave-calender';
+import { LeaveCreditForm } from './leave-credit-form';
 import { ApproveRejectForm } from './approve-reject-form';
+import { LeaveEarlyReturnForm } from './leave-early-return-form';
 import { formatLeaveCalendarDateForDisplay } from './leave-request.utils';
 import {
   getLeaveStatusColor,
@@ -39,6 +51,14 @@ import {
 } from './leave-status.utils';
 
 import type { LeaveSelection, LeaveActionMenu, LeaveRequestItem } from './leave-request-row';
+
+const CREDIT_PENDING = 'credit-pending';
+type LeaveFilter = EmployeeLeaveStatusType | typeof CREDIT_PENDING | '';
+
+const toLeaveQuery = (filter: LeaveFilter) =>
+  filter === CREDIT_PENDING
+    ? { creditPending: true }
+    : { status: filter === '' ? undefined : filter };
 
 type LeaveApprovalsProps = {
   showBreadcrumbs?: boolean;
@@ -64,9 +84,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   const date = currentYear?.id === selection.yearId
     ? months.find((month) => month.format('YYYY-MM') === selection.month)
     : undefined;
-  const [statusFilter, setStatusFilter] = useState<EmployeeLeaveStatusType | ''>(
-    EmployeeLeaveStatusType.Pending
-  );
+  const [statusFilter, setStatusFilter] = useState<LeaveFilter>(EmployeeLeaveStatusType.Pending);
 
   const [page, setPage] = useState({ number: 1, size: 20, search: '', paidType: '' });
   const monthAnchor = date?.format('YYYY-MM-01');
@@ -76,7 +94,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   const exportTable = useHrTableExport('hr-leave-requests', {
     academicYearId: currentYear?.id,
     monthYearAnchor: monthAnchor,
-    status: statusFilter === '' ? undefined : statusFilter,
+    ...toLeaveQuery(statusFilter),
     search: page.search,
     paidType: page.paidType,
   });
@@ -94,7 +112,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       query: {
         academicYearId: currentYear?.id,
         monthYearAnchor: monthAnchor,
-        status: statusFilter === '' ? undefined : statusFilter,
+        ...toLeaveQuery(statusFilter),
         search: page.search,
         paidType: page.paidType,
       },
@@ -114,23 +132,69 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         pageSize: page.size,
         search: page.search,
         paidType: page.paidType,
-        status: statusFilter === '' ? undefined : statusFilter,
+        ...toLeaveQuery(statusFilter),
       },
     })
   );
 
   const viewDialog = useBoolean();
   const approveOrRejectConfirmation = useBoolean();
+  const [balanceAction, setBalanceAction] = useState<{
+    kind: 'end-early' | 'credit';
+    leave: LeaveSelection;
+  } | null>(null);
   const [editData, setEditData] = useState<LeaveSelection | null>(null);
+
+  const allowedDecisions = useCallback(
+    (row: LeaveSelection) => {
+      const status = normalizeLeaveStatus(row.status);
+      const isOwnLeave = String(row.employeeId ?? '') === String(employee?.id ?? '');
+      return {
+        isOwnLeave,
+        canAct:
+          !isOwnLeave &&
+          (status === 'PENDING' || status === 'REVIEWED') &&
+          (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave),
+        canReviewCredit: !isOwnLeave && row.creditPending === true,
+      };
+    },
+    [employee?.id, canActOnShiftLeave]
+  );
+
+  const [linkedLeaveId, clearLinkedLeave] = useLinkedRecord('leave');
+  const linkedDetail = useGetLeaveRequestByIdQuery(
+    { id: linkedLeaveId },
+    { skip: !linkedLeaveId, refetchOnMountOrArgChange: true }
+  );
+  const linkedItem = linkedLeaveId && !linkedDetail.isError ? linkedDetail.currentData : undefined;
+  const linkedLeave: LeaveSelection | null = linkedItem
+    ? {
+        id: linkedLeaveId,
+        name: linkedItem.employeeName,
+        employeeId: linkedItem.employeeId,
+        status: linkedItem.status,
+        shiftHalf: linkedItem.shiftHalf,
+        approvedSchoolTimeZoneId: linkedItem.approvedSchoolTimeZoneId,
+        creditPending: linkedItem.earlyReturn?.creditStatus === 'Pending',
+      }
+    : null;
+  const linkedDecisions = linkedLeave && allowedDecisions(linkedLeave);
+  const decideLinked = (type: EmployeeLeaveStatusType) => {
+    if (!linkedLeave) return;
+    setEditData({ ...linkedLeave, type });
+    approveOrRejectConfirmation.onTrue();
+    clearLinkedLeave();
+  };
 
   const actions = useCallback(
     ({ popover }: LeaveActionMenu, row: LeaveSelection) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
-      const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
-      const canAct =
+      const { isOwnLeave, canAct, canReviewCredit } = allowedDecisions(row);
+      const canEndEarly =
         !isOwnLeave &&
-        (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
-        (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave);
+        normalizedStatus === 'APPROVED' &&
+        !row.creditPending &&
+        String(row.viewStartDate ?? '').slice(0, 10) !== String(row.viewEndDate ?? '').slice(0, 10);
 
       return (
         <MenuList>
@@ -170,10 +234,32 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
               Reject
             </MenuItem>
           )}
+          {canEndEarly && (
+            <MenuItem
+              onClick={() => {
+                setBalanceAction({ kind: 'end-early', leave: row });
+                popover.onClose();
+              }}
+            >
+              <Iconify icon="mdi:calendar-arrow-left" sx={{ height: '16px', width: '16px' }} />
+              End leave early
+            </MenuItem>
+          )}
+          {canReviewCredit && (
+            <MenuItem
+              onClick={() => {
+                setBalanceAction({ kind: 'credit', leave: row });
+                popover.onClose();
+              }}
+            >
+              <Iconify icon="mdi:calendar-check" sx={{ height: '16px', width: '16px' }} />
+              Review balance credit
+            </MenuItem>
+          )}
         </MenuList>
       );
     },
-    [employee?.id, viewDialog, approveOrRejectConfirmation, canActOnShiftLeave]
+    [allowedDecisions, viewDialog, approveOrRejectConfirmation]
   );
 
   const tableData = useMemo(() => {
@@ -186,6 +272,9 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         paidType: item.paidType ?? item.leaveType,
         startDate: formatLeaveCalendarDateForDisplay(item.startDate),
         endDate: formatLeaveCalendarDateForDisplay(item.endDate),
+        viewStartDate: item.startDate,
+        viewEndDate: item.endDate,
+        creditPending: item.creditPending === true,
         totalDays: item.totalDays,
         organization:
           item.mediumStageName ||
@@ -278,8 +367,13 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         sticky: pinStatus,
         stickyPosition: 'right' as const,
         minWidth: '100px',
-        render(value) {
-          return <Label color={getLeaveStatusColor(value)}>{getLeaveStatusLabel(value)}</Label>;
+        render(value, row) {
+          return (
+            <Box display="flex" flexDirection="column" alignItems="flex-start" gap={0.5}>
+              <Label color={getLeaveStatusColor(value)}>{getLeaveStatusLabel(value)}</Label>
+              {row.creditPending && <Label color="warning">Credit pending</Label>}
+            </Box>
+          );
         },
       },
       {
@@ -348,7 +442,11 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           sx={{ minWidth: 180 }}
           onChange={(event) => {
             const { value } = event.target;
-            setStatusFilter(value === '' ? '' : (Number(value) as EmployeeLeaveStatusType));
+            setStatusFilter(
+              value === '' || value === CREDIT_PENDING
+                ? value
+                : (Number(value) as EmployeeLeaveStatusType)
+            );
           }}
         >
           <MenuItem value="">All Requests</MenuItem>
@@ -357,6 +455,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
               {option.label}
             </MenuItem>
           ))}
+          <MenuItem value={CREDIT_PENDING}>Credit pending</MenuItem>
         </TextField>
       </Card>
 
@@ -388,10 +487,11 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       />
 
       <CustomDialog
-        open={viewDialog.value}
+        open={viewDialog.value || Boolean(linkedLeaveId)}
         handleClose={() => {
           viewDialog.onFalse();
           setEditData(null);
+          clearLinkedLeave();
         }}
         title={
           <Box display="flex" flexDirection="row" gap={1} alignItems="center">
@@ -407,8 +507,68 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           </Box>
         }
       >
-        <LeaveRequestForm editData={editData} />
+        <LeaveRequestForm editData={linkedLeaveId ? { id: linkedLeaveId } : editData} />
+        {(linkedDecisions?.canAct || linkedDecisions?.canReviewCredit) && (
+          <DialogActions>
+            {linkedDecisions.canAct && (
+              <>
+                <Button
+                  size="small"
+                  color="error"
+                  variant="outlined"
+                  onClick={() => decideLinked(EmployeeLeaveStatusType.Rejected)}
+                >
+                  Reject
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={() => decideLinked(EmployeeLeaveStatusType.Approved)}
+                >
+                  {linkedLeave?.shiftHalf ? 'Review shift hours' : 'Approve'}
+                </Button>
+              </>
+            )}
+            {linkedDecisions.canReviewCredit && (
+              <Button
+                size="small"
+                variant="contained"
+                onClick={() => {
+                  setBalanceAction({ kind: 'credit', leave: linkedLeave! });
+                  clearLinkedLeave();
+                }}
+              >
+                Review balance credit
+              </Button>
+            )}
+          </DialogActions>
+        )}
       </CustomDialog>
+
+      {balanceAction && (
+        <CustomDialog
+          open
+          handleClose={() => setBalanceAction(null)}
+          title={balanceAction.kind === 'end-early' ? 'End Leave Early' : 'Review Leave Balance Credit'}
+          titleInfo={
+            balanceAction.kind === 'end-early'
+              ? 'Use this when someone returns to work before their approved leave ends.'
+              : 'Credits for a locked payroll month need approval from a second person.'
+          }
+        >
+          {balanceAction.kind === 'end-early' ? (
+            <LeaveEarlyReturnForm
+              leave={balanceAction.leave}
+              handleClose={() => setBalanceAction(null)}
+            />
+          ) : (
+            <LeaveCreditForm
+              leave={balanceAction.leave}
+              handleClose={() => setBalanceAction(null)}
+            />
+          )}
+        </CustomDialog>
+      )}
 
       {editData?.type && (
         <CustomDialog

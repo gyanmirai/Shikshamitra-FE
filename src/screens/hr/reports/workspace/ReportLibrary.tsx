@@ -26,9 +26,11 @@ const categories = [
 
 export function ReportLibrary({
   templates,
+  loading = false,
   purpose = 'manage',
 }: {
   templates: ReportTemplate[];
+  loading?: boolean;
   purpose?: 'manage' | 'choose';
 }) {
   const tableState = useReportTableState();
@@ -251,6 +253,8 @@ export function ReportLibrary({
           tableId={choosing ? 'hr-report-template-chooser' : 'hr-report-template-library'}
           tableTitle={choosing ? 'Available report templates' : 'Report templates'}
           columns={columns}
+          isLoading={loading}
+          exportDisabled={loading}
           data={data}
           page={page}
           rowsPerPage={pageSize}

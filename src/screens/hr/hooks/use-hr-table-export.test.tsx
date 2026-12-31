@@ -97,7 +97,9 @@ describe('complete HR table exports', () => {
     vi.useFakeTimers();
     Object.values(rpc).forEach((mock) => mock.mockReset());
     rpc.create.mockReturnValue(response(completed));
-    rpc.download.mockReturnValue(response(new Blob(['complete table'])));
+    rpc.download.mockImplementation(({ receive }) => ({
+      unwrap: async () => receive(new Blob(['complete table'])),
+    }));
     rpc.cancel.mockReturnValue(response(undefined));
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -122,7 +124,11 @@ describe('complete HR table exports', () => {
       query: { filters: { month: '2026-09' }, sorts: [{ field: 'netPay', direction: 'desc' }] },
       columns: [{ id: 'netPay', label: 'Net pay' }],
     });
-    expect(rpc.download).toHaveBeenCalledWith('export-1');
+    expect(rpc.download).toHaveBeenCalledWith({
+      id: 'export-1',
+      format: 'excel',
+      receive: expect.any(Function),
+    });
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
   });
 
@@ -214,6 +220,26 @@ describe('complete HR table exports', () => {
     expect(rpc.download).toHaveBeenCalledOnce();
   });
 
+  it('aborts a transfer without cancelling a completed job and permits a fresh download', async () => {
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => { finish = resolve; });
+    const abort = vi.fn(finish);
+    rpc.download.mockReturnValueOnce({ abort, unwrap: () => waiting });
+    const controller = new AbortController();
+    const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current({ ...request, signal: controller.signal });
+    });
+    controller.abort();
+    expect(abort).toHaveBeenCalledOnce();
+    await act(() => pending);
+    expect(rpc.cancel).not.toHaveBeenCalled();
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+    await act(() => result.current(request));
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
+  });
+
   it('does not download after the owning table unmounts', async () => {
     rpc.create.mockReturnValue(response({ ...completed, status: 'Queued' }));
     rpc.status.mockReturnValue(response(completed));
@@ -229,5 +255,51 @@ describe('complete HR table exports', () => {
     });
     expect(rpc.status).not.toHaveBeenCalled();
     expect(rpc.download).not.toHaveBeenCalled();
+  });
+
+  it('checks short jobs early, backs off, and stops at completion', async () => {
+    const queued = { ...completed, status: 'Queued' };
+    rpc.create.mockReturnValue(response(queued));
+    rpc.status.mockReturnValueOnce(response(queued)).mockReturnValueOnce(response(completed));
+    const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+    const pending = result.current(request);
+    await vi.advanceTimersByTimeAsync(349);
+    expect(rpc.status).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(rpc.status).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(700);
+    await pending;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(rpc.status).toHaveBeenCalledTimes(2);
+    expect(rpc.download).toHaveBeenCalledOnce();
+  });
+
+  it('does not queue an export when the user closes the file picker', async () => {
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockRejectedValue(new DOMException('Cancel', 'AbortError')));
+    vi.stubGlobal('navigator', { userActivation: { isActive: true } });
+    try {
+      const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+      await act(() => result.current(request));
+      expect(rpc.create).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('passes the chosen destination to the transfer without writing before authorization', async () => {
+    const createWritable = vi.fn();
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({ createWritable }));
+    vi.stubGlobal('navigator', { userActivation: { isActive: true } });
+    try {
+      const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+      await act(() => result.current(request));
+      expect(rpc.download).toHaveBeenCalledOnce();
+      const transfer = rpc.download.mock.calls[0][0];
+      expect(createWritable).not.toHaveBeenCalled();
+      await transfer.openFile();
+      expect(createWritable).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

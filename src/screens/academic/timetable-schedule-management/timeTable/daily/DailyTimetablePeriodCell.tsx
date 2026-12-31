@@ -14,6 +14,7 @@ const coverLabels: Record<Exclude<DailyTimetableCoverage, 'scheduled'>, [string,
   partialCover: ['Partial cover', 'warning'],
   uncovered: ['Uncovered', 'error'],
 };
+const coverReviewLabel: [string, 'error'] = ['Cover needs review', 'error'];
 
 export function DailyTimetablePeriodCell({ entry }: { entry: ScheduleEntry }) {
   const { period, divisionName, teacherRole } = entry;
@@ -25,7 +26,11 @@ export function DailyTimetablePeriodCell({ entry }: { entry: ScheduleEntry }) {
     );
 
   const { coverageStatus, originalTeacherName, effectiveTeacherName } = period;
-  const status = coverageStatus === 'scheduled' ? null : coverLabels[coverageStatus];
+  const status = period.coverNeedsReview
+    ? coverReviewLabel
+    : coverageStatus === 'scheduled'
+      ? null
+      : coverLabels[coverageStatus];
   const isSubstitution = coverageStatus === 'substituted';
   const staffName = isSubstitution ? effectiveTeacherName : originalTeacherName;
   const coverageDetail =

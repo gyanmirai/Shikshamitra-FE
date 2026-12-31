@@ -82,6 +82,7 @@ export type BankActivityPage = {
   };
   capabilities: { canAddIncome: boolean; canAddExpense: boolean; canDepositCash: boolean };
   summary: BankActivitySummary;
+  bankBalance?: { openingBalance: number | null; credits: number; debits: number; availableBalance: number | null } | null;
   methodBreakdown: ({ paymentMethod: number } & BankActivitySummary)[];
   categories: { id: string; label: string }[];
   items: BankActivityRow[];

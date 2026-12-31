@@ -1,3 +1,5 @@
+import type { SalaryTdsEvidence } from 'src/redux/runPayroll/runPayrollApi';
+
 import { api } from 'src/redux/service';
 import { employeeType, instituteSetupType } from 'src/redux/tagTypes';
 
@@ -13,6 +15,7 @@ export type PayslipDocument = {
   replacementReason: string | null;
   recipientEmail: string | null;
   paymentStatus: string;
+  paymentExceptionPending?: boolean;
   paidAt: string | null;
   paymentReference: string | null;
 };
@@ -25,6 +28,7 @@ export type IssuedPayslip = {
   revision: number;
   issuedAt: string;
   isPaid: boolean;
+  paymentExceptionPending?: boolean;
 };
 export type PayslipDelivery = {
   id: string;
@@ -98,6 +102,32 @@ export type PayslipAttendanceEdit = {
   inPunchEdit: PayslipPunchEdit;
   outPunchEdit: PayslipPunchEdit;
 };
+export type PayslipCorrectionApproval = {
+  required: boolean;
+  approverName: string | null;
+  canComplete: boolean;
+  blockedCode: string | null;
+};
+export type PayslipCorrectionLine = {
+  id: string;
+  earningComponentId: string | null;
+  name: string;
+  amount: number;
+  isEarning: boolean;
+  reason: string;
+  description: string | null;
+  sourceType: string | null;
+  isSystemGenerated: boolean;
+};
+export type PayslipCorrectionLineEdit = SalaryTdsEvidence & {
+  id?: string;
+  earningComponentId?: string;
+  name: string;
+  amount: number;
+  isEarning: boolean;
+  reason: string;
+  description?: string;
+};
 export type PayslipCorrection = {
   id: string;
   sourceMonth: string;
@@ -107,6 +137,10 @@ export type PayslipCorrection = {
   concurrencyStamp: string;
   attendance: PayslipCorrectionAttendance[];
   attendanceEvidenceVersion?: number | null;
+  adjustments: PayslipCorrectionLine[];
+  originalAdjustments: PayslipCorrectionLine[];
+  originalEarningComponents: { name: string; amount: number }[];
+  originalDeductionComponents: { name: string; amount: number }[];
   originalEarnings: number;
   originalDeductions: number;
   originalNetPay: number;
@@ -119,13 +153,14 @@ export type PayslipCorrection = {
     payableDays: number;
     issueCodes: string[];
     earningComponents: { name: string; amount: number }[];
-    deductionComponents: { name: string; amount: number }[];
+    deductionComponents: { name: string; amount: number; semanticType?: string }[];
     employerContributions: { name: string; amount: number }[];
   };
   reviewedBy: string | null;
   reviewedAt: string | null;
   resultDocumentId: string | null;
   settlementMonth: string | null;
+  approval?: PayslipCorrectionApproval;
 };
 type CorrectionAction = { id: string; concurrencyStamp: string };
 const tags = [employeeType.salarySlip];
@@ -157,7 +192,8 @@ export const payslipApi = api.injectEndpoints({
     }),
     calculatePayslipCorrection: builder.mutation<
       PayslipCorrection,
-      CorrectionAction & ({ attendance: PayslipCorrectionAttendance[] } | { attendanceEdits: PayslipAttendanceEdit[] })
+      CorrectionAction & { adjustments?: PayslipCorrectionLineEdit[] } &
+        ({ attendance: PayslipCorrectionAttendance[] } | { attendanceEdits: PayslipAttendanceEdit[] })
     >({
       query: ({ id, ...body }) => ({
         url: `/payroll/payslip-corrections/${id}/calculate`,

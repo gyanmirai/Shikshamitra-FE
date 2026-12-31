@@ -33,7 +33,7 @@ Operational Academic routes remain mapped in the module constants and test inven
 
 | Responsibility | Source |
 | --- | --- |
-| Active approved-image dashboard presentation | `src/screens/academic/dashboard-design/`, `src/screens/academic/academic-image-dashboard.tsx` |
+| Active staff Balanced dashboard and personal dashboard presentation | `src/screens/academic/dashboard-balanced/`, `src/screens/academic/dashboard-design/`, `src/screens/academic/academic-image-dashboard.tsx` |
 | Preserved Insights screen, shared query hook, role ordering and permission-filtered workflow catalogue | `src/screens/academic/insights/`, `src/screens/academic/academic-dashboard.tsx` |
 | Insights response validation and RTK Query client | `src/redux/academicAPI/academicInsightsApi.ts`, `academicInsightsResponse.ts` |
 | Academic routes, sidebar labels, and permission identifiers | `src/constants/academic-menu.ts` |

@@ -206,7 +206,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
 
   const { tableConfig, setTableConfig, handleChangeParams } = useTableConfig({
     columns: memoizedColumns,
-    defaultSearchTerm,
+    defaultSearchTerm: controlledSearchTerm ?? defaultSearchTerm,
     defaultRowsPerPage,
   });
 
@@ -434,15 +434,21 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
     onSearchInputChange?.('');
   }, [handleChangeParams, onSearchInputChange]);
 
-  // Re-implement debounce effect for server search
+  // The parent has already requested its initial unfiltered page. Replaying that
+  // empty search after a page change can send the user straight back to page one.
+  const skipInitialEmptySearch = useRef(
+    serverSidePagination && isPageControlled && controlledSearchTerm === ''
+  );
   useEffect(() => {
+    if (searchTerm) skipInitialEmptySearch.current = false;
+    if (skipInitialEmptySearch.current) return undefined;
     if (serverSideSearch && onServerSearchRef.current) {
       const handler = setTimeout(() => {
         onServerSearchRef.current?.(searchTerm);
       }, 500);
       return () => clearTimeout(handler);
     }
-    return () => {};
+    return undefined;
   }, [searchTerm, serverSideSearch]);
 
   const applyColumnVisibility = useCallback(

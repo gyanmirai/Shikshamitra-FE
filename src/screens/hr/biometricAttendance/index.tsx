@@ -2,14 +2,14 @@
 
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
-import type { LabelColor } from 'src/components/label';
 import type { AttendanceUploadPreview } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
+import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
+import { Box, Card, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { LoadingButton } from 'src/components/loading-button';
@@ -21,7 +21,6 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { Box, Card, Grid, Stack, Button, Typography } from '@mui/material';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useDownloadAttendanceTemplateMutation } from 'src/redux/hr/attendanceApi';
 import {
@@ -34,50 +33,24 @@ import {
 import { downloadBlob } from './attendance-import-download-utils';
 import { AttendanceImportUpload } from './attendance-import-upload';
 import { AttendanceImportDetail } from './attendance-import-detail';
+import { useVerifiedStaffOwner } from '../hooks/use-verified-staff-owner';
 import { useAttendanceHistoryColumns } from './use-attendance-history-columns';
 import {
   toAttendanceImportPayrollMonth,
   getDefaultAttendanceImportMonth,
 } from './attendance-import-month-filter';
 
-const DEVICE_INTEGRATION_MODES = [
-  {
-    title: 'Excel / CSV Import',
-    status: 'Available',
-    color: 'success' as LabelColor,
-    icon: 'mdi:file-excel-outline',
-    description: 'Use the standard import template to upload staff attendance punches.',
-  },
-  {
-    title: 'Biometric Device Sync',
-    status: 'Coming soon',
-    color: 'warning' as LabelColor,
-    icon: 'mdi:fingerprint',
-    description: 'Device-company connector will be added after vendor requirements are finalized.',
-  },
-  {
-    title: 'RFID / Device API Sync',
-    status: 'Coming soon',
-    color: 'warning' as LabelColor,
-    icon: 'mdi:card-account-details-outline',
-    description: 'API-based sync remains a placeholder until the device contract is known.',
-  },
-  {
-    title: 'Vendor-specific Connector',
-    status: 'Requirement pending',
-    color: 'default' as LabelColor,
-    icon: 'mdi:puzzle-outline',
-    description: 'No vendor fields are required now; this will be configured when selected.',
-  },
-];
+const DeviceEventsDrawer = dynamic(() => import('./device-events-drawer'));
 
 const AttendanceImportHistoryScreen = () => {
+  const owner = useVerifiedStaffOwner();
+  const [reviewOwner, setReviewOwner] = useState<string | null>(null);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canAdd = hasGrantedPermission(
     permissions,
     `${hrPermissions.attendance.biometricAttendance}.Add`
   );
-  const canDownloadTemplate = hasGrantedPermission(
+  const canView = hasGrantedPermission(
     permissions,
     `${hrPermissions.attendance.biometricAttendance}.View`
   );
@@ -171,7 +144,7 @@ const AttendanceImportHistoryScreen = () => {
   );
 
   const handleDownloadTemplate = async () => {
-    if (!canDownloadTemplate || isDownloadingTemplate) return;
+    if (!canView || isDownloadingTemplate) return;
     try {
       const blob: Blob = await downloadAttendanceTemplate({}).unwrap();
       downloadBlob(blob, 'Employee_import_attendance.xlsx');
@@ -200,7 +173,7 @@ const AttendanceImportHistoryScreen = () => {
   });
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' }}>
       {viewImportData ? (
         <CustomBreadcrumbs
           heading="Attendance Import Details"
@@ -216,7 +189,7 @@ const AttendanceImportHistoryScreen = () => {
       ) : (
         <CustomBreadcrumbs
           heading="Device Integration"
-          description="Import attendance from Excel. Automatic device sync is unavailable."
+          description="Import attendance files and review device punches."
           links={[
             { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
             { name: 'Device Integration' },
@@ -226,40 +199,13 @@ const AttendanceImportHistoryScreen = () => {
 
       {!viewImportData ? (
         <>
-          <Grid container spacing={1.5} sx={{ mb: 1 }}>
-            {DEVICE_INTEGRATION_MODES.map((mode) => (
-              <Grid key={mode.title} size={{ xs: 12, sm: 6, lg: 3 }}>
-                <Card sx={{ height: '100%', p: 2 }}>
-                  <Stack spacing={1.25}>
-                    <Stack
-                      direction="row"
-                      justifyContent="space-between"
-                      spacing={1}
-                      alignItems="center"
-                    >
-                      <Box
-                        sx={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 1,
-                          display: 'grid',
-                          placeItems: 'center',
-                          bgcolor: 'background.neutral',
-                        }}
-                      >
-                        <Iconify icon={mode.icon} width={20} />
-                      </Box>
-                      <Label color={mode.color}>{mode.status}</Label>
-                    </Stack>
-                    <Typography variant="subtitle2">{mode.title}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {mode.description}
-                    </Typography>
-                  </Stack>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
+          {canView && owner && owner === reviewOwner && (
+            <DeviceEventsDrawer
+              owner={owner}
+              canAdd={canAdd}
+              onClose={() => setReviewOwner(null)}
+            />
+          )}
           <Box
             display="flex"
             justifyContent="space-between"
@@ -285,8 +231,18 @@ const AttendanceImportHistoryScreen = () => {
               format="MMM YYYY"
               slotProps={{ textField: { size: 'small' } }}
             />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {canDownloadTemplate && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              {canView && owner && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<Iconify icon="mdi:fingerprint" />}
+                  onClick={() => setReviewOwner(owner)}
+                >
+                  Review device events
+                </Button>
+              )}
+              {canView && (
                 <LoadingButton
                   loading={isDownloadingTemplate}
                   variant="outlined"

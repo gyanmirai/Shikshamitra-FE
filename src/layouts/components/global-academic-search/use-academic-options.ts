@@ -5,16 +5,18 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
-import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
-import { hasGrantedPermission } from 'src/utils/permissions';
-import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
-import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
-import { hrPaths } from 'src/constants/hr-menus';
+import { isHrWorkspace } from 'src/constants/hr-menus';
+import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
+import { isLibraryYearWorkspace } from 'src/constants/library-menus';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
 import { useGetUserScopeHierarchyQuery } from 'src/redux/userScope/userScopeApi';
+import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   getScopedAcademicData,
   getScopedAcademicYears,
@@ -30,13 +32,22 @@ type AcademicSession = {
   profile?: { sub?: string; tenantId?: string; tenantid?: string; tenant?: string };
 };
 
-export function useAcademicOptions(refreshOnMount = true) {
+export function useAcademicOptions(refreshOnMount: boolean | 'header' = true) {
   const { data } = useSession();
   const owner = useStaffSessionOwner();
   const session = data as AcademicSession | null;
   const pathname = usePathname();
-  const isPayrollEntry = pathname.replace(/\/+$/, '') === hrPaths.payroll.runPayroll;
-  const refetchContext = refreshOnMount && (isPayrollEntry ? 30 : true);
+  const isHr = isHrWorkspace(pathname);
+  const usesYearScopeOnly =
+    isHr || isFinancePolicyWorkspace(pathname) || isLibraryYearWorkspace(pathname);
+  const normalizedPath = pathname.replace(/\/+$/, '');
+  const isFullFinanceEntry =
+    normalizedPath === financePaths.invoiceReceipt ||
+    normalizedPath === financePaths.fees.adjustments ||
+    normalizedPath === financePaths.concession;
+  const sharedRefresh = refreshOnMount === 'header' && Boolean(session?.profile?.tenantid);
+  const refetchContext =
+    refreshOnMount && (usesYearScopeOnly || isFullFinanceEntry ? 30 : !sharedRefresh);
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');
@@ -61,7 +72,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   const { data: boardData, isLoading: isBoardLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBoardsQuery,
-    options: { skip: !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
+    options: { skip: usesYearScopeOnly || !session?.accessToken, refetchOnMountOrArgChange: refetchContext },
   }) as { data?: { items: Board[] }; isLoading: boolean };
   const {
     currentData: scopeData,
@@ -70,6 +81,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   } = useGetUserScopeHierarchyQuery(
     {
       userId: session?.profile?.sub ?? '',
+      ...(usesYearScopeOnly && { yearsOnly: true }),
       cacheTenantId:
         session?.profile?.tenantId || session?.profile?.tenantid || session?.profile?.tenant,
     },
@@ -82,7 +94,7 @@ export function useAcademicOptions(refreshOnMount = true) {
   );
   const attendanceYearQuery = useGetAttendanceYearsQuery(owner ?? '', {
     skip: !isAttendance || !canViewAttendance || !owner || !session?.accessToken || isYearLoading,
-    refetchOnMountOrArgChange: refetchContext,
+    refetchOnMountOrArgChange: Boolean(refreshOnMount),
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });
@@ -96,9 +108,9 @@ export function useAcademicOptions(refreshOnMount = true) {
     () =>
       (years?.items ?? []).map((year) => ({
         ...year,
-        boards: boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
+        boards: usesYearScopeOnly ? [] : boardData?.items.filter((board) => board.academicYearId === year.id) ?? [],
       })),
-    [boardData?.items, years?.items]
+    [boardData?.items, usesYearScopeOnly, years?.items]
   );
   // Scope pruning traverses the hierarchy; cache it until the hierarchy or access changes.
   const scopedData = useMemo(
@@ -144,7 +156,7 @@ export function useAcademicOptions(refreshOnMount = true) {
     boardData,
     isLoading:
       isYearLoading ||
-      isBoardLoading ||
+      (!usesYearScopeOnly && isBoardLoading) ||
       isScopeLoading ||
       (isAttendance && attendanceYearQuery.isFetching && !attendanceYearQuery.currentData),
     isStudentModule,
@@ -157,6 +169,7 @@ export function useAcademicOptions(refreshOnMount = true) {
         : 'No attendance year is available. Check your assignment with the transport office.'
       : undefined,
     isYearOnly,
+    usesYearScopeOnly,
     scopedYears,
     options,
     yearOptions,

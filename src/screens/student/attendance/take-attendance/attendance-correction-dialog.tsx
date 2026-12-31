@@ -109,8 +109,9 @@ export default function AttendanceCorrectionDialog({
     >
       <DialogScrollContent sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Typography variant="body2">
-          Correct {attendanceStudentName(student)}&apos;s mark for {formatDateOnly(scope.date)}.
-          Your school policy decides whether approval is required.
+          Correct {attendanceStudentName(student)}&apos;s mark for {formatDateOnly(scope.date)}. The
+          current attendance mark remains unchanged until an authorized reviewer approves the
+          request.
         </Typography>
         {student.needsCreditCorrection && (
           <StudentFeedback notificationKey="STU-0640" presentation="persistent" severity="info">

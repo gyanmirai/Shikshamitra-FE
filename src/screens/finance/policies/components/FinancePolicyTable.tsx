@@ -4,7 +4,7 @@ import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights'
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 
-import React, { useRef, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useRef, useMemo, useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
@@ -66,11 +66,8 @@ import {
 
 import { FinanceLifecycleImpact } from '../../settings/components/FinanceLifecycleImpact';
 import { policyTableFilterArgs } from './policyTableQuery';
-import FinancePolicyAuditDrawer from './FinancePolicyAuditDrawer';
-import RefundPolicyCloneDialog from './RefundPolicyCloneDialog';
+import FinancePolicyPanelLoading from './FinancePolicyPanelLoading';
 import { usePolicyTableState } from '../hooks/usePolicyTableState';
-import FinancePolicyDetailsDrawer from './FinancePolicyDetailsDrawer';
-import FinancePolicyVersionDrawer from './FinancePolicyVersionDrawer';
 import {
   concessionFilterArgs,
   normalizeConcessionFilters,
@@ -89,6 +86,11 @@ import type {
   FinancePolicyStatus,
   IFinancePolicyTableProps,
 } from '../types/finance-policy.types';
+
+const FinancePolicyAuditDrawer = lazy(() => import('./FinancePolicyAuditDrawer'));
+const RefundPolicyCloneDialog = lazy(() => import('./RefundPolicyCloneDialog'));
+const FinancePolicyDetailsDrawer = lazy(() => import('./FinancePolicyDetailsDrawer'));
+const FinancePolicyVersionDrawer = lazy(() => import('./FinancePolicyVersionDrawer'));
 
 // ─── Status label colour map ───────────────────────────────────────────────────
 
@@ -1083,7 +1085,9 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
       )}
       <CustomizableTable
         tableId={`finance-${policyType}-policy-table`}
-        isLoading={isLoading || isFetching}
+        isLoading={(isLoading || isFetching) && !policyData}
+        isRefreshing={isFetching && Boolean(policyData)}
+        refreshIndicator="linear"
         errorContent={
           usesPolicyListApi && listError && !policyData?.items.length ? (
             <Stack spacing={1.5} alignItems="center">
@@ -1204,69 +1208,106 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
       />
 
       {refundPolicyToClone && (
-        <RefundPolicyCloneDialog
-          policy={refundPolicyToClone}
-          onClose={() => setRefundPolicyToClone(null)}
-        />
+        <Suspense
+          fallback={<FinancePolicyPanelLoading dialog onClose={() => setRefundPolicyToClone(null)} />}
+        >
+          <RefundPolicyCloneDialog
+            policy={refundPolicyToClone}
+            onClose={() => setRefundPolicyToClone(null)}
+          />
+        </Suspense>
       )}
 
       {/* Details Dialog */}
-      <FinancePolicyDetailsDrawer
-        open={detailsDialog.value}
-        onClose={() => {
-          detailsDialog.onFalse();
-          setSelected(null);
-        }}
-        policy={
-          selected
-            ? {
-              ...selected,
-              policyType,
-              academicYearName: selected.academicYearName || currentYear?.name || '',
+      {detailsDialog.value && (
+        <Suspense
+          fallback={
+            <FinancePolicyPanelLoading onClose={() => {
+              detailsDialog.onFalse();
+              setSelected(null);
+            }} />
+          }
+        >
+          <FinancePolicyDetailsDrawer
+            open
+            onClose={() => {
+              detailsDialog.onFalse();
+              setSelected(null);
+            }}
+            policy={
+              selected
+                ? {
+                  ...selected,
+                  policyType,
+                  academicYearName: selected.academicYearName || currentYear?.name || '',
+                }
+                : null
             }
-            : null
-        }
-        policyDetails={policyDetails}
-        isLoading={isDetailsLoading}
-        isError={isRefundKind && isRefundDetailsError}
-        onRetry={isRefundKind ? refetchRefundDetails : undefined}
-      />
+            policyDetails={policyDetails}
+            isLoading={isDetailsLoading}
+            isError={isRefundKind && isRefundDetailsError}
+            onRetry={isRefundKind ? refetchRefundDetails : undefined}
+          />
+        </Suspense>
+      )}
 
       {/* Audit Drawer */}
-      <FinancePolicyAuditDrawer
-        open={auditDialog.value}
-        onClose={() => {
-          auditDialog.onFalse();
-          setSelected(null);
-        }}
-        policy={
-          selected
-            ? {
-              ...selected,
-              policyType,
-              academicYearName: selected.academicYearName || currentYear?.name || '',
+      {auditDialog.value && (
+        <Suspense
+          fallback={
+            <FinancePolicyPanelLoading onClose={() => {
+              auditDialog.onFalse();
+              setSelected(null);
+            }} />
+          }
+        >
+          <FinancePolicyAuditDrawer
+            open
+            onClose={() => {
+              auditDialog.onFalse();
+              setSelected(null);
+            }}
+            policy={
+              selected
+                ? {
+                  ...selected,
+                  policyType,
+                  academicYearName: selected.academicYearName || currentYear?.name || '',
+                }
+                : null
             }
-            : null
-        }
-      />
+          />
+        </Suspense>
+      )}
 
       {/* Version History Drawer */}
-      <FinancePolicyVersionDrawer
-        open={versionDialog.value}
-        onClose={() => {
-          versionDialog.onFalse();
-          setSelected(null);
-        }}
-        policy={
-          selected
-            ? {
-              ...selected,
-              policyType,
-              academicYearName: selected.academicYearName || currentYear?.name || '',
+      {versionDialog.value && (
+        <Suspense
+          fallback={
+            <FinancePolicyPanelLoading onClose={() => {
+              versionDialog.onFalse();
+              setSelected(null);
+            }} />
+          }
+        >
+          <FinancePolicyVersionDrawer
+            open
+            onClose={() => {
+              versionDialog.onFalse();
+              setSelected(null);
+            }}
+            policy={
+              selected
+                ? {
+                  ...selected,
+                  policyType,
+                  academicYearName: selected.academicYearName || currentYear?.name || '',
+                }
+                : null
             }
-            : null
-        }
-      />
+          />
+        </Suspense>
+      )}
 
       <FinanceImpactDialog
         open={lifecycleDialog.value}

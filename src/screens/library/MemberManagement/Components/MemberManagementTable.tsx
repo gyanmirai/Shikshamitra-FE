@@ -25,7 +25,11 @@ export default function MemberManagementTable({ onView }: IMemberTableProps) {
         data={roster.currentData?.items || []}
         wrapperProps={{ sx: { height: 1 } }}
         tableContainerProps={{ sx: { height: 1 } }}
-        noDataText="No Library members match this search."
+        noDataText={
+          roster.search.trim()
+            ? 'No Library members match this search.'
+            : 'No members on this page.'
+        }
         isLoading={roster.loading}
         isRefreshing={roster.refreshing}
         error={roster.error}

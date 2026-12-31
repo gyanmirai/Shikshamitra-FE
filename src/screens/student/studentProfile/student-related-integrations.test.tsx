@@ -9,7 +9,10 @@ import StudentDashboard from './studentDashboard';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('react-redux', () => ({
-  useSelector: (select: any) => select({ auth: { permissions: [] } }),
+  useSelector: (select: any) => select({ auth: { permissions: [] }, globalState: {} }),
+}));
+vi.mock('src/redux/transport/student-transport-profile-api', () => ({
+  useGetStudentTransportProfileQuery: () => ({}),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
@@ -55,10 +58,12 @@ it('does not load library mocks as the selected student’s loans', () => {
   expect(screen.getByText('Student library records are unavailable here.')).toBeInTheDocument();
 });
 
-it('does not offer a transport request without a connected action', () => {
+it('does not offer a transport request without the required access', () => {
   render(<Transport student={student} />);
-  expect(screen.queryByRole('button', { name: 'Request Transport' })).not.toBeInTheDocument();
-  expect(screen.getByText('Student transport records are unavailable here.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New transport request' })).not.toBeInTheDocument();
+  expect(
+    screen.getByText('Transport information is not available with your current access.')
+  ).toBeInTheDocument();
 });
 
 it('does not render fixture assignments or medium-wide homework as student submissions', () => {

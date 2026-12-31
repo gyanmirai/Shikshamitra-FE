@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import { Logo } from 'src/components/logo';
 import { useState, useEffect } from 'react';
 import { useGetSchoolBrandingImageQuery } from 'src/redux/InstituteSetup/schoolIdentityApi';
+import { useWorkspaceReadsDeferred } from 'src/components/auth-route-layout/initial-workspace-reads';
 
 export function SchoolBrandingLogo({
   tenantId,
@@ -10,9 +11,10 @@ export function SchoolBrandingLogo({
   tenantId?: string;
   disableLink?: boolean;
 }) {
+  const deferred = useWorkspaceReadsDeferred();
   const image = useGetSchoolBrandingImageQuery(
     { kind: 'logo', tenantId: tenantId ?? '' },
-    { skip: !tenantId }
+    { skip: !tenantId || deferred }
   );
   const [source, setSource] = useState<{ blob: Blob; url: string } | null>(null);
   const [failedSource, setFailedSource] = useState('');

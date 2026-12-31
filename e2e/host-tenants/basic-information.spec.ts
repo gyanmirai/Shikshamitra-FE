@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import { mockSessionPermissions } from '../shared/session-permissions';
+
 import { login, fixture } from './helpers';
 
 const SCHOOL = {
@@ -18,20 +20,10 @@ const SCHOOL = {
 
 async function openSchoolProfile(page: Page, canUpdate: boolean) {
   await page.addInitScript(() => localStorage.setItem('onboarding_completed', 'true'));
-  await page.route('**/api/permission-management/permissions?**', (route) =>
-    route.fulfill({
-      json: {
-        groups: [
-          {
-            permissions: [
-              { name: 'ShikshaMitra.Module.InstituteSetup', isGranted: true },
-              { name: 'AbpTenantManagement.Tenants.Update', isGranted: canUpdate },
-            ],
-          },
-        ],
-      },
-    })
-  );
+  await mockSessionPermissions(page, [
+    { name: 'ShikshaMitra.Module.InstituteSetup', isGranted: true },
+    { name: 'AbpTenantManagement.Tenants.Update', isGranted: canUpdate },
+  ]);
   const tenantReads: string[] = [];
   const updates: Record<string, unknown>[] = [];
   await page.route('**/api/multi-tenancy/tenants**', (route) => {

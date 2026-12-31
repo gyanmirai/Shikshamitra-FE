@@ -1,11 +1,12 @@
-import { financeSettingNameSchema } from 'src/utils/finance-name';
-import { getAllocationSummary, ALLOCATION_TOTAL_ERROR } from '../allocationValidation';
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
+import { parseDateOnly } from 'src/utils/date-only';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 
-import type { PaymentTermStatus, DemandGenerationRule } from '../type';
-import type { IPaymentTerm } from '../type';
+import { getAllocationSummary, ALLOCATION_TOTAL_ERROR } from '../allocationValidation';
 import { getInvoiceDateError, getInvoiceOffsetLimit } from '../invoiceScheduleValidation';
+
+import type { IPaymentTerm, PaymentTermStatus, DemandGenerationRule } from '../type';
 
 // ---------------------------------------------------------------------------
 // Shared shape for a single installment
@@ -28,11 +29,12 @@ const installmentSchema = Yup.object().shape({
   demandDate: Yup.mixed().nullable(),
   dueDate: Yup.mixed()
     .nullable()
-    .required('Due date is required')
     .test('due-within-period', 'Due date must be on or after start date', function (dueDate) {
       const { startDate } = this.parent;
-      if (!startDate || !dueDate) return true;
-      return !dayjs(dueDate as string).isBefore(dayjs(startDate as string), 'day');
+      if (!dueDate) return true;
+      const date = parseDateOnly(dueDate as IPaymentTerm['installments'][number]['dueDate']);
+      if (!date) return this.createError({ message: 'Enter a valid due date' });
+      return !startDate || !date.isBefore(dayjs(startDate as string), 'day');
     }),
   allocationPercentage: Yup.number()
     .moreThan(0, 'Allocation percentage must be greater than 0')
@@ -83,6 +85,16 @@ export const paymentTermValidationSchema = (
     installments: Yup.array()
       .of(installmentSchema)
       .min(1, 'At least one installment is required')
+      .test('required-due-dates', function (items) {
+        if (!items || items.length <= 1) return true;
+        const errors = items.flatMap((item, index) =>
+          item?.dueDate
+            ? []
+            : [this.createError({ path: `${this.path}[${index}].dueDate`, message: 'Due date is required' })]
+        );
+        if (!errors.length) return true;
+        return this.options.abortEarly ? errors[0] : new Yup.ValidationError(errors);
+      })
       .test('allocation-total', ALLOCATION_TOTAL_ERROR, (items) => {
         if (!items?.length) return true;
         return getAllocationSummary(items).valid;
@@ -93,7 +105,9 @@ export const paymentTermValidationSchema = (
         for (let i = 1; i < sorted.length; i += 1) {
           const prev = sorted[i - 1]?.dueDate;
           const curr = sorted[i]?.dueDate;
-          if (!dayjs(curr as string).isAfter(dayjs(prev as string), 'day')) return false;
+          if (prev && curr && !dayjs(curr as string).isAfter(dayjs(prev as string), 'day')) {
+            return false;
+          }
         }
         return true;
       })
@@ -128,12 +142,13 @@ export const paymentTermValidationSchema = (
           const boardStart = dayjs(selectedBoard.startDate);
           const boardEnd = dayjs(selectedBoard.endDate);
           return items.every((item) => {
-            if (!item?.startDate || !item?.endDate || !item?.dueDate) return true;
+            if (!item?.startDate || !item?.endDate) return true;
             return (
               !dayjs(item.startDate as string).isBefore(boardStart, 'day') &&
               !dayjs(item.endDate as string).isAfter(boardEnd, 'day') &&
-              !dayjs(item.dueDate as string).isBefore(boardStart, 'day') &&
-              !dayjs(item.dueDate as string).isAfter(boardEnd, 'day')
+              (!item.dueDate ||
+                (!dayjs(item.dueDate as string).isBefore(boardStart, 'day') &&
+                  !dayjs(item.dueDate as string).isAfter(boardEnd, 'day')))
             );
           });
         }
@@ -148,7 +163,8 @@ export const paymentTermValidationSchema = (
             const message = getInvoiceDateError(
               values,
               item as IPaymentTerm['installments'][number],
-              board?.startDate
+              board?.startDate,
+              board?.endDate
             );
             return message
               ? [this.createError({ path: `${this.path}[${index}].demandDate`, message })]

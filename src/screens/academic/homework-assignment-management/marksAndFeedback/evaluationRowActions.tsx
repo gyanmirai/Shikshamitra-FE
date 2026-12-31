@@ -26,6 +26,7 @@ export default function EvaluationRowActions({
   onEdit,
   onNotify,
 }: Props) {
+  if (row.isLateJoiner) return null;
   const name = String(row.studentName || 'student');
   const disabled = isRowEvaluationDisabled(row, taskSubmissionType);
   const reviewed = Number(row.status) === 4;

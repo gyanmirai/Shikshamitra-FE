@@ -1,6 +1,8 @@
 import { api } from '../service';
 import { employeeType } from '../tagTypes';
+import { saveExport } from './hr-export-download';
 
+import type { ExportTransfer } from './hr-export-download';
 import type {
   HrReportSort,
   HrReportField,
@@ -186,18 +188,26 @@ export const reportingWorkspaceApi = api.injectEndpoints({
       ReportRunHistory,
       { skip?: number; take?: number; criteria?: ReportTableCriteria }
     >({
-      query: (body) => ({ url: `${root}/runs/query`, method: 'POST', body }),
+      query: (body) => ({ url: `${root}/runs/query`, method: 'POST', body, cache: 'no-store' }),
+      keepUnusedDataFor: 0,
       providesTags: runTags,
     }),
     getReportingRun: builder.query<ReportRun, string>({
-      query: (id) => `${root}/runs/${id}`,
+      query: (id) => ({ url: `${root}/runs/${id}`, cache: 'no-store' }),
+      keepUnusedDataFor: 0,
       providesTags: (_result, _error, id) => [{ type: employeeType.hrReports, id }],
     }),
     getReportingRows: builder.query<
       ReportPage,
       { id: string; page: number; pageSize: number; criteria?: ReportTableCriteria }
     >({
-      query: ({ id, ...body }) => ({ url: `${root}/runs/${id}/rows/query`, method: 'POST', body }),
+      query: ({ id, ...body }) => ({
+        url: `${root}/runs/${id}/rows/query`,
+        method: 'POST',
+        body,
+        cache: 'no-store',
+      }),
+      keepUnusedDataFor: 0,
     }),
     cancelReportingRun: builder.mutation<void, string>({
       query: (id) => ({ url: `${root}/runs/${id}/cancel`, method: 'POST' }),
@@ -215,12 +225,17 @@ export const reportingWorkspaceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { id }) => [{ type: employeeType.hrReports, id }],
     }),
-    downloadReportingRun: builder.mutation<Blob, { id: string; format: 'excel' | 'pdf' }>({
-      query: ({ id, format }) => ({
-        url: `${root}/runs/${id}/download`,
-        params: { format },
-        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
-      }),
+    downloadReportingRun: builder.mutation<void, ExportTransfer>({
+      extraOptions: { binaryDownload: true },
+      async queryFn(transfer, { signal }, _options, baseQuery) {
+        const result = await baseQuery({
+          url: `${root}/runs/${encodeURIComponent(transfer.id)}/download`,
+          params: { format: transfer.format },
+          cache: 'no-store',
+        });
+        if (result.error) return { error: result.error };
+        return saveExport(result.data, transfer, signal);
+      },
     }),
   }),
 });

@@ -539,7 +539,12 @@ describe('problem details parsing', () => {
 
 describe('leave center tab visibility', () => {
   it('shows approvals alongside personal tabs for reviewers', () => {
-    expect(getLeaveCenterVisibleTabs('hr', true)).toEqual(['balance', 'my-requests', 'approvals']);
+    expect(getLeaveCenterVisibleTabs('hr', true)).toEqual([
+      'team',
+      'approvals',
+      'balance',
+      'my-requests',
+    ]);
     expect(
       resolveLeaveCenterTab('approvals', ['balance', 'my-requests', 'approvals'], 'balance')
     ).toBe('approvals');

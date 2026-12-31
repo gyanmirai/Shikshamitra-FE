@@ -6,13 +6,15 @@ import type {
   ScheduleListItem,
   ScheduleListQuery,
   ScheduleState,
+  ScheduleDeliveryStatus,
+  ScheduleDeliverySelection,
 } from 'src/redux/communication/schoolScheduleApi';
 
 import dayjs from 'dayjs';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { Box, Tab, Skeleton, Typography } from '@mui/material';
+import { Box, Tab, Button, Skeleton, Typography } from '@mui/material';
 import { formatStr } from 'src/utils/format-time';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -35,6 +37,7 @@ import {
 import { ANNOUNCEMENT_TIME_ZONE } from '../announcement/announcementDateTime';
 import { scheduleStatusColors } from './schedulePresentation';
 import { scheduleActions, canEditSchedule, canUploadEventPhotos } from './scheduleActions';
+import ScheduleDeliveryDialog from './ScheduleDeliveryDialog';
 
 import type { ScheduleActionHandler } from './scheduleActions';
 import type { ScheduleCalendarNavigation } from './SchoolScheduleCalendar';
@@ -102,6 +105,8 @@ export default function SchoolScheduleTable({
   const [filters, setFilters] = useState<IParams['filters']>([]);
   const [sort, setSort] = useState<{ column: string; direction: 'asc' | 'desc' }>();
   const [calendarStatus, setCalendarStatus] = useState<ScheduleState | 'All'>('All');
+  const [deliverySelection, setDeliverySelection] = useState<ScheduleDeliverySelection>();
+  useEffect(() => setDeliverySelection(undefined), [academicYearId, status]);
   const [calendarNavigation, setCalendarNavigation] = useState<ScheduleCalendarNavigation>();
   const params: ScheduleListQuery | undefined = academicYearId
     ? {
@@ -143,6 +148,22 @@ export default function SchoolScheduleTable({
   const activeData = isFetching && olderPage ? undefined : currentData;
   const counts = olderPage ? recentCounts?.counts : (currentData?.counts ?? recentCounts?.counts);
   const visibleRows = activeData?.items ?? [];
+  const showDeliveryColumns = status !== 'Draft' && canManage;
+  const showSending =
+    status !== 'Completed' ||
+    Boolean(activeData?.hasSendingDeliveries) ||
+    visibleRows.some((row) => (row.sendingCount ?? 0) > 0);
+  const deliveryColumns: {
+    id: 'sendingCount' | 'sentCount' | 'failedCount';
+    label: ScheduleDeliveryStatus;
+    color: 'warning' | 'success' | 'error';
+  }[] = [
+    ...(showSending
+      ? [{ id: 'sendingCount' as const, label: 'Sending' as const, color: 'warning' as const }]
+      : []),
+    { id: 'sentCount', label: 'Sent', color: 'success' },
+    { id: 'failedCount', label: 'Failed', color: 'error' },
+  ];
   const hasActions = visibleRows.some((row) => canEditSchedule(row) || canUploadEventPhotos(row));
   const [getPage] = useLazyGetSchoolSchedulesQuery();
   const totalCount = activeData?.totalCount;
@@ -214,6 +235,37 @@ export default function SchoolScheduleTable({
       filterType: 'string',
       render: (value) => value || '—',
     },
+    ...(showDeliveryColumns
+      ? deliveryColumns.map(({ id, label, color }): IColumn => ({
+          id,
+          label,
+          align: 'right',
+          valueType: 'number',
+          minWidth: 85,
+          isFilter: false,
+          isSort: false,
+          disableRowAction: true,
+          render: (value, row) =>
+            value == null ? (
+              '—'
+            ) : (
+              <Button
+                type="button"
+                size="small"
+                color={color}
+                disabled={!value || !row.canManage}
+                aria-label={`View ${value} ${label.toLowerCase()} deliveries for ${row.title}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDeliverySelection({ schedule: row as ScheduleListItem, status: label });
+                }}
+                sx={{ minWidth: 32, px: 0.5, fontWeight: 600 }}
+              >
+                {value}
+              </Button>
+            ),
+        }))
+      : []),
     {
       id: 'state',
       isFilter: true,
@@ -434,6 +486,14 @@ export default function SchoolScheduleTable({
           />
         </TableRefreshIndicatorContext.Provider>
       </Box>
+      {deliverySelection && academicYearId && (
+        <ScheduleDeliveryDialog
+          key={`${deliverySelection.schedule.id}-${deliverySelection.status}`}
+          selection={deliverySelection}
+          academicYearId={academicYearId}
+          onClose={() => setDeliverySelection(undefined)}
+        />
+      )}
     </Box>
   );
 }

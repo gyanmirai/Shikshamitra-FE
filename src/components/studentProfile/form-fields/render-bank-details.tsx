@@ -82,7 +82,8 @@ const RenderBankDetails = (props: any) => {
         const isIfsc = field.name === 'ifscCode';
         const isAccount = field.name === 'accountNo';
         const ifscInvalid = isIfsc && nextValue !== '' && !IFSC_REGEX.test(nextValue.toUpperCase());
-        const accountInvalid = isAccount && nextValue !== '' && !ACCOUNT_REGEX.test(nextValue);
+        const accountMasked = isAccount && nextValue.startsWith('********');
+        const accountInvalid = isAccount && !accountMasked && nextValue !== '' && !ACCOUNT_REGEX.test(nextValue);
 
         return (
           <Grid key={field.name} size={{ xs: 12, sm: 6, md: 4 }}>
@@ -90,11 +91,13 @@ const RenderBankDetails = (props: any) => {
               label={field.label}
               name={field.name}
               value={nextValue}
+              onFocus={(e) => { if (accountMasked) e.target.select(); }}
               onChange={(e) => {
                 const cleaned = field.sanitize?.(e.target.value ?? '') ?? e.target.value;
                 formik.setFieldValue(field.name, cleaned);
               }}
               onBlur={(e) => {
+                if (isAccount && e.target.value.startsWith('********')) return;
                 const cleaned = field.sanitize?.(e.target.value ?? '') ?? e.target.value;
                 formik.setFieldValue(field.name, cleaned);
               }}
@@ -106,7 +109,7 @@ const RenderBankDetails = (props: any) => {
               inputProps={{
                 maxLength: field.name === 'ifscCode' ? 11 : isAccount ? 18 : undefined,
                 style: field.name === 'ifscCode' ? { textTransform: 'uppercase' } : undefined,
-                pattern: isAccount ? '[0-9]*' : undefined,
+                pattern: isAccount && !accountMasked ? '[0-9]*' : undefined,
               }}
               error={Boolean(ifscInvalid || accountInvalid)}
               helperText={

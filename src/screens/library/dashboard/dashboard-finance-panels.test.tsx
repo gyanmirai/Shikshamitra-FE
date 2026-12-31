@@ -51,6 +51,7 @@ it.each(['admin', 'principal'] as const)(
     renderFinancialPanel(role, legacy);
     expect(screen.getByText(/Finance position unavailable/i)).toBeVisible();
     expect(screen.getByText(/Local status declarations/i)).toBeVisible();
-    expect(screen.queryByText(/0%|Monthly Fine Revenue|Total Collected/i)).toBeNull();
+    const panel = within(screen.getByRole('region', { name: 'Library finance' }));
+    expect(panel.queryByText(/0%|Monthly Fine Revenue|Total Collected/i)).toBeNull();
   }
 );

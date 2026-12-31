@@ -147,6 +147,28 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('ReceiptManagement server table queries', () => {
+  it('reuses a recent receipt page when returning to the worklist and reloads invalidated data', async () => {
+    const store = show();
+    await screen.findByText('R-001');
+    expect(listRequests()).toHaveLength(1);
+    cleanup();
+
+    const renderWorklist = () => render(
+      <Provider store={store}>
+        <ReceiptManagement />
+      </Provider>
+    );
+    renderWorklist();
+    expect(screen.getByText('R-001')).toBeInTheDocument();
+    expect(listRequests()).toHaveLength(1);
+    cleanup();
+
+    store.dispatch(api.util.invalidateTags(['Receipt']));
+    renderWorklist();
+    await screen.findByText('R-001');
+    expect(listRequests()).toHaveLength(2);
+  });
+
   it('displays Receipt at the end of each receipt type', async () => {
     show();
     await screen.findByText('R-001');

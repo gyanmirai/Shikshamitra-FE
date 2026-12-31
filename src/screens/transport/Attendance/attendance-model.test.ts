@@ -14,7 +14,6 @@ const rider: AttendanceRider = {
   boardedAt: null,
   droppedAt: null,
   didNotRideReason: null,
-  flagReason: null,
   lastMarkedAt: null,
 };
 
@@ -22,19 +21,15 @@ const boardedAt = '2026-12-18T07:05:00+05:30';
 const droppedAt = '2026-12-18T08:00:00+05:30';
 
 describe('Transport attendance row actions', () => {
-  it('keeps three fixed slots while the boarding outcome changes', () => {
+  it('keeps both attendance actions while the boarding outcome changes', () => {
     const before = attendanceRowActions(rider, true);
     const boarded = attendanceRowActions({ ...rider, boardedAt }, true);
     const absent = attendanceRowActions({ ...rider, didNotRideReason: 'On leave' }, true);
 
-    expect(before.map((action) => action.id)).toEqual([
-      'attendance-primary',
-      'attendance-absent',
-      'attendance-exceptions',
-    ]);
+    expect(before.map((action) => action.id)).toEqual(['attendance-primary', 'attendance-absent']);
     expect(boarded.map((action) => action.id)).toEqual(before.map((action) => action.id));
     expect(absent.map((action) => action.id)).toEqual(before.map((action) => action.id));
-    expect(before.map((action) => action.mark)).toEqual(['Board', 'DidNotRide', 'Flag']);
+    expect(before.map((action) => action.mark)).toEqual(['Board', 'DidNotRide']);
     expect(boarded[0].mark).toBe('UndoBoarding');
     expect(boarded[1].disabledReason).toContain('after boarding');
     expect(absent[0].mark).toBe('UndoDidNotRide');
@@ -61,13 +56,17 @@ describe('Transport attendance row actions', () => {
     });
   });
 
-  it('uses actual absence records for Absent and keeps flags independent', () => {
+  it('uses actual absence records for Absent and ignores legacy flags', () => {
     const absent = { ...rider, didNotRideReason: 'On leave' };
     const flagged = { ...rider, flagReason: 'Check pickup' };
 
     expect(riderStatus(absent, true)).toBe('Absent');
     expect(riderStatus(flagged, true)).toBe('Unmarked');
-    expect(attendanceRowActions(flagged, true)[2].mark).toBe('ClearFlag');
-    expect(attendanceCounts([absent, flagged])).toMatchObject({ skipped: 1, flagged: 1 });
+    expect(attendanceRowActions(flagged, true).map((action) => action.mark)).toEqual([
+      'Board',
+      'DidNotRide',
+    ]);
+    expect(attendanceCounts([absent, flagged])).toMatchObject({ skipped: 1, unmarked: 1 });
+    expect(attendanceCounts([absent, flagged])).not.toHaveProperty('flagged');
   });
 });

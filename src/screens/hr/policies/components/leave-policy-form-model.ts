@@ -1,3 +1,5 @@
+import type { FormikErrors } from 'formik';
+
 import { parseDateOnly } from 'src/utils/date-only';
 
 import type { ILeavePolicy, LeavePaidType, ILeavePolicyRule } from '../leave-policy-types';
@@ -58,7 +60,8 @@ const baseRule = (paidType: LeavePaidType): LeavePolicyRuleFormValue => ({
   allowNegativeBalance: paidType === 'Unpaid',
 });
 
-export const toDateInput = (value?: string | Date | null) => parseDateOnly(value)?.format('YYYY-MM-DD') ?? '';
+export const toDateInput = (value?: string | Date | null) =>
+  parseDateOnly(value)?.format('YYYY-MM-DD') ?? '';
 
 const toNullableNumber = (value: string | number) => {
   if (value === '' || value === null || value === undefined) return null;
@@ -113,35 +116,57 @@ export const getRuleFromPolicy = (
     (rule) => rule?.isActive !== false && normalizePaidType(rule?.paidType) === paidType
   );
 
-const validateRule = (rule: LeavePolicyRuleFormValue) => {
-  const label = rule.paidType;
-  if (rule.entitlementMode === 'Limited' && Number(rule.leaveCount) < 0) {
-    return `${label}: leave count cannot be negative.`;
-  }
-  if (rule.entitlementMode === 'Limited' && toNullableNumber(rule.leaveCount) === null) {
-    return `${label}: leave count is required.`;
-  }
-  if (Number(rule.maxDaysPerRequest) <= 0) {
-    return `${label}: max days per request must be greater than zero.`;
-  }
-  if (Number(rule.minNoticeDays) < 0) {
-    return `${label}: minimum notice days cannot be negative.`;
-  }
-  if (rule.encashmentAllowed && !rule.encashmentTiming) {
-    return `${label}: select encashment timing.`;
-  }
-  return null;
+const validDays = (value: string | number, minimum = 0) => {
+  const days = toNullableNumber(value);
+  return days !== null && Number.isInteger(days) && days >= minimum && days <= 2147483647;
 };
 
-export const validatePolicy = (values: LeavePolicyFormValues, hasAcademicYear: boolean) => {
-  if (!hasAcademicYear) return 'Select an academic year before saving a leave policy.';
-  if (!values.policyTitle.trim()) return 'Policy name is required.';
-  if (!values.effectiveFrom) return 'Effective from date is required.';
-  if (values.effectiveTo && values.effectiveTo < values.effectiveFrom) {
-    return 'Effective to cannot be before effective from.';
+const validateRule = (rule: LeavePolicyRuleFormValue) => {
+  const errors: FormikErrors<LeavePolicyRuleFormValue> = {};
+  if (rule.entitlementMode === 'Limited' && !validDays(rule.leaveCount)) {
+    errors.leaveCount =
+      rule.leaveCount === '' ? 'Days are required.' : 'Enter a whole number of days, zero or more.';
+  } else if (
+    rule.entitlementMode === 'Limited' &&
+    !rule.allowNegativeBalance &&
+    Number(rule.leaveCount) > 365
+  ) {
+    errors.leaveCount = 'Enter 365 days or fewer when negative balances are disabled.';
   }
+  if (!validDays(rule.maxDaysPerRequest, 1)) {
+    errors.maxDaysPerRequest = 'Enter at least one whole day.';
+  }
+  if (rule.minNoticeDays !== '' && !validDays(rule.minNoticeDays)) {
+    errors.minNoticeDays = 'Enter a whole number of days, zero or more.';
+  }
+  if (rule.attachmentRequiredAfterDays !== '' && !validDays(rule.attachmentRequiredAfterDays)) {
+    errors.attachmentRequiredAfterDays = 'Enter a whole number of days, zero or more.';
+  }
+  if (rule.carryForward && rule.carryForwardLimit !== '' && !validDays(rule.carryForwardLimit)) {
+    errors.carryForwardLimit = 'Enter a whole number of days, zero or more.';
+  }
+  if (rule.encashmentAllowed && !rule.encashmentTiming) {
+    errors.encashmentTiming = 'Select encashment timing.';
+  }
+  return errors;
+};
 
-  return validateRule(values.paid) || validateRule(values.unpaid);
+export const validatePolicy = (values: LeavePolicyFormValues) => {
+  const errors: FormikErrors<LeavePolicyFormValues> = {};
+  if (!values.policyTitle.trim()) errors.policyTitle = 'Policy name is required.';
+  if (values.policyTitle.trim().length > 200) errors.policyTitle = 'Use 200 characters or fewer.';
+  if (!values.effectiveFrom) errors.effectiveFrom = 'Effective from date is required.';
+  if (values.effectiveTo && values.effectiveTo < values.effectiveFrom) {
+    errors.effectiveTo = 'Effective to cannot be before effective from.';
+  }
+  if (values.isDefault && values.status !== 'Active')
+    errors.status = 'A default policy must be active.';
+  if (values.description.trim().length > 500) errors.description = 'Use 500 characters or fewer.';
+  const paid = validateRule(values.paid);
+  const unpaid = validateRule(values.unpaid);
+  if (Object.keys(paid).length) errors.paid = paid;
+  if (Object.keys(unpaid).length) errors.unpaid = unpaid;
+  return errors;
 };
 
 export const toRulePayload = (rule: LeavePolicyRuleFormValue) => {

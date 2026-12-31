@@ -96,6 +96,9 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
     permissions,
     `${academicPermissions.examination.recordMarks}.Add`
   );
+  const canVerifyMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Verify`);
+  const canPublishMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Publish`);
+  const canUnlockMarks = hasGrantedPermission(permissions, `${academicPermissions.examination.recordMarks}.Unlock`);
   const [subject, setSubject] = useState(progressScope?.subjectId ?? searchParams?.subject ?? '');
   const [assignmentType] = useState(
     searchParams?.assignmentType ? searchParams?.assignmentType : ''
@@ -591,7 +594,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   };
 
   const handlePublishMarks = async () => {
-    if (!canManageMarks || !examId || !division || !subject) return;
+    if (!canPublishMarks || !examId || !division || !subject) return;
     try {
       await publishExamMarks({ examId, divisionId: division, subjectId: subject }).unwrap();
       publishMarksDialog.onFalse();
@@ -620,7 +623,8 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   );
 
   const handleWorkflowAction = async (action: 'draft' | 'verify') => {
-    if (!canManageMarks || !examId || !division || !subject) return;
+    if (!examId || !division || !subject) return;
+    if (action === 'draft' ? !canManageMarks : !canVerifyMarks) return;
     if (action === 'draft' && (!tableRows.length || !editedRows.length)) return;
     const params = { examId, divisionId: division, subjectId: subject };
     const actionMap = {
@@ -663,7 +667,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   };
 
   const handleRequestChanges = async () => {
-    if (!canManageMarks) return;
+    if (!canVerifyMarks) return;
     const note = reviewerNote.trim();
     if (!note) {
       setReviewerNoteError('Reviewer note is required. Describe what needs to be corrected.');
@@ -683,7 +687,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   };
 
   const handleUnlockMarks = async () => {
-    if (!canManageMarks) return;
+    if (!canUnlockMarks) return;
     const reason = unlockReason.trim();
     if (!reason) {
       setUnlockReasonError('Unlock reason is required for the audit trail.');
@@ -967,6 +971,9 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               </Button>
               <GradeEntryToolbarActions
                 canManageMarks={canManageMarks}
+                canVerifyMarks={canVerifyMarks}
+                canPublishMarks={canPublishMarks}
+                canUnlockMarks={canUnlockMarks}
                 canSaveDraft={tableRows.length > 0 && editedRows.length > 0}
                 workflowStatus={workflowStatus}
                 allMarksAssigned={allMarksAssigned && saveState !== 'saving'}
@@ -1277,7 +1284,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
 
         {/* Request Changes Note Dialog */}
         <CustomDialog
-          open={canManageMarks && requestChangesDialog.value}
+          open={canVerifyMarks && requestChangesDialog.value}
           handleClose={requestChangesDialog.onFalse}
           title={
             <Box
@@ -1354,7 +1361,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
 
         {/* Unlock Marks Reason Dialog */}
         <CustomDialog
-          open={canManageMarks && unlockDialog.value}
+          open={canUnlockMarks && unlockDialog.value}
           handleClose={unlockDialog.onFalse}
           title={
             <Box
@@ -1457,7 +1464,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
         />
 
         <ConfirmDialog
-          open={canManageMarks && publishMarksDialog.value}
+          open={canPublishMarks && publishMarksDialog.value}
           onClose={() => {
             publishMarksDialog.onFalse();
           }}

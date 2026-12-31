@@ -58,6 +58,7 @@ export interface IAssignmentTableProps {
   canAdd?: boolean;
   canView?: boolean;
   canDelete?: boolean;
+  canReviewReminders?: boolean;
 }
 
 export interface IStudentSubmissionsProps {

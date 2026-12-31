@@ -1,10 +1,18 @@
+import type { Medium } from 'src/types/school';
+
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
+import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { LocalizationProvider } from '@mui/x-date-pickers';
 import { vi, it, expect, afterEach, beforeEach } from 'vitest';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { StudentLeaveApi } from 'src/redux/student/student-leave/student-leave-api';
 
 import LeaveRequests from './leave-requests';
@@ -57,6 +65,7 @@ function makeStore() {
       auth: () => ({
         permissions: [{ name: 'Students.Attendance.LeaveAndAbsent.Add', isGranted: true }],
       }),
+      globalState: () => ({ currentYear: { id: 'year', startDate: '2026-06-01', endDate: '2027-05-31' } }),
       confirmPopup: () => ({ isChanges: false }),
     },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
@@ -263,4 +272,107 @@ it('replaces counters for a changed scope and preserves genuine zero totals', as
       .at(-1)
       ?.params.get('academicYearId')
   ).toBe('other-year');
+});
+
+const medium = {
+  id: 'medium',
+  educationMediumStages: [{ id: 'stage', name: 'Primary', standards: [{ id: 'class', name: 'Class 1', divisions: [{ id: 'division', name: 'A', strength: 40 }] }] }],
+} as unknown as Medium;
+
+const classStudents = Array.from({ length: 40 }, (_, index) => ({
+  studentId: `student-${index + 1}`,
+  firstName: `Student ${String(index + 1).padStart(2, '0')}`,
+  lastName: 'Shah',
+}));
+
+function renderStudentPicker() {
+  render(
+    <Provider store={store}>
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <LeaveRequests scope={scope} selectedMedium={medium} />
+        </LocalizationProvider>
+      </ThemeProvider>
+    </Provider>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add leave request' }));
+  return screen.getByRole('combobox', { name: 'Student' });
+}
+
+function registerStudentLookup(shouldFail = () => false) {
+  mswServer.use(
+    http.get('http://attendance.test/api/students/attendance/settings/leave-types', () =>
+      HttpResponse.json({ items: [], totalCount: 0 })
+    ),
+    http.get('http://attendance.test/api/students/records/list/division', ({ request }) => {
+      const url = new URL(request.url);
+      requests.push({ path: url.pathname, params: url.searchParams });
+      if (shouldFail()) return HttpResponse.json({ error: 'Lookup unavailable' }, { status: 500 });
+      const search = (url.searchParams.get('searchTerm') ?? '').toLowerCase();
+      const skip = Number(url.searchParams.get('skipCount') ?? 0);
+      const size = Number(url.searchParams.get('maxResultCount') ?? 10);
+      const filtered = classStudents.filter((student) =>
+        `${student.firstName} ${student.lastName}`.toLowerCase().includes(search)
+      );
+      return HttpResponse.json({
+        totalCount: filtered.length,
+        items: filtered.slice(skip, skip + size),
+      });
+    })
+  );
+}
+
+it('loads all 40 students on demand through four server pages', async () => {
+  registerStudentLookup();
+  const picker = renderStudentPicker();
+  fireEvent.mouseDown(picker);
+  await screen.findByRole('option', { name: 'Student 10 Shah' });
+  expect(screen.getAllByRole('option')).toHaveLength(10);
+  const loadNextPage = async (last: number) => {
+    fireEvent.scroll(screen.getByRole('listbox'));
+    await screen.findByRole('option', { name: `Student ${last} Shah` });
+    expect(screen.getAllByRole('option')).toHaveLength(last);
+  };
+  await loadNextPage(20);
+  await loadNextPage(30);
+  await loadNextPage(40);
+  expect(
+    requests
+      .filter((request) => request.path.endsWith('/list/division'))
+      .map((request) => request.params.get('skipCount'))
+  ).toEqual(['0', '10', '20', '30']);
+});
+
+it('searches the server for student 25 before loading the second page and selects that student', async () => {
+  registerStudentLookup();
+  const user = userEvent.setup();
+  const picker = renderStudentPicker();
+  await user.click(picker);
+  await screen.findByRole('option', { name: 'Student 10 Shah' });
+  expect(screen.queryByRole('option', { name: 'Student 25 Shah' })).toBeNull();
+  await user.type(picker, 'student 25 shah');
+  await waitFor(() =>
+    expect(
+      requests.filter((request) => request.path.endsWith('/list/division')).at(-1)?.params.get('searchTerm')
+    ).toBe('student 25 shah')
+  );
+  const match = await screen.findByRole('option', { name: 'Student 25 Shah' });
+  expect(
+    Object.fromEntries(requests.filter((request) => request.path.endsWith('/list/division')).at(-1)!.params)
+  ).toEqual({ skipCount: '0', maxResultCount: '10', searchTerm: 'student 25 shah' });
+  fireEvent.click(match);
+  expect(picker).toHaveValue('Student 25 Shah');
+  expect(screen.getByText('Leave Details')).toBeVisible();
+});
+
+it('distinguishes a failed student lookup from an empty result and retries it', async () => {
+  let failed = true;
+  registerStudentLookup(() => failed);
+  const picker = renderStudentPicker();
+  fireEvent.mouseDown(picker);
+  expect(await screen.findByText('Results are unavailable. Retry below.')).toBeVisible();
+  expect(screen.queryByText('No students found')).toBeNull();
+  failed = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry results' }));
+  expect(await screen.findByRole('option', { name: 'Student 01 Shah' })).toBeVisible();
 });

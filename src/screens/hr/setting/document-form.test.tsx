@@ -12,7 +12,10 @@ vi.mock('react-redux', () => ({
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ type }: any) => (type === 'mutation' ? [save, {}] : {}),
 }));
-vi.mock('src/hooks/useConfirmWithUndo', () => ({ useConfirmWithUndo: () => ({}) }));
+vi.mock('src/redux/hr/employeeApi', async (original) => ({
+  ...(await original<typeof import('src/redux/hr/employeeApi')>()),
+  useDeleteDocumentConfigurationMutation: () => [vi.fn(), {}],
+}));
 vi.mock('src/screens/hr/hooks/use-hr-table-query', () => ({ useHrTableQuery: () => ({}) }));
 vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({ useHrTableExport: () => vi.fn() }));
 vi.mock('src/components/custom-breadcrumbs', () => ({

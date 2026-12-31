@@ -155,6 +155,7 @@ async function installPermissionRoutes(page: Page) {
   );
   await page.route('**/api/host/session-context**', (route) =>
     fulfillJson(route, {
+      permissions: grantedPermissions.map((name) => ({ name, isGranted: true })),
       accountMode: 'tenant',
       tenantId: 'paid-unpaid-school-e2e',
       setupCompleted: true,

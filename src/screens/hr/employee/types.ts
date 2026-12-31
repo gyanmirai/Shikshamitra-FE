@@ -173,9 +173,13 @@ export interface IReportingInformationResponse {
 export type EmployeeEditRecord = Partial<IPersonalInformationResponse> & {
   id: string;
   fullName?: string;
+  hasSubsequentEmployment?: boolean;
+  isRehire?: boolean;
 };
 
 export type EmployeeDirectoryRecord = EmployeeEditRecord & {
+  statusEffectiveDate?: string | null;
+  awaitingRehireApproval?: boolean;
   employeeIdentifier?: string;
   status: EmployeeStatusType;
   roleName?: string;

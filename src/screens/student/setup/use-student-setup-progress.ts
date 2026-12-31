@@ -27,6 +27,7 @@ export function useStudentSetupProgress(scope: StudentSetupScope, response?: Stu
   const currentIdentity = useRef(identity);
   currentIdentity.current = identity;
   const state = response?.academicYearId === scope.academicYearId ? response : undefined;
+  const hasState = Boolean(state);
   const resumed = useRef<{ year: string; position: StudentSetupPosition } | null>(null);
   const yearKey = `${scope.tenantCacheKey}:${scope.academicYearId}`;
   if (state && resumed.current?.year !== yearKey) {
@@ -50,6 +51,15 @@ export function useStudentSetupProgress(scope: StudentSetupScope, response?: Stu
   useEffect(() => {
     if (destination && !navigating) setDestination(null);
   }, [destination, navigating]);
+
+  useEffect(() => {
+    if (!hasState || !useUrl || params.get('setting') !== 'records-policy') return;
+    const next = new URLSearchParams(params.toString());
+    next.set('guideYear', scope.academicYearId);
+    next.set('stage', position.stage);
+    if (position.setting) next.set('setting', position.setting); else next.delete('setting');
+    router.replace(`${studentPaths.setupGuide}?${next}`, { scroll: false });
+  }, [hasState, useUrl, params, scope.academicYearId, position.stage, position.setting, router]);
 
   const hrefFor = (target: StudentSetupPosition, clearEditor = false) => {
     const next = new URLSearchParams(params.toString());

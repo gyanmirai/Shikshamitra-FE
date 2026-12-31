@@ -31,15 +31,6 @@ import {
   normalizeVehicleListResponse,
 } from './vehicle-management-api';
 import {
-  vehicleSettingsApi,
-  buildFeeDuesListRequest,
-  buildZoneAreaListRequest,
-  buildFuelTypeListRequest,
-  buildVehicleTypeListRequest,
-  buildServiceTypeOptionsRequest,
-  buildTransportMemberDuesRequest,
-} from './vehicleSettingsApi';
-import {
   memberManageApi,
   buildTransportCandidateRequest,
   buildTransportMemberListRequest,
@@ -47,6 +38,16 @@ import {
   buildTransportApplicationListRequest,
   normalizeTransportApplicationListResponse,
 } from './member-manage-api';
+import {
+  vehicleSettingsApi,
+  buildFeeDuesListRequest,
+  buildZoneAreaListRequest,
+  buildFuelTypeListRequest,
+  buildVehicleTypeListRequest,
+  buildServiceTypeOptionsRequest,
+  buildTransportMemberDuesRequest,
+  buildTransportSettingDeletionReviewRequest,
+} from './vehicleSettingsApi';
 import {
   dashboardReportApi,
   buildTransportReportRowsRequest,
@@ -59,6 +60,28 @@ import {
 } from './dashboard-report-api';
 
 describe('transport stop and route API contracts', () => {
+  it.each([
+    'vehicle-type',
+    'vehicle-document',
+    'servicing-type',
+    'fuel-type',
+    'zone-area',
+  ] as const)(
+    'builds the dependency review request for %s in the selected academic year',
+    (kind) => {
+      expect(
+        buildTransportSettingDeletionReviewRequest({
+          id: 'setting-1',
+          kind,
+          academicYearId: 'year-1',
+        })
+      ).toEqual({
+        url: `/transport/settings/deletion-review/${kind}/setting-1`,
+        method: 'GET',
+        params: { academicYearId: 'year-1' },
+      });
+    }
+  );
   it('builds the stop list request with default pagination when params are omitted', () => {
     expect(buildStopListRequest()).toEqual({
       url: '/transport/stops',

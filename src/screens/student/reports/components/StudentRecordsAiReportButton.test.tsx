@@ -37,7 +37,7 @@ describe('StudentRecordsAiReportButton', () => {
     expect(source).toContain('module="Student Records"');
     expect(source).toContain('open={workspace.value && canGenerate}');
     expect(source).toContain('onClick={workspace.onTrue}');
-    expect(screenSource).toContain('<StudentRecordsAiReportButton />');
+    expect(screenSource).not.toContain('<StudentRecordsAiReportButton />');
   });
 
   it('preserves a typed prompt until explicit discard', async () => {

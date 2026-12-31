@@ -69,7 +69,7 @@ export function useHRPolicyWorkspace({
   const muiTheme = useTheme();
   const searchParams = useSearchParams();
   const queryTab = searchParams.get('tab') as WorkspaceTab | null;
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const academicYearId = currentYear?.id;
 
@@ -362,6 +362,7 @@ export function useHRPolicyWorkspace({
     setDefaultWithImpact,
     previewPolicyRowImpact,
     academicYearId,
+    waitingForYear: !academicYearId && !academicYearReady,
     currentYear,
   } as const;
 }

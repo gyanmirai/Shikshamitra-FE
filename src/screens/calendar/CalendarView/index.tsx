@@ -34,7 +34,7 @@ const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
           links={[{ name: 'Calendar' }, { name: 'Calendar View' }]}
         />
       )}
-      <CalendarYearRequired>
+      <CalendarYearRequired showWhileResolving>
         <CalendarContent key={owner} />
       </CalendarYearRequired>
     </Box>
@@ -217,7 +217,7 @@ const CalendarContent = () => {
         droppable={false}
         selectable={false}
         isLoading={isUninitialized || isFetching}
-        loadingVariant="skeleton"
+        loadingVariant="progress"
         showCalendarToolbar
         initialView="timeGridWeek"
         datesSet={({ start, end }) => {

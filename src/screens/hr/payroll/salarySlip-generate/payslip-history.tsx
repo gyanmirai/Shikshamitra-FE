@@ -17,6 +17,14 @@ import { formatPayslipIssueDate } from './payslip-issue-date';
 
 import type { usePayslipDocuments } from './use-payslip-documents';
 
+const deliveryGuidance: Record<string, string> = {
+  EMPLOYEE_EMAIL_REQUIRED: 'Update the employee email and retry.',
+  RECIPIENT_CHANGED: 'The employee email changed. Check the recipient before resending.',
+  SEND_OUTCOME_UNKNOWN: 'Confirm receipt before deliberately resending.',
+  SEND_RETRY_SCHEDULED: 'The mail server was unreachable. A retry is scheduled.',
+  SEND_CONNECTION_FAILED: 'The mail server was unreachable after retries. Check the connection before resending.',
+};
+
 type Props = Pick<
   ReturnType<typeof usePayslipDocuments>,
   | 'versions'
@@ -83,7 +91,7 @@ export function PayslipHistory({
                   {dayjs(attempt.requestedAt).format('DD MMM YYYY HH:mm')}
                   {` · Requested by: ${attempt.requestedByDisplayName?.trim() || (attempt.requestedBy ? 'Unavailable' : 'Not recorded')}`}
                   {attempt.errorCategory
-                    ? ` · ${attempt.errorCategory === 'EMPLOYEE_EMAIL_REQUIRED' ? 'Update the employee email and retry.' : attempt.errorCategory === 'RECIPIENT_CHANGED' ? 'The employee email changed. Check the recipient before resending.' : attempt.errorCategory === 'SEND_OUTCOME_UNKNOWN' ? 'Confirm receipt before deliberately resending.' : 'Review employee access or document status.'}`
+                    ? ` · ${deliveryGuidance[attempt.errorCategory] ?? 'Review employee access or document status.'}`
                     : ''}
                 </Typography>
               </Stack>

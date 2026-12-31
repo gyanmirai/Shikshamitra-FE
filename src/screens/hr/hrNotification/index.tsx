@@ -1,36 +1,53 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Box, Tab, Paper } from '@mui/material';
+import { hrPaths } from 'src/constants/hr-menus';
+import { useSearchParams } from 'next/navigation';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
-import { useSearchParam } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
+import DeliveryHistory from './Components/delivery-history';
+import HrEventSettings from './Components/hr-event-settings';
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
 import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveNotificationManagement';
 
 const TABS = [
   {
-    value: 'employee',
-    label: 'Staff',
-    icon: 'mdi:account-tie-outline',
-    Panel: EmployeeNotificationManagement,
+    value: 'events',
+    label: 'HR Events',
+    icon: GlobalIcons.bell,
+    Panel: HrEventSettings,
+  },
+  {
+    value: 'deliveries',
+    label: 'Delivery History',
+    icon: 'mdi:history',
+    Panel: DeliveryHistory,
   },
   {
     value: 'attendanceLeave',
-    label: 'Attendance Management',
+    label: 'Attendance',
     icon: 'mdi:clipboard-list-outline',
     Panel: AttendanceLeaveNotificationManagement,
+  },
+  {
+    value: 'employee',
+    label: 'Invitations',
+    icon: 'mdi:account-tie-outline',
+    Panel: EmployeeNotificationManagement,
   },
 ];
 
 export default function HRNotificationScreen() {
-  const [searchParams, setSearchParams] = useSearchParam({ tab: 'employee' });
+  const searchParams = useSearchParams();
   const currentIndex = Math.max(
     0,
-    TABS.findIndex((tab) => tab.value === searchParams.tab)
+    TABS.findIndex((tab) => tab.value === searchParams.get('tab'))
   );
   const { value, Panel } = TABS[currentIndex];
   const [isBackClick, setIsBackClick] = useState(false);
@@ -41,31 +58,44 @@ export default function HRNotificationScreen() {
     >
       <CustomBreadcrumbs
         heading="Notification"
-        description="Review staff invitations and attendance and leave delivery history."
+        description="Choose HR alerts, check delivery and review staff invitations."
         hideRedundantLink
         links={[{ name: 'Notification' }]}
         sx={{ px: 1 }}
       />
       <Paper sx={{ flexShrink: 0, mb: 1 }}>
         <CustomTabs
+          density="compact"
           value={value}
           onChange={(_, tab: string) => {
             setIsBackClick(currentIndex > TABS.findIndex((item) => item.value === tab));
-            setSearchParams({ tab });
           }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
+          sx={{ borderRadius: 2 }}
           aria-label="Notification settings"
           variant="scrollable"
           scrollButtons="auto"
+          slotProps={{ tab: { px: { xs: 1, sm: 1.5 } } }}
         >
           {TABS.map((tab) => (
             <Tab
               key={tab.value}
+              component={Link}
+              prefetch={false}
+              href={`${hrPaths.notification}?${new URLSearchParams({
+                ...Object.fromEntries(searchParams),
+                tab: tab.value,
+              })}`}
               id={`hr-notification-tab-${tab.value}`}
               aria-controls="hr-notification-panel"
               value={tab.value}
               label={tab.label}
-              icon={<Iconify icon={tab.icon} width={20} />}
+              icon={
+                <Iconify
+                  icon={tab.icon}
+                  width={18}
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+                />
+              }
               iconPosition="start"
             />
           ))}
@@ -86,7 +116,7 @@ export default function HRNotificationScreen() {
             minHeight: 0,
             minWidth: 0,
             overflowY: 'auto',
-            p: { xs: 1.5, sm: 2 },
+            p: value === 'events' ? 0 : { xs: 1.5, sm: 2 },
           }}
         >
           <Panel />

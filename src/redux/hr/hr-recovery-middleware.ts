@@ -35,7 +35,13 @@ function handledInline(
   inlineOwned: boolean
 ) {
   const status = Number(payload?.status);
-  if (endpoint === 'saveInvitationIntroduction') return status !== 401 && status !== 403;
+  if (
+    ['saveInvitationIntroduction', 'changeAttendanceEmail', 'retryAttendanceDeviceEvent'].includes(
+      endpoint
+    )
+  ) {
+    return status !== 401 && status !== 403;
+  }
   if (endpoint === 'previewSalaryTemplate') {
     return (
       inlineOwned &&

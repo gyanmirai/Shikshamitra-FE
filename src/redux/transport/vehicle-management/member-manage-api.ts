@@ -37,7 +37,7 @@ const normalizePagedPayload = (response: any) => {
   };
 };
 
-const normalizeApplicationRow = (row: any) => ({
+export const normalizeApplicationRow = (row: any) => ({
   ...row,
   id: row.id,
   applicationId: row.id,
@@ -177,6 +177,18 @@ export const memberManageApi = transportApi.injectEndpoints({
       transformResponse: normalizeTransportApplicationListResponse,
       providesTags: [transportType.member],
     }),
+    getTransportApplication: builder.query<
+      ReturnType<typeof normalizeApplicationRow>,
+      { applicationId: string; academicYearId: string }
+    >({
+      query: ({ applicationId, academicYearId }) => ({
+        url: `/transport/applications/${encodeURIComponent(applicationId)}`,
+        method: 'GET',
+        params: { academicYearId },
+      }),
+      transformResponse: (response: unknown) => normalizeApplicationRow(unwrapResult(response)),
+      providesTags: [transportType.member],
+    }),
     getTransportMemberCandidates: builder.query<any, CandidateListQuery | void>({
       query: buildTransportMemberCandidateRequest,
       transformResponse: normalizeTransportCandidateResponse,
@@ -185,6 +197,23 @@ export const memberManageApi = transportApi.injectEndpoints({
     getTransportMembersList: builder.query<any, MemberListQuery | void>({
       query: buildTransportMemberListRequest,
       transformResponse: normalizePagedPayload,
+      providesTags: [transportType.member],
+    }),
+    getTransportMember: builder.query<
+      {
+        id: string;
+        academicYearId: string;
+        memberType: number;
+        studentId?: string;
+        status: number;
+      },
+      { academicYearId: string; memberId: string }
+    >({
+      query: ({ memberId, academicYearId }) => ({
+        url: `/transport/members/${memberId}`,
+        params: { academicYearId },
+      }),
+      transformResponse: unwrapResult,
       providesTags: [transportType.member],
     }),
     getTransportMemberAssignments: builder.query({
@@ -233,9 +262,11 @@ export const memberManageApi = transportApi.injectEndpoints({
 export const {
   useGetTransportMembersQuery,
   useGetTransportApplicationsQuery,
+  useGetTransportApplicationQuery,
   useGetTransportMemberCandidatesQuery,
   useLazyGetTransportMemberCandidatesQuery,
   useGetTransportMembersListQuery,
+  useGetTransportMemberQuery,
   useGetTransportMemberAssignmentsQuery,
   useAddTransportMemberMutation,
   useUpdateTransportApplicationMutation,

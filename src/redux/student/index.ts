@@ -294,7 +294,7 @@ export type StudentReportingTrendPoint = {
 
 export type StudentReportingAttendanceTrendPoint = {
   date: string;
-  percentage: number;
+  percentage: number | null;
   present: number;
   absent: number;
 };

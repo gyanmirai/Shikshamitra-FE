@@ -40,10 +40,16 @@ export function eligibleStaff(staff: Staff[], reviewer: Staff, pairs: Pair[]) {
 export function BulkAssignments({
   owner,
   academicYearId,
+  excludeCycleId,
   pairs,
   reviewer,
   update,
-}: Lookup & { pairs: Pair[]; reviewer: Staff; update: (items: Pair[]) => void }) {
+}: Lookup & {
+  excludeCycleId?: string;
+  pairs: Pair[];
+  reviewer: Staff;
+  update: (items: Pair[]) => void;
+}) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [skip, setSkip] = useState(0);
@@ -57,7 +63,7 @@ export function BulkAssignments({
   );
   const waiting = search !== input.trim();
   const query = useAppraisalStaffQuery(
-    { owner, academicYearId, search, skipCount: skip },
+    { owner, academicYearId, search, skipCount: skip, excludeCycleId },
     { skip: waiting }
   );
   const page = query.currentData;

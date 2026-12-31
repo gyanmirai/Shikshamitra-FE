@@ -1,11 +1,12 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
+import type { AnnouncementDeliveryStatus } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import dayjs from 'dayjs';
 import { useCallback } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
@@ -19,6 +20,13 @@ import { formatAnnouncementDateTime } from '../announcementDateTime';
 import type { ISchoolWiseAnnouncement } from '../type';
 
 interface UseAnnouncementTableProps {
+  status?: string;
+  showCompletedSending?: boolean;
+  onViewDelivery?: (
+    announcement: ISchoolWiseAnnouncement,
+    status: AnnouncementDeliveryStatus
+  ) => void;
+
   canEdit: boolean;
   canPublish: boolean;
   canDelete: boolean;
@@ -29,6 +37,9 @@ interface UseAnnouncementTableProps {
 }
 
 export const useAnnouncementTable = ({
+  status,
+  showCompletedSending,
+  onViewDelivery,
   canEdit,
   canPublish,
   canDelete,
@@ -137,6 +148,47 @@ export const useAnnouncementTable = ({
         },
       ];
 
+      if (status === 'Delivered' || status === 'Completed') {
+        const deliveryColumns: {
+          id: string;
+          label: AnnouncementDeliveryStatus;
+          color: 'warning' | 'success' | 'error';
+        }[] = [
+          ...(status === 'Delivered' || showCompletedSending
+            ? [{ id: 'sendingCount', label: 'Sending' as const, color: 'warning' as const }]
+            : []),
+          { id: 'sentCount', label: 'Sent', color: 'success' },
+          { id: 'failedCount', label: 'Failed', color: 'error' },
+        ];
+        baseColumns.push(
+          ...deliveryColumns.map(({ id, label, color }): IColumn => ({
+            id,
+            label,
+            align: 'right',
+            valueType: 'number',
+            minWidth: 85,
+            isFilter: false,
+            disableRowAction: true,
+            render: (value, row) => (
+              <Button
+                type="button"
+                size="small"
+                color={color}
+                disabled={!value || row.canManage === false}
+                aria-label={`View ${value ?? 0} ${label.toLowerCase()} deliveries for ${row.title}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onViewDelivery?.(row as ISchoolWiseAnnouncement, label);
+                }}
+                sx={{ minWidth: 32, px: 0.5, fontWeight: 600 }}
+              >
+                {value ?? 0}
+              </Button>
+            ),
+          }))
+        );
+      }
+
       baseColumns.push({
         id: 'status',
         label: 'Status',
@@ -232,7 +284,7 @@ export const useAnnouncementTable = ({
 
       return baseColumns;
     },
-    [canEdit, canPublish, canDelete, onRemove, onEdit, onDelete, onPublish]
+    [status, showCompletedSending, onViewDelivery, canEdit, canPublish, canDelete, onRemove, onEdit, onDelete, onPublish]
   );
 
   return {

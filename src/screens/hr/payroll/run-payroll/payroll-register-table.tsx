@@ -1,5 +1,3 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
-
 import { useMemo } from 'react';
 import { Box, LinearProgress } from '@mui/material';
 import { useResponsive } from 'src/hooks/use-responsive';
@@ -23,14 +21,16 @@ export function PayrollRegisterTable({
   selectedIds,
   setSelectedEmployeeIds,
   setActiveRow,
-  openingTableRows,
-  showingOpeningRows,
   previewError,
   registerBodyLoading,
   isDataForSelectedMonth,
   tableData,
   registerBusy,
   registerProgressLabel,
+  calculationProgress,
+  showReviewsToRepeat,
+  showMonthlyGroups,
+  isFiltered,
   reviewAction,
 }: PayrollTableState) {
   const isDesktop = useResponsive('up', 'md');
@@ -46,9 +46,11 @@ export function PayrollRegisterTable({
         selectableRows,
         selectedIds,
         setSelectedEmployeeIds,
-        setActiveRow
+        setActiveRow,
+        showReviewsToRepeat,
+        showMonthlyGroups
       ),
-    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow]
+    [selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow, showReviewsToRepeat, showMonthlyGroups]
   );
 
   const pagedColumns = useMemo(
@@ -61,14 +63,6 @@ export function PayrollRegisterTable({
       })),
     [columns, isDesktop]
   );
-  const openingColumns = useMemo(
-    () =>
-      pagedColumns.map((column): IColumn => {
-        if (column.id === 'employeeName') return column;
-        return { ...column, render: () => null };
-      }),
-    [pagedColumns]
-  );
   const registerSort = preview.registerCriteria?.sort;
   const sortedColumn = Object.keys(payrollRegisterSortFields).find(
     (column) => payrollRegisterSortFields[column] === registerSort
@@ -77,6 +71,7 @@ export function PayrollRegisterTable({
     if (previewError) return 'Payroll results are unavailable.';
     if (registerBusy) return registerProgressLabel;
     if (preview.searchInput) return 'No employees match your search.';
+    if (isFiltered) return 'No staff match these filters.';
     if (!isDataForSelectedMonth && selectedMonthKey && academicYearId) {
       return preview.requestedRunId
         ? 'Recalculate payroll to see updated rows for this month.'
@@ -86,9 +81,15 @@ export function PayrollRegisterTable({
   }
   return (
     <>
-      {' '}
       <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
-        {registerBusy && !registerBodyLoading ? (
+        {calculationProgress ? (
+          <LinearProgress
+            aria-label={calculationProgress.label}
+            aria-valuetext={calculationProgress.percent !== undefined ? calculationProgress.label : undefined}
+            variant={calculationProgress.percent === undefined ? 'indeterminate' : 'determinate'}
+            value={calculationProgress.percent}
+          />
+        ) : registerBusy && !registerBodyLoading ? (
           <LinearProgress aria-label={reviewAction || registerProgressLabel} />
         ) : null}
       </Box>
@@ -102,7 +103,7 @@ export function PayrollRegisterTable({
         tableTitle="Monthly payroll workbench"
         onExport={exportTable}
         isLoading={registerBodyLoading}
-        isPagination={!showingOpeningRows}
+        isPagination
         serverSidePagination
         serverSideSearch
         totalCount={preview.data?.totalCount || 0}
@@ -115,8 +116,8 @@ export function PayrollRegisterTable({
         onServerPagination={(page, pageSize) => {
           preview.updateQuery({ page: page - 1, pageSize });
         }}
-        columns={showingOpeningRows ? openingColumns : pagedColumns}
-        data={showingOpeningRows ? openingTableRows : tableData}
+        columns={pagedColumns}
+        data={tableData}
         wrapperProps={{
           sx: {
             flex: 1,

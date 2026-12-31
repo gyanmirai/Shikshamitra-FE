@@ -23,6 +23,7 @@ export function useAcademicDefault({
   years,
   isLoading,
   isStudentModule,
+  isYearOnly,
   isAttendance,
   options,
   yearOptions,
@@ -83,7 +84,7 @@ export function useAcademicDefault({
       }
     }
 
-    if (isStudentModule && !currentYearId) dispatch(academicYearResolved());
+    if ((isStudentModule || isYearOnly) && !currentYearId) dispatch(academicYearResolved());
   }, [
     accessToken,
     recoveryOwner,
@@ -94,6 +95,7 @@ export function useAcademicDefault({
     currentYearId,
     isLoading,
     isStudentModule,
+    isYearOnly,
     isAttendance,
     options,
     yearOptions,

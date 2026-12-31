@@ -1,12 +1,6 @@
-'use client';
+import { notFound } from 'next/navigation';
 
-import { academicPermissions } from 'src/constants/academic-menu';
-import StudentPermissionGuard from 'src/components/student-permission-guard';
-
-const QuizManagementLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={academicPermissions.examination.quizManagement}>
-    {children}
-  </StudentPermissionGuard>
-);
-
-export default QuizManagementLayout;
+export default function QuizManagementLayout() {
+  // Deferred until quizzes use the real examination workflow and its permission guard is enabled.
+  notFound();
+}

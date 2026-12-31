@@ -10,7 +10,7 @@ import { toDateOnly, parseDateOnly } from 'src/utils/date-only';
 import { getDemandGenerationRuleLabel, getHolidayShiftingMethodLabel } from '../paymentTermLabels';
 
 // Compare recorded schedule facts. Identity/default fields belong to the term, not a version.
-const calendarDate = (value?: string) => {
+const calendarDate = (value?: string | null) => {
   const date = toDateOnly(parseDateOnly(value));
   return date ? fDate(date, 'DD-MM-YYYY') : null;
 };

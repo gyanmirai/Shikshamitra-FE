@@ -14,6 +14,7 @@ type LearningTaskTableActionOptions = {
   onPublish: () => void;
   onClose?: () => void;
   onViewSubmissions: () => void;
+  onReviewReminders?: () => void;
   onDelete: () => void;
 };
 
@@ -58,14 +59,14 @@ export function getLearningTaskTableActions(
     });
   }
 
-  actions.push({
-    id: 'reminder',
-    label: 'Send reminder',
-    icon: GlobalIcons.bell,
-    disabled: true,
-    tooltip: 'Send Reminder will be enabled after notification wiring',
-    onClick: () => undefined,
-  });
+  if (options.onReviewReminders) {
+    actions.push({
+      id: 'reminder',
+      label: 'Review reminders',
+      icon: GlobalIcons.bell,
+      onClick: options.onReviewReminders,
+    });
+  }
 
   if (options.canDelete) {
     actions.push({

@@ -1,32 +1,12 @@
-import { useState, useEffect } from 'react';
+import { Box, Button, TextField } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
-import { Box, Stack, Button, TextField } from '@mui/material';
 
 import type { CatalogView } from './catalog-query';
 
-function CatalogSearch({
-  initialValue,
-  onSearch,
-}: {
-  initialValue: string;
-  onSearch: (value: string) => void;
-}) {
-  const [value, setValue] = useState(initialValue);
-  useEffect(() => {
-    if (value === initialValue) return undefined;
-    const timer = window.setTimeout(() => onSearch(value), 400);
-    return () => window.clearTimeout(timer);
-  }, [initialValue, onSearch, value]);
-  return (
-    <TextField
-      fullWidth
-      size="small"
-      label="Search by title, author, or ISBN"
-      value={value}
-      onChange={(event) => setValue(event.target.value)}
-    />
-  );
-}
+const letters = ['ALL', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((value) => ({
+  value,
+  label: value === 'ALL' ? 'All' : value,
+}));
 
 export function CatalogControls({
   search,
@@ -39,44 +19,65 @@ export function CatalogControls({
   view: CatalogView;
   update: (changes: Record<string, string | number>) => void;
 }) {
+  const filterByLetter = (value: string) => update({ alphabet: value, page: 1 });
+
   return (
     <Box sx={{ p: 1, flexShrink: 0 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 1 }}>
-        <CatalogSearch
-          key={search}
-          initialValue={search}
-          onSearch={(value) => update({ search: value, page: 1 })}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 1,
+          alignItems: 'start',
+          gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 136px 136px', lg: '1fr 160px' },
+        }}
+      >
+        <TextField
+          fullWidth
+          size="small"
+          type="search"
+          label="Search by title, author, or ISBN"
+          value={search}
+          onChange={(event) => update({ search: event.target.value, page: 1 })}
+          sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
         />
-        <Box sx={{ width: { xs: '100%', sm: 180 }, flexShrink: 0 }}>
+        <Box sx={{ display: { lg: 'none' } }}>
           <CustomSelect
-            label="View"
-            name="catalogView"
-            value={view}
-            onChange={(value) => update({ view: String(value) })}
-            options={[
-              { value: 'list', label: 'List' },
-              { value: 'cover', label: 'Cover' },
-              { value: 'summary', label: 'Summary' },
-            ]}
+            label="First letter"
+            name="catalogAlphabet"
+            value={alphabet}
+            onChange={(value) => filterByLetter(String(value))}
+            options={letters}
           />
         </Box>
-      </Stack>
+        <CustomSelect
+          label="View"
+          name="catalogView"
+          value={view}
+          onChange={(value) => update({ view: String(value) })}
+          options={[
+            { value: 'list', label: 'List' },
+            { value: 'cover', label: 'Cover' },
+            { value: 'summary', label: 'Summary' },
+          ]}
+        />
+      </Box>
       <Box
         role="group"
         aria-label="Filter books by first letter"
-        sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}
+        sx={{ display: { xs: 'none', lg: 'flex' }, flexWrap: 'wrap', mt: 1 }}
       >
-        {['ALL', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => (
+        {letters.map(({ value, label }) => (
           <Button
-            key={letter}
+            key={value}
             type="button"
             size="small"
             color="inherit"
-            aria-pressed={alphabet === letter}
-            variant={alphabet === letter ? 'contained' : 'text'}
-            onClick={() => update({ alphabet: letter, page: 1 })}
+            aria-pressed={alphabet === value}
+            variant={alphabet === value ? 'contained' : 'text'}
+            onClick={() => filterByLetter(value)}
+            sx={{ flex: 1, minWidth: 30 }}
           >
-            {letter === 'ALL' ? 'All' : letter}
+            {label}
           </Button>
         ))}
       </Box>

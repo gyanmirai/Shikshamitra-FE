@@ -6,9 +6,11 @@ import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useMemo, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useId, useRef, useMemo, useEffect } from 'react';
+import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import {
   useGetLeavePoliciesQuery,
   useCreateLeavePolicyMutation,
@@ -24,6 +26,7 @@ import {
   Box,
   Grid,
   Chip,
+  Alert,
   Stack,
   Button,
   Switch,
@@ -33,6 +36,7 @@ import {
   InputLabel,
   Typography,
   FormControl,
+  FormHelperText,
   FormControlLabel,
 } from '@mui/material';
 
@@ -68,6 +72,7 @@ export function LeavePolicyForm({
 }) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const impactReview = useLeavePolicyImpactReview(currentYear?.id);
+  const statusId = useId();
 
   const [createLeavePolicy, { isLoading: isCreateLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -116,7 +121,7 @@ export function LeavePolicyForm({
     enableReinitialize: true,
     initialValues,
     validate: (values) => {
-      const errors: Partial<Record<keyof LeavePolicyFormValues, string>> = {};
+      const errors = validatePolicy(values);
       const titleTrimmed = values.policyTitle.trim().toLowerCase();
       const editTitle = (editData?.policyTitle || editData?.title || '').trim().toLowerCase();
       if (
@@ -129,11 +134,7 @@ export function LeavePolicyForm({
       return errors;
     },
     onSubmit: async (values) => {
-      const validationError = validatePolicy(values, Boolean(currentYear?.id));
-      if (validationError) {
-        shikshaMitraToast.error({ message: validationError });
-        return;
-      }
+      if (!currentYear?.id) return;
 
       const payload = {
         policyTitle: values.policyTitle.trim(),
@@ -211,6 +212,10 @@ export function LeavePolicyForm({
     },
   });
 
+  useFormikErrorFocus(formik);
+  const fieldError = (name: Exclude<keyof LeavePolicyFormValues, 'paid' | 'unpaid'>) =>
+    formik.touched[name] || formik.submitCount ? formik.errors[name] : undefined;
+
   const setRuleValue = <K extends keyof LeavePolicyRuleFormValue>(
     bucket: 'paid' | 'unpaid',
     key: K,
@@ -234,6 +239,7 @@ export function LeavePolicyForm({
       {impactReview.drawer}
       <Box
         component="form"
+        noValidate
         onSubmit={formik.handleSubmit}
         sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       >
@@ -247,39 +253,52 @@ export function LeavePolicyForm({
             sx={{ minWidth: 0, border: 0, m: 0, p: 0 }}
           >
             <Stack spacing={2}>
+              {!currentYear?.id && (
+                <Alert severity="warning">
+                  Select an academic year before saving a leave policy.
+                </Alert>
+              )}
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    name="policyTitle"
-                    label="Policy Name *"
-                    value={formik.values.policyTitle}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    size="small"
-                    fullWidth
-                    error={formik.touched.policyTitle && Boolean(formik.errors.policyTitle)}
-                    helperText={
-                      formik.touched.policyTitle && formik.errors.policyTitle
-                        ? formik.errors.policyTitle
-                        : undefined
-                    }
-                  />
+                  <ShakingTextField error={Boolean(fieldError('policyTitle'))}>
+                    <TextField
+                      name="policyTitle"
+                      label="Policy Name"
+                      required
+                      value={formik.values.policyTitle}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      size="small"
+                      fullWidth
+                      error={Boolean(fieldError('policyTitle'))}
+                      helperText={fieldError('policyTitle')}
+                    />
+                  </ShakingTextField>
                 </Grid>
                 <Grid size={{ xs: 12, md: 3 }}>
-                  <TextField
-                    name="effectiveFrom"
-                    label="Effective From *"
-                    value={formik.values.effectiveFrom}
-                    onChange={formik.handleChange}
-                    type="date"
-                    size="small"
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                  />
+                  <ShakingTextField error={Boolean(fieldError('effectiveFrom'))}>
+                    <TextField
+                      name="effectiveFrom"
+                      label="Effective From"
+                      required
+                      onBlur={formik.handleBlur}
+                      error={Boolean(fieldError('effectiveFrom'))}
+                      helperText={fieldError('effectiveFrom')}
+                      value={formik.values.effectiveFrom}
+                      onChange={formik.handleChange}
+                      type="date"
+                      size="small"
+                      fullWidth
+                      InputLabelProps={{ shrink: true }}
+                    />
+                  </ShakingTextField>
                 </Grid>
                 <Grid size={{ xs: 12, md: 3 }}>
                   <TextField
                     name="effectiveTo"
+                    onBlur={formik.handleBlur}
+                    error={Boolean(fieldError('effectiveTo'))}
+                    helperText={fieldError('effectiveTo')}
                     label="Effective To"
                     value={formik.values.effectiveTo}
                     onChange={formik.handleChange}
@@ -290,9 +309,12 @@ export function LeavePolicyForm({
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Status</InputLabel>
+                  <FormControl fullWidth size="small" error={Boolean(fieldError('status'))}>
+                    <InputLabel id={statusId}>Status</InputLabel>
                     <Select
+                      name="status"
+                      labelId={statusId}
+                      aria-describedby={fieldError('status') ? `${statusId}-error` : undefined}
                       label="Status"
                       value={formik.values.status}
                       onChange={(event) => formik.setFieldValue('status', event.target.value)}
@@ -303,6 +325,11 @@ export function LeavePolicyForm({
                         </MenuItem>
                       ))}
                     </Select>
+                    {fieldError('status') && (
+                      <FormHelperText id={`${statusId}-error`}>
+                        {fieldError('status')}
+                      </FormHelperText>
+                    )}
                   </FormControl>
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
@@ -321,6 +348,9 @@ export function LeavePolicyForm({
                 <Grid size={12}>
                   <TextField
                     name="description"
+                    onBlur={formik.handleBlur}
+                    error={Boolean(fieldError('description'))}
+                    helperText={fieldError('description')}
                     label="Description"
                     value={formik.values.description}
                     onChange={formik.handleChange}
@@ -342,12 +372,14 @@ export function LeavePolicyForm({
                 title="Paid"
                 bucket="paid"
                 rule={formik.values.paid}
+                errors={formik.submitCount ? formik.errors.paid : undefined}
                 setRuleValue={setRuleValue}
               />
               <RuleSection
                 title="Unpaid"
                 bucket="unpaid"
                 rule={formik.values.unpaid}
+                errors={formik.submitCount ? formik.errors.unpaid : undefined}
                 setRuleValue={setRuleValue}
               />
             </Stack>
@@ -381,6 +413,7 @@ export function LeavePolicyForm({
             <Button
               startIcon={<Iconify icon={GlobalIcons.submit} />}
               type="submit"
+              disabled={!currentYear?.id}
               variant="contained"
               size="small"
               loading={busy}

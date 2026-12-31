@@ -9,8 +9,6 @@ import type {
 
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
-import { Iconify } from 'src/components/iconify';
-import { RouterLink } from 'src/routes/components';
 import CommonReport from 'src/components/common-report';
 import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -20,6 +18,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import { Box, Stack, Button, Typography, CircularProgress } from '@mui/material';
 import { useGetAdmissionReportOptionsQuery } from 'src/redux/student/admissions/admission-reports-api';
+import StudentReportGenerateButton from '../../components/student-report-generate-button';
 
 import AdmissionReportFilters from './admission-report-filters';
 import AdmissionReportHistory from './admission-report-history';
@@ -30,6 +29,7 @@ import {
   reportTypes,
   reportDefinitions,
   isReportAccessError,
+  admissionReportScope,
   latestReportHistoryUrl,
 } from './admission-report-model';
 
@@ -237,6 +237,7 @@ function ReportWorkspace({
                       yearId={yearId}
                       yearName={yearName}
                       options={catalog}
+                      owner={owner}
                       savedRequest={savedType === type ? savedRequest : undefined}
                       onPreview={setPreviewRequest}
                       onQueue={canGenerate ? queueReport : undefined}
@@ -250,17 +251,11 @@ function ReportWorkspace({
       ) : (
         <AdmissionReportHistory
           actions={
-            <Button
-              component={RouterLink}
+            <StudentReportGenerateButton
+              canGenerate={canGenerate}
               href={pickerHref}
-              scroll={false}
-              variant="contained"
-              size="small"
               disabled={!yearId || options.isFetching || options.isError || !canPreview}
-              startIcon={<Iconify icon={canGenerate ? 'mdi:plus' : 'mdi:eye-outline'} />}
-            >
-              {canGenerate ? 'Generate report' : 'Preview report'}
-            </Button>
+            />
           }
           owner={owner}
           canGenerate={canAdd}
@@ -276,6 +271,15 @@ function ReportWorkspace({
         <AdmissionReportPreview
           owner={owner}
           request={activePreview}
+          scopeText={
+            (activePreview.reportType === 'Decisions' ||
+              activePreview.reportType === 'Documents' ||
+              activePreview.reportType === 'Overview') &&
+            catalog
+              ? admissionReportScope(activePreview, catalog, yearName)
+              : undefined
+          }
+          allowDecisionQueueSelection
           onQueue={canGenerate ? (request) => queueReport(request, true) : undefined}
           isQueueing={queueBusy}
           onClose={() => setPreviewRequest(null)}

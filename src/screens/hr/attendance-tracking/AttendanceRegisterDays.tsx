@@ -116,7 +116,11 @@ export function AttendanceRegisterDays({
         return (
           <Stack direction="column" spacing={0.75} alignItems="center">
             <Label color={meta.color}>{meta.label}</Label>
-            {row.isHoliday && <Label color="default">Holiday</Label>}
+            {row.isHoliday && (
+              <Label color={row.workedOnHoliday ? 'info' : 'default'}>
+                {row.workedOnHoliday ? 'Worked on holiday' : 'Holiday'}
+              </Label>
+            )}
             {missingPunch && <Label color="warning">Missing punch</Label>}
           </Stack>
         );

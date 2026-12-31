@@ -67,7 +67,7 @@ const ChargesTable = ({
   setSelectedTab: (value: string | number) => void;
   primaryAction?: React.ReactNode;
 }) => {
-  const localFilters = useFinanceAcademicFilters({ includeWorkContext: false });
+  const localFilters = useFinanceAcademicFilters({ enabled: !academicFilters, includeWorkContext: false });
   const filters = academicFilters || localFilters;
   const {
     boards,
@@ -93,7 +93,19 @@ const ChargesTable = ({
   const permissions = useChargePermissions();
   const canReview = permissions.canApprove || permissions.canReject;
   const awaitingMyReview = useFinanceReviewFilter(canReview);
-  const [page, setPage] = useState(1);
+  const pageContext = JSON.stringify([
+    tabs.value,
+    awaitingMyReview,
+    filterPayload?.academicYearId,
+    filterSelectedBoard,
+    filterSelectedMedium,
+    filterPayload?.standardId,
+    filterPayload?.divisionId,
+  ]);
+  const [pagination, setPagination] = useState({ context: pageContext, page: 1 });
+  // A new academic scope or worklist must request page one on its first render.
+  const page = pagination.context === pageContext ? pagination.page : 1;
+  const setPage = (nextPage: number) => setPagination({ context: pageContext, page: nextPage });
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<{ academicYearId: string; id: string }>();
@@ -106,7 +118,9 @@ const ChargesTable = ({
   );
 
   const academicYearId = filterPayload?.academicYearId;
-  const categoryOptions = useGetChargeCategoryOptionsQuery(academicYearId || skipToken);
+  const categoryOptions = useGetChargeCategoryOptionsQuery(
+    filters.academicYearId || academicYearId || skipToken
+  );
   const categoryId = category?.academicYearId === academicYearId ? category?.id : undefined;
   const [dueFrom, dueTo] = dueDates;
   const dueDateFrom = dueFrom?.startOf('day').toISOString();
@@ -124,16 +138,10 @@ const ChargesTable = ({
   }, [tabs.value]);
 
   useEffect(() => {
-    setPage(1);
-  }, [
-    tabs.value,
-    awaitingMyReview,
-    filterPayload?.academicYearId,
-    filterSelectedBoard,
-    filterSelectedMedium,
-    filterPayload?.standardId,
-    filterPayload?.divisionId,
-  ]);
+    setPagination((current) =>
+      current.context === pageContext ? current : { context: pageContext, page: 1 }
+    );
+  }, [pageContext]);
 
   const {
     currentData: chargesData,

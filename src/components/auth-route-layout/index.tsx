@@ -7,13 +7,10 @@ import { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
+import { HRSessionLoading } from 'src/screens/hr/hr-workspace-loading';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
-import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
-import {
-  isStudentDashboardPath,
-  StudentDashboardSkeleton,
-} from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 
 import { SplashScreen } from '../loading-screen';
 import SessionInitializationError from './session-initialization-error';
@@ -113,7 +110,8 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
         user?.tenantid !== sessionData?.profile?.tenantid ||
         wrongWorkspace))
   ) {
-    return isStudentDashboardPath(pathname) ? <StudentDashboardSkeleton /> : <SplashScreen />;
+    if (pathname?.startsWith('/hr/')) return <HRSessionLoading />;
+    return <SplashScreen />;
   }
 
   if (hasUsableSession && verifiedIdentity) {

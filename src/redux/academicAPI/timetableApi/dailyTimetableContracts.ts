@@ -27,6 +27,7 @@ export type DailyTimetablePeriod = {
   effectiveTeacherName?: string | null;
   roomName?: string | null;
   coverageStatus: DailyTimetableCoverage;
+  coverNeedsReview?: boolean;
   cover: { id: string; start: string; end: string; status: string }[];
 };
 

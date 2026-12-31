@@ -24,21 +24,34 @@ import { financePaths } from 'src/constants/finance-menu';
 import { Scrollbar } from 'src/components/scrollbar';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { FormSectionHeader } from 'src/components/form-section-card';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker/custom-date-range-picker';
-import { Box, Tab, Alert, Stack, Button, Tooltip, Collapse, IconButton } from '@mui/material';
+import {
+  Box,
+  Tab,
+  Alert,
+  Stack,
+  Button,
+  Tooltip,
+  Collapse,
+  IconButton,
+  Typography,
+} from '@mui/material';
 import {
   useGetBankAccountActivityQuery,
   useExportBankAccountActivityMutation,
 } from 'src/redux/finance/BankAccountManage/bankAccountActivityApi';
 
 import BankActivityMovementDialog from './BankActivityMovementDialog';
+import { BankAccountDocumentCard } from './BankAccountDocumentCard';
 import { BankActivityTabRow } from './BankActivityDrawerShell';
 import {
+  ActivityField,
+  ActivitySection,
   sourceLabels,
   activityEntryUrl,
   readActivityQuery,
@@ -159,11 +172,7 @@ export default function BankAccountActivityContent({
     />
   );
 }
-function BankActivityContent({
-  open,
-  bank,
-  academicYearId,
-}: BankAccountActivityContentProps) {
+function BankActivityContent({ open, bank, academicYearId }: BankAccountActivityContentProps) {
   const tabsId = useId();
   const filtersId = `${tabsId}-filters`;
   const router = useRouter();
@@ -171,7 +180,7 @@ function BankActivityContent({
   const { permissions } = useSelector((state: RootState) => state.auth);
   const access = useAccountSettingPermissions('BankAccount');
   const hasOperationalAccess = ['IncomeTracking', 'ExpenseTracking', 'CashManagement'].some(
-    (name) => hasGrantedPermission(permissions, `Finance.Accounts.${  name  }.View`)
+    (name) => hasGrantedPermission(permissions, `Finance.Accounts.${name}.View`)
   );
   const initialQuery = (direction: MovementTab): BankActivityQuery => {
     const legacy = readSaved('bankActivityQuery', academicYearId);
@@ -272,11 +281,7 @@ function BankActivityContent({
     }).unwrap();
     downloadActivityBlob(
       blob,
-      `bank-${
-        tab
-        }-${
-        dayjs().format('YYYY-MM-DD')
-        }${request.format === 'excel' ? '.xlsx' : '.pdf'}`
+      `bank-${tab}-${dayjs().format('YYYY-MM-DD')}${request.format === 'excel' ? '.xlsx' : '.pdf'}`
     );
   };
   const viewColumn: IColumn = {
@@ -361,9 +366,7 @@ function BankActivityContent({
       label={label}
       value={selectedQuery[field] ?? ALL_FILTER_VALUE}
       options={[{ label: 'All', value: ALL_FILTER_VALUE }, ...options]}
-      onChange={(value) =>
-        update({ [field]: value === ALL_FILTER_VALUE ? undefined : value })
-      }
+      onChange={(value) => update({ [field]: value === ALL_FILTER_VALUE ? undefined : value })}
     />
   );
   const entry = (label: string, path: string, action: 'add' | 'deposit', allowed?: boolean) =>
@@ -467,9 +470,16 @@ function BankActivityContent({
         }}
       >
         {!hasOperationalAccess ? (
-          <Alert severity="info">
-            Operational activity requires the owning income, expense or cash viewing permission.
-          </Alert>
+          <Stack spacing={2} sx={{ overflow: 'auto' }}>
+            <BankAccountDocumentCard
+              key={bank.id}
+              bankAccountId={bank.id}
+              enabled={open && access.canView}
+            />
+            <Alert severity="info">
+              Operational activity requires the owning income, expense or cash viewing permission.
+            </Alert>
+          </Stack>
         ) : (
           <>
             <Scrollbar
@@ -489,85 +499,150 @@ function BankActivityContent({
                   disabled.
                 </Alert>
               )}
-              <FormSectionHeader
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    md: data?.bankBalance ? 'minmax(0, 2fr) minmax(0, 1fr)' : '1fr',
+                  },
+                  gap: 1.5,
+                  alignItems: 'start',
+                }}
+              >
+                {data?.bankBalance && (
+                  <ActivitySection
+                    title="Bank balance"
+                    help="Available balance uses the configured opening balance and confirmed recorded movements."
+                  >
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: {
+                          xs: 'repeat(2, minmax(0, 1fr))',
+                          sm: 'repeat(4, minmax(0, 1fr))',
+                        },
+                        gap: 1.5,
+                      }}
+                    >
+                      <ActivityField
+                        label="Opening balance"
+                        value={
+                          data.bankBalance.openingBalance == null
+                            ? 'Not configured'
+                            : money(data.bankBalance.openingBalance)
+                        }
+                      />
+                      <ActivityField
+                        label="Recorded credits"
+                        value={money(data.bankBalance.credits)}
+                      />
+                      <ActivityField
+                        label="Recorded debits"
+                        value={money(data.bankBalance.debits)}
+                      />
+                      <ActivityField
+                        label="Available balance"
+                        value={
+                          data.bankBalance.availableBalance == null
+                            ? 'Not configured'
+                            : money(data.bankBalance.availableBalance)
+                        }
+                      />
+                    </Box>
+                  </ActivitySection>
+                )}
+                <BankAccountDocumentCard
+                  key={bank.id}
+                  bankAccountId={bank.id}
+                  enabled={open && access.canView}
+                />
+              </Box>
+              <FormSectionCard
                 title="Transactions"
                 icon={GlobalIcons.bankAccount}
                 titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
                 descriptionTooltip={`${directionHelp} ${
-                  data?.coverage.message || 'Only activity within your authorized scope is included.'
+                  data?.coverage.message ||
+                  'Only activity within your authorized scope is included.'
                 }`}
-              />
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <CustomDateRangePicker
-                    label="Activity period"
-                    dateFormat="DD/MM/YYYY"
-                    value={[
-                      period.from ? dayjs(period.from) : null,
-                      period.toExclusive ? dayjs(period.toExclusive).subtract(1, 'day') : null,
-                    ]}
-                    onChange={([start, end]: [Dayjs | null, Dayjs | null]) => {
-                      if (start?.isValid() && end?.isValid() && !end.isBefore(start, 'day')) {
-                        setPeriod({
-                          from: start.startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
-                          toExclusive: end.add(1, 'day').startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
-                        });
-                        setCreditQuery((current) => ({ ...current, page: 1 }));
-                        setDebitQuery((current) => ({ ...current, page: 1 }));
-                      }
+                contentSpacing={1}
+              >
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <CustomDateRangePicker
+                      label="Activity period"
+                      dateFormat="DD/MM/YYYY"
+                      value={[
+                        period.from ? dayjs(period.from) : null,
+                        period.toExclusive ? dayjs(period.toExclusive).subtract(1, 'day') : null,
+                      ]}
+                      onChange={([start, end]: [Dayjs | null, Dayjs | null]) => {
+                        if (start?.isValid() && end?.isValid() && !end.isBefore(start, 'day')) {
+                          setPeriod({
+                            from: start.startOf('day').format('YYYY-MM-DDTHH:mm:ssZ'),
+                            toExclusive: end
+                              .add(1, 'day')
+                              .startOf('day')
+                              .format('YYYY-MM-DDTHH:mm:ssZ'),
+                          });
+                          setCreditQuery((current) => ({ ...current, page: 1 }));
+                          setDebitQuery((current) => ({ ...current, page: 1 }));
+                        }
+                      }}
+                    />
+                  </Box>
+                  <Tooltip title="Filters">
+                    <IconButton
+                      aria-label="Filters"
+                      aria-expanded={filtersOpen}
+                      aria-controls={filtersOpen ? filtersId : undefined}
+                      color={filtersOpen ? 'primary' : 'default'}
+                      onClick={() => setFiltersOpen((value) => !value)}
+                      sx={{ width: 44, height: 44, flexShrink: 0 }}
+                    >
+                      <Iconify icon={GlobalIcons.applyFilter} />
+                    </IconButton>
+                  </Tooltip>
+                </Stack>
+                <Collapse id={filtersId} in={filtersOpen} unmountOnExit>
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: 'repeat(2, minmax(0, 1fr))',
+                        md: 'repeat(4, minmax(0, 1fr))',
+                      },
+                      gap: 1,
+                      pb: 0.5,
                     }}
-                  />
-                </Box>
-                <Tooltip title="Filters">
-                  <IconButton
-                    aria-label="Filters"
-                    aria-expanded={filtersOpen}
-                    aria-controls={filtersOpen ? filtersId : undefined}
-                    color={filtersOpen ? 'primary' : 'default'}
-                    onClick={() => setFiltersOpen((value) => !value)}
-                    sx={{ width: 44, height: 44, flexShrink: 0 }}
                   >
-                    <Iconify icon={GlobalIcons.applyFilter} />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-              <Collapse id={filtersId} in={filtersOpen} unmountOnExit>
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: 'repeat(2, minmax(0, 1fr))',
-                      md: 'repeat(4, minmax(0, 1fr))',
-                    },
-                    gap: 1,
-                    pb: 0.5,
-                  }}
-                >
-                  {select(
-                    'source',
-                    'Source',
-                    Object.entries(sourceLabels).map(([value, label]) => ({ value, label }))
-                  )}
-                  {select(
-                    'paymentMethod',
-                    'Payment method',
-                    Object.entries(PaymentMethodLabels).map(([value, label]) => ({
-                      value: Number(value),
-                      label,
-                    }))
-                  )}
-                  {select(
-                    'categoryId',
-                    'Category',
-                    (data?.categories || []).map(({ id, label }) => ({ value: id, label }))
-                  )}
-                  {select(
-                    'status',
-                    'Recognition status',
-                    recognitionLabels.map((label, value) => ({ label, value }))
-                  )}
-                </Box>
-              </Collapse>
+                    {select(
+                      'source',
+                      'Source',
+                      Object.entries(sourceLabels).map(([value, label]) => ({ value, label }))
+                    )}
+                    {select(
+                      'paymentMethod',
+                      'Payment method',
+                      Object.entries(PaymentMethodLabels).map(([value, label]) => ({
+                        value: Number(value),
+                        label,
+                      }))
+                    )}
+                    {select(
+                      'categoryId',
+                      'Category',
+                      (data?.categories || []).map(({ id, label }) => ({ value: id, label }))
+                    )}
+                    {select(
+                      'status',
+                      'Recognition status',
+                      recognitionLabels.map((label, value) => ({ label, value }))
+                    )}
+                  </Box>
+                </Collapse>
+              </FormSectionCard>
             </Scrollbar>
             <Box
               sx={{
@@ -581,14 +656,14 @@ function BankActivityContent({
             >
               <CustomizableTable
                 key={tab}
-                tableId={`bank-activity-${  tab}`}
+                tableId={`bank-activity-${tab}`}
                 tableTitle={tab === 'credit' ? 'Income transactions' : 'Expense transactions'}
                 columns={columns}
                 data={activity.isError ? [] : data?.items || []}
                 getRowAction={(row) =>
                   row.canOpenSource
                     ? {
-                        label: `View source ${  row.reference}`,
+                        label: `View source ${row.reference}`,
                         onClick: () => setSelected(row as BankActivityRow),
                       }
                     : undefined

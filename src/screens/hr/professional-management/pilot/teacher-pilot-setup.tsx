@@ -13,13 +13,34 @@ import {
 
 import { PilotFacts, PilotTable, PilotPageFrame, firstPilotPage, PilotFormDialog, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 
-import type { PilotField } from './teacher-pilot-ui';
+import type { PilotField, PilotTableData } from './teacher-pilot-ui';
 
 const memberColumns: IColumn[] = [
   { id: 'teacherName', label: 'Teacher', rowHeader: true },
   { id: 'mentorName', label: 'Mentor', render: (name: string) => name || 'Self-directed' },
   { id: 'closed', label: 'Status', render: (closed: boolean) => closed ? 'Closed' : 'Active' },
 ];
+
+function DevelopmentTable(data: PilotTableData<PilotMember>) {
+  return (
+    <PilotTable
+      id="teacher-pilot-members"
+      title="Development records"
+      columns={memberColumns}
+      empty="No development records yet."
+      {...data}
+    />
+  );
+}
+
+function DevelopmentLoading() {
+  return (
+    <Stack spacing={2} aria-busy="true" aria-label="Loading development period">
+      <Typography variant="h6">School development</Typography>
+      <DevelopmentTable rows={[]} total={0} page={firstPilotPage} loading />
+    </Stack>
+  );
+}
 
 function CohortForm({ owner, cohort, cpd, close }: {
   cohort: PilotCohort | null;
@@ -130,10 +151,10 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
   const members = useGetTeacherPilotMembersQuery(cohortQuery.currentData ? { owner, ...page } : skipToken, freshPilotQuery);
   const [write] = useWriteTeacherPilotMutation();
   if (cohortQuery.isError) return <PilotQueryError error={cohortQuery.error} retry={cohortQuery.refetch} />;
-  if (cohortQuery.isLoading) return <LinearProgress aria-label="Loading development period" />;
+  if (cohortQuery.isLoading) return <DevelopmentLoading />;
   const cohort = cohortQuery.currentData ?? null;
   const rows = members.isError ? [] : members.currentData?.items ?? [];
-  const member = rows.find((item) => item.id === selected);
+  const member = cohort ? rows.find((item) => item.id === selected) : undefined;
   const close = () => setForm(undefined);
   return (
     <Stack spacing={2.5}>
@@ -158,10 +179,12 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
         </CardContent>
       </Card>
       {members.isError && <PilotQueryError error={members.error} retry={members.refetch} />}
-      {cohort && !members.isError && (
-        <PilotTable title="Development records" id="teacher-pilot-members" columns={memberColumns} rows={rows}
+      {!cohort ? (
+        <DevelopmentTable rows={[]} total={0} page={firstPilotPage} loading={false} />
+      ) : !members.isError && (
+        <DevelopmentTable rows={rows}
           total={members.currentData?.totalCount ?? 0} page={page} setPage={setPage}
-          loading={members.isFetching && !members.currentData} empty="No development records yet."
+          loading={members.isFetching && !members.currentData}
           onRow={(row) => { setSelected(row.id); close(); }}
         />
       )}
@@ -186,7 +209,7 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
 
 export default function TeacherPilotSetup() {
   return (
-    <PilotPageFrame title="Development Setup" description="Configure staff development dates, prompts and mentor assignments.">
+    <PilotPageFrame pending={<DevelopmentLoading />} title="Development Setup" description="Configure staff development dates, prompts and mentor assignments.">
       {(context, owner) => <PilotSetupContent owner={owner} paused={context.paused} cpd={context.cpd} />}
     </PilotPageFrame>
   );

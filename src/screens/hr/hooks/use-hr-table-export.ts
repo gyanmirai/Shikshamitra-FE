@@ -1,4 +1,5 @@
 /* eslint-disable no-await-in-loop */
+import type { OpenExportFile } from 'src/redux/hr/hr-export-download';
 import type { TableExportRequest } from 'src/components/customizabaleTable/types';
 
 import { useRef, useEffect, useCallback } from 'react';
@@ -10,6 +11,8 @@ import {
   useLazyHrTableExportStatusQuery,
   useDownloadHrTableExportMutation,
 } from 'src/redux/hr/hrTableExportApi';
+
+import { chooseWorkbook } from './hr-export-destination';
 
 export function downloadTableBlob(blob: Blob, name: string) {
   const href = URL.createObjectURL(blob);
@@ -25,6 +28,7 @@ const searchInCriteria = new Set([
   'hr-professional-tax',
   'hr-attendance-import-rows',
   'hr-salary-documents',
+  'hr-salary-payments',
 ]);
 
 export const isReportPending = ({ status }: { status: string }) =>
@@ -65,11 +69,14 @@ export function useExportJob() {
       signal?.addEventListener('abort', abort, { once: true });
       try {
         let job = initial;
+        let delay = 350;
         const deadline = Date.now() + 10 * 60_000;
         while (isReportPending(job)) {
           if (!active(signal)) return undefined;
           if (Date.now() > deadline) throw new Error(timeout);
-          await new Promise((resolve) => setTimeout(resolve, reportPollInterval));
+          const interval = delay;
+          await new Promise((resolve) => setTimeout(resolve, interval));
+          delay = Math.min(delay * 2, reportPollInterval);
           if (!active(signal)) return undefined;
           job = await read(job.id);
         }
@@ -95,7 +102,8 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
   return useCallback(
     async (
       { format, columns, searchTerm, filters, sorts, signal }: TableExportRequest,
-      queryOverride?: Record<string, unknown>
+      queryOverride?: Record<string, unknown>,
+      destination?: OpenExportFile
     ) => {
       if (format === 'csv') throw new Error('HR table exports support Excel and PDF.');
       const captured = structuredClone({ ...currentQuery.current, ...queryOverride });
@@ -111,6 +119,8 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
           captured.criteria = criteria;
         if (searchTerm || Object.hasOwn(captured, 'search')) captured.search = searchTerm;
       }
+      const openFile = format === 'excel' && !queryOverride ? await chooseWorkbook(table) : destination;
+      if (openFile === null || !active(signal)) return;
       const job = await create({
         table,
         query: captured,
@@ -128,13 +138,22 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
         failure: (failed) =>
           failed.error || 'The table export was cancelled. Export again when ready.',
       });
-      if (result) {
-        const blob = await download(result.id).unwrap();
-        if (active(signal))
-          downloadTableBlob(
-            blob,
-            `${(result.name || table).replace(/[<>:"/\\|?*]+/g, '-')}.${format === 'excel' ? 'xlsx' : 'pdf'}`
-          );
+      if (!result || !active(signal)) return;
+      const name = (result.name || table).replace(/[<>:"/\\|?*]+/g, '-');
+      const transfer = download({
+        id: result.id,
+        ...(openFile && { openFile }),
+        format,
+        receive: (blob) => {
+          if (active(signal)) downloadTableBlob(blob, `${name}.${format === 'excel' ? 'xlsx' : 'pdf'}`);
+        },
+      });
+      const abort = () => transfer.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        await transfer.unwrap();
+      } finally {
+        signal?.removeEventListener('abort', abort);
       }
     },
     [table, create, status, download, cancel, active, waitForJob]

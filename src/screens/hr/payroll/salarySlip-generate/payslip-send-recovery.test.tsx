@@ -92,6 +92,16 @@ afterAll(() => {
   else process.env.NEXT_PUBLIC_API_URL = previousApiUrl;
 });
 
+it.each([
+  ['QUEUED', 'SEND_RETRY_SCHEDULED', 'The mail server was unreachable. A retry is scheduled.'],
+  ['FAILED', 'SEND_CONNECTION_FAILED', 'The mail server was unreachable after retries. Check the connection before resending.'],
+])('explains %s delivery recovery in history', async (status, errorCategory, message) => {
+  mount({ 'document-a': [{ ...attempt({ documentId: 'document-a', idempotencyKey: 'one' }, status), errorCategory }] });
+  fireEvent.click(screen.getByRole('button', { name: 'Select A' }));
+  fireEvent.click(await screen.findByText('Delivery history'));
+  expect(await screen.findByText(message, { exact: false })).toBeVisible();
+});
+
 it('uses a new explicit resend key once history confirms a send whose response was lost', async () => {
   const requests: Request[] = [];
   const history: Record<string, ReturnType<typeof attempt>[]> = {};

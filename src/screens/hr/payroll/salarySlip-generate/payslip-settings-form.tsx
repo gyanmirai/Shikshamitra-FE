@@ -74,11 +74,24 @@ export default function PayslipSettingsForm({ canEdit }: { canEdit: boolean }) {
         }}
       >
         <Stack spacing={2}>
-          <Skeleton variant="rounded" height={140} />
-          <Skeleton variant="rounded" height={280} />
-          <Skeleton variant="rounded" height={160} />
+          {['School Branding', 'Payslip Appearance', 'Statements And Register', 'Delivery'].map(
+            (title) => (
+              <Stack
+                key={title}
+                spacing={1}
+                sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}
+              >
+                <Typography variant="subtitle2">{title}</Typography>
+                <Skeleton variant="rounded" height={40} />
+                <Skeleton width="60%" />
+              </Stack>
+            )
+          )}
         </Stack>
-        <Skeleton variant="rounded" sx={{ aspectRatio: '210 / 297', height: 'auto' }} />
+        <Stack spacing={1}>
+          <Typography variant="subtitle2">Live Payslip Preview</Typography>
+          <Skeleton variant="rounded" sx={{ aspectRatio: '210 / 297', height: 'auto' }} />
+        </Stack>
       </Box>
       <Stack
         direction="row"

@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
     globalState: { currentYear: { id: 'year-1', name: '2026-27' } },
   },
   load: vi.fn(),
+  detail: vi.fn(),
+  retryDetail: vi.fn(),
   refresh: vi.fn(),
   replace: vi.fn(),
   success: vi.fn(),
@@ -39,9 +41,19 @@ const mocks = vi.hoisted(() => ({
   confirmLock: null as null | (() => Promise<void>),
   reviewHandler: null as null | (() => Promise<void>),
   adjustment: vi.fn(),
+  tdsDecision: vi.fn(),
   approvalUnavailable: false,
   approvalMode: 'Legacy',
   retryApproval: vi.fn(),
+  undecidedLeave: vi.fn(),
+  leaveRequests: [
+    {
+      employeeId: 'employee-1',
+      employeeName: 'Test Staff',
+      startDate: '2026-08-03',
+      endDate: '2026-08-03',
+    },
+  ],
 }));
 vi.mock('./payroll-approval-panel', () => ({ PayrollApprovalPanel: () => null }));
 vi.mock('./payroll-registration-readiness', () => ({ PayrollRegistrationReadiness: () => null }));
@@ -81,12 +93,20 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('./use-payroll-preview-run', () => ({ usePayrollPreviewRun: () => mocks.preview }));
+vi.mock('src/redux/runPayroll/payroll-preview-run-api', () => ({
+  usePayrollRegisterDetailQuery: (input: unknown, options: { skip: boolean }) =>
+    options.skip ? {} : mocks.detail(input),
+}));
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollApprovalSettingsQuery: () => ({
     currentData: { mode: mocks.approvalMode, version: 0 },
     isError: mocks.approvalUnavailable,
     refetch: mocks.retryApproval,
   }),
+  usePayrollUndecidedLeaveQuery: (input: unknown, options: { skip: boolean }) => {
+    if (!options.skip) mocks.undecidedLeave(input);
+    return { currentData: options.skip ? undefined : mocks.leaveRequests };
+  },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
 vi.mock('src/routes/components', () => ({
@@ -159,15 +179,26 @@ vi.mock('./salary-details-table-card', () => ({ SalaryDetailsTableCard: () => nu
 vi.mock('src/redux/hr/hr-policy-api', () => ({
   useGetHrAuditEventsQuery: (...args: unknown[]) => mocks.audit(...args),
 }));
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 12500, remainingMonths: 8 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useGetPayrollFundingOptionsQuery: () => ({ currentData: [{ id: 'default-bank', name: 'Default bank', isDefault: true, openingBalance: 1000000, credits: 0, debits: 0, availableBalance: 1000000 }], isFetching: false, isLoading: false, isError: false, refetch: vi.fn() }),
   useMarkPayrollReviewedMutation: () => mocks.mark,
   useUnmarkPayrollReviewedMutation: () => mocks.unmark,
   useGenerateAndLockPayrollMutation: () => mocks.lock,
   useLazyGetPayrollLockResultQuery: () => [mocks.lookup, { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({ data: [{ id: 'qa-bonus-component', name: 'Bonus' }], isFetching: false, isError: false }),
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
+  useRecordNoTdsDueMutation: () => mocks.tdsDecision,
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: any) => [currentQueryAndMutation(), { isLoading: false }],
@@ -211,6 +242,7 @@ beforeEach(() => {
   mocks.state.globalState.currentYear = { id: 'year-1', name: '2026-27' };
   mocks.load.mockResolvedValue({ id: 'run-2', status: 'QUEUED' });
   mocks.refresh.mockResolvedValue(true);
+  mocks.detail.mockReturnValue({ isFetching: true, refetch: mocks.retryDetail });
   mocks.preview = {
     data: {
       previewRunId: 'run-1',
@@ -262,6 +294,46 @@ beforeEach(() => {
 });
 
 describe('Run Payroll preview feedback', () => {
+  it('avoids the salary workbench when only section review is granted', () => {
+    mocks.state.auth.permissions = [
+      { name: hrPermissions.payroll.runPayrollReviewSection, isGranted: true },
+    ];
+    render(view());
+    expect(screen.getByLabelText('Payroll month')).toBeVisible();
+    expect(screen.queryByText('Payroll Register')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Generate payroll|Recalculate payroll/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps combined submissions across pages without exposing the direct lock', async () => {
+    mocks.approvalMode = 'Combined';
+    mocks.state.auth.permissions.push({
+      name: hrPermissions.payroll.runPayrollSubmit,
+      isGranted: true,
+    });
+    mocks.preview.data.items[0].reviewStatus = 'REVIEWED';
+    const ui = render(view());
+    await userEvent.click(screen.getByRole('checkbox'));
+    mocks.preview = {
+      ...mocks.preview,
+      page: 1,
+      data: {
+        ...mocks.preview.data,
+        items: [{ ...mocks.preview.data.items[0], employeeId: 'next', employeeName: 'New staff' }],
+      },
+    };
+    ui.rerender(view());
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/2 reviewed staff selected across pages/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Unmark' })).toHaveAccessibleDescription(
+      /1 reviewed staff selected on other pages.*1 selected on this page/
+    );
+    expect(screen.queryByRole('button', { name: 'Lock Reviewed' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByText(/selected across pages/)).not.toBeInTheDocument();
+  });
+
   it.each(['requestedRunId', 'searchInput', 'pageSize'])(
     'drops multi-page selection when %s changes',
     async (field) => {
@@ -280,6 +352,9 @@ describe('Run Payroll preview feedback', () => {
       };
       ui.rerender(view());
       expect(screen.getByText(/1 pending selected across pages/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Mark Reviewed' })).toHaveAccessibleDescription(
+        /1 pending selected across pages/
+      );
       expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
       mocks.preview = { ...mocks.preview, [field]: field === 'pageSize' ? 100 : 'changed' };
       ui.rerender(view());
@@ -545,6 +620,11 @@ describe('Run Payroll preview feedback', () => {
     else {
       await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
       expect(screen.getByText(/Verify TDS for this month/i)).toBeVisible();
+      expect(screen.getByText(/1 leave request is still undecided: Test Staff/)).toBeVisible();
+      expect(mocks.undecidedLeave).toHaveBeenLastCalledWith({
+        source: 'previews',
+        id: mocks.preview.runId,
+      });
       await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
     }
     if (change === 'unmount') ui.unmount();
@@ -717,7 +797,7 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.lock).not.toHaveBeenCalled();
   });
 
-  it.each(['NO_WORKING_DAYS', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION'])(
+  it.each(['NO_WORKING_DAYS', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION', 'ESI_POLICY_REQUIRED'])(
     'explains the backend blocker %s and does not offer to lock it',
     async (code) => {
       mocks.preview.data.items[0].issueCodes = [code];
@@ -829,6 +909,85 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['TDS_REVIEW_REQUIRED', 'TDS review required.'],
+    ['TDS_RULES_UNAVAILABLE', 'Manual TDS review required.'],
+  ])('records why no TDS is due for %s and recalculates payroll', async (code, label) => {
+    mocks.tdsDecision.mockReturnValue({ unwrap: () => Promise.resolve() });
+    mocks.preview.data.items[0].reviewStatus = 'PENDING';
+    mocks.preview.data.items[0].issueCodes = [code];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    const drawer = screen.getByLabelText('Staff Payroll Details');
+    expect(within(drawer).getByText(label)).toBeVisible();
+    expect(within(drawer).getByText('Blocks locking')).toBeVisible();
+    const save = within(drawer).getByRole('button', { name: 'Record no TDS due' });
+    expect(save).toBeDisabled();
+    await userEvent.type(within(drawer).getByLabelText('Reason no TDS is due'), ' Certificate checked ');
+    await userEvent.click(save);
+    expect(mocks.tdsDecision).toHaveBeenCalledExactlyOnceWith({
+      month: '2026-08', academicYearId: 'year-1', employeeId: 'employee-1', reason: 'Certificate checked',
+    });
+    await waitFor(() => expect(mocks.load).toHaveBeenCalledWith(true));
+  });
+
+  it('keeps the entered reason when recording fails', async () => {
+    mocks.tdsDecision.mockReturnValue({ unwrap: () => Promise.reject(new Error('offline')) });
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.type(screen.getByLabelText('Reason no TDS is due'), 'Certificate checked');
+    await userEvent.click(screen.getByRole('button', { name: 'Record no TDS due' }));
+    await waitFor(() => expect(mocks.tdsDecision).toHaveBeenCalled());
+    expect(screen.getByLabelText('Reason no TDS is due')).toHaveValue('Certificate checked');
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('hides the TDS reason form on your own payroll row', async () => {
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    mocks.state.auth.employee = { id: 'employee-1' };
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText('TDS review required.')).toBeVisible();
+    expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['TDS_REVIEW_REQUIRED', 'TDS review required.'],
+    ['TDS_RULES_UNAVAILABLE', 'Manual TDS review required.'],
+  ])('hides the %s reason form without adjustment permission', async (code, label) => {
+    mocks.state.auth.permissions = mocks.state.auth.permissions.filter(
+      (grant: { name: string }) => grant.name !== hrPermissions.payroll.runPayrollAdjustments
+    );
+    mocks.preview.data.items[0].issueCodes = [code];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
+  });
+
+  it('requires an explicit manual TDS decision even for a reserved deduction name', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Deduction' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Income Tax' } });
+    expect(screen.getByText(/Choose Manual salary TDS to enter/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Manual salary TDS' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('TDS');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Verified withholding' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '450' } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Annual calculation checked' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add adjustment' }));
+    expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 'employee-1', month: '2026-08', name: 'Verified withholding', amount: 450,
+      isEarning: false, isManualSalaryTds:true,reason:'Annual calculation checked',
+    }));
+    expect(mocks.adjustment.mock.calls[0][0]).not.toHaveProperty('salaryTds');
+  });
+
   it('posts a confirmed TDS calculation for this reviewed employee and month', async () => {
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
@@ -838,11 +997,12 @@ describe('Run Payroll preview feedback', () => {
     await userEvent.type(screen.getByLabelText('Prior TDS'), '24800');
     const save = screen.getByRole('button', { name: 'Add adjustment' });
     expect(save).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /I verified resident/ })).toBeEnabled());
     await userEvent.click(screen.getByRole('checkbox', { name: /I verified resident/ }));
     await userEvent.click(save);
     expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 'employee-1', month: '2026-08', name: 'TDS', amount: 12500, isEarning: false,
-      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true},
+      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true, ruleId: 'rule-1'},
     }));
   });
 
@@ -933,6 +1093,13 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.getByText('Attendance missing')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
     expect(mocks.lock).not.toHaveBeenCalled();
+  });
+
+  it('does not offer review without an effective ESIC policy', () => {
+    mocks.preview.data.items[0].reviewStatus = 'PENDING';
+    mocks.preview.data.items[0].issueCodes = ['ESI_POLICY_REQUIRED'];
+    render(view());
+    expect(screen.getByRole('checkbox', { name: 'Select payroll for Test Staff' })).toBeDisabled();
   });
 
   it('disables selection for the operator’s own payroll', () => {
@@ -1042,9 +1209,13 @@ describe('Run Payroll preview feedback', () => {
   it('preserves row selection, search, and pagination when inspecting readiness', async () => {
     mocks.preview.searchInput = 'Test';
     mocks.preview.page = 2;
+    mocks.preview.data.readiness.blockingIssues = ['NO_ATTENDANCE'];
     render(view());
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select payroll for Test Staff' }));
+    expect(screen.queryByRole('button', { name: 'Show blockers' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    expect(screen.getByText(/Clear your register selection/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Show staff with/ })).not.toBeInTheDocument();
     await userEvent.click(
       within(screen.getByRole('dialog', { name: 'Payroll Checks' })).getByRole('button', {
         name: 'Close details',
@@ -1127,6 +1298,120 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
     expect(screen.getByRole('status')).toHaveTextContent(status);
+  });
+
+  it('only suggests asking an administrator when attendance needs attention', async () => {
+    mocks.state.auth.permissions = mocks.state.auth.permissions.filter(
+      ({ name }) => name !== hrPermissions.attendance.root
+    );
+    const ui = render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const checks = within(screen.getByRole('region', { name: 'Readiness checks' }));
+    expect(checks.getByText('No attendance gaps reported.')).toBeVisible();
+    expect(checks.queryByText(/Ask your HR administrator/)).not.toBeInTheDocument();
+    mocks.preview.data.readiness.missingAttendanceCount = 1;
+    ui.rerender(view());
+    expect(checks.getByText(/Ask your HR administrator/)).toBeVisible();
+    expect(checks.queryByRole('link', { name: /Open attendance/ })).not.toBeInTheDocument();
+  });
+
+  it('opens a specific reported issue from a grouped check across all pages', async () => {
+    mocks.preview.page = 2;
+    mocks.preview.searchInput = 'Test';
+    mocks.preview.registerCriteria = { reviewState: 'LOCKED', issueClass: 'CLEAN' };
+    Object.assign(mocks.preview.data.readiness, {
+      missingAttendanceCount: 2,
+      blockingIssues: ['NO_ATTENDANCE', 'PAYROLL_DAY_COVERAGE_REQUIRED'],
+    });
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const checks = screen.getByRole('region', { name: 'Readiness checks' });
+    expect(within(checks).getByText('2 staff with attendance gaps.')).toBeVisible();
+    expect(within(checks).getAllByRole('button', { name: /Show staff with/ })).toHaveLength(2);
+    await userEvent.click(within(checks).getByRole('button', { name: /Show staff with Attendance/ }));
+    expect(mocks.preview.setSearchInput).toHaveBeenCalledWith('');
+    expect(mocks.preview.updateQuery).toHaveBeenCalledWith({
+      page: 0,
+      registerState: null,
+      search: null,
+      registerIssue: null,
+      registerIssueCode: 'NO_ATTENDANCE',
+    });
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Blocked', 3, 'BLOCKED'],
+    ['Ready to review', 4, 'READY'],
+    ['Pending finalization', 2, 'SUBMITTED'],
+    ['Finalized', 1, 'LOCKED'],
+  ] as const)('opens the full-month %s count with its exact status', async (label, count, reviewState) => {
+    Object.assign(mocks.preview.data.readiness, {
+      employeeCount: 12,
+      blockedCount: 3,
+      readyForReviewCount: 4,
+      submittedCount: 2,
+      lockedCount: 1,
+    });
+    mocks.preview.searchInput = 'Test';
+    mocks.preview.page = 3;
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const groups = within(screen.getByRole('region', { name: 'All staff this month' }));
+    await userEvent.click(groups.getByRole('button', { name: `${label} ${count}` }));
+    expect(mocks.preview.updateQuery).toHaveBeenCalledWith({
+      page: 0,
+      search: null,
+      registerState: reviewState,
+      registerIssue: null,
+      registerIssueCode: null,
+    });
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('shows genuine zero monthly groups without offering unavailable filters', async () => {
+    Object.assign(mocks.preview.data.readiness, {
+      blockedCount: 0,
+      readyForReviewCount: 0,
+      submittedCount: 0,
+    });
+    const ui = render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    const groups = within(screen.getByRole('region', { name: 'All staff this month' }));
+    expect(groups.getByRole('button', { name: 'Blocked 0' })).toBeDisabled();
+    mocks.preview.data.readiness.blockedCount = null;
+    ui.rerender(view());
+    expect(screen.queryByRole('region', { name: 'All staff this month' })).not.toBeInTheDocument();
+  });
+
+  it('limits reviews to repeat to a current server count and clears previous criteria', async () => {
+    const ui = render(view());
+    const reviews = () => screen.queryByRole('button', { name: /Reviews to repeat/ });
+    expect(reviews()).not.toBeInTheDocument();
+    mocks.preview.data.readiness.reviewResetCount = 1;
+    mocks.preview.isCurrent = false;
+    mocks.preview.isStale = true;
+    ui.rerender(view());
+    expect(reviews()).not.toBeInTheDocument();
+    mocks.preview.isCurrent = true;
+    mocks.preview.isStale = false;
+    ui.rerender(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Reviews to repeat (1)' }));
+    expect(mocks.preview.updateQuery).toHaveBeenCalledWith({
+      page: 0,
+      registerState: 'RECHECK',
+      search: null,
+      registerIssue: null,
+      registerIssueCode: null,
+    });
+    mocks.preview.registerCriteria = { reviewState: 'RECHECK' };
+    mocks.preview.data.readiness.reviewResetCount = 0;
+    mocks.preview.data.totalCount = 0;
+    mocks.preview.data.items = [];
+    ui.rerender(view());
+    expect(reviews()).not.toBeInTheDocument();
+    expect(screen.getByText('No staff match these filters.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Show all staff' })).toBeVisible();
   });
 
   it('lists additional blockers with friendly labels and keeps unknown blockers visible', async () => {
@@ -1221,6 +1506,42 @@ describe('Run Payroll preview feedback', () => {
       expect(screen.queryByRole('dialog', { name: 'Payroll Checks' })).not.toBeInTheDocument()
     );
     expect(screen.getByRole('button', { name: 'Recalculate payroll' })).toBeDisabled();
+  });
+
+  it('shows progress only for the active period and waits for success after saving starts', () => {
+    mocks.preview.data = undefined;
+    mocks.preview.isPreparing = true;
+    mocks.preview.isCalculating = true;
+    mocks.preview.isCurrent = false;
+    const status = {
+      id: 'run-1',
+      month: '2026-08',
+      academicYearId: 'year-1',
+      status: 'QUEUED',
+      completedEmployees: 0,
+      employeeCount: 100,
+    };
+    mocks.preview.status = status;
+    const ui = render(view());
+    const register = within(screen.getByRole('region', { name: 'Payroll Register' }));
+    expect(screen.getByText('Payroll queued')).toBeVisible();
+    status.status = 'RUNNING';
+    status.completedEmployees = 25;
+    ui.rerender(view());
+    expect(screen.getByText('Calculating payroll · 25 of 100 staff')).toBeVisible();
+    expect(register.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+    status.completedEmployees = 100;
+    ui.rerender(view());
+    expect(screen.getByText('Saving payroll results · 100 of 100 staff')).toBeVisible();
+    expect(register.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+    expect(mocks.success).not.toHaveBeenCalled();
+    status.completedEmployees = 101;
+    ui.rerender(view());
+    expect(screen.getByText('Calculating payroll')).toBeVisible();
+    expect(register.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+    status.month = '2026-07';
+    ui.rerender(view());
+    expect(screen.queryByText(/Calculating payroll/)).not.toBeInTheDocument();
   });
 
   it('shows localized refresh progress without background or outdated alerts', () => {
@@ -1374,6 +1695,101 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.error).not.toHaveBeenCalled();
   });
+
+  const compactItem = () => ({
+    ...mocks.preview.data.items[0],
+    employeeIdentifier: 'PAY-101',
+    fullGrossSalary: 40000,
+    grossSalary: 40000,
+    additionalEarnings: 0,
+    totalEarnings: 40000,
+    totalDeduction: 2000,
+    netPay: 38000,
+  });
+
+  it('uses full legacy rows directly and fetches no employee detail', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText('Pay Summary')).toBeVisible();
+    expect(mocks.detail).not.toHaveBeenCalled();
+  });
+
+  it('keeps compact adjustments protected and enables editing only after fresh details arrive', async () => {
+    const item = compactItem();
+    const full = {
+      ...mocks.preview.data,
+      totalCount: 1,
+      isCurrent: true,
+      items: [{ ...item, payrollAdjustments: [{ id: 'fee', name: 'Local fee', amount: 20 }] }],
+    };
+    mocks.preview.data = { ...full, registerItems: [{ ...item, hasPayrollAdjustments: true }], items: [] };
+    const ui = render(view());
+    expect(mocks.detail).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Unmark' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(mocks.detail).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: item.employeeId,
+      month: '2026-08',
+      academicYearId: 'year-1',
+      previewRunId: 'run-1',
+    }));
+    expect(screen.getByText('Loading payroll details…')).toBeVisible();
+    expect(screen.queryByText('Pay Summary')).not.toBeInTheDocument();
+    mocks.detail.mockReturnValue({ isError: true, currentData: full, refetch: mocks.retryDetail });
+    ui.rerender(view());
+    expect(screen.queryByText('Local fee')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.retryDetail).toHaveBeenCalledOnce();
+    mocks.detail.mockReturnValue({ currentData: full });
+    ui.rerender(view());
+    expect(screen.getByText('Local fee')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeEnabled();
+    mocks.detail.mockReturnValue({ currentData: { ...full, isCurrent: false } });
+    ui.rerender(view());
+    expect(screen.getByRole('button', { name: 'Add adjustment' })).toBeDisabled();
+    mocks.detail.mockReturnValue({ currentData: full, isFetching: true });
+    ui.rerender(view());
+    expect(screen.queryByText('Local fee')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add adjustment' })).not.toBeInTheDocument();
+  });
+
+  it.each(['employee', 'run', 'month', 'year', 'review', 'amount', 'missing amount', 'adjustments'])(
+    'rejects detail from a different %s without exposing pay or mutation actions',
+    async (field) => {
+      const item = compactItem();
+      const full = {
+        ...mocks.preview.data,
+        totalCount: 1,
+        isCurrent: true,
+        previewRunId: field === 'run' ? 'other' : 'run-1',
+        readiness: { ...mocks.preview.data.readiness, month: field === 'month' ? '2026-09' : '2026-08' },
+        previewLookup: { currentRun: { month: '2026-08', academicYearId: field === 'year' ? 'other' : 'year-1' } },
+        items: [{
+          ...item,
+          employeeId: field === 'employee' ? 'other' : item.employeeId,
+          reviewStatus: field === 'review' ? 'PENDING' : item.reviewStatus,
+          netPay: field === 'amount' ? 200 : item.netPay,
+          additionalEarnings: field === 'missing amount' ? undefined : item.additionalEarnings,
+          payrollAdjustments: field === 'adjustments' ? [{ id: 'new' }] : [],
+        }],
+      };
+      mocks.preview.data = {
+        ...mocks.preview.data,
+        registerItems: [{ ...item, hasPayrollAdjustments: false }],
+        items: [],
+      };
+      mocks.detail.mockReturnValue({ currentData: full });
+      render(view());
+      await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+      expect(screen.getByText(/no longer match/)).toBeVisible();
+      expect(screen.queryByText('Pay Summary')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add adjustment' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Reload register' }));
+      expect(mocks.refresh).toHaveBeenCalledOnce();
+      expect(mocks.load).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps employee details readable and adjustment save disabled when stale', async () => {
     mocks.preview.isCurrent = false;

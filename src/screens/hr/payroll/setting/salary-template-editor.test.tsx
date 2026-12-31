@@ -42,6 +42,7 @@ vi.mock('src/redux/hr/esi-policy-api', () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  loadedAddressCatalog: false,
   permissions: new Set(['View', 'Add', 'Edit']),
   updateTemplate: vi.fn(),
   createTemplate: vi.fn(),
@@ -148,6 +149,10 @@ vi.mock('src/utils/permissions', () => ({
 }));
 // Icon assets are unrelated to salary form behavior and must not start network requests.
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('country-state-city', () => {
+  mocks.loadedAddressCatalog = true;
+  return {};
+});
 
 vi.mock('src/redux/PF/PFApi', () => ({
   useLazyGetPFQuery: () => [vi.fn()],
@@ -199,6 +204,12 @@ const renderEditor = (ui: React.ReactNode) => {
 const originalTemplate = structuredClone(mocks.template);
 
 describe('SalaryTemplateEditor', () => {
+  it('opens the template editor without loading the employee address catalog', () => {
+    renderEditor(<SalaryTemplateEditor mode="create" />);
+    expect(screen.getByRole('textbox', { name: /Template name/ })).toBeVisible();
+    expect(mocks.loadedAddressCatalog).toBe(false);
+  });
+
   it('requires an explicit example state before calculating an existing template', async () => {
     const user = userEvent.setup();
     const view = render(

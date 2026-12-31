@@ -106,7 +106,7 @@ describe('Concession Type update loading', () => {
     }
   );
 
-  it('filters type and document names while retaining description punctuation', async () => {
+  it('filters the type name while retaining document name and description punctuation', async () => {
     render(<ConcessionTypeForm {...props} editData={null} />);
     const name = screen.getByRole('textbox', { name: 'Concession Type Name *' });
     fireEvent.change(name, { target: { value: 'Sibling @Discount_% 2' } });
@@ -120,7 +120,7 @@ describe('Concession Type update loading', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add document/i }));
     const documentName = await screen.findByRole('textbox', { name: 'Document Name *' });
     fireEvent.change(documentName, { target: { value: 'आय प्रमाणपत्र २@#' } });
-    await waitFor(() => expect(documentName).toHaveValue('आय प्रमाणपत्र २'));
+    await waitFor(() => expect(documentName).toHaveValue('आय प्रमाणपत्र २@#'));
     fireEvent.change(name, { target: { value: '@#$' } });
     fireEvent.blur(name);
     expect(await screen.findByText('Concession Type Name is required')).toBeVisible();
@@ -189,7 +189,7 @@ describe('Concession Type update loading', () => {
     await waitFor(() => expect(screen.getByText('Document Name is required')).toBeInTheDocument());
     expect(mutations.save).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Document Name *'), {
-      target: { value: 'Certificate' },
+      target: { value: 'Certificate (Income & Tax) / 2026.pdf' },
     });
     fireEvent.change(screen.getByLabelText('Maximum File Size (MB) *'), {
       target: { value: '2.5' },
@@ -197,7 +197,7 @@ describe('Concession Type update loading', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mutations.save).toHaveBeenCalledOnce());
     expect(mutations.save.mock.calls[0][0].body.documents[0]).toMatchObject({
-      documentName: 'Certificate',
+      documentName: 'Certificate (Income & Tax) / 2026.pdf',
       maxFileSizeBytes: 2621440,
       acceptedFormats: [4, 0, 1, 2],
       isRequired: true,

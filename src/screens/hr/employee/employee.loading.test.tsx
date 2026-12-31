@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   query: { currentData: undefined as any, data: undefined as any, isFetching: true },
   params: { employee: '' } as Record<string, string>,
   useQuery: vi.fn(),
+  byId: vi.fn((): object => ({})),
   table: vi.fn(),
   permissions: [] as { name: string; isGranted: boolean }[],
 }));
@@ -37,7 +38,7 @@ vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({ useHrTableExport: (
 vi.mock('src/redux/hr/employeeApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('src/redux/hr/employeeApi')>()),
   useGetEmployeeQuery: vi.fn(),
-  useGetEmployeeByIdQuery: () => ({}),
+  useGetEmployeeByIdQuery: state.byId,
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: (options: any) => {
@@ -69,6 +70,55 @@ vi.mock('src/components/customizabaleTable', () => ({
 }));
 
 describe('staff directory loading', () => {
+  const rehire = 'bf3b30a4-1fa1-4176-9122-a0a4e192b323';
+  const grants = ['View', 'Add', 'Edit'].map((action) => ({
+    name: `${hrPermissions.employee.list}.${action}`,
+    isGranted: true,
+  }));
+
+  it.each(['View', 'Add', 'Edit', 'mixed', 'invalid'])(
+    'skips the previous record lookup for an invalid link or missing permission (%s)',
+    (denial) => {
+      state.params = { mode: 'form', rehire: denial === 'invalid' ? '../invalid' : rehire };
+      if (denial === 'mixed') state.params.editEmployee = rehire;
+      state.permissions = grants.filter(({ name }) => !name.endsWith(`.${denial}`));
+      try {
+        render(<HrEmployee />);
+        expect(screen.getByText(/Unable to verify the previous employment/)).toBeVisible();
+        expect(state.byId).toHaveBeenLastCalledWith(state.params.rehire, expect.objectContaining({ skip: true }));
+      } finally {
+        state.permissions = [];
+        state.params = { employee: '' };
+      }
+    }
+  );
+
+  it('prevents direct edits to the personal details of a previous period', () => {
+    state.params = { mode: 'form', editEmployee: rehire };
+    state.permissions = grants;
+    state.byId.mockReturnValueOnce({ currentData: { id: rehire, status: 2, hasSubsequentEmployment: true } });
+    try {
+      render(<HrEmployee />);
+      expect(screen.getByText(/Open the current record to update personal details/)).toBeVisible();
+    } finally {
+      state.permissions = [];
+      state.params = { employee: '' };
+    }
+  });
+
+  it('rejects a previous employment with a more recent appointment', () => {
+    state.params = { mode: 'form', rehire };
+    state.permissions = grants;
+    state.byId.mockReturnValueOnce({ currentData: { id: rehire, status: 3, hasSubsequentEmployment: true } });
+    try {
+      render(<HrEmployee />);
+      expect(screen.getByText(/A later employment period already exists/)).toBeVisible();
+    } finally {
+      state.permissions = [];
+      state.params = { employee: '' };
+    }
+  });
+
   it.each([false, true])('limits the wizard to permitted steps with Edit granted: %s', async (edit) => {
     state.params = { employee: '', mode: 'form' };
     state.permissions = [

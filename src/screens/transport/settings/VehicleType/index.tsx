@@ -27,7 +27,9 @@ export default function VehicleTypeSettingScreen(props: VehicleSettingsCatalogPr
       query={query}
       onAdd={(body) => add({ academicYearId, body }).unwrap()}
       onUpdate={(vehicleTypeId, body) => update({ vehicleTypeId, academicYearId, body }).unwrap()}
-      onDelete={(vehicleTypeId) => remove({ vehicleTypeId, academicYearId }).unwrap()}
+      onDelete={(vehicleTypeId, concurrencyStamp) =>
+        remove({ vehicleTypeId, academicYearId, concurrencyStamp }).unwrap()
+      }
     />
   );
 }

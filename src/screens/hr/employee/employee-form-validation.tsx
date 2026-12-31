@@ -21,6 +21,7 @@ const getBase64SizeInBytes = (value: string) => {
 const isValidPincode = (value?: string | null) => !value || /^\d{6}$/.test(value);
 
 type PersonalInformationValidationOptions = {
+  afterExit?: string;
   requirePhoto?: boolean;
   requireIdentity?: boolean;
 };
@@ -93,7 +94,16 @@ export const getPersonalInformationValidationSchema = (
     adharNo: aadhaarValidation(options),
     panNo: panValidation(options),
     department: Yup.string(),
-    dateOfJoining: joiningDate,
+    dateOfJoining: options.afterExit
+      ? joiningDate.test(
+          'rehire-date',
+          `Choose a joining date after ${options.afterExit} and no later than today.`,
+          (value) => {
+            const date = dayjs(value as dayjs.ConfigType).format('YYYY-MM-DD');
+            return date > (options.afterExit ?? '') && date <= indiaToday();
+          }
+        )
+      : joiningDate,
     employeeGroup: Yup.string().required('Staff Group is required'),
     role: Yup.string().required('Role is required'),
     addressLine1: Yup.string().required('Building No./Flat/House No. is required'),

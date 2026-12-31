@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-22
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -27,16 +27,19 @@ The route map is frontend integration truth, not backend product truth:
 | ------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Dashboard                 | `/hr/dashboard`                                                                                         | `HR.Dashboard.View`                                                             |
 | Staff Directory           | `/hr/employee`                                                                                          | `HR.Employee.EmployeeList`                                                 |
-| Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits HR/Staff Directory navigation guards; application reads require `HR.Employee.EmployeeOnboarding.View`, and the page requires the existing `.Finalize` action. Salary/statutory write gates remain independent. |
+| Staff Onboarding | `/hr/employee/onboarding` | HR and Staff visibility plus `HR.Employee.EmployeeOnboarding.View`. Invitations use Add, status and link changes use Edit, and deletion uses Delete. Directory access is independent. |
+| Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits the Staff Onboarding guard and requires `HR.Employee.EmployeeOnboarding.Finalize`. Salary and statutory write permissions remain independent. |
+| Public staff application | `/employee-application#token=...` | The invitation authorizes the public form. Keep the fragment private. |
 | I-card                    | `/hr/i-card`                                                                                            | `HR.Employee.ICard.View`                                                   |
 | Events and holidays | `/hr/events-holidays` redirects to `/calendar/view` | Calendar and Calendar View visibility apply at the destination. The calendar API enforces `HR.Calendar.View`. |
 | Staff holidays | `/hr/holiday` redirects to `/hr/calendars` | The bookmark uses the same `HR.Policies.Calendars` guard as Work Calendars. |
 | Document settings         | `/hr/setting`                                                                                           | `HR.Employee.Setting.DocumentTypes`                                        |
 | Payroll overview          | `/hr/payroll`                                                                                           | `HR.PayrollManagement.Overview`                                            |
-| Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required before loading the preview. |
-| Run payroll               | `/hr/payroll/run-payroll`                                                                               | `HR.PayrollManagement.RunPayroll` plus lock, audit, and adjustment actions |
+| Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required. Renders the Payroll Overview screen. |
+| Run payroll | `/hr/payroll/run-payroll` | `HR.PayrollManagement.RunPayroll.View` for the register or `.ReviewSection` for the assigned section inbox only. Submission, lock, audit and adjustment actions have separate grants. |
 | Payslip & statement settings | `/hr/payroll/setting/payslip-statement-settings` | Payroll Settings visibility plus `HR.PayrollManagement.GenerateSalarySlip.View`; editing uses `.Add` and server HR-wide scope. |
 | Monthly Payslips          | `/hr/payroll/payslip-generation`      | `HR.PayrollManagement.GenerateSalarySlip.View` |
+| Salary payments | `/hr/payroll/payslip-generation?view=payments` | `HR.PayrollManagement.GenerateSalarySlip.View` is required throughout. Recording and reporting issues require its `.Add` action. Bank sheets also need `HR.PayrollManagement.PayrollStructure.Add` and `HR.Employee.EmployeeList.Edit`. Resolution requires `Finance.Accounts.Reconciliation.View`, `Finance.Accounts.Reconciliation.Add` and server-confirmed eligibility. |
 | Employee Statements       | `/hr/payroll/employee-statements`     | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | School Payroll Register   | `/hr/payroll/school-payroll-register` | `HR.PayrollManagement.GenerateSalarySlip.View` and `HR.Reports.View` |
 | Staff salaries      | `/hr/payroll/structure/{employeeId}/edit`                                            | `HR.PayrollManagement.PayrollStructure` plus Compensation View or Manage   |
@@ -47,6 +50,7 @@ The route map is frontend integration truth, not backend product truth:
 | Statutory schemes         | `/hr/payroll/setting/statutory-schemes`                                                                 | `HR.PayrollManagement.Settings.StatutorySchemes.*`                         |
 | Attendance dashboard      | `/hr/attendance-dashboard`                                                                              | `HR.AttendanceAndLeave.Dashboard.View`                                     |
 | Device attendance         | `/hr/biometric-attendance`                                                                              | `HR.AttendanceAndLeave.BiometricAttendance`                                |
+| Device import bookmark | `/hr/biometric-integration` redirects to `/hr/biometric-attendance` | Same Device Integration permissions |
 | Attendance register       | `/hr/attendance-tracking`                                                                               | `HR.AttendanceAndLeave.AttendanceTracking`                                 |
 | Mark attendance           | `/hr/manual-attendance`                                                                                 | `HR.AttendanceAndLeave.MarkAttendance`                                     |
 | Shift management          | `/hr/attendance-setting/shiftManagement`                                                                | `HR.AttendanceAndLeave.Setting.ShiftManagement`                            |
@@ -74,6 +78,7 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | I-card template editor | Staff I-Card → Create Staff I-Card / Update Staff I-Card (existing Back callback) |
 | Onboarding application | Staff Onboarding → Candidate application |
 | Payroll | Payroll Management (`/hr/payroll`) → Current page |
+| Run Payroll register and section inbox | Payroll Management returns to the selected month when the user has Payroll Overview access. Otherwise the header shows only Run Payroll. |
 | Salary template editor | Payroll Management → Salary Templates → Create / View / Edit |
 | Salary editor | Payroll Management → Staff Salaries (staff query retained) → Set Up Salary |
 | Attendance | Attendance Management (`/hr/attendance-dashboard`) → Current page |
@@ -99,7 +104,7 @@ These routes require source verification before product claims:
 
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
-| `/hr/attendance-notification` | Redirects to the guarded Attendance Management tab at `/hr/hr-notification?tab=attendanceLeave`. School-wide viewers can page through attendance and leave delivery history and retry failed reads. |
+| `/hr/attendance-notification` | Redirects to the guarded Attendance tab at `/hr/hr-notification?tab=attendanceLeave` for school-wide email rules and delivery history. |
 | `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Redirect to School CPD                                             |
 | `/hr/performance`         | Redirect to Performance Management                                 |

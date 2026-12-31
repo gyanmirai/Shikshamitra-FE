@@ -62,11 +62,14 @@ const isStudentPermission = (name: NodePermissionName) =>
   );
 
 const ANNOUNCEMENT_ROOT = 'Communication.Announcements';
+const RUN_PAYROLL_ROOT = 'HR.PayrollManagement.RunPayroll';
 
 const COMMUNICATION_CATALOG_SETTINGS =
   /^Communication\.Settings\.(AnnouncementType|EventType|HolidayType|MeetingType)$/;
 
 export const getPermissionActionLabel = (name: NodePermissionName, action: PermissionType) => {
+  if (getActionPermissionBase(name) === RUN_PAYROLL_ROOT && action === 'ReviewSection')
+    return 'Review section';
   if (getActionPermissionBase(name) === ANNOUNCEMENT_ROOT) {
     if (action === 'Add') return 'Add/Edit/Publish';
     if (action === 'Send') return 'Publish only';
@@ -76,9 +79,12 @@ export const getPermissionActionLabel = (name: NodePermissionName, action: Permi
   return action === 'ChangeStatus' ? 'Change Status' : action;
 };
 
-const getConfiguredPermissionNames = (name: NodePermissionName, permissions: PermissionGrant[]) => {
+const getConfiguredPermissionNames = (name: NodePermissionName, permissions: PermissionGrant[]): string[] => {
   const names = getPermissionNames(name);
   if (Array.isArray(name)) {
+    // The two payroll entry grants share one screen. Keep every catalogue action editable.
+    if (getActionPermissionBase(name) === RUN_PAYROLL_ROOT)
+      return getConfiguredPermissionNames(RUN_PAYROLL_ROOT, permissions);
     return names.filter((permissionName) =>
       permissions.some((permission) => permission.name === permissionName)
     );

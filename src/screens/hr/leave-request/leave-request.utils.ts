@@ -7,12 +7,12 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { formatLeaveCalendarDateForPayload } from './leave-dates';
 
 export {
+  isDateWithinAcademicYear,
+  getAcademicYearStartMonth,
   parseApiDateWithoutTimezoneShift,
   formatLeaveCalendarDateForPayload,
   formatLeaveCalendarDateForDisplay,
   resolveAcademicYearIdForLeaveDate,
-  isDateWithinAcademicYear,
-  getAcademicYearStartMonth,
   shouldDisableMonthBeforeAcademicYearStart,
 } from './leave-dates';
 
@@ -32,6 +32,7 @@ export function selfLeaveAccessMessage(...errors: unknown[]): string | null {
 export const LEAVE_POLICY_NOT_FOUND = 'HR:Leave:020015';
 export const LEAVE_MAX_DAYS_EXCEEDED = 'HR:Leave:020016';
 export const LEAVE_INSUFFICIENT_BALANCE = 'HR:Leave:020017';
+export const LEAVE_WORKED_DAYS = 'HR:Leave:WorkedDaysConfirmationRequired';
 export const LEAVE_NOTICE_PERIOD = 'HR:Leave:020018';
 export const LEAVE_PAST_DATE = 'HR:Leave:020013';
 export const LEAVE_POLICY_INACTIVE = 'HR:Leave:020019';
@@ -56,7 +57,7 @@ export function getLeaveRequestSessionLabel(halfDay?: boolean, session?: number 
 }
 
 export type LeaveCenterContext = 'hr' | 'self';
-export type LeaveCenterTab = 'my-requests' | 'approvals' | 'balance';
+export type LeaveCenterTab = 'team' | 'my-requests' | 'approvals' | 'balance';
 export type LeaveAttachmentMode = 'hr' | 'self';
 export type LeaveRequestMode = 'hr' | 'self';
 export type EmployeeOption = {
@@ -167,6 +168,20 @@ export function shouldEnforceLeaveNoticePeriod(
   }
 
   return !employee?.id || employee.id === SELF_EMPLOYEE_ID;
+}
+
+/** Past dates are for HR entering another person's leave. Everyone's own request starts today or later. */
+export function canEnterPastLeaveDates(
+  mode: LeaveRequestMode,
+  employee: EmployeeOption | null,
+  authEmployeeId?: string
+): boolean {
+  return (
+    mode !== 'self' &&
+    Boolean(employee?.id) &&
+    employee?.id !== SELF_EMPLOYEE_ID &&
+    employee?.id !== authEmployeeId
+  );
 }
 
 export function getActiveLeavePolicyRules(policy: LeavePolicyOption | null | undefined) {
@@ -314,7 +329,8 @@ export function getLeaveRequestBalanceWarning(
 export function buildCreateLeaveRequestFormData(
   values: LeaveRequestFormValuesForPayload,
   preview?: LeaveHalfDayPreview,
-  confirmedEmployeeId?: string
+  confirmedEmployeeId?: string,
+  confirmedWorkedDates: string[] = []
 ): FormData {
   const formData = new FormData();
 
@@ -336,6 +352,7 @@ export function buildCreateLeaveRequestFormData(
     formData.append('halfDaySession', String(values.halfDaySession));
   }
   formData.append('reason', values.reason.trim());
+  confirmedWorkedDates.forEach((date) => formData.append('confirmedWorkedDates', date));
 
   const { docs } = values;
   if (docs instanceof File) {
@@ -345,6 +362,14 @@ export function buildCreateLeaveRequestFormData(
   }
 
   return formData;
+}
+
+/** Days already marked as worked that this unpaid leave would remove pay for, when the server asks to confirm them. */
+export function getWorkedDatesToConfirm(error: unknown): string[] {
+  if (parseApiProblemDetail(error).errorCode !== LEAVE_WORKED_DAYS) return [];
+  const problem = error as { data?: { workedDates?: unknown; data?: { workedDates?: unknown } } };
+  const dates = problem.data?.data?.workedDates ?? problem.data?.workedDates;
+  return Array.isArray(dates) ? dates.filter((date) => typeof date === 'string') : [];
 }
 
 export function buildHalfDayConfirmation(preview: LeaveHalfDayPreview) {
@@ -432,7 +457,7 @@ export function getLeaveCenterVisibleTabs(
   canReviewLeaves: boolean
 ): LeaveCenterTab[] {
   if (context === 'hr' && canReviewLeaves) {
-    return ['balance', 'my-requests', 'approvals'];
+    return ['team', 'approvals', 'balance', 'my-requests'];
   }
   return ['balance', 'my-requests'];
 }

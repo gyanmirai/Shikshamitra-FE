@@ -18,8 +18,8 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
 import { Box, Card, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { useGetEmployeeQuery, useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
@@ -27,6 +27,7 @@ import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademic
 
 import EmployeeProfile from './employee-profile';
 import ChangeStatusForm from './chnage-status-form';
+import { rehireUnavailableReason } from './staff-rehire';
 import StaffProbationDialog from './staff-probation-dialog';
 import { StaffCreatedDialog } from './staff-created-dialog';
 import { toStaffDirectoryRow } from './staff-directory-row';
@@ -69,6 +70,7 @@ const HrEmployee = () => {
     (value: boolean) => {
       const params = new URLSearchParams(window.location.search);
       params.delete('editEmployee');
+      params.delete('rehire');
       params.delete('step');
       if (value) params.set('mode', 'form');
       else params.delete('mode');
@@ -81,6 +83,10 @@ const HrEmployee = () => {
   const requestedEditId = open ? searchParams.editEmployee || '' : '';
   const canOpenAdd = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Add`);
   const canOpenEdit = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`);
+  const canRehire = canOpenEdit && canOpenAdd && hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`);
+  const rehire = open && searchParams.rehire !== undefined;
+  const validRehireLink = rehire && canRehire && !requestedEditId && !searchParams.employee &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(searchParams.rehire);
   const canOpenProfile =
     canOpenEdit || hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`);
   const canOpenSalary =
@@ -89,15 +95,17 @@ const HrEmployee = () => {
       hrPermissions.payroll.compensationRevisionActions.view,
       hrPermissions.payroll.compensationRevisionActions.manage,
     ]);
-  const requestedEdit = useGetEmployeeByIdQuery(requestedEditId, {
-    skip: !requestedEditId || !canOpenEdit,
+  const requestedEdit = useGetEmployeeByIdQuery(rehire ? searchParams.rehire : requestedEditId, {
+    skip: rehire ? !validRehireLink : !requestedEditId || !canOpenEdit,
     refetchOnMountOrArgChange: true,
   });
-  const formEmployee = requestedEditId ? requestedEdit.currentData : editData;
+  const previous = validRehireLink && requestedEdit.currentData?.id === searchParams.rehire
+    ? requestedEdit.currentData as EmployeeDirectoryRecord : undefined;
+  const formEmployee = rehire ? null : requestedEditId ? requestedEdit.currentData : editData;
   const isEditForm = Boolean(requestedEditId || formEmployee?.id);
-  const staffFormHeading = staffEditorTitle(isEditForm, formEmployee?.fullName);
+  const staffFormHeading = rehire ? 'Rehire Staff' : staffEditorTitle(isEditForm, formEmployee?.fullName);
   const canOpenForm = isEditForm ? canOpenEdit : canOpenAdd;
-  const [createdEmployee, setCreatedEmployee] = useState<{ id: string; name: string }>();
+  const [createdEmployee, setCreatedEmployee] = useState<{ id: string; name: string; rehire: boolean }>();
 
   // Clear editData only after the form panel is gone, so the heading
   // never flips from "Update" to "Add" during the close transition.
@@ -137,31 +145,30 @@ const HrEmployee = () => {
     [employeeParams]
   );
 
+  const skipDirectory = open || Boolean(searchParams.employee);
+  const { active, filtered, tableProps: operationalTableProps } = useHrTableCriteria({
+    table: 'employee-table',
+    query: processedEmployeeParams,
+    page: employeeParams.page - 1,
+    size: employeeParams.pageSize,
+    resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
+    skip: skipDirectory,
+  });
+  const directory = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetEmployeeQuery,
+    params: processedEmployeeParams,
+    options: {
+      skip: skipDirectory || active,
+      refetchOnMountOrArgChange: staffDirectoryCacheFreshnessSeconds,
+    },
+  });
   const {
     currentData: employee,
     error: tableError,
     refetch,
     isFetching,
-    tableProps: operationalTableProps,
-  } = useHrTableQuery(
-    {
-      table: 'employee-table',
-      query: processedEmployeeParams,
-      page: employeeParams.page - 1,
-      size: employeeParams.pageSize,
-      resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
-      skip: open || Boolean(searchParams.employee),
-    },
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetEmployeeQuery,
-      params: processedEmployeeParams,
-      options: {
-        skip: open || Boolean(searchParams.employee),
-        refetchOnMountOrArgChange: staffDirectoryCacheFreshnessSeconds,
-      },
-    })
-  );
+  } = active ? filtered : directory;
   const hasDirectoryFilters =
     employeeParams.mediumStageId !== 'All' ||
     employeeParams.isTeaching !== 'All' ||
@@ -194,9 +201,9 @@ const HrEmployee = () => {
   const handleEmployeeCreated = useCallback(
     (created: { id: string; name: string }) => {
       handleClose(null, true);
-      setCreatedEmployee(created);
+      setCreatedEmployee({ ...created, rehire });
     },
-    [handleClose]
+    [handleClose, rehire]
   );
   const handleCloseStatus = (): void => {
     statusDialog.onFalse();
@@ -230,6 +237,7 @@ const HrEmployee = () => {
     [openStatusDialog]
   );
   const columns = useDirectoryColumns({
+    canRehire,
     canOpenEdit,
     canOpenSalary,
     salaryReturnHref,
@@ -264,7 +272,16 @@ const HrEmployee = () => {
           />
 
           <Card sx={{ height: '100%' }}>
-            {!canOpenForm || (requestedEditId && requestedEdit.isError && !formEmployee) ? (
+            {rehire && validRehireLink && !previous && requestedEdit.isFetching ? (
+              <LoadingScreen />
+            ) : rehire && (!previous || requestedEdit.isError || rehireUnavailableReason(previous)) ? (
+              <Alert severity="error" action={validRehireLink && (
+                <Button size="small" onClick={() => requestedEdit.refetch()}>Retry</Button>
+              )}>
+                {previous && !requestedEdit.isError ? rehireUnavailableReason(previous) :
+                  'Unable to verify the previous employment. Check your access and open Rehire Staff from the latest exit.'}
+              </Alert>
+            ) : !canOpenForm || (requestedEditId && requestedEdit.isError && !formEmployee) ? (
               <Alert
                 severity="error"
                 action={
@@ -279,12 +296,21 @@ const HrEmployee = () => {
                   ? 'Unable to open this staff edit form. Check your access or retry.'
                   : 'Unable to open this staff add form. Check your access.'}
               </Alert>
+            ) : formEmployee?.hasSubsequentEmployment && searchParams.step !== 'payroll' ? (
+              <Alert severity="info">
+                A later employment period exists. Open the current record to update personal details.
+              </Alert>
             ) : requestedEditId && !formEmployee ? (
               <LoadingScreen />
             ) : (
               <EmployeeForm
-                key={formEmployee?.id || 'new'}
-                createOnly={!isEditForm && !canOpenEdit}
+                key={previous ? `rehire-${previous.id}` : formEmployee?.id || 'new'}
+                createOnly={rehire || (!isEditForm && !canOpenEdit)}
+                previousEmployment={previous && previous.statusEffectiveDate ? {
+                  id: previous.id,
+                  name: previous.fullName || 'this staff member',
+                  lastWorkingDay: previous.statusEffectiveDate.slice(0, 10),
+                } : undefined}
                 initialStep={requestedEditId && searchParams.step === 'payroll' ? 5 : 0}
                 onBusyChange={setStaffFormBusy}
                 editData={formEmployee}
@@ -444,6 +470,7 @@ const HrEmployee = () => {
                 employeeId={editData?.id}
                 employeeName={editData.fullName ?? ''}
                 status={editData?.status}
+                awaitingRehireApproval={editData.awaitingRehireApproval}
                 joiningDate={editData?.doj}
                 onStatusUpdated={() => setRecentlyUpdatedStaff(editData.id)}
               />

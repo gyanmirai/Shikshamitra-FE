@@ -93,12 +93,12 @@ const previewPartLabels: Record<PreviewPart, string> = {
   title: 'Notification title',
   message: 'Message',
   time: 'Sent time',
-  action: 'Action link',
+  action: 'Document',
 };
 const defaultPreviewParts: Record<PreviewSurface, Record<PreviewPart, boolean>> = {
   push: { school: true, title: true, message: true, time: true, action: false },
-  inbox: { school: true, title: true, message: true, time: true, action: true },
-  opened: { school: true, title: true, message: true, time: true, action: true },
+  inbox: { school: true, title: true, message: true, time: true, action: false },
+  opened: { school: true, title: true, message: true, time: true, action: false },
 };
 
 export default function ChannelFormats() {
@@ -191,16 +191,16 @@ export function ChannelFormatPanel({
   const isInApp = label === 'In-App';
   const isEmail = label === 'Email';
   const canSetSubject = isEmail || isInApp;
-  const supportsDocuments = (isInApp || isEmail) && !schedule;
+  const supportsDocuments = isInApp || isEmail;
   const usesProviderTemplate = label === 'WhatsApp';
   const subject = canSetSubject ? (selected?.subject ?? defaultSubject) : undefined;
   const body = (usesProviderTemplate ? undefined : selected?.body) ?? defaultFormatBody(label);
   const titleLabel = label === 'Email' ? 'Email subject' : 'Notification title';
   const showsDocumentLink =
-    (isInApp || (isEmail && !schedule)) &&
+    supportsDocuments &&
     Array.from(body.matchAll(fieldPattern)).some(([, field]) => field === 'document_link');
   const actionLink = previewActionLink(link) || (schedule && isInApp ? '/school-schedule' : '');
-  const documentText = isEmail && documentNames.length > 0 ? 'See attached documents.' : '';
+  const documentText = isEmail && documentNames.length > 0 ? 'Open attachment links:' : '';
   const message = useMemo(() => plainAnnouncementMessage(description), [description]);
   const displayTime = (instant: string | null) =>
     schedule && instant ? dayjs(instant).format('DD/MM/YYYY HH:mm') : previewFormatTime(instant);
@@ -233,12 +233,11 @@ export function ChannelFormatPanel({
   );
   const subjectFields = availableFields.filter((field) => field !== 'document_link');
   const visibleParts = isInApp ? previewParts[previewSurface] : defaultPreviewParts.opened;
-  const previewBody =
-    visibleParts.action || !actionLink
-      ? result.body
-      : result.body.split(actionLink).join('').trim();
+  const previewBody = isEmail && documentText && !showsDocumentLink
+    ? `${result.body}\n\n${documentText}`
+    : result.body;
   const previewMessage = result.body ? (
-    <PreviewBody body={previewBody} actionLink={visibleParts.action ? actionLink : ''} />
+    <PreviewBody body={previewBody} actionLink={actionLink} />
   ) : message ? (
     'This format produces an empty message.'
   ) : schedule ? (
@@ -458,7 +457,7 @@ export function ChannelFormatPanel({
                         color="default"
                         checked={visibleParts[part]}
                         disabled={
-                          isSubmitting || (part === 'action' && !actionLink && !showsDocumentLink)
+                          isSubmitting || (part === 'action' && (!showsDocumentLink || documentNames.length === 0))
                         }
                         onChange={(_, checked) => updatePreviewPart(part, checked)}
                       />
@@ -517,7 +516,7 @@ export function ChannelFormatPanel({
                       {previewMessage}
                     </Typography>
                   )}
-                  {visibleParts.action && showsDocumentLink && (
+                  {visibleParts.action && showsDocumentLink && documentNames.length > 0 && (
                     <Typography variant="caption" color="text.secondary">
                       View documents
                     </Typography>
@@ -585,7 +584,7 @@ export function ChannelFormatPanel({
                     {previewMessage}
                   </Typography>
                 )}
-                {visibleParts.action && showsDocumentLink && (
+                {visibleParts.action && showsDocumentLink && documentNames.length > 0 && (
                   <Typography variant="caption" color="text.secondary">
                     View documents
                   </Typography>
@@ -637,7 +636,7 @@ export function ChannelFormatPanel({
                     {previewMessage}
                   </Typography>
                 )}
-                {visibleParts.action && showsDocumentLink && (
+                {visibleParts.action && showsDocumentLink && documentNames.length > 0 && (
                   <Typography variant="body2" color="text.secondary">
                     View documents
                   </Typography>
@@ -686,7 +685,7 @@ export function ChannelFormatPanel({
                     {previewMessage}
                   </Typography>
                 )}
-                {isEmail && showsDocumentLink && (
+                {isEmail && (showsDocumentLink || documentNames.length > 0) && (
                   <Stack spacing={0.75}>
                     <Divider />
                     <Typography variant="caption" color="text.secondary">
@@ -699,7 +698,7 @@ export function ChannelFormatPanel({
                             key={`${name}-${index}`}
                             size="small"
                             variant="outlined"
-                            icon={<Iconify icon="mdi:paperclip" width={14} />}
+                            icon={<Iconify icon="mdi:link-variant" width={14} />}
                             label={name}
                             sx={{ maxWidth: '100%' }}
                           />
@@ -707,7 +706,7 @@ export function ChannelFormatPanel({
                       </Stack>
                     ) : (
                       <Typography variant="body2" color="text.secondary">
-                        Add attachments to the announcement to include them in the email.
+                        Add attachments to include their links in the email.
                       </Typography>
                     )}
                   </Stack>

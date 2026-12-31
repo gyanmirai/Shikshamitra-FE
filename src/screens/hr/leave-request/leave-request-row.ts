@@ -24,6 +24,8 @@ export type LeaveRequestItem = {
   shiftHalf?: string | null;
   approvedSchoolTimeZoneId?: string | null;
   totalDays?: number;
+  halfDay?: boolean;
+  creditPending?: boolean;
   status: number | string;
 };
 
@@ -42,6 +44,7 @@ export type LeaveSelection = {
   status?: number | string;
   shiftHalf?: string | null;
   approvedSchoolTimeZoneId?: string | null;
+  creditPending?: boolean;
   type?: EmployeeLeaveStatusType;
 };
 

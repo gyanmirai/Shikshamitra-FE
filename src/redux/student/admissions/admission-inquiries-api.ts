@@ -143,7 +143,11 @@ export type AdmissionInquiryListInput = {
   creationTimeBefore?: string;
   divisionId?: string;
   dashboardFollowUpsDue?: boolean;
+  dashboardFollowUpPriority?: 'overdue' | 'dueToday';
   dashboardOpenOnly?: boolean;
+  dashboardActivity?: string;
+  activityFrom?: string;
+  activityTo?: string;
   academicYearId?: string;
   boardId?: string;
   mediumId?: string;

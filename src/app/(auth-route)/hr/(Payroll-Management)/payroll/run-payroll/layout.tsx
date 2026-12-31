@@ -1,10 +1,10 @@
 'use client';
 
-import { hrPermissions } from 'src/constants/hr-menus';
+import { runPayrollEntryPermissions } from 'src/constants/hr-menus';
 import StudentPermissionGuard from 'src/components/student-permission-guard';
 
 const RunPayrollLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={hrPermissions.payroll.runPayroll}>
+  <StudentPermissionGuard permissionKey={runPayrollEntryPermissions}>
     {children}
   </StudentPermissionGuard>
 );

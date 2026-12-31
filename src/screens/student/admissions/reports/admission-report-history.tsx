@@ -123,7 +123,7 @@ export default function AdmissionReportHistory({
 
   const downloadFile = async (job: AdmissionReportJob) => {
     if (job.status !== 'Completed' || !job.canDownload) return;
-    if (job.format === 'pdf') {
+    if ((job.format ?? job.request.format) === 'pdf') {
       window.open(admissionReportPdfPath(job.id), '_blank', 'noopener,noreferrer');
       return;
     }
@@ -207,6 +207,8 @@ export default function AdmissionReportHistory({
     {
       id: 'actions',
       label: 'Actions',
+      align: 'left',
+      headerAlign: 'left',
       minWidth: 100,
       isSort: false,
       isFilter: false,
@@ -235,13 +237,13 @@ export default function AdmissionReportHistory({
           });
         }
         if (job.status === 'Completed' && job.canDownload) {
-          const isPdf = job.format === 'pdf';
+          const isPdf = (job.format ?? job.request.format) === 'pdf';
           const label = isPdf ? 'Open PDF' : 'Download Excel';
           rowActions.push({
             id: 'download',
             label,
             ariaLabel: `${label  } for ${  reportName}`,
-            icon: GlobalIcons.download,
+            icon: isPdf ? GlobalIcons.pdf : GlobalIcons.excel,
             onClick: () => downloadFile(job),
             disabled: !isPdf && downloadState.isLoading,
             loading: !isPdf && downloadState.isLoading && downloadState.originalArgs?.id === job.id,
@@ -251,7 +253,7 @@ export default function AdmissionReportHistory({
           <AdaptiveThreeDotsActions
             actions={rowActions}
             moreLabel={`Actions for ${reportName}`}
-            sx={{ justifyContent: 'flex-end' }}
+            sx={{ justifyContent: 'flex-start' }}
           />
         );
       },
@@ -352,11 +354,11 @@ export default function AdmissionReportHistory({
           owner={owner}
           request={{
             ...reportExportInput(previewJob.request),
-            format: previewJob.format ?? 'excel',
+            format: previewJob.format ?? previewJob.request.format ?? 'excel',
           }}
           onClose={() => setPreviewJobId(null)}
           onDownload={previewJob.canDownload ? () => downloadFile(previewJob) : undefined}
-          isDownloading={previewJob.format !== 'pdf' && downloadState.isLoading}
+          isDownloading={(previewJob.format ?? previewJob.request.format) !== 'pdf' && downloadState.isLoading}
         />
       )}
     </Stack>

@@ -29,6 +29,7 @@ const effectiveDate = (label: string) =>
     });
 
 export const bankAccountValidationSchema = Yup.object().shape({
+  openingBalance: Yup.string().test('opening-balance', 'Enter a non-negative opening balance with up to two decimal places', (value) => !value || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) <= 999999999999.99)),
   bankName: financeNameSchema('Bank Name')
     .trim()
     .max(100, 'Bank Name must be at most 100 characters')

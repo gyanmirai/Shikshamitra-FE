@@ -1,6 +1,5 @@
 'use client';
 
-import { financeSettingNameSchema } from 'src/utils/finance-name';
 import type { RootState } from 'src/redux/store';
 import type { PolicyVersionChoice } from 'src/redux/finance/policyVersionImpact';
 import type { PolicyVersionReviewRequest } from '../components/PolicyVersionReview';
@@ -102,7 +101,7 @@ const validationSchema = Yup.object().shape({
         status === 'Active' && methods?.some((x) => x !== 'Cash'),
       then: (s) => s.required('Default Paying Bank Account is required'),
     }),
-  policyName: financeSettingNameSchema('Refund Policy Name')
+  policyName: Yup.string()
     .trim()
     .min(3, 'Must be at least 3 characters')
     .max(128, 'Cannot exceed 128 characters')
@@ -581,7 +580,6 @@ export function useRefundPolicyForm({
     const generalValid =
       !!values.policyName &&
       values.policyName.trim().length >= 3 &&
-      financeSettingNameSchema('Refund Policy Name').isValidSync(values.policyName) &&
       !errors.policyName &&
       !errors.status;
 

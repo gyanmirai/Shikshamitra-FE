@@ -1,6 +1,7 @@
 import { cloneElement } from 'react';
 import { RouterLink } from 'src/routes/components';
 import { useSearchParams } from 'src/routes/hooks';
+import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 
 import { preservePathQueryParams } from './path-utils';
 
@@ -51,13 +52,24 @@ export function useNavItem({
     ? path
     : preservePathQueryParams(path, preserveQueryParams, searchParams);
 
+  const financePath = path?.replace(/\/+$/, '');
+  const hasFinanceLoadingBoundary =
+    isFinancePolicyWorkspace(path) ||
+    financePath === financePaths.concession ||
+    financePath === financePaths.feeRefund ||
+    financePath === financePaths.feeCollection ||
+    financePath === financePaths.fees.adjustments ||
+    financePath === financePaths.invoiceReceipt;
+
   const linkProps = externalLink
     ? { href: resolvedPath, target: '_blank', rel: 'noopener' }
     : {
         component: RouterLink,
         href: resolvedPath,
-        // Keep other finance pages from competing with the current page's API reads.
-        prefetch: path === '/finance' || path?.startsWith('/finance/') ? false : undefined,
+        // These workspaces have loading boundaries for Next.js partial prefetching.
+        prefetch: !hasFinanceLoadingBoundary && (path === '/finance' || path?.startsWith('/finance/'))
+          ? false
+          : undefined,
       };
 
   const baseProps = hasChild && !enabledRootRedirect ? { component: 'div' } : linkProps;

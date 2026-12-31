@@ -5,6 +5,14 @@ import { defaultModulePermissionName } from './student-menu';
 
 const defaultFinancePermissionName = 'Finance.';
 
+export function isFinancePolicyWorkspace(pathname?: string) {
+  const path = pathname?.replace(/\/+$/, '');
+  const { collectionPolicy, refundPolicy, concessionPolicy, prorationPolicy } = financePaths.policies;
+  return [collectionPolicy, refundPolicy, concessionPolicy, prorationPolicy].some(
+    (policyPath) => policyPath === path
+  );
+}
+
 export const financePaths = {
   setup: '/finance/setup',
   dashboard: '/finance/dashboard',

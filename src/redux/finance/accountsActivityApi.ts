@@ -12,13 +12,14 @@ export type AccountsActivityRow = {
   studentId: string | null;
   studentName: string;
   grNumber?: string;
+  rollNumber?: number | null;
   classDivision?: string;
   counterparty?: string;
   categoryId?: string;
   categoryName: string;
   bankAccountId?: string;
   bankLabel: string;
-  source: 'Collection' | 'Refund' | 'Income' | 'Expense' | 'Cash deposit';
+  source: 'Collection' | 'Refund' | 'Income' | 'Expense' | 'Cash deposit' | 'Payroll';
   reference: string;
   sourceStatus: string;
   accountingStatus: string;

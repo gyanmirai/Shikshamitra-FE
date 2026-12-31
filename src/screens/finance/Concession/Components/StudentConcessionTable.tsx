@@ -87,7 +87,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
   primaryAction,
   initialTab = 'pending',
 }) => {
-  const localFilters = useFinanceAcademicFilters();
+  const localFilters = useFinanceAcademicFilters({ enabled: !academicFilters });
   const filters = academicFilters || localFilters;
   const {
     boards,
@@ -188,6 +188,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     },
     options: {
       skip: !isReady,
+      refetchOnMountOrArgChange: 30,
     },
   });
 
@@ -371,21 +372,6 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
         columns={(
           [
             {
-              id: 'studentIdentity',
-              label: 'Student (GR No.)',
-              filterType: 'string',
-              isFilter: true,
-              align: 'left',
-              sticky: true,
-              stickyPosition: 'left',
-              minWidth: 200,
-              render: (value, row) => (
-                <Typography variant="caption" fontSize="13px">
-                  {value || '-'}
-                </Typography>
-              ),
-            },
-            {
               id: 'rollNo',
               label: 'Roll No.',
               align: 'left',
@@ -399,6 +385,26 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
                   {value ?? '-'}
                 </Typography>
               ),
+              sticky: true,
+              stickyPosition: 'left',
+            },
+            {
+              id: 'studentName',
+              label: 'Student Name',
+              filterType: 'string',
+              isFilter: true,
+              align: 'left',
+              sticky: true,
+              stickyPosition: 'left',
+              minWidth: 200,
+            },
+            {
+              id: 'grNumber',
+              label: 'GR No.',
+              filterType: 'string',
+              minWidth: 130,
+              isFilter: true,
+              isSort: true,
             },
             {
               id: 'classDivision',

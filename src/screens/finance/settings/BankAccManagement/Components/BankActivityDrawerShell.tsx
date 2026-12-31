@@ -87,7 +87,7 @@ export function BankActivityDrawerShell({
           <InfoTooltipIcon
             compact
             label={bank ? `${bank.bankName} information` : 'Bank activity information'}
-            title="Review credit and debit activity for this bank account. Recorded movements do not represent a bank balance."
+            title="Review credit and debit activity for this bank account. The available balance uses the configured opening balance and confirmed recorded movements."
           />
           <Typography variant="body2" color="text.secondary">
             Academic year: {academicYearName || 'Selected academic year'}

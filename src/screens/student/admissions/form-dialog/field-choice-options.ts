@@ -151,6 +151,40 @@ export function serializeEditableAdmissionChoices(choices: EditableAdmissionChoi
   return choices.length ? JSON.stringify(choices) : undefined;
 }
 
+export function getManualChoiceRuleOptions(
+  source: { fieldType: number; optionsJson?: string | null } | undefined,
+  operator: string
+): EditableAdmissionChoice[] {
+  if (!source) return [];
+  const comparison = operator.toLowerCase();
+  const isSingleChoice =
+    [6, 8].includes(source.fieldType) &&
+    ['equals', 'notequals', 'in', 'notin'].includes(comparison);
+  const isMultiChoice = source.fieldType === 7 && ['contains', 'notcontains'].includes(comparison);
+  if (!isSingleChoice && !isMultiChoice) return [];
+  const parsed = parseEditableAdmissionChoices(source.optionsJson);
+  return parsed.error ? [] : parsed.choices;
+}
+
+export function getRuleChoiceValues(value: unknown, operator: string): string[] {
+  if (['in', 'notin'].includes(operator.toLowerCase())) {
+    return (
+      Array.isArray(value)
+        ? value.map(String)
+        : String(value ?? '')
+            .split(',')
+            .map((entry) => entry.trim())
+    ).filter(Boolean);
+  }
+  return value == null || value === '' ? [] : [String(value)];
+}
+
+export function matchRuleChoice(value: string, choices: EditableAdmissionChoice[]) {
+  return choices.find(
+    (choice) => choice.value.localeCompare(value, undefined, { sensitivity: 'accent' }) === 0
+  );
+}
+
 export function createAdmissionChoiceValue(label: string, usedValues: string[]) {
   const base =
     label

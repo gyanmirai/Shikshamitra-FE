@@ -3,8 +3,8 @@
 import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
-import { useId, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useId, useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import { hrPermissions } from 'src/constants/hr-menus';
@@ -42,13 +42,14 @@ import {
   mandatorySalaryDocumentColumns,
 } from './salary-document-fields';
 
+const fieldLabels = new Map<string, string>(salaryDocumentFields);
 const statementDefaultColumns = [...mandatorySalaryDocumentColumns, 'status'];
 function salaryDocumentSource(
   statement: boolean,
   employee: { id: string } | null,
   from: string,
   to: string
-): Pick<SalaryDocumentRequest, 'dataSource' | 'filters' | 'reportType'> {
+): Required<Pick<SalaryDocumentRequest, 'dataSource' | 'filters' | 'reportType'>> {
   if (statement) {
     return {
       reportType: 'Employee salary statement',
@@ -109,17 +110,40 @@ export default function SalaryDocumentsWorkspace({
     onClose: closeNotes,
   } = usePopover();
   const fetchEmployees = usePayslipEmployeeSearch();
+  // A parent render just after results arrive can reset MUI's keyboard highlight.
+  const staffPicker = useMemo(
+    () => (
+      <PaginatedSearchSelect
+        id="salary-statement-staff"
+        label="Staff member"
+        submitOnEnter
+        value={employee}
+        size="small"
+        minChars={2}
+        debounceMs={400}
+        fetchOptions={fetchEmployees}
+        filterOptions={(options) => options}
+        onChange={(_, value) => {
+          setEmployee(value);
+          setPage((current) => ({ ...current, number: 1 }));
+        }}
+        getOptionLabel={(option: { label: string }) => option.label}
+        isOptionEqualToValue={(option, value) => option.id === value.id}
+      />
+    ),
+    [employee, fetchEmployees]
+  );
   const ready = permissions.canView && !!to && (!statement || (!!employee && !!from && from <= to));
-  const request: SalaryDocumentRequest = {
+  const request = {
     ...salaryDocumentSource(statement, employee, from, to),
     columns: statement
       ? [...new Set([...mandatorySalaryDocumentColumns, ...columns])]
       : visibleRegisterColumns,
     page: page.number,
     pageSize: page.size,
-  };
+  } satisfies SalaryDocumentRequest;
   const exportTable = useHrTableExport('hr-salary-documents', request);
-  const { previewView, hasTableCriteria, error, clearHiddenColumnCriteria } =
+  const { previewView, result, hasTableCriteria, error, clearHiddenColumnCriteria } =
     useSalaryDocumentPreview({
       request,
       active,
@@ -127,20 +151,22 @@ export default function SalaryDocumentsWorkspace({
       closeNotes,
       resetPage: () => setPage((current) => ({ ...current, number: 1 })),
     });
-  const result = previewView.data;
+  const registerColumns = !statement && result
+    ? new Map((result.columns ?? []).map((column) => [column.id, column]))
+    : undefined;
   const preview =
-    !statement && result
+    registerColumns && result
       ? {
           ...result,
-          columns: (result.columns ?? []).filter((column) =>
-            visibleRegisterColumns.includes(column.id)
-          ),
+          columns: visibleRegisterColumns
+            .map((id) => registerColumns.get(id))
+            .filter((column) => column !== undefined),
         }
       : result;
   const finalizedCoverage =
     !statement &&
     preview?.queryWarnings?.find((warning) => /^\d+ of \d+ staff finalized /.test(warning));
-  const loading = previewView.isLoading;
+  const loading = previewView.isLoading || (active && ready && !preview && !error);
   const preset = settings.data?.presentation?.statementColumns;
   const columnControl = (
     <TextField
@@ -219,22 +245,7 @@ export default function SalaryDocumentsWorkspace({
           },
         }}
       >
-        <PaginatedSearchSelect
-          id="salary-statement-staff"
-          label="Staff member"
-          value={employee}
-          size="small"
-          minChars={2}
-          debounceMs={400}
-          fetchOptions={fetchEmployees}
-          filterOptions={(options) => options}
-          onChange={(_, value) => {
-            setEmployee(value);
-            setPage({ ...page, number: 1 });
-          }}
-          getOptionLabel={(option: { label: string }) => option.label}
-          isOptionEqualToValue={(option, value) => option.id === value.id}
-        />
+        {staffPicker}
         <TextField
           label="From month"
           type="month"
@@ -399,7 +410,7 @@ export default function SalaryDocumentsWorkspace({
                   </Typography>
                   {(['totalEarnings', 'totalDeduction', 'netPay'] as const).map((field) => (
                     <Typography key={field} variant="body2" color="text.secondary">
-                      {salaryDocumentFields.find(([id]) => id === field)?.[1]}{' '}
+                      {fieldLabels.get(field)}{' '}
                       <Box component="strong" sx={{ color: 'text.primary' }}>
                         {preview.totals?.[field] == null
                           ? 'Unavailable'
@@ -428,6 +439,12 @@ export default function SalaryDocumentsWorkspace({
         }}
         onExport={exportTable}
         preview={preview}
+        pendingLayout={{
+          dataSource: request.dataSource,
+          columns: request.columns.map((id) => ({ id, label: fieldLabels.get(id) ?? id })),
+          page: request.page,
+          pageSize: request.pageSize,
+        }}
         headerAction={
           preview?.queryWarnings?.length ? (
             <>

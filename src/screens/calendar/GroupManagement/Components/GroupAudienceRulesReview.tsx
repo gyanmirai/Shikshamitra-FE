@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { GroupAudienceInput } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import { GlobalIcons } from 'src/utils/icons';
+import { RuleConjunction } from 'src/enums/rule-conjunction';
 import { Label } from 'src/components/label';
 import { FormSectionCard } from 'src/components/form-section-card';
 import {
@@ -40,6 +41,7 @@ export interface GroupAudienceRulesReviewProps {
 
 interface ConditionRow {
   id: string;
+  conjunction: string;
   field: string;
   operator: string;
   operatorLabel?: string;
@@ -67,13 +69,14 @@ function mapRules(
   fields: ApiFilterField[],
   audience: 'Students' | 'Employees'
 ): ConditionRow[] {
-  return rules.map(({ field, operator, value }, index) => {
+  return rules.map(({ field, operator, value, conjunction }, index) => {
     const metadata = fields.find((item) => item.fieldValue === field);
     const operatorName = metadata?.operators.find((item) => item.value === operator)?.name;
     const operatorDescription =
       operator == null ? undefined : getRuleOperator(operator, operatorName);
     return {
       id: `${audience}-${field}-${operator}-${index}`,
+      conjunction: index === 0 ? '—' : conjunction === RuleConjunction.Or ? 'Or' : 'And',
       field: metadata?.name ?? `Field ${field ?? '—'}`,
       operator: operatorDescription?.symbol ?? '—',
       operatorLabel: operatorDescription?.name,
@@ -136,14 +139,16 @@ export function GroupAudienceRulesReview({
         <Table size="small" aria-label={`${label} conditions`} sx={conditionTableSx}>
           <TableHead>
             <TableRow>
-              <TableCell sx={{ width: '38%' }}>Field</TableCell>
-              <TableCell sx={{ width: '25%' }}>Operator</TableCell>
+              <TableCell sx={{ width: '20%' }}>And/Or</TableCell>
+              <TableCell sx={{ width: '31%' }}>Field</TableCell>
+              <TableCell sx={{ width: '20%' }}>Operator</TableCell>
               <TableCell>Value</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
+                <TableCell>{row.conjunction}</TableCell>
                 <TableCell component="th" scope="row">
                   {row.field}
                 </TableCell>

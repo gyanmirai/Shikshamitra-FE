@@ -1,3 +1,5 @@
+import 'src/components/scrollbar/styles.css';
+
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';
@@ -16,6 +18,7 @@ import PayrollSettings from 'src/screens/hr/payroll/setting/payroll-settings';
 import PayrollOverviewPage from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/page';
 import MonthlyPayslips from 'src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate';
 import PayrollApprovalWorkflow from 'src/screens/hr/payroll/setting/payroll-approval-workflow';
+import MonthlyPayslipsWorkspace from 'src/screens/hr/payroll/payslip-generation/monthly-payslips-workspace';
 
 const params = new URLSearchParams(window.location.search);
 const {payroll} = hrPermissions;
@@ -36,7 +39,10 @@ const payslipsView = `${payroll.generateSalarySlip}.View`;
 const rolePermissions = new Map<string, string[]>([
   ['overview-only', [overviewView, payroll.runPayroll]],
   ['overview-payslips', [overviewView, payslipsView]],
+  ['payments', [payslipsView, `${payroll.generateSalarySlip}.Add`, payroll.payrollStructureActions.add,
+    `${hrPermissions.employee.list}.Edit`]],
   ['run-only', [runPayrollView]],
+  ['review-only', [payroll.runPayrollReviewSection]],
   ['denied', []],
 ]);
 const permissions =
@@ -76,9 +82,15 @@ createRoot(document.getElementById('root')!).render(
             Synthetic local payroll data. No school records are changed.
           </Alert>
           {pathname.endsWith('/approval-workflow') ? (
-            <PayrollApprovalWorkflow />
+            <Box sx={{ display: 'flex', height: 'calc(100dvh - 128px)', minWidth: 0 }}>
+              <PayrollApprovalWorkflow />
+            </Box>
           ) : pathname.endsWith('/setting') ? (
             <PayrollSettings />
+          ) : pathname.endsWith('/payslip-generation') && params.get('view') === 'payments' ? (
+            <Box sx={{ display: 'flex', height: 'calc(100dvh - 128px)', minWidth: 0 }}>
+              <MonthlyPayslipsWorkspace />
+            </Box>
           ) : pathname.endsWith('/payslip-generation') ? (
             <MonthlyPayslips />
           ) : workbench ? (

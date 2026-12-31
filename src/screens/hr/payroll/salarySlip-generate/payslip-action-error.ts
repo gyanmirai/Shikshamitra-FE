@@ -7,6 +7,9 @@ export function payslipActionError(problem: unknown, fallback: string): string {
     }
     if (problem.status === 'PARSING_ERROR') return 'The server response could not be read. Try again.';
   }
-  const { detail } = parseApiProblemDetail(problem);
+  const { detail, errorCode } = parseApiProblemDetail(problem);
+  if (errorCode === 'HR:Payroll:030051') {
+    return 'A payslip email is being sent. Wait for delivery to finish, then try again.';
+  }
   return !detail || detail === 'Something went wrong' ? fallback : detail;
 }

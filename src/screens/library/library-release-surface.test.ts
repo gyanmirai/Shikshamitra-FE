@@ -9,7 +9,7 @@ const read = (relativePath: string) => fs.readFileSync(path.join(root, relativeP
 describe('library release surface', () => {
   it('keeps active Library pages discoverable for E2E smoke checks', () => {
     const activeSurfaces = [
-      ['src/screens/library/dashboard/library-dashboard.-screen.tsx', 'library-dashboard-page'],
+      ['src/screens/library/dashboard/index.tsx', 'library-dashboard-page'],
       ['src/screens/library/BookList/index.tsx', 'library-books-page'],
       ['src/screens/library/IssuedBook/index.tsx', 'library-issue-return-page'],
       ['src/screens/library/MemberManagement/index.tsx', 'library-members-page'],

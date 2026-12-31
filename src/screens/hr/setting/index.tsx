@@ -5,23 +5,24 @@ import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import { useSelector } from 'react-redux';
 import { useMemo, useState } from 'react';
+import { Add } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { DocumentType } from 'src/enums/documnet-type';
+import CustomDialog from 'src/components/customDialog';
+import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { Box, Stack, Button, Typography } from '@mui/material';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { Add } from '@mui/icons-material';
-import { DocumentType } from 'src/enums/documnet-type';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import CustomDialog from 'src/components/customDialog';
-import { Box, Button, Typography } from '@mui/material';
 import {
-  employeeApi,
   useGetDocumentConfigurationsQuery,
   useDeleteDocumentConfigurationMutation,
 } from 'src/redux/hr/employeeApi';
@@ -46,7 +47,7 @@ const HrSetting = () => {
   const closeEditor = () => setEditor((current) => (current === editor ? null : current));
   const confirm = useBoolean();
   const [deleteInformation, setDeleteInformation] = useState<StaffDocumentSetting | null>(null);
-  const { confirmWithUndo } = useConfirmWithUndo();
+  const [deleteError, setDeleteError] = useState('');
   const [query, setQuery] = useState({
     sorting: '',
     skipCount: 0,
@@ -83,10 +84,19 @@ const HrSetting = () => {
     })
   );
 
-  const [deleteDocumentConfiguration, { isLoading: isDeleteLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDeleteDocumentConfigurationMutation,
-  });
+  const [deleteDocumentConfiguration, { isLoading: isDeleteLoading }] =
+    useDeleteDocumentConfigurationMutation();
+  const deleteDocumentType = async () => {
+    if (!deleteInformation) return;
+    setDeleteError('');
+    try {
+      await deleteDocumentConfiguration(deleteInformation.id).unwrap();
+      confirm.onFalse();
+      shikshaMitraToast.success({ message: 'Document type deleted' });
+    } catch (error) {
+      setDeleteError(normalizeHrFailure(error).message);
+    }
+  };
 
   const tableData = useMemo<StaffDocumentSetting[] | undefined>(
     () =>
@@ -136,6 +146,7 @@ const HrSetting = () => {
               showDeleteIcon
               showThreeDots={false}
               handleDeleteClick={() => {
+                setDeleteError('');
                 setDeleteInformation(data);
                 confirm.onTrue();
               }}
@@ -156,11 +167,17 @@ const HrSetting = () => {
       <ConfirmDialog
         open={confirm.value}
         onClose={confirm.onFalse}
+        disableCancel={isDeleteLoading}
+        disableBackdropClick={isDeleteLoading}
+        disableEscapeKeyDown={isDeleteLoading}
         title="Delete"
         content={
-          <>
-            Are you sure you want to delete <strong>{deleteInformation?.title}</strong> ?
-          </>
+          <Stack spacing={2}>
+            <Typography>
+              Are you sure you want to delete <strong>{deleteInformation?.title}</strong>?
+            </Typography>
+            {deleteError && <HrNotice severity="error">{deleteError}</HrNotice>}
+          </Stack>
         }
         action={
           <Button
@@ -168,41 +185,7 @@ const HrSetting = () => {
             variant="contained"
             size="small"
             color="error"
-            onClick={async () => {
-              if (!deleteInformation) return;
-              confirmWithUndo({
-                item: deleteInformation,
-                onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
-                  dispatchFn(
-                    employeeApi.util.updateQueryData(
-                      'getDocumentConfigurations',
-                      queryParams,
-                      (draft) => {
-                        const index = draft.items?.findIndex(
-                          (b: StaffDocumentSetting) => b.id === deleteInformation?.id
-                        );
-                        setDeleteIndex(index);
-                        if (index !== -1) {
-                          draft.items.splice(index, 1);
-                        }
-                      }
-                    )
-                  ),
-                onUndoRestore: (dispatchFn, index) =>
-                  dispatchFn(
-                    employeeApi.util.updateQueryData(
-                      'getDocumentConfigurations',
-                      queryParams,
-                      (draft) => {
-                        if (!draft.items) return;
-                        draft.items.splice(index, 0, deleteInformation);
-                      }
-                    )
-                  ),
-                onCommit: () => deleteDocumentConfiguration(deleteInformation.id),
-              });
-              confirm.onFalse();
-            }}
+            onClick={deleteDocumentType}
           >
             Yes
           </Button>

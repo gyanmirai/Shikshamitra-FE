@@ -1,47 +1,23 @@
-import type { DateRange } from 'src/components/custom-date-range-picker';
+import type { TeacherStudentDashboardTrend } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
-import { useState } from 'react';
 import { Chart, useChart } from 'src/components/chart';
 import { fPercent } from 'src/utils/format-number';
+import { formatDateOnly } from 'src/utils/date-only';
+import { Box, useMediaQuery } from '@mui/material';
 import { EmptyContent } from 'src/components/empty-content';
-import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
-import { toDateOnly, parseDateOnly, formatDateOnly } from 'src/utils/date-only';
-import { Box, Stack, Button, Skeleton, Typography, useMediaQuery } from '@mui/material';
 import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
-import { useGetTeacherStudentDashboardTrendQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
+import { dashboardSafeHref } from '../admin-workspace/admin-phase2-records';
 import {
   AdminDashboardPanel,
+  AdminReadState,
   DashboardWorkspaceLink,
+  type DashboardReadState,
 } from '../admin-workspace/admin-dashboard-panel';
 
-export function TeacherDashboardTrend({
-  identityKey,
-  academicYearId,
-  divisionId,
-  schoolToday,
-  yearStart,
-  yearEnd,
-}: {
-  identityKey: string;
-  academicYearId: string;
-  divisionId?: string;
-  schoolToday?: string;
-  yearStart?: string;
-  yearEnd?: string;
-}) {
-  const [range, setRange] = useState<{ from: string; to: string }>();
-  const [rangeError, setRangeError] = useState('');
-  const query = useGetTeacherStudentDashboardTrendQuery(
-    { identityKey, academicYearId, divisionId, ...range },
-    { refetchOnFocus: true, refetchOnReconnect: true }
-  );
-  const trend = query.isError ? undefined : query.currentData;
-  const lastRange = query.data;
-  const points = trend?.points ?? [];
-  const hasRates = points.some(({ percentage }) => percentage != null);
+function TrendChart({ data }: { data: TeacherStudentDashboardTrend }) {
+  const points = data.points;
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const end = yearEnd && schoolToday && yearEnd < schoolToday ? yearEnd : schoolToday;
   const option = useChart({
     legend: { show: false },
     xaxis: {
@@ -49,109 +25,72 @@ export function TeacherDashboardTrend({
       tickAmount: Math.min(7, points.length),
     },
     yaxis: { min: 0, max: 100, labels: { formatter: (value: number) => fPercent(value) } },
-    tooltip: { y: { formatter: (value: number) => fPercent(value) } },
+    tooltip: {
+      y: { formatter: (value: number | null) => (value == null ? 'Unavailable' : fPercent(value)) },
+    },
     chart: { animations: { enabled: !reduceMotion, speed: 300 } },
     stroke: { width: 2, curve: 'straight' },
     markers: { size: 3 },
     highcharts: { plotOptions: { series: { connectNulls: false } } },
   });
+  if (!points.some(({ percentage }) => percentage != null))
+    return (
+      <EmptyContent
+        title={
+          data.from
+            ? 'No complete attendance for these dates'
+            : 'Choose dates in this academic year'
+        }
+        slotProps={{ img: { width: 90 } }}
+        sx={{ minHeight: 160, py: 2 }}
+      />
+    );
+  return (
+    <Box
+      role="img"
+      aria-label={points
+        .map(
+          ({ date, percentage }) =>
+            `${formatDateOnly(date, 'D MMM')}: ${percentage == null ? 'unavailable' : fPercent(percentage)}`
+        )
+        .join('; ')}
+    >
+      <Chart
+        type="area"
+        options={option}
+        series={[{ name: 'Attendance rate', data: points.map(({ percentage }) => percentage) }]}
+        height={220}
+        aria-hidden
+      />
+    </Box>
+  );
+}
 
-  const chooseRange = ([start, finish]: DateRange) => {
-    if (!start?.isValid() || !finish?.isValid()) return;
-    const from = toDateOnly(start);
-    const to = toDateOnly(finish);
-    if (to < from || (yearStart && from < yearStart) || (end && to > end)) {
-      setRangeError('Choose a valid range in this academic year.');
-      return;
-    }
-    if (finish.diff(start, 'day') > 30) {
-      setRangeError('Choose up to 31 days.');
-      return;
-    }
-    setRangeError('');
-    setRange({ from, to });
-  };
-
+export function TeacherDashboardTrend({
+  query,
+}: {
+  query: DashboardReadState<TeacherStudentDashboardTrend>;
+}) {
+  const reportHref = dashboardSafeHref(query.currentData?.reportHref);
   return (
     <AdminDashboardPanel
       title="Attendance Trend"
       icon="mdi:chart-line"
-      actionFullWidthOnMobile
+      description="Attendance rate is unavailable when expected register coverage is incomplete."
       action={
-        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-          <Box sx={{ width: { xs: '100%', sm: 246 }, maxWidth: '100%' }}>
-            <CustomDateRangePicker
-              label="Attendance dates"
-              dateFormat="DD/MM/YYYY"
-              value={[
-                parseDateOnly(range?.from ?? lastRange?.from),
-                parseDateOnly(range?.to ?? lastRange?.to),
-              ]}
-              minDate={parseDateOnly(yearStart) ?? undefined}
-              maxDate={parseDateOnly(end) ?? undefined}
-              referenceDate={parseDateOnly(end) ?? undefined}
-              error={Boolean(rangeError)}
-              helperText={rangeError}
-              onChange={chooseRange}
-            />
-          </Box>
-          <DashboardWorkspaceLink
-            href={trend?.reportHref ? attendanceRegisterConfigurationHref(trend.reportHref) : undefined}
-            label="View attendance report"
-            text="View report"
-            icon="mdi:arrow-right"
-          />
-        </Stack>
+        <DashboardWorkspaceLink
+          href={
+            !query.isError && reportHref
+              ? attendanceRegisterConfigurationHref(reportHref)
+              : undefined
+          }
+          label="View attendance report"
+          text="View report"
+          icon="mdi:arrow-right"
+        />
       }
     >
-      <Stack spacing={1} aria-busy={query.isFetching}>
-        {query.isError ? (
-          <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-            <Typography variant="body2" color="error.main" role="status">
-              Attendance trend could not be loaded.
-            </Typography>
-            <Button size="small" variant="outlined" color="inherit" onClick={() => query.refetch()}>
-              Retry
-            </Button>
-          </Stack>
-        ) : !trend ? (
-          <Skeleton variant="rounded" height={200} aria-label="Loading attendance trend" />
-        ) : (
-          <>
-            {hasRates ? (
-              <Box
-                role="img"
-                aria-label={points
-                  .map(
-                    ({ date, percentage }) =>
-                      `${formatDateOnly(date, 'D MMM')}: ${percentage == null ? 'unavailable' : fPercent(percentage)}`
-                  )
-                  .join('; ')}
-              >
-                <Chart
-                  type="area"
-                  options={option}
-                  series={[
-                    { name: 'Attendance', data: points.map(({ percentage }) => percentage) },
-                  ]}
-                  height={205}
-                  aria-hidden
-                />
-              </Box>
-            ) : (
-              <EmptyContent
-                title={
-                  trend.from
-                    ? 'No complete attendance for these dates'
-                    : 'Choose dates in this academic year'
-                }
-                slotProps={{ img: { width: 90 } }}
-                sx={{ minHeight: 160, py: 2 }}
-              />
-            )}
-          </>
-        )}
-      </Stack>
+      <AdminReadState query={query}>{(data) => <TrendChart data={data} />}</AdminReadState>
     </AdminDashboardPanel>
   );
 }

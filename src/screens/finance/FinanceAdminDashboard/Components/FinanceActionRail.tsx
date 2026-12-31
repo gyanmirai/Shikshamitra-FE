@@ -17,7 +17,7 @@ import { formatDashboardMoney } from '../finance-dashboard-format';
 
 const { fees } = financePermissions;
 const workIcons: Record<FinanceDashboardWork['kind'] | 'structureAssignment', string> = {
-  refundFailed: 'mdi:alert-circle-outline',
+  refundFailed: 'mdi:alert-outline',
   concessionReview: 'mdi:percent-outline',
   adjustmentReview: 'mdi:clipboard-edit-outline',
   refundReview: 'mdi:cash-refund',

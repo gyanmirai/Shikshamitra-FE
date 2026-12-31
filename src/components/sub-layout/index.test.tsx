@@ -50,7 +50,7 @@ describe('responsive module navigation', () => {
       screen.queryByRole('navigation', { name: 'Module destinations' })
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText('Open Student navigation')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Unpin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pin Student navigation' })).not.toBeInTheDocument();
   });
 
   it('opens and dismisses the existing phone drawer without losing content', async () => {
@@ -74,6 +74,10 @@ describe('responsive module navigation', () => {
     state.compact = false;
     render(workspace());
     expect(screen.getByRole('navigation', { name: 'Module destinations' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+    const pin = screen.getByRole('button', { name: 'Pin Student navigation', pressed: true });
+    fireEvent.click(pin);
+    expect(pin).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pin);
+    expect(pin).toHaveAttribute('aria-pressed', 'true');
   });
 });

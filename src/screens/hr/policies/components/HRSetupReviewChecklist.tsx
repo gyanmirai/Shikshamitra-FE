@@ -332,8 +332,8 @@ function ReviewDisclosure({
       summary={
         <AccordionSummary
           id={`${id}-summary`}
-          aria-labelledby={`${id}-title`}
-          aria-describedby={description || status ? `${id}-description` : undefined}
+          aria-labelledby={status ? `${id}-title` : undefined}
+          aria-describedby={status ? `${id}-description` : undefined}
           aria-controls={`${id}-content`}
           expandIcon={<Iconify icon="mdi:chevron-down" width={18} aria-hidden />}
           sx={{
@@ -361,8 +361,8 @@ function ReviewDisclosure({
                 width: 36,
                 height: 36,
                 flexShrink: 0,
-                bgcolor: 'action.hover',
-                borderRadius: 1,
+                bgcolor: 'action.selected',
+                borderRadius: 1.25,
                 color: 'text.secondary',
               }}
             >
@@ -379,12 +379,7 @@ function ReviewDisclosure({
               {title}
             </Typography>
             {description && (
-              <Typography
-                id={`${id}-description`}
-                component="span"
-                variant="body2"
-                color="text.secondary"
-              >
+              <Typography component="span" variant="body2" color="text.secondary">
                 {description}
               </Typography>
             )}

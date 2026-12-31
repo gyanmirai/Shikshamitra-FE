@@ -1,0 +1,438 @@
+{
+  "version": 1,
+  "widgets": [
+    {
+      "id": "announcement-board-practical",
+      "zone": "announcements",
+      "drilldownUrl": "/academic/scheduleExam",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Examination.ScheduleExam.View"
+      ]
+    },
+    {
+      "id": "announcement-ptm",
+      "zone": "announcements",
+      "drilldownUrl": "/communication/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Communication.Dashboard"
+      ]
+    },
+    {
+      "id": "calendar-periodic-test",
+      "zone": "calendar",
+      "drilldownUrl": "/academic/scheduleExam",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Examination.ScheduleExam.View"
+      ]
+    },
+    {
+      "id": "calendar-safety-drill",
+      "zone": "calendar",
+      "drilldownUrl": "/calendar/view",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Calendar.CalendarView"
+      ]
+    },
+    {
+      "id": "finance-collection",
+      "zone": "kpis",
+      "drilldownUrl": "/finance/fee-collection",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Fees.FeeCollections.View"
+      ]
+    },
+    {
+      "id": "finance-concession-impact",
+      "zone": "risks",
+      "drilldownUrl": "/finance/concession",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Fees.Concession.View"
+      ],
+      "owner": "Finance officer"
+    },
+    {
+      "id": "finance-dashboard",
+      "zone": "modules",
+      "drilldownUrl": "/finance/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance",
+        "ShikshaMitra.Module.Finance.Dashboard",
+        "ShikshaMitra.Module.Finance.Fees.FeeCollections.View",
+        "ShikshaMitra.Module.Finance.Fees.Concession.View"
+      ]
+    },
+    {
+      "id": "finance-dues",
+      "zone": "kpis",
+      "drilldownUrl": "/finance/fee-collection",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Fees.FeeCollections.View"
+      ]
+    },
+    {
+      "id": "finance-reconciliation",
+      "zone": "actions",
+      "drilldownUrl": "/finance/reconciliation",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Accounts.Reconciliation.View"
+      ],
+      "owner": "Finance"
+    },
+    {
+      "id": "hr-dashboard",
+      "zone": "modules",
+      "drilldownUrl": "/hr/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.Dashboard",
+        "ShikshaMitra.Module.HR.PayrollManagement.Dashboard.View",
+        "ShikshaMitra.Module.HR.AttendanceAndLeave.AttendanceTracking.View"
+      ]
+    },
+    {
+      "id": "hr-leave-approvals",
+      "zone": "actions",
+      "drilldownUrl": "/hr/leave-approvals",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.LeaveManagement.LeaveCenter.View",
+        "ShikshaMitra.Module.HR.LeaveManagement.LeaveCenter.Add"
+      ],
+      "owner": "HR"
+    },
+    {
+      "id": "hr-payroll-readiness",
+      "zone": "kpis",
+      "drilldownUrl": "/hr/payroll/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.PayrollManagement.Dashboard.View"
+      ]
+    },
+    {
+      "id": "hr-staff-attendance",
+      "zone": "kpis",
+      "drilldownUrl": "/hr/attendance-tracking",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.AttendanceAndLeave.AttendanceTracking.View"
+      ]
+    },
+    {
+      "id": "leadership-academic-health",
+      "zone": "modules",
+      "drilldownUrl": "/academic/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Dashboard.View"
+      ]
+    },
+    {
+      "id": "leadership-admission-approvals",
+      "zone": "actions",
+      "drilldownUrl": "/student/admissions/applications",
+      "requiredPermissions": [
+        "Students.Admissions.Applications.View"
+      ],
+      "owner": "Admissions"
+    },
+    {
+      "id": "leadership-attendance",
+      "zone": "kpis",
+      "drilldownUrl": "/student/attendance/take-attendance",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Attendance.MarkAttendance.View"
+      ]
+    },
+    {
+      "id": "leadership-certificate-risk",
+      "zone": "risks",
+      "drilldownUrl": "/setting/basic-information",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.InstituteSetup"
+      ],
+      "owner": "Admin office"
+    },
+    {
+      "id": "leadership-compliance",
+      "zone": "kpis",
+      "drilldownUrl": "/setting/basic-information",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.InstituteSetup"
+      ]
+    },
+    {
+      "id": "leadership-fee-collection",
+      "zone": "kpis",
+      "drilldownUrl": "/finance/fee-collection",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Fees.FeeCollections.View"
+      ]
+    },
+    {
+      "id": "leadership-payroll-review",
+      "zone": "actions",
+      "drilldownUrl": "/hr/payroll/run-payroll",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.PayrollManagement.RunPayroll.View"
+      ],
+      "owner": "HR"
+    },
+    {
+      "id": "leadership-total-students",
+      "zone": "kpis",
+      "drilldownUrl": "/student/profile",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Records.StudentList.View"
+      ]
+    },
+    {
+      "id": "leadership-transport-health",
+      "zone": "modules",
+      "drilldownUrl": "/transport/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Transport"
+      ]
+    },
+    {
+      "id": "principal-academic-dashboard",
+      "zone": "modules",
+      "drilldownUrl": "/academic/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Dashboard.View"
+      ]
+    },
+    {
+      "id": "principal-curriculum",
+      "zone": "kpis",
+      "drilldownUrl": "/academic/courseSubjects",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.CurriculumManagement.ChapterManagement.View"
+      ]
+    },
+    {
+      "id": "principal-leave-approvals",
+      "zone": "actions",
+      "drilldownUrl": "/hr/leave-approvals",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.LeaveManagement.LeaveCenter.View",
+        "ShikshaMitra.Module.HR.LeaveManagement.LeaveCenter.Add"
+      ],
+      "owner": "HR"
+    },
+    {
+      "id": "principal-pending-admissions",
+      "zone": "kpis",
+      "drilldownUrl": "/student/admissions/applications",
+      "requiredPermissions": [
+        "Students.Admissions.Applications.View"
+      ],
+      "owner": "Admissions"
+    },
+    {
+      "id": "principal-security-dashboard",
+      "zone": "modules",
+      "drilldownUrl": "/security-guard/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.SecurityGuard.Dashboard"
+      ]
+    },
+    {
+      "id": "principal-student-attendance",
+      "zone": "kpis",
+      "drilldownUrl": "/student/attendance/take-attendance",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Attendance.MarkAttendance.View"
+      ]
+    },
+    {
+      "id": "principal-teacher-attendance",
+      "zone": "kpis",
+      "drilldownUrl": "/hr/attendance-tracking",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.HR.AttendanceAndLeave.AttendanceTracking.View"
+      ]
+    },
+    {
+      "id": "principal-transport-applications",
+      "zone": "actions",
+      "drilldownUrl": "/transport/application-management",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Transport.ApplicationManagement"
+      ],
+      "owner": "Transport"
+    },
+    {
+      "id": "principal-weak-classes",
+      "zone": "risks",
+      "drilldownUrl": "/academic/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Dashboard.View"
+      ],
+      "owner": "Academic coordinator"
+    },
+    {
+      "id": "student-academic-summary",
+      "zone": "modules",
+      "drilldownUrl": "/student/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students"
+      ]
+    },
+    {
+      "id": "student-assignments",
+      "zone": "kpis",
+      "drilldownUrl": "/academic/homeworkCreation",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.HomeworkAndAssignment.LearningTasks.View"
+      ]
+    },
+    {
+      "id": "student-attendance",
+      "zone": "kpis",
+      "drilldownUrl": "/student/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students"
+      ]
+    },
+    {
+      "id": "student-document-update",
+      "zone": "actions",
+      "drilldownUrl": "/student/profile",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Records.StudentList.View"
+      ],
+      "owner": "Parent"
+    },
+    {
+      "id": "student-fee-status",
+      "zone": "kpis",
+      "drilldownUrl": "/finance/fee-collection",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Finance.Fees.FeeCollections.View"
+      ]
+    },
+    {
+      "id": "student-latest-result",
+      "zone": "kpis",
+      "requiredPermissions": [],
+      "owner": "Student"
+    },
+    {
+      "id": "student-learning-tasks",
+      "zone": "actions",
+      "requiredPermissions": [],
+      "owner": "Student"
+    },
+    {
+      "id": "student-transport-alert",
+      "zone": "risks",
+      "drilldownUrl": "/transport/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Transport.Dashboard"
+      ],
+      "owner": "Transport"
+    },
+    {
+      "id": "student-upcoming-exam",
+      "zone": "calendar",
+      "requiredPermissions": [],
+      "owner": "Student"
+    },
+    {
+      "id": "student-upcoming-exams",
+      "zone": "kpis",
+      "requiredPermissions": [],
+      "owner": "Student"
+    },
+    {
+      "id": "teacher-attendance",
+      "zone": "actions",
+      "drilldownUrl": "/student/attendance/take-attendance",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Attendance.MarkAttendance.View"
+      ],
+      "owner": "Teacher"
+    },
+    {
+      "id": "teacher-class-performance",
+      "zone": "modules",
+      "drilldownUrl": "/academic/dashboard",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Dashboard.View"
+      ]
+    },
+    {
+      "id": "teacher-classes",
+      "zone": "kpis",
+      "drilldownUrl": "/academic/newTimetable",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Timetable.TimetableManagement.View"
+      ]
+    },
+    {
+      "id": "teacher-exam-evaluation",
+      "zone": "kpis",
+      "drilldownUrl": "/academic/gradeEntry",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.Examination.RecordMarks.View"
+      ]
+    },
+    {
+      "id": "teacher-homework",
+      "zone": "kpis",
+      "drilldownUrl": "/academic/gradingAndFeedback",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Academics.HomeworkAndAssignment.AssessmentAndFeedback.View"
+      ]
+    },
+    {
+      "id": "teacher-student-risk",
+      "zone": "risks",
+      "drilldownUrl": "/student/profile",
+      "requiredPermissions": [
+        "ShikshaMitra.Module.Students.Records.StudentList.View"
+      ],
+      "owner": "Class teacher"
+    }
+  ],
+  "requiredIds": [
+    "announcement-board-practical",
+    "announcement-ptm",
+    "calendar-periodic-test",
+    "calendar-safety-drill",
+    "finance-collection",
+    "finance-concession-impact",
+    "finance-dashboard",
+    "finance-dues",
+    "finance-reconciliation",
+    "hr-dashboard",
+    "hr-leave-approvals",
+    "hr-payroll-readiness",
+    "hr-staff-attendance",
+    "leadership-academic-health",
+    "leadership-admission-approvals",
+    "leadership-attendance",
+    "leadership-certificate-risk",
+    "leadership-compliance",
+    "leadership-fee-collection",
+    "leadership-payroll-review",
+    "leadership-total-students",
+    "leadership-transport-health",
+    "principal-academic-dashboard",
+    "principal-curriculum",
+    "principal-leave-approvals",
+    "principal-pending-admissions",
+    "principal-security-dashboard",
+    "principal-student-attendance",
+    "principal-teacher-attendance",
+    "principal-transport-applications",
+    "principal-weak-classes",
+    "student-academic-summary",
+    "student-assignments",
+    "student-attendance",
+    "student-document-update",
+    "student-fee-status",
+    "teacher-attendance",
+    "teacher-class-performance",
+    "teacher-classes",
+    "teacher-exam-evaluation",
+    "teacher-homework",
+    "teacher-student-risk"
+  ]
+}

@@ -35,7 +35,10 @@ describe('ActiveDaysSlider', () => {
     const onChange = vi.fn();
     renderSelector([0, 1, 2, 3], onChange);
 
-    await user.click(screen.getByRole('button', { name: 'Tue: active' }));
+    const tuesday = screen.getByRole('button', { name: 'Tuesday' });
+    expect(tuesday).toHaveTextContent(/^T$/);
+    expect(tuesday).toHaveAttribute('aria-pressed', 'true');
+    await user.click(tuesday);
 
     expect(onChange).toHaveBeenCalledWith([0, 2, 3]);
   });
@@ -45,7 +48,9 @@ describe('ActiveDaysSlider', () => {
     const onChange = vi.fn();
     renderSelector([0, 2], onChange);
 
-    await user.click(screen.getByRole('button', { name: 'Sat: inactive' }));
+    const saturday = screen.getByRole('button', { name: 'Saturday' });
+    expect(saturday).toHaveAttribute('aria-pressed', 'false');
+    await user.click(saturday);
 
     expect(onChange).toHaveBeenCalledWith([0, 2, 5]);
   });
@@ -70,5 +75,22 @@ describe('ActiveDaysSlider', () => {
     await user.click(screen.getByRole('combobox', { name: 'Schedule' }));
     await user.click(screen.getByRole('option', { name: 'Mon–Fri' }));
     expect(onChange).toHaveBeenCalledWith([0, 1, 2, 3, 4]);
+  });
+
+  it('uses full weekday names in tooltips and distinct accessible names for single-letter days', async () => {
+    const user = userEvent.setup();
+    renderSelector([0, 3]);
+
+    const thursday = screen.getByRole('button', { name: 'Thursday' });
+    expect(thursday).toHaveTextContent(/^T$/);
+    expect(thursday).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tuesday' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(screen.queryByRole('button', { name: 'Sunday' })).not.toBeInTheDocument();
+
+    await user.hover(thursday);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Thursday');
   });
 });

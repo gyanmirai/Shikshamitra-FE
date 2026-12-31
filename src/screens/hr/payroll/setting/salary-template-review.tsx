@@ -19,8 +19,8 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { SalaryTotals } from '../structure/salary-summary-view';
 import { ProfessionalTaxState } from '../professional-tax-state';
 import { formatRuleLabel } from './salary-template-editor-utils';
-import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
 import { SalaryTemplatePreviewBreakdown } from './salary-template-preview-breakdown';
+import { SectionCard } from '../../employee/employee-form-fields/staff-information-card';
 
 type Props = {
   salaryBasis: SalaryBasis;

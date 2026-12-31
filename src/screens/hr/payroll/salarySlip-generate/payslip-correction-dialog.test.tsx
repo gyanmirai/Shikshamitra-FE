@@ -1,5 +1,7 @@
 import type { PayslipDocument, PayslipCorrection } from 'src/redux/hr/payslip-api';
 
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
@@ -13,12 +15,30 @@ vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const state = vi.hoisted(() => ({
   records: [] as PayslipCorrection[],
   error: false,
+  loading: false,
   start: vi.fn(),
   calculate: vi.fn(),
   review: vi.fn(),
   cancel: vi.fn(),
   apply: vi.fn(),
   refetch: vi.fn(),
+}));
+const store = configureStore({ reducer: { confirmPopup: () => ({ isChanges: false }) } });
+const { previewTds } = vi.hoisted(() => ({
+  previewTds: () => ({
+    unwrap: async () => ({ status: 'CALCULATED', ruleId: 'rule-1', annualTax: 124800, monthlyTax: 20000, remainingMonths: 6 }),
+    abort: () => {},
+    reset: () => {},
+  }),
+}));
+vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useHasSalaryTdsRulesQuery: (month: string) => ({ currentData: month !== '2027-09' }),
+  usePreviewSalaryTdsMutation: () => [previewTds],
+  useGetPayrollAdjustmentEarningOptionsQuery: () => ({
+    data: [{ id: 'component-a', name: 'Overtime' }],
+    isFetching: false,
+    isError: false,
+  }),
 }));
 vi.mock('@mui/icons-material', () => ({
   Close: () => null,
@@ -32,8 +52,8 @@ vi.mock('src/components/customDialog', () => ({
 }));
 vi.mock('src/redux/hr/payslip-api', () => ({
   useGetPayslipCorrectionsQuery: () => ({
-    currentData: state.records,
-    isLoading: false,
+    currentData: state.loading ? undefined : state.records,
+    isLoading: state.loading,
     isError: state.error,
     refetch: state.refetch,
   }),
@@ -52,6 +72,10 @@ const draft: PayslipCorrection = {
   status: 'DRAFT',
   concurrencyStamp: 'first',
   attendance: [{ date: '2026-10-01', status: 0, timeIn: null, timeOut: null }],
+  adjustments: [],
+  originalAdjustments: [],
+  originalEarningComponents: [],
+  originalDeductionComponents: [],
   originalEarnings: 10000,
   originalDeductions: 75,
   originalNetPay: 9925,
@@ -80,6 +104,7 @@ describe('payroll correction controls', () => {
   beforeEach(() => {
     state.records = [];
     state.error = false;
+    state.loading = false;
     vi.clearAllMocks();
   });
   afterEach(cleanup);
@@ -156,6 +181,7 @@ describe('payroll correction controls', () => {
           employerContributions: [],
           deductionComponents: [{ name: 'Recorded exemption', amount: 0 }],
         },
+        originalDeductionComponents: [{ name: 'Recorded exemption', amount: 0 }],
       },
     ];
     renderDialog();
@@ -203,6 +229,7 @@ describe('payroll correction controls', () => {
           employerCost: 9809.45,
           earningComponents: [{ name: 'Basic', amount: 9500.45 }],
         },
+        originalEarningComponents: [{ name: 'Basic', amount: 10000 }],
       },
     ];
     renderDialog();
@@ -216,7 +243,7 @@ describe('payroll correction controls', () => {
     expect(
       within(comparison).getByRole('row', { name: 'School cost ₹10,325 ₹9,809.45' })
     ).toBeInTheDocument();
-    expect(screen.getByText('Basic: ₹9,500.45')).toBeInTheDocument();
+    expect(screen.getByText('Basic: ₹10,000 to ₹9,500.45')).toBeInTheDocument();
   });
 
   it('preserves edited attendance on a failed calculation and background refresh', async () => {
@@ -293,6 +320,38 @@ describe('payroll correction controls', () => {
     expect(screen.getByRole('button', { name: 'Reissue payslip' })).toBeDisabled();
   });
 
+  it('lets the school approver reissue without preparation permissions', async () => {
+    const approval = { required: true, approverName: 'Asha', canComplete: true, blockedCode: null };
+    const reviewed = { ...draft, status: 'REVIEWED' as const, candidate, approval };
+    state.records = [reviewed];
+    state.apply.mockReturnValue({ unwrap: () => Promise.resolve({ ...reviewed, status: 'APPLIED' }) });
+    renderThemed(<PayslipCorrectionDialog {...props} canEdit={false} canReview={false} />);
+    expect(screen.getByRole('button', { name: 'Recalculate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel correction' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reissue payslip' }));
+    await waitFor(() =>
+      expect(state.apply).toHaveBeenCalledExactlyOnceWith({ id: draft.id, concurrencyStamp: 'first' })
+    );
+  });
+
+  it.each([
+    ['HR:Payroll:030053', 'Asha must complete this correction.'],
+    ['HR:Payroll:030054', 'You prepared part of this correction. Ask another person to recalculate and review it.'],
+    [
+      'HR:Payroll:030057',
+      'You started this correction, so you cannot approve it. Cancel it and ask another person to start a new one.',
+    ],
+    ['HR:Payroll:030052', 'Payroll approval is paused. Resume it before completing this correction.'],
+    ['HR:Payroll:030047', 'Recalculate and review this correction again before it can be approved.'],
+  ])('blocks reissue and explains approval state %s', (blockedCode, message) => {
+    const approval = { required: true, approverName: 'Asha', canComplete: false, blockedCode };
+    state.records = [{ ...draft, status: 'REVIEWED', candidate, approval }];
+    renderDialog();
+    expect(screen.getByRole('button', { name: 'Reissue payslip' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Recalculate' })).toBeEnabled();
+    expect(screen.getByText(message)).toHaveAttribute('role', 'status');
+  });
+
   it('adopts a server-side cancellation when the form has no unsaved changes', async () => {
     state.records = [draft];
     const view = renderDialog();
@@ -304,6 +363,18 @@ describe('payroll correction controls', () => {
     );
     expect(screen.getByLabelText('Correction reason')).toHaveValue('');
     expect(screen.getByText('Cancelled · Correct attendance')).toBeInTheDocument();
+  });
+
+  it('allows closing while history is loading without starting a correction', () => {
+    state.loading = true;
+    renderDialog();
+    expect(screen.getByLabelText('Loading correction')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start correction' })).toBeDisabled();
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toBeEnabled();
+    fireEvent.click(close);
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(state.start).not.toHaveBeenCalled();
   });
 
   it('protects an unsaved reason on close and allows declining or accepting discard', async () => {
@@ -353,7 +424,7 @@ describe('payroll correction controls', () => {
     fireEvent.change(screen.getByLabelText('Attendance date'), { target: { value: '2026-10-02' } });
     expect(add).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Recalculate' })).toBeDisabled();
-    fireEvent.mouseDown(screen.getByLabelText('Attendance', { exact: true }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Attendance' }));
     fireEvent.click(screen.getByRole('option', { name: 'Full-day leave' }));
     fireEvent.click(add);
     fireEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
@@ -510,7 +581,9 @@ describe('payroll correction controls', () => {
 function renderThemed(ui: React.ReactElement) {
   return render(ui, {
     wrapper: ({ children }) => (
-      <ThemeProvider theme={createTheme(defaultSettings)}>{children}</ThemeProvider>
+      <Provider store={store}>
+        <ThemeProvider theme={createTheme(defaultSettings)}>{children}</ThemeProvider>
+      </Provider>
     ),
   });
 }

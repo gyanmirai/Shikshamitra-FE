@@ -10,6 +10,11 @@ const auth = vi.hoisted(() => ({
   permissionsInitialized: true,
 }));
 const prefetch = vi.hoisted(() => vi.fn());
+const prefetchApproval = vi.hoisted(() => vi.fn());
+vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
+  payrollApprovalApi: { usePrefetch: () => prefetchApproval },
+  approvalSettingsFreshSeconds: 10,
+}));
 vi.mock('src/redux/hr/salary-template-api', () => ({
   salaryTemplateApi: { usePrefetch: () => prefetch },
 }));
@@ -30,6 +35,7 @@ vi.mock('src/routes/components', () => ({ RouterLink: 'a' }));
 
 beforeEach(() => {
   prefetch.mockClear();
+  prefetchApproval.mockClear();
   auth.permissions = [];
   auth.loading = false;
   auth.permissionsInitialized = true;
@@ -71,6 +77,10 @@ it('offers Approval Workflow to a payroll workflow manager with Run Payroll view
     'href',
     '/hr/payroll/setting/approval-workflow'
   );
+  expect(prefetchApproval).not.toHaveBeenCalled();
+  fireEvent.focus(screen.getByRole('link', { name: 'Open approval workflow' }));
+  expect(prefetchApproval).toHaveBeenCalledWith(undefined);
+  expect(prefetch).not.toHaveBeenCalled();
 });
 
 it('requires Run Payroll view access as well as the workflow management grant', () => {

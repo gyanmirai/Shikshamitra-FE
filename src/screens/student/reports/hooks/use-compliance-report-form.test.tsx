@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => ({
     currentData: {
       academicYears: [{ id: 'year-1', name: '2026–27' }],
       boards: [
-        { id: 'board-1', name: 'CBSE' },
-        { id: 'board-2', name: 'GSEB' },
+        { id: 'board-1', name: 'CBSE', boardType: 'CBSE' },
+        { id: 'board-2', name: 'GSEB', boardType: 'GSEB' },
       ],
       mediums: [
         { id: 'medium-1', name: 'English', parentId: 'board-1' },
@@ -95,6 +95,7 @@ describe('Student Records export format', () => {
       reportType: 'DivisionStrength',
       academicYearId: 'year-1',
       format: 'pdf',
+      listFilters: { enhanced: true, boardIds: [], mediumIds: [], standardIds: [], divisionIds: [] },
       skipCount: 0,
       maxResultCount: 100,
     });
@@ -142,10 +143,7 @@ describe('Compliance report scope', () => {
       reportType: 'UdiseBaseline',
       academicYearId: 'year-1',
       format: 'excel',
-      boardId: undefined,
-      mediumId: undefined,
-      standardId: undefined,
-      divisionId: undefined,
+      listFilters: { enhanced: true, boardIds: [], mediumIds: [], standardIds: [], divisionIds: [], lastUdiseExportFrom: undefined, lastUdiseExportTo: undefined },
       skipCount: 0,
       maxResultCount: 25,
     });
@@ -153,25 +151,16 @@ describe('Compliance report scope', () => {
   it('sends the actual selected board/medium/class/division and clears descendants when parent changes', async () => {
     const { result } = renderHook(() => useScopedStudentReportForm('EligibilityTracking'));
     await act(async () => {
-      await result.current.form.setValues({
-        ...result.current.form.values,
-        academicYearId: 'year-1',
-        boardId: 'board-1',
-        mediumId: 'medium-1',
-        standardId: 'class-1',
-        divisionId: 'division-1',
-      });
+      await result.current.form.setFieldValue('listFilters', { enhanced: true, boardIds: ['board-1'], mediumIds: ['medium-1'], standardIds: ['class-1'], divisionIds: ['division-1'] });
     });
     await act(async () => {
       await result.current.form.submitForm();
     });
     expect(result.current.request).toMatchObject({
-      mediumId: 'medium-1',
-      standardId: 'class-1',
-      divisionId: 'division-1',
+      listFilters: { mediumIds: ['medium-1'], standardIds: ['class-1'], divisionIds: ['division-1'] },
     });
     await act(async () => {
-      result.current.change('boardId', 'board-2');
+      result.current.changeListFilter('boardIds', ['board-2']);
     });
     expect(result.current.form.values).toMatchObject({
       academicYearId: 'year-1',
@@ -179,28 +168,25 @@ describe('Compliance report scope', () => {
       exitFrom: null,
       exitTo: null,
       birthdayDates: [null, null],
-      boardId: 'board-2',
-      mediumId: '',
-      standardId: '',
-      divisionId: '',
+      listFilters: { boardIds: ['board-2'], mediumIds: [], standardIds: [], divisionIds: [] },
     });
     expect(result.current.request).toBeNull();
   });
   it.each(['Renamed state board', 'gseb'])(
-    'passes authorized board IDs unchanged when the displayed name is %s',
+    'uses the recorded GSEB board type even when the displayed name is %s',
     async (name) => {
       mocks.response.currentData.boards[1].name = name;
       const { result } = renderHook(() => useScopedStudentReportForm('GujaratCompliance'));
-      expect(result.current.boards.map((item) => item.id)).toEqual(['board-1', 'board-2']);
+      expect(result.current.boards.map((item) => item.id)).toEqual(['board-2']);
       await act(async () => {
-        result.current.change('boardId', 'board-2');
+        result.current.changeListFilter('boardIds', ['board-2']);
       });
       expect(result.current.mediums.map((item) => item.id)).toEqual(['medium-2']);
       await act(async () => {
-        result.current.change('mediumId', 'medium-2');
+        result.current.changeListFilter('mediumIds', ['medium-2']);
       });
       await act(async () => {
-        result.current.change('standardId', 'class-2');
+        result.current.changeListFilter('standardIds', ['class-2']);
       });
       await act(async () => {
         await result.current.form.submitForm();
@@ -208,9 +194,7 @@ describe('Compliance report scope', () => {
       expect(result.current.request).toMatchObject({
         reportType: 'GujaratCompliance',
         academicYearId: 'year-1',
-        boardId: 'board-2',
-        mediumId: 'medium-2',
-        standardId: 'class-2',
+        listFilters: { boardIds: ['board-2'], mediumIds: ['medium-2'], standardIds: ['class-2'] },
       });
     }
   );
@@ -251,10 +235,7 @@ describe('Compliance report scope', () => {
       reportType: 'AgeSummary',
       academicYearId: 'year-1',
       format: 'excel',
-      boardId: 'board-1',
-      mediumId: 'medium-1',
-      standardId: 'class-1',
-      divisionId: 'division-1',
+      listFilters: { enhanced: true, boardIds: ['board-1'], mediumIds: ['medium-1'], standardIds: ['class-1'], divisionIds: ['division-1'] },
       ageAsOf: '2027-01-15',
       skipCount: 0,
       maxResultCount: 100,
@@ -281,7 +262,7 @@ describe('Compliance report scope', () => {
     expect(onQueue).not.toHaveBeenCalled();
 
     await act(async () => {
-      result.current.change('divisionId', 'division-1');
+      result.current.changeListFilter('divisionIds', ['division-1']);
     });
     mocks.permissions = mocks.permissions.filter((name) => name !== 'Students.Records.Reports.Add');
     rerender();
@@ -292,7 +273,7 @@ describe('Compliance report scope', () => {
     await act(async () => {
       await result.current.submit('preview');
     });
-    expect(result.current.request).toMatchObject({ divisionId: 'division-1' });
+    expect(result.current.request).toMatchObject({ listFilters: { divisionIds: ['division-1'] } });
   });
   it('does not fetch or preview compliance data without Identity Compliance view access', async () => {
     mocks.permissions = mocks.permissions.filter(
@@ -309,7 +290,7 @@ describe('Compliance report scope', () => {
     mocks.permissions = ['Students.Records.Reports.View', 'Students.Records.StudentList.View'];
     const { result } = renderHook(() => useScopedStudentReportForm('DivisionStrength'));
     await act(async () => {
-      result.current.change('divisionId', 'division-1');
+      result.current.changeListFilter('divisionIds', ['division-1']);
     });
     await act(async () => {
       await result.current.form.submitForm();
@@ -317,7 +298,7 @@ describe('Compliance report scope', () => {
     expect(result.current.request).toMatchObject({
       reportType: 'DivisionStrength',
       academicYearId: 'year-1',
-      divisionId: 'division-1',
+      listFilters: { divisionIds: ['division-1'] },
     });
     expect(result.current.canGenerate).toBe(false);
     expect(result.current.request).not.toHaveProperty('ageAsOf');
@@ -327,6 +308,10 @@ describe('Compliance report scope', () => {
     'requires a valid age date for %s and serializes it without a time',
     async (reportType) => {
       const { result } = renderHook(() => useScopedStudentReportForm(reportType));
+      expect(result.current.form.values.ageAsOf?.format('YYYY-MM-DD')).toBe(result.current.schoolDate.format('YYYY-MM-DD'));
+      await act(async () => {
+        await result.current.form.setFieldValue('ageAsOf', null);
+      });
       await act(async () => {
         await result.current.form.submitForm();
       });
@@ -398,7 +383,7 @@ describe('Compliance report scope', () => {
   it('keeps the filters after a scope read fails', async () => {
     const { result, rerender } = renderHook(() => useScopedStudentReportForm('UdiseBaseline'));
     await act(async () => {
-      result.current.change('boardId', 'board-1');
+      result.current.changeListFilter('boardIds', ['board-1']);
     });
     mocks.response.isError = true;
     rerender();
@@ -406,7 +391,20 @@ describe('Compliance report scope', () => {
       await result.current.form.submitForm();
     });
     expect(result.current.request).toBeNull();
-    expect(result.current.form.values.boardId).toBe('board-1');
+    expect(result.current.form.values.listFilters.boardIds).toEqual(['board-1']);
+  });
+  it('uses inclusive calendar dates for the last UDISE export filter and rejects inverted bounds', async () => {
+    const { result } = renderHook(() => useScopedStudentReportForm('UdiseBaseline'));
+    await act(async () => {
+      await result.current.form.setFieldValue('udiseExportFrom', dayjs('2026-12-02'));
+      await result.current.form.setFieldValue('udiseExportTo', dayjs('2026-12-01'));
+    });
+    await act(async () => { await result.current.form.submitForm(); });
+    expect(result.current.form.errors.udiseExportTo).toBe('Export to must be on or after Export from.');
+    expect(result.current.request).toBeNull();
+    await act(async () => { await result.current.form.setFieldValue('udiseExportTo', dayjs('2026-12-02')); });
+    await act(async () => { await result.current.form.submitForm(); });
+    expect(result.current.request).toMatchObject({ listFilters: { lastUdiseExportFrom: '2026-12-02', lastUdiseExportTo: '2026-12-02' } });
   });
 });
 
@@ -430,13 +428,17 @@ describe('Birthday wish list scope', () => {
     await act(async () => {
       await result.current.form.submitForm();
     });
-    expect(result.current.request).toBeNull();
-    expect(result.current.form.errors.birthdayDates).toBe('Choose a valid start and end date.');
+    expect(result.current.request).toMatchObject({
+      ageAsOf: result.current.schoolDate.format('YYYY-MM-DD'),
+      birthdayFrom: result.current.schoolDate.add(1, 'day').format('YYYY-MM-DD'),
+      birthdayTo: result.current.schoolDate.add(7, 'day').format('YYYY-MM-DD'),
+      listFilters: { enhanced: true, divisionIds: [] },
+    });
     await act(async () => {
       await result.current.form.setFieldValue('birthdayDates', [dayjs('2026-07-01T16:30:00'), dayjs('2026-07-01T23:59:00')]);
     });
     await act(async () => {
-      result.current.change('divisionId', 'division-1');
+      result.current.changeListFilter('divisionIds', ['division-1']);
     });
     await act(async () => {
       await result.current.form.submitForm();
@@ -444,7 +446,7 @@ describe('Birthday wish list scope', () => {
     expect(result.current.request).toMatchObject({
       reportType: 'BirthdayWishList',
       academicYearId: 'year-1',
-      divisionId: 'division-1',
+      listFilters: { divisionIds: ['division-1'] },
       birthdayFrom: '2026-07-01',
       birthdayTo: '2026-07-01',
     });
@@ -457,7 +459,7 @@ describe('Birthday wish list scope', () => {
       await result.current.form.submitForm();
     });
     expect(result.current.request).toMatchObject({
-      divisionId: undefined,
+      listFilters: { divisionIds: [] },
       birthdayFrom: '2026-07-01',
       birthdayTo: '2026-07-01',
     });
@@ -501,17 +503,20 @@ describe('Records detail and admissions report scope', () => {
     await act(async () => {
       await result.current.submit('preview');
     });
-    expect(result.current.request).toMatchObject(savedRequest);
+    expect(result.current.request).toMatchObject({
+      reportType: 'StudentDetailForm', academicYearId: 'year-1', studentId: 'saved-student',
+      listFilters: { enhanced: true, boardIds: ['board-1'], mediumIds: ['medium-1'], standardIds: ['class-1'], divisionIds: ['division-1'] },
+    });
 
     await act(async () => {
-      result.current.change('divisionId', '');
+      result.current.changeListFilter('divisionIds', []);
     });
     expect(result.current.form.values.studentId).toBe('');
     await act(async () => {
       result.current.resetFilters();
     });
     expect(result.current.form.values.studentId).toBe('saved-student');
-    expect(result.current.form.values.divisionId).toBe('division-1');
+    expect(result.current.form.values.listFilters.divisionIds).toEqual(['division-1']);
   });
 
   it('requires one student for the details form and clears the selection when the placement changes', async () => {
@@ -522,7 +527,7 @@ describe('Records detail and admissions report scope', () => {
     await act(async () => { await result.current.form.setFieldValue('studentId', 'student-1'); });
     await act(async () => { await result.current.form.submitForm(); });
     expect(result.current.request).toMatchObject({ studentId: 'student-1' });
-    await act(async () => { result.current.change('boardId', 'board-1'); });
+    await act(async () => { result.current.changeListFilter('boardIds', ['board-1']); });
     expect(result.current.form.values.studentId).toBe('');
     expect(result.current.request).toBeNull();
   });
@@ -558,11 +563,12 @@ describe('Records detail and admissions report scope', () => {
     expect(result.current.canRead).toBe(false);
     mocks.permissions.push('Students.Admissions.Applications.View');
     rerender();
-    await act(async () => { await result.current.form.setFieldValue('admissionTrack', 'Rte'); });
+    await act(async () => { result.current.changeListFilter('admissionTypes', ['Rte', 'NotRecorded']); });
     await act(async () => { await result.current.form.submitForm(); });
-    expect(result.current.request).toMatchObject({ admissionTrack: 'Rte' });
+    expect(result.current.request).toMatchObject({ listFilters: { admissionTypes: ['Rte', 'NotRecorded'] } });
     await act(async () => { result.current.clearFilters(); });
     await act(async () => { await result.current.form.submitForm(); });
     expect(result.current.request).not.toHaveProperty('admissionTrack');
+    expect(result.current.request?.listFilters?.admissionTypes ?? []).toEqual([]);
   });
 });

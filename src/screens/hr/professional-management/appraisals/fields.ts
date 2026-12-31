@@ -34,9 +34,12 @@ export function criteriaError(criteria: Cycle['criteria']) {
   return undefined;
 }
 export function cycleError({ criteria, assignments }: Pick<Cycle, 'criteria' | 'assignments'>) {
-  const error = criteriaError(criteria);
-  if (error) return error;
-  if (!assignments.length || assignments.length > 100) return 'Add between 1 and 100 assignments.';
+  return criteriaError(criteria) ?? assignmentError(assignments);
+}
+
+export function assignmentError(assignments: Cycle['assignments']) {
+  if (!assignments.length || assignments.length > 100)
+    return 'Add between 1 and 100 assignments per batch.';
   if (assignments.some((item) => item.employeeId === item.reviewerId))
     return 'Select a different reviewer.';
   if (new Set(assignments.map((item) => item.employeeId)).size !== assignments.length)

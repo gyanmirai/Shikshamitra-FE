@@ -39,6 +39,10 @@ export const attendanceImportNeedsNewPreview = (code?: string) =>
 
 export function attendanceSetupMessage(code?: string) {
   switch (code) {
+    case 'HR:Attendance:020317':
+      return 'Ask another authorized staff member to record your attendance.';
+    case 'HR:Attendance:020318':
+      return 'Enter a reason for changing your own attendance.';
     case 'HR:WorkShift:030005':
     case 'HR:Leave:HalfDayShiftRequired':
       return 'This employee needs a work shift assigned for the selected date.';
@@ -154,6 +158,10 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
     message: 'Leave dates must fall within the staff member’s employment period.',
   },
   'HR:Employee:010211': { message: 'Enter a valid IFSC code in bank details.' },
+  'HR:Rehire:000001': { message: 'Open Rehire Staff from the latest employment period marked Left or Retired.' },
+  'HR:Rehire:000002': { message: 'Check that PAN, Aadhaar and date of birth match the previous employment.' },
+  'HR:Rehire:000003': { message: 'Choose a joining date after the last working day and no later than today.' },
+  'HR:Rehire:000004': { message: 'The linked identity and previous employment are protected. Keep the original details.' },
   'HR:Employee:010212': { message: 'Enter a valid bank account number.' },
   'HR:Employee:010213': { message: 'Enter the bank name in bank details.' },
   'HR:Employee:010214': { message: 'Enter the account holder name in bank details.' },
@@ -205,6 +213,9 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
   'HR:Payroll:030034': {
     message: 'System-generated adjustments cannot be edited or removed.',
   },
+  'HR:Payroll:030051': {
+    message: 'A payslip email is being sent. Wait for delivery to finish, then try again.',
+  },
   'HR:Payroll:030039': {
     message: 'The statutory establishment setup is not ready.',
     setup: 'statutory',
@@ -245,7 +256,7 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
       'The designated approver needs payroll lock permission and access to every selected staff member. Check the approver and staff selection.',
   },
   PAYROLL_APPROVER_PERMISSION_REQUIRED: {
-    message: 'Choose an active principal or admin with Run Payroll view and lock permissions.',
+    message: 'Choose an active principal or admin with Run Payroll view and lock permissions and permission to view payslips.',
   },
   PAYROLL_WORKFLOW_NOT_ACTIVE: {
     message: 'The school’s payroll approval workflow is paused or awaiting activation.',

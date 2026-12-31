@@ -7,11 +7,20 @@ import { useCatalogPage } from './useCatalogPage';
 import { CatalogControls } from './CatalogControls';
 import { CatalogResults, CatalogSkeleton } from './CatalogResults';
 
-import type { LibrarySearchProps } from './ListView';
+import type { CatalogActions } from './CatalogResults';
 
-const LibraryMainScreen = (actions: LibrarySearchProps) => {
-  const { academicYearId, criteria, update, currentData, isFetching, isError, error, refetch } =
-    useCatalogPage();
+const LibraryMainScreen = (actions: CatalogActions) => {
+  const {
+    academicYearId,
+    criteria,
+    update,
+    shortSearch,
+    currentData,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useCatalogPage();
   const books = currentData?.items || [];
   const totalCount = currentData?.totalCount || 0;
   const filtered = Boolean(criteria.search.trim() || criteria.alphabet !== 'ALL');
@@ -24,6 +33,10 @@ const LibraryMainScreen = (actions: LibrarySearchProps) => {
       <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
         {!academicYearId ? (
           <Alert severity="info">Select an academic year to load the catalog.</Alert>
+        ) : shortSearch ? (
+          <Alert severity="info">
+            Enter at least two characters to search, or clear the search to browse.
+          </Alert>
         ) : isFetching && !currentData ? (
           <CatalogSkeleton />
         ) : isError ? (
@@ -68,18 +81,22 @@ const LibraryMainScreen = (actions: LibrarySearchProps) => {
         <TablePagination
           component="div"
           count={totalCount}
-          page={criteria.page - 1}
+          page={currentData ? criteria.page - 1 : 0}
           rowsPerPage={criteria.pageSize}
           rowsPerPageOptions={[10, 25, 50]}
-          disabled={!academicYearId || isFetching || isError}
+          disabled={!academicYearId || isFetching || isError || shortSearch}
           onPageChange={(_, page) => update({ page: page + 1 })}
           onRowsPerPageChange={(event) => update({ pageSize: Number(event.target.value), page: 1 })}
           sx={{
             '.MuiTablePagination-toolbar': {
               flexWrap: 'wrap',
               justifyContent: 'flex-end',
-              minHeight: 40,
+              height: 'auto',
+              minHeight: { xs: 48, sm: 64 },
+              px: { xs: 0.5, sm: 2 },
             },
+            '.MuiTablePagination-input': { mx: { xs: 0.5, sm: 2 } },
+            '.MuiTablePagination-actions': { mx: { xs: 0.5, sm: 2 } },
           }}
         />
       </Box>

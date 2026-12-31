@@ -66,10 +66,10 @@ vi.mock('../UpdateChargeForm', () => ({
   },
 }));
 
-function openCreation() {
+async function openCreation() {
   const view = render(<ChargesManagement />);
   fireEvent.click(screen.getByRole('button', { name: 'Add Charge' }));
-  expect(screen.getByText('Charge creation form')).toBeVisible();
+  expect(await screen.findByText('Charge creation form')).toBeVisible();
   return view;
 }
 
@@ -80,35 +80,35 @@ describe('charge creation class scope', () => {
     state.formProps = null;
   });
 
-  it('uses the full class catalogue for server-confirmed tenant-wide access', () => {
-    openCreation();
+  it('uses the full class catalogue for server-confirmed tenant-wide access', async () => {
+    await openCreation();
     expect(state.formProps?.scopeOptions).toBeNull();
   });
 
-  it('allows the full catalogue for an admin before any student scope exists', () => {
+  it('allows the full catalogue for an admin before any student scope exists', async () => {
     state.scopeOptions = [];
-    openCreation();
+    await openCreation();
     expect(state.formProps?.scopeOptions).toBeNull();
   });
 
   it.each([false, undefined])(
     'preserves the exact server scope when full access is %s',
-    (access) => {
+    async (access) => {
       state.tenantWide = access;
-      openCreation();
+      await openCreation();
       expect(state.formProps?.scopeOptions).toBe(restrictedScope);
     }
   );
 
-  it('keeps an empty restricted scope closed rather than exposing all classes', () => {
+  it('keeps an empty restricted scope closed rather than exposing all classes', async () => {
     state.tenantWide = false;
     state.scopeOptions = [];
-    openCreation();
+    await openCreation();
     expect(state.formProps?.scopeOptions).toEqual([]);
   });
 
-  it('reapplies restrictions when the current context no longer grants full access', () => {
-    const view = openCreation();
+  it('reapplies restrictions when the current context no longer grants full access', async () => {
+    const view = await openCreation();
     expect(state.formProps?.scopeOptions).toBeNull();
     state.tenantWide = false;
     view.rerender(<ChargesManagement />);

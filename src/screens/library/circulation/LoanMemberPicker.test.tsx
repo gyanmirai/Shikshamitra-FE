@@ -53,6 +53,11 @@ it('searches by printed identifier under circulation access without a member-man
 });
 
 it('uses Enter to resolve the printed ID without submitting an issue and clears it when the next card starts', async () => {
+  mswServer.use(
+    http.get('http://library.test/api/library/circulation/members', () =>
+      HttpResponse.json({ items: [], totalCount: 0 })
+    )
+  );
   const { user, onSubmit } = setup();
   await user.click(screen.getByRole('button', { name: 'Scan ID' }));
   const scan = screen.getByRole('textbox', { name: /Printed member ID/ });

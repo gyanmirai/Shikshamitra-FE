@@ -5,18 +5,18 @@ import type { CpdAccess } from 'src/redux/hr/school-cpd-api';
 import { useState } from 'react';
 import { hrPaths } from 'src/constants/hr-menus';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Alert, Stack, Button, MenuItem, TextField, LinearProgress } from '@mui/material';
+import { Box, Alert, Stack, Button, MenuItem, TextField } from '@mui/material';
 import {
   useGetSchoolCpdAccessQuery, useGetSchoolCpdPeriodsQuery, useDownloadSchoolCpdWorkbookMutation,
 } from 'src/redux/hr/school-cpd-api';
 
 import { CpdSetup } from './cpd-setup';
 import { CpdRoster } from './cpd-roster';
-import { CpdRecords } from './cpd-records';
 import { formatPeriod } from './cpd-fields';
 import { CpdProgress } from './cpd-progress';
 import { PilotQueryError } from '../pilot/teacher-pilot-ui';
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
+import { CpdRecords, TrainingPeriodRequired, TrainingRecordsLoading } from './cpd-records';
 
 type View = 'records' | 'setup' | 'roster' | 'legacy' | 'progress';
 
@@ -28,7 +28,7 @@ function WorkspaceContent({ owner, access, own }: { owner: string; access: CpdAc
   const periods = periodsQuery.currentData ?? [];
   const period = periods.find((item) => item.id === periodId) ?? periods[0];
   if (periodsQuery.isError) return <PilotQueryError error={periodsQuery.error} retry={periodsQuery.refetch} />;
-  if (!periodsQuery.currentData) return <LinearProgress aria-label="Loading reporting periods" />;
+  if (!periodsQuery.currentData) return <TrainingRecordsLoading own={own} />;
 
   if (own) return <CpdRecords owner={owner} access={access} periods={periods} own />;
 
@@ -62,7 +62,8 @@ function WorkspaceContent({ owner, access, own }: { owner: string; access: CpdAc
             : 'This GSEB reporting period uses the school policy reference shown in the workbook.'}
         </Alert>
       )}
-      {!period && view !== 'setup' && view !== 'legacy' &&
+      {!period && view === 'records' && <TrainingPeriodRequired />}
+      {!period && view !== 'records' && view !== 'setup' && view !== 'legacy' &&
         <Alert severity="info">Set up a reporting period and its eligible staff to start recording training.</Alert>}
       {view === 'records' && period &&
         <CpdRecords key={period.id} owner={owner} access={access} periods={periods} periodId={period.id} />}
@@ -89,7 +90,7 @@ export default function CpdWorkspace({ own = false }: { own?: boolean }) {
           { name: 'Performance Management', href: hrPaths.professionalManagement.root },
         { name: heading },
       ]} />
-      {access.isFetching && <LinearProgress aria-label="Checking training access" />}
+      {owner && !access.isError && !grants && <TrainingRecordsLoading own={own} />}
       {access.isError && <PilotQueryError error={access.error} retry={access.refetch} />}
       {grants && !usable && <Alert severity="info">Training is unavailable for this account or school.</Alert>}
       {owner && grants && usable && !access.isError &&

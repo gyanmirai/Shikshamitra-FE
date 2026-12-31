@@ -246,10 +246,10 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
         <>
           <FormSectionCard
             aria-label="Pricing Setup"
-            title="Pricing Setup"
-            icon={pricingIcons.lock}
+            title={config.current ? 'Current Pricing' : 'Saved Pricing'}
+            icon={pricingIcons.details}
             descriptionTooltip="The pricing model and fee period apply to the selected academic year."
-            sx={{ px: 1, py: 1 }}
+            description={`Transport pricing for ${yearName}`}
             action={
               <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
                 <Label color={config.isLocked ? 'success' : 'warning'}>
@@ -284,53 +284,61 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
                 )}
               </Stack>
             }
-          />
-          {locked ? (
-            <Box sx={workspaceGrid}>
-              <FormSectionCard
-                title="Selected Pricing Model"
-                aria-label="Selected Pricing Model"
-                descriptionTooltip="The model determines how transport fares are calculated."
-                icon={pricingIcons.details}
-                contentSpacing={1.5}
-                sx={{ p: 1.5 }}
+          >
+            <Divider />
+            {locked ? (
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    sm: '1fr',
+                    lg: 'minmax(0, 1fr) minmax(0, 3fr)',
+                  },
+                  gap: 2,
+                  minWidth: 0,
+                }}
               >
-                <DetailField
-                  label="Model"
-                  value={modelLabel(locked.model)}
-                  labelAppearance="standard"
-                />
-              </FormSectionCard>
-              <FormSectionCard
-                title="Model Details"
-                aria-label="Model Details"
-                descriptionTooltip="Review the fee period and the date this pricing takes effect."
-                icon={pricingIcons.details}
-                contentSpacing={1.5}
-                sx={{ p: 1.5 }}
-              >
-                <Box sx={fieldGrid}>
-                  <SavedModelDetails version={locked} />
-                </Box>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  {config.current ? (
-                    <Label color="success">In Effect</Label>
-                  ) : (
-                    <>
-                      <Label color="info">Scheduled</Label>
-                      <Typography variant="body2" color="text.secondary">
-                        No price is in effect yet.
-                      </Typography>
-                    </>
+                <Box
+                  component="section"
+                  aria-label="Selected Pricing Model"
+                  sx={{
+                    minWidth: 0,
+                    borderRight: { lg: 1 },
+                    borderColor: 'divider',
+                    pr: { lg: 2 },
+                  }}
+                >
+                  <DetailField
+                    label="Pricing model"
+                    value={modelLabel(locked.model)}
+                    labelAppearance="standard"
+                  />
+                  {locked.model === 'StopBased' && (
+                    <Typography variant="caption" color="text.secondary">
+                      Fare set in Stops
+                    </Typography>
                   )}
-                </Stack>
-              </FormSectionCard>
-            </Box>
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              No pricing details are available for this academic year.
-            </Typography>
-          )}
+                </Box>
+                <Box
+                  component="section"
+                  aria-label="Model Details"
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
+                    gap: 2,
+                    minWidth: 0,
+                  }}
+                >
+                  <SavedModelDetails version={locked} inEffect={Boolean(config.current)} />
+                </Box>
+              </Box>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No pricing details are available for this academic year.
+              </Typography>
+            )}
+          </FormSectionCard>
           {scheduling && canSchedule && (
             <FormSectionCard title="Schedule Price Change" icon={pricingIcons.schedule}>
               <Typography variant="body2" color="text.secondary">

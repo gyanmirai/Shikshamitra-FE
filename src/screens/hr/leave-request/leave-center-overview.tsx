@@ -214,6 +214,37 @@ function LeaveTypeBalanceCard({ row }: { row: LeaveBucketBreakdown }) {
   );
 }
 
+function balanceGrid(count: number) {
+  return {
+    display: 'grid',
+    gridTemplateColumns: {
+      xs: 'minmax(0, 1fr)',
+      sm: 'repeat(2, minmax(0, 1fr))',
+      lg: `repeat(${Math.min(Math.max(count, 2), 3)}, minmax(0, 1fr))`,
+    },
+    gap: 2,
+    alignItems: 'start',
+  };
+}
+
+export function LeaveBalanceLoading() {
+  return (
+    <Box sx={balanceGrid(2)} role="status" aria-label="Loading leave balances">
+      {[0, 1].map((key) => (
+        <Card key={key} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+          <Stack spacing={1.5}>
+            <Skeleton width="50%" height={44} />
+            <Skeleton width="35%" height={52} />
+            <Skeleton width="90%" />
+            <Skeleton variant="rounded" height={68} />
+            <Skeleton width="40%" height={36} />
+          </Stack>
+        </Card>
+      ))}
+    </Box>
+  );
+}
+
 export function LeaveCenterOverviewPanel({
   overview,
   isLoading,
@@ -221,16 +252,6 @@ export function LeaveCenterOverviewPanel({
   onRetry,
 }: LeaveCenterOverviewPanelProps) {
   const rows = overview.bucketBreakdown;
-  const gridSx = {
-    display: 'grid',
-    gridTemplateColumns: {
-      xs: 'minmax(0, 1fr)',
-      sm: 'repeat(2, minmax(0, 1fr))',
-      lg: `repeat(${Math.min(Math.max(rows.length, 2), 3)}, minmax(0, 1fr))`,
-    },
-    gap: 2,
-    alignItems: 'start',
-  };
 
   if (error)
     return (
@@ -248,22 +269,7 @@ export function LeaveCenterOverviewPanel({
       </Alert>
     );
 
-  if (isLoading && !rows.length)
-    return (
-      <Box sx={gridSx} role="status" aria-label="Loading leave balances">
-        {[0, 1].map((key) => (
-          <Card key={key} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-            <Stack spacing={1.5}>
-              <Skeleton width="50%" height={44} />
-              <Skeleton width="35%" height={52} />
-              <Skeleton width="90%" />
-              <Skeleton variant="rounded" height={68} />
-              <Skeleton width="40%" height={36} />
-            </Stack>
-          </Card>
-        ))}
-      </Box>
-    );
+  if (isLoading && !rows.length) return <LeaveBalanceLoading />;
 
   if (!rows.length)
     return (
@@ -279,7 +285,7 @@ export function LeaveCenterOverviewPanel({
   return (
     <Stack spacing={1} data-testid="leave-center-overview-panel" aria-busy={isLoading}>
       {isLoading && <LinearProgress aria-label="Refreshing leave balances" />}
-      <Box sx={gridSx}>
+      <Box sx={balanceGrid(rows.length)}>
         {rows.map((row) => (
           <LeaveTypeBalanceCard key={row.bucketId} row={row} />
         ))}

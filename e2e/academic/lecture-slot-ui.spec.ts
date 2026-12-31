@@ -68,7 +68,7 @@ test.describe(
           await schedule.click();
           await page.getByRole('option', { name: 'Mon–Fri', exact: true }).click();
           await expect(
-            dayGroup.getByRole('button', { name: 'Sat: inactive', exact: true })
+            dayGroup.getByRole('button', { name: 'Saturday', exact: true })
           ).toHaveAttribute('aria-pressed', 'false');
           await schedule.click();
           await page.getByRole('option', { name: 'Mon–Sat', exact: true }).click();
@@ -86,8 +86,8 @@ test.describe(
           expect(
             await tableContainer.evaluate((element) => getComputedStyle(element).maxHeight)
           ).toBe('none');
-          for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
-            await dayGroup.getByRole('button', { name: `${day}: active`, exact: true }).click();
+          for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+            await dayGroup.getByRole('button', { name: day, exact: true }).click();
           await expect(schedule).toHaveText('Custom');
           const submit = page.getByRole('button', { name: 'Submit lecture slots', exact: true });
           await page.getByRole('button', { name: /^Slot Group #1(?: Needs attention)?$/ }).click();
@@ -165,7 +165,7 @@ test.describe(
       });
       await submit.click();
       await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Mon: active', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Monday', exact: true })).toBeDisabled();
       await expect(submit).toBeDisabled();
       release();
       await expect(submit).toBeEnabled();

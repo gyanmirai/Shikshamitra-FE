@@ -6,7 +6,6 @@ import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { SplashScreen } from 'src/components/loading-screen';
 import {
   hrPaths,
   hrPilotPermissions,
@@ -15,6 +14,8 @@ import {
   teacherPilotCpdPermissions,
   teacherPilotWorkPermissions,
 } from 'src/constants/hr-menus';
+
+import HRWorkspaceLoading from '../../hr-workspace-loading';
 
 const routes = hrPaths.professionalManagement;
 const destinations = [
@@ -34,5 +35,5 @@ export default function TeacherPilotLanding() {
     if (destination) router.replace(destination);
   }, [destination, router]);
 
-  return <SplashScreen />;
+  return <HRWorkspaceLoading heading="Performance Management" />;
 }

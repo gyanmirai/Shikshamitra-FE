@@ -1,79 +1,5 @@
-export type RecordsChangeAction =
-  | 'Identity'
-  | 'Contact'
-  | 'Guardian'
-  | 'Medical'
-  | 'Bank'
-  | 'Additional'
-  | 'PreviousSchool'
-  | 'Placement'
-  | 'Status'
-  | 'Correction'
-  | 'LegacyOverride'
-  | 'Photo';
 export type RecordsOutcome =
   'Promote' | 'Repeat' | 'Hold' | 'Graduate' | 'Withdraw' | 'Transfer' | 'Return';
-export type RecordsFieldGroup = 'Identity' | 'Contact' | 'Medical' | 'Bank' | 'Guardian';
-export type RecordsCertificateType = 'Bonafide' | 'Character' | 'Leaving' | 'FirstTrial';
-export type RecordsReturnRoute = 'ReuseProfile' | 'FreshApplication' | 'ResumeStage';
-export type RecordsChangeRule = {
-  mode: 'Direct' | 'Approval';
-  requireReason: boolean;
-  stages: { roleNames: string[] }[];
-  condition?: {
-    isPastDated?: boolean | null;
-    isFutureDated?: boolean | null;
-    isFormerStudent?: boolean | null;
-  } | null;
-};
-export type RecordsOutcomeChecks = {
-  requireAcademicResult: boolean;
-  requireFinanceClearance: boolean;
-  requireLibraryClearance: boolean;
-  requireTransportClearance: boolean;
-};
-export type StudentRecordsPolicy = {
-  schemaVersion: number;
-  changes: Record<RecordsChangeAction, RecordsChangeRule>;
-  provisioning: { mode: 'OnboardingOnly' | 'Summary' | 'Full'; allowPlacementEdits: boolean };
-  access: { masks: { fieldGroup: RecordsFieldGroup; allowedRoleNames: string[] }[] };
-  guardianAccess: { onApprovedChange: 'SuspendUntilReview' | 'KeepUntilReview' };
-  documents: {
-    enabledCertificateTypes: RecordsCertificateType[];
-    certificateNumberPrefix: string;
-    idNumberPrefix: string;
-    leavingCertificateStage: 'ApprovedExit' | 'EffectiveExit';
-  };
-  transitions: {
-    outcomeChecks: Record<RecordsOutcome, RecordsOutcomeChecks>;
-    allowPastDates: boolean;
-    maxPastDays: number;
-    allowFutureDates: boolean;
-    maxFutureDays: number;
-    rosterRemovalTiming: 'Approval' | 'EffectiveDate';
-    allowedReturnRoutes: RecordsReturnRoute[];
-    defaultReturnRoute: RecordsReturnRoute;
-    annualRenewalMode: 'DirectEnrollment' | 'ShortChecklist';
-    batchExceptionMode: 'ReadyOnly' | 'HoldAll';
-  };
-};
-export type StudentRecordsSettings = {
-  id?: string | null;
-  academicYearId?: string | null;
-  concurrencyStamp?: string | null;
-  draftPolicy: StudentRecordsPolicy;
-  effectivePolicy: StudentRecordsPolicy;
-  publishedVersionId?: string | null;
-  publishedVersionNumber: number;
-  isStarter: boolean;
-  effectiveScopeAcademicYearId?: string | null;
-};
-export type SaveRecordsDraft = {
-  academicYearId?: string | null;
-  concurrencyStamp?: string | null;
-  policy: StudentRecordsPolicy;
-};
-export type RecordsPolicyPreview = { policy: StudentRecordsPolicy; summary: string[] };
 export type StudentDirectoryColumnFilter = {
   column: 'name' | 'grNumber' | 'classDivision' | 'rollNo' | 'status';
   operator:
@@ -107,6 +33,7 @@ export type StudentDirectoryInput = {
   divisionIds?: string[];
 };
 export type StudentDirectoryOption = {
+  boardType?: string;
   id: string;
   name: string;
   parentId?: string | null;
@@ -149,14 +76,3 @@ export type StudentDirectoryItem = {
   maskedFields: string[];
 };
 export type RecordsPage<T> = { items: T[]; totalCount: number };
-export type RecordsLegacyOverride = {
-  id: string;
-  studentId: string;
-  requestedByUserId: string;
-  decidedByUserId?: string | null;
-  reason: string;
-  evidenceReference?: string | null;
-  status: string;
-  creationTime: string;
-  concurrencyStamp?: string | null;
-};

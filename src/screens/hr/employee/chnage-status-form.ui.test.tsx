@@ -10,10 +10,12 @@ import { EmployeeStatusType } from 'src/enums/employee-status-type';
 
 import ChangeStatusForm from './chnage-status-form';
 import { staffSalaryEditorHref } from './payroll-profile-utils';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 
 const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
   getEmployeeStatusDeactivationCheck: vi.fn(),
+  exitImpact: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   readiness: {
@@ -64,18 +66,23 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.updateStatus, { isLoading: false }],
 }));
 
+vi.mock('src/redux/hr/staff-exit-api', () => ({
+  useGetStaffExitImpactQuery: (...args: unknown[]) => mocks.exitImpact(...args),
+}));
+
 vi.mock('src/redux/hr/employeeApi', () => ({
   useUpdateEmployeeStatusMutation: vi.fn(),
   useGetEmployeeStatusDeactivationCheckQuery: (...args: unknown[]) =>
     mocks.getEmployeeStatusDeactivationCheck(...args),
 }));
 
-const changeStatusForm = (status = EmployeeStatusType.Active) => (
+const changeStatusForm = (status = EmployeeStatusType.Active, awaitingRehireApproval = false) => (
   <ChangeStatusForm
     handleClose={vi.fn()}
     employeeId="manager-1"
     employeeName="Manager One"
     status={status}
+    awaitingRehireApproval={awaitingRehireApproval}
   />
 );
 
@@ -97,6 +104,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
       refetch: vi.fn(),
     };
+    mocks.exitImpact.mockReturnValue({ isFetching: false, isError: false, refetch: vi.fn() });
     mocks.updateStatus.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({}),
     });
@@ -117,7 +125,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
     await renderForm(EmployeeStatusType.Inactive);
-    expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs().format('DD-MM-YYYY'));
+    expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs(indiaToday()).format('DD-MM-YYYY'));
 
     await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
     await user.click(screen.getByRole('option', { name: /^Active/ }));
@@ -137,6 +145,45 @@ describe('ChangeStatusForm manager deactivation warning', () => {
         }),
       })
     );
+  });
+
+  it('says that Inactive turns off sign-in and Active turns it back on', async () => {
+    const user = userEvent.setup();
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Active);
+    expect(screen.queryByText(/turn off sign-in/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Inactive/ }));
+    expect(screen.getByText(/will turn off sign-in and end open sessions immediately/)).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Left/ }));
+    expect(screen.queryByText(/will turn off sign-in/)).not.toBeInTheDocument();
+  });
+
+  it('does not claim that sign-in is already off for someone who is Inactive', async () => {
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Inactive);
+    expect(
+      screen.getByText('Saving Inactive turns off sign-in until this staff member is marked Active.')
+    ).toBeVisible();
+  });
+
+  it('makes access approval explicit for a returning hire', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(changeStatusForm(EmployeeStatusType.Inactive, true));
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Active/ }));
+    expect(screen.getByText(/Activating this returning staff member approves/)).toBeVisible();
   });
 
   it('lists every server blocker and prevents activation until a successful recheck', async () => {
@@ -478,5 +525,25 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       await screen.findByTestId('hr-employee-manager-deactivation-warning-dialog')
     ).toBeVisible();
     expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ isFetching: true, isError: false }, 'Checking records after the last working day…'],
+    [{ isFetching: false, isError: true }, 'Unable to check records after the last working day.'],
+  ])('waits for the exit check before an exit can be saved', async (impact, message) => {
+    const user = userEvent.setup();
+    mocks.exitImpact.mockReturnValue({ ...impact, refetch: vi.fn() });
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Active);
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Left/ }));
+    await user.type(screen.getByLabelText('Remarks'), 'Contract ended');
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
   });
 });

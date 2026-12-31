@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Add } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -15,6 +16,7 @@ import {
   Box,
   Card,
   Stack,
+  Skeleton,
   Button,
   TextField,
   Typography,
@@ -34,13 +36,29 @@ import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceA
 import CustomTooltip from 'src/components/custom-tooltip';
 
 import ChargesTable from './Component/ChargesTable';
-import { UpdateChargeForm } from '../UpdateChargeForm';
-import ChargeDetailsCard from './Component/ViewChargeForm';
-import { ChargeApprovalReview } from '../ChargeApprovalReview';
 import ChargeReasonApprovalForm from './Component/ChargeApproveRejectForm';
 
 import type { IChargeData } from './Component/type';
 import { useChargePermissions } from '../../useChargePermissions';
+
+function ChargeWorkspaceLoading() {
+  return (
+    <Stack spacing={1} role="status" aria-label="Loading charge workspace" sx={{ p: 2 }}>
+      <Skeleton height={40} />
+      <Skeleton variant="rounded" height={240} />
+    </Stack>
+  );
+}
+
+const UpdateChargeForm = dynamic(() => import('../UpdateChargeForm').then((module) => module.UpdateChargeForm), {
+  loading: ChargeWorkspaceLoading,
+});
+const ChargeDetailsCard = dynamic(() => import('./Component/ViewChargeForm'), {
+  loading: ChargeWorkspaceLoading,
+});
+const ChargeApprovalReview = dynamic(() => import('../ChargeApprovalReview').then((module) => module.ChargeApprovalReview), {
+  loading: ChargeWorkspaceLoading,
+});
 
 const ChargesManagement = () => {
   // State to store the currently selected charge data

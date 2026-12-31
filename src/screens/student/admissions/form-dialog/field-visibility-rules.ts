@@ -1,7 +1,7 @@
 export type EditableAdmissionVisibilityRule = {
   field: string;
   operator: string;
-  value?: string | number | boolean;
+  value?: string | number | boolean | string[];
 };
 
 export type EditableAdmissionVisibilityRuleResult = {
@@ -52,8 +52,13 @@ export function parseEditableAdmissionVisibilityRule(
     }
 
     const valueType = typeof candidate.value;
+    const isChoiceList =
+      ['In', 'NotIn'].includes(candidate.operator) &&
+      Array.isArray(candidate.value) &&
+      candidate.value.every((item) => typeof item === 'string');
     if (
       candidate.value !== undefined &&
+      !isChoiceList &&
       valueType !== 'string' &&
       valueType !== 'number' &&
       valueType !== 'boolean'
@@ -67,7 +72,7 @@ export function parseEditableAdmissionVisibilityRule(
         operator: candidate.operator,
         ...(candidate.value === undefined
           ? {}
-          : { value: candidate.value as string | number | boolean }),
+          : { value: candidate.value as string | number | boolean | string[] }),
       },
     };
   } catch {

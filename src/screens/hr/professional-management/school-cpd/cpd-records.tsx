@@ -15,6 +15,8 @@ import {
   modeOptions, activityBody, domainOptions, periodOptions, activityFields, booleanOptions, channelOptions, creditStatuses,
 } from './cpd-fields';
 
+import type { PilotTableData } from '../pilot/teacher-pilot-ui';
+
 const columns: IColumn[] = [
   { id: 'activity', label: 'Activity', rowHeader: true },
   { id: 'provider', label: 'Provider' },
@@ -23,6 +25,28 @@ const columns: IColumn[] = [
   { id: 'creditedMinutes', label: 'Credited minutes' },
 ];
 const staffColumns: IColumn[] = [{ id: 'name', label: 'Staff member' }, ...columns];
+
+function TrainingRecordsTable({ own, empty, ...data }: PilotTableData<CpdRecord> & { own: boolean; empty?: string }) {
+  return (
+    <PilotTable
+      id={own ? 'my-school-cpd' : 'school-cpd-records'}
+      title={own ? 'My school CPD' : 'School CPD records'}
+      columns={own ? columns : staffColumns}
+      empty={empty ?? (own ? 'You have no training records.' : 'No training records match this period.')}
+      {...data}
+    />
+  );
+}
+
+export function TrainingPeriodRequired() {
+  return <TrainingRecordsTable own={false} rows={[]} total={0} page={firstPilotPage} loading={false}
+    empty="Set up a reporting period and its eligible staff to start recording training." />;
+}
+
+export function TrainingRecordsLoading({ own }: { own: boolean }) {
+  return <TrainingRecordsTable own={own} rows={[]} total={0} page={firstPilotPage} loading />;
+}
+
 type Dialog = 'own' | 'review' | 'attribute' | 'correct';
 
 const asOption = (value: ClaimStatus, label: string) => ({ value: String(value), label });
@@ -59,10 +83,9 @@ export function CpdRecords({
         </Button>
       )}
       {unassigned && <Alert severity="info">Assign each legacy record to an eligible period. Unassigned records stay outside inspection totals.</Alert>}
-      <PilotTable title={own ? 'My school CPD' : 'School CPD records'} id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
+      <TrainingRecordsTable own={own}
         rows={rows.currentData?.items ?? []} total={rows.currentData?.totalCount ?? 0} page={page} setPage={setPage}
         loading={rows.isFetching && !rows.currentData}
-        empty={own ? 'You have no training records.' : 'No training records match this period.'}
         onRow={(item) => { setSelected(item.id); close(); }} />
       {record && (
         <Card variant="outlined">

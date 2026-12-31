@@ -10,13 +10,18 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
 import { Box, Card, Chip, Stack, Button, IconButton, Typography } from '@mui/material';
+import { LearningResourceStatus } from 'src/redux/academicAPI/CurriculumManagementApi/LearningResourcesApi/learning-resources-api';
 
 interface HierarchyTreeProps {
   resources: LearningResourceDto[];
   isLoading?: boolean;
+  canAdd: boolean;
+  canArchive: boolean;
+  currentUserId?: string;
   onEdit: (resource: LearningResourceDto) => void;
   onArchive: (resource: LearningResourceDto) => void;
   onPublish: (resource: LearningResourceDto) => void;
+  onSubmitForReview: (resource: LearningResourceDto) => void;
 }
 
 type ResourceGroup = Record<string, Record<string, Record<string, LearningResourceDto[]>>>;
@@ -32,13 +37,18 @@ const statusLabel: Record<number, string> = {
 const HierarchyTree: React.FC<HierarchyTreeProps> = ({
   resources,
   isLoading,
+  canAdd,
+  canArchive,
+  currentUserId,
   onEdit,
   onArchive,
   onPublish,
+  onSubmitForReview,
 }) => {
   const deleteDocumentDialog = useBoolean();
   const [pendingArchive, setPendingArchive] = React.useState<LearningResourceDto | null>(null);
-  const [selectedResource, setSelectedResource] = React.useState<LearningResourceDto | null>(null);
+  const [selectedResourceId, setSelectedResourceId] = React.useState<string | null>(null);
+  const selectedResource = resources.find((resource) => resource.id === selectedResourceId);
 
   const groupedResources = resources.reduce<ResourceGroup>((acc, resource) => {
     const standard = resource.standardName || 'Class';
@@ -58,7 +68,7 @@ const HierarchyTree: React.FC<HierarchyTreeProps> = ({
         itemId={`${parentId}-doc-${doc.id}`}
         onClick={(e) => {
           e.stopPropagation();
-          setSelectedResource(doc);
+          setSelectedResourceId(doc.id);
         }}
         label={
           <Box display="flex" alignItems="center" justifyContent="space-between" width="100%">
@@ -67,41 +77,70 @@ const HierarchyTree: React.FC<HierarchyTreeProps> = ({
               <Typography variant="body2">{doc.resourceTitle}</Typography>
             </Box>
             <Box display="flex" alignItems="center" justifyContent="flex-end" gap={1}>
-              {doc.status !== 2 && (
+              {canAdd &&
+                (doc.status === LearningResourceStatus.Draft ||
+                  doc.status === LearningResourceStatus.Rejected) && (
+                  <IconButton
+                    size="small"
+                    aria-label={`Submit ${doc.resourceTitle} for review`}
+                    title="Submit for review"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSubmitForReview(doc);
+                    }}
+                  >
+                    <Iconify icon="solar:upload-square-bold" width={18} />
+                  </IconButton>
+                )}
+              {canAdd &&
+                doc.status === LearningResourceStatus.Submitted &&
+                currentUserId &&
+                doc.submittedBy !== currentUserId &&
+                doc.creatorId !== currentUserId && (
+                  <IconButton
+                    size="small"
+                    aria-label={`Publish ${doc.resourceTitle}`}
+                    title="Publish reviewed resource"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPublish(doc);
+                    }}
+                  >
+                    <Iconify icon="solar:upload-square-bold" width={18} />
+                  </IconButton>
+                )}
+              {canAdd &&
+                doc.status !== LearningResourceStatus.Published &&
+                doc.status !== LearningResourceStatus.Archived && (
+                  <IconButton
+                    size="small"
+                    aria-label={`Edit ${doc.resourceTitle}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(doc);
+                    }}
+                  >
+                    <Iconify icon={GlobalIcons.edit} width={18} sx={{ cursor: 'pointer' }} />
+                  </IconButton>
+                )}
+
+              {canArchive && doc.status !== LearningResourceStatus.Archived && (
                 <IconButton
                   size="small"
+                  aria-label={`Archive ${doc.resourceTitle}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onPublish(doc);
+                    setPendingArchive(doc);
+                    deleteDocumentDialog.onTrue();
                   }}
                 >
-                  <Iconify icon="solar:upload-square-bold" width={18} />
+                  <Iconify
+                    icon={GlobalIcons.delete}
+                    width={18}
+                    sx={{ color: 'red', cursor: 'pointer' }}
+                  />
                 </IconButton>
               )}
-              <IconButton
-                size="small"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit(doc);
-                }}
-              >
-                <Iconify icon={GlobalIcons.edit} width={18} sx={{ cursor: 'pointer' }} />
-              </IconButton>
-
-              <IconButton
-                size="small"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPendingArchive(doc);
-                  deleteDocumentDialog.onTrue();
-                }}
-              >
-                <Iconify
-                  icon={GlobalIcons.delete}
-                  width={18}
-                  sx={{ color: 'red', cursor: 'pointer' }}
-                />
-              </IconButton>
             </Box>
           </Box>
         }
@@ -138,7 +177,7 @@ const HierarchyTree: React.FC<HierarchyTreeProps> = ({
             <Typography variant="body2">{subjectName}</Typography>
           </Box>
         }
-        onClick={() => setSelectedResource(null)}
+        onClick={() => setSelectedResourceId(null)}
       >
         {renderChapters(chapters, `${className}-subject-${subjectName}`)}
       </TreeItem>
@@ -159,7 +198,7 @@ const HierarchyTree: React.FC<HierarchyTreeProps> = ({
         <Scrollbar sx={{ flex: 1 }}>
           <SimpleTreeView
             defaultExpandedItems={Object.keys(groupedResources).slice(0, 1)}
-            onItemClick={() => setSelectedResource(null)}
+            onItemClick={() => setSelectedResourceId(null)}
             slots={{
               collapseIcon: () => <Icon icon="mdi:chevron-down" width={20} />,
               expandIcon: () => <Icon icon="mdi:chevron-right" width={20} />,
@@ -260,8 +299,8 @@ const HierarchyTree: React.FC<HierarchyTreeProps> = ({
         onClose={() => {
           deleteDocumentDialog.onFalse();
         }}
-        title="Delete"
-        content="Are you sure you want to Delete Resource ?"
+        title="Archive resource"
+        content="Archive this learning resource? Students will no longer see it."
         action={
           <Button
             variant="contained"

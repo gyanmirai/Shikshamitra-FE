@@ -768,9 +768,11 @@ function RenderFamilyInformation(props: any) {
             <TextField
               name="fatherAadharNo"
               label="Aadhaar No."
-              type="number"
+              type="text"
+              inputMode="numeric"
               disabled={!isFatherDetailsEditable.value}
               value={formik.values.fatherAadharNo}
+              onFocus={(e) => { if (String(formik.values.fatherAadharNo ?? "").startsWith("********")) e.target.select(); }}
               onKeyDown={(e) => {
                 if (['e', 'E', '+', '-', '.', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                   e.preventDefault();
@@ -787,7 +789,7 @@ function RenderFamilyInformation(props: any) {
               }}
               inputProps={{
                 maxLength: 12,
-                pattern: '[0-9]*',
+                pattern: String(formik.values.fatherAadharNo ?? '').startsWith('********') ? undefined : '[0-9]*',
               }}
               onWheel={(e) => (e.target as HTMLElement).blur()}
               error={formik.touched.fatherAadharNo && Boolean(formik.errors.fatherAadharNo)}
@@ -1247,9 +1249,11 @@ function RenderFamilyInformation(props: any) {
           <TextField
             name="motherAadharNo"
             label="Aadhaar No."
-            type="number"
+            type="text"
+              inputMode="numeric"
             disabled={!isMotherDetailsEditable.value}
             value={formik.values.motherAadharNo}
+              onFocus={(e) => { if (String(formik.values.motherAadharNo ?? "").startsWith("********")) e.target.select(); }}
             onKeyDown={(e) => {
               if (['e', 'E', '+', '-', '.', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                 e.preventDefault();
@@ -1266,7 +1270,7 @@ function RenderFamilyInformation(props: any) {
             }}
             inputProps={{
               maxLength: 12,
-              pattern: '[0-9]*',
+              pattern: String(formik.values.motherAadharNo ?? '').startsWith('********') ? undefined : '[0-9]*',
             }}
             onWheel={(e) => (e.target as HTMLElement).blur()}
             error={formik.touched.motherAadharNo && Boolean(formik.errors.motherAadharNo)}
@@ -1518,9 +1522,11 @@ function RenderFamilyInformation(props: any) {
           <TextField
             name="guardianAadharNo"
             label="Aadhaar No."
-            type="number"
+            type="text"
+              inputMode="numeric"
             disabled={!isGuardianDetailsEditable.value}
             value={formik.values.guardianAadharNo}
+              onFocus={(e) => { if (String(formik.values.guardianAadharNo ?? "").startsWith("********")) e.target.select(); }}
             onKeyDown={(e) => {
               if (['e', 'E', '+', '-', '.', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
                 e.preventDefault();
@@ -1537,7 +1543,7 @@ function RenderFamilyInformation(props: any) {
             }}
             inputProps={{
               maxLength: 12,
-              pattern: '[0-9]*',
+              pattern: String(formik.values.guardianAadharNo ?? '').startsWith('********') ? undefined : '[0-9]*',
             }}
             onWheel={(e) => (e.target as HTMLElement).blur()}
             error={formik.touched.guardianAadharNo && Boolean(formik.errors.guardianAadharNo)}

@@ -1,4 +1,4 @@
-import { it, expect, describe } from 'vitest';
+import { vi, it, expect, describe } from 'vitest';
 
 import { studentOnboardingTestData } from './student-onboarding-test-fixtures';
 import { getReadinessSummary, applyReadinessAccessRules } from './student-onboarding-model';
@@ -320,4 +320,23 @@ describe('Student Setup applied onboarding settings', () => {
       }).id
     ).toBe(defaultRollNumberConfiguration.id);
   });
+});
+
+it('activates numbering and division rules at India midnight while UTC is still on the previous day', () => {
+  const gr = { ...defaultGrNumberConfiguration, id: 'gr-today', status: 'published' as const, isActive: true, effectiveFrom: '2027-01-01' };
+  const roll = { ...defaultRollNumberConfiguration, id: 'roll-today', status: 'published' as const, isActive: true, effectiveFrom: '2027-01-01' };
+  const division = { ...defaultDivisionChangeConfiguration, id: 'division-today', isActive: true, effectiveDate: '2027-01-01' };
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-31T18:29:00Z'));
+    expect(isGrConfigurationApplicable(gr)).toBe(false);
+    expect(findRollNumberConfiguration([roll]).id).not.toBe(roll.id);
+    expect(findDivisionChangeConfiguration([division]).id).not.toBe(division.id);
+    vi.setSystemTime(new Date('2026-12-31T18:30:00Z'));
+    expect(isGrConfigurationApplicable(gr)).toBe(true);
+    expect(findRollNumberConfiguration([roll]).id).toBe(roll.id);
+    expect(findDivisionChangeConfiguration([division]).id).toBe(division.id);
+  } finally {
+    vi.useRealTimers();
+  }
 });

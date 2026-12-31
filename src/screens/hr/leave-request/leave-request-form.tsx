@@ -26,6 +26,7 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
+import { LeaveWorkedDaysAlert } from './leave-worked-days-alert';
 import { useLeaveRequestForm, type AddLeaveRequestProps } from './use-leave-request-form';
 import {
   type EmployeeOption,
@@ -59,6 +60,8 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     leaveBalanceWarning,
     shiftPreviewQuery,
     halfDayPreview,
+    allowsPastDates,
+    workedDatesToConfirm,
     isLeaveRequestSubmitting,
   } = useLeaveRequestForm(props);
   const {
@@ -249,7 +252,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   value={values.startDate}
 
             format="DD-MM-YYYY"
-                  disablePast
+                  disablePast={!allowsPastDates}
                   onChange={(value) => {
                     setFieldValue('startDate', value);
                     if (values.halfDay) {
@@ -278,7 +281,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   value={values.endDate}
                   disabled={values.halfDay}
             format="DD-MM-YYYY"
-                  disablePast
+                  disablePast={!allowsPastDates}
                   minDate={values.startDate || undefined}
                   onChange={(value) => setFieldValue('endDate', value)}
                   slotProps={{
@@ -385,6 +388,12 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
               </Grid>
             ) : null}
 
+            {workedDatesToConfirm.length ? (
+              <Grid size={{ xs: 12 }}>
+                <LeaveWorkedDaysAlert dates={workedDatesToConfirm} action="Submit anyway" />
+              </Grid>
+            ) : null}
+
             <Grid size={{ xs: 12 }}>
               <ShakingTextField error={touched.reason && Boolean(errors.reason)}>
                 <TextField
@@ -436,7 +445,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
           size="small"
           variant="contained"
         >
-          Submit
+          {workedDatesToConfirm.length ? 'Submit anyway' : 'Submit'}
         </Button>
       </DialogActions>
     </Box>

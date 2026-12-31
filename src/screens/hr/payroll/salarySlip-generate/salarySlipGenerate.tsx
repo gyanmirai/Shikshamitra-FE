@@ -65,14 +65,20 @@ export default function PaySlipGenerationScreen({
     permissions,
     `${hrPermissions.payroll.generateSalarySlip}.Add`
   );
+  const canViewPayroll = hasGrantedPermission(
+    permissions,
+    `${hrPermissions.payroll.runPayroll}.View`
+  );
   const canCorrect =
     canSend &&
-    hasGrantedPermission(permissions, `${hrPermissions.payroll.runPayroll}.View`) &&
+    canViewPayroll &&
     hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollAdjustments);
   const canReviewCorrection =
     canCorrect && hasGrantedPermission(permissions, `${hrPermissions.payroll.runPayroll}.Add`);
   const canApplyCorrection =
-    canCorrect && hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
+    canView &&
+    canViewPayroll &&
+    hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
   const [correctionDocument, setCorrectionDocument] = useState<PayslipDocument | null>(null);
   const fetchEmployees = usePayslipEmployeeSearch();
   const selection = buildPayslipSelection(employee?.id, month);
@@ -92,6 +98,10 @@ export default function PaySlipGenerationScreen({
     canReadDocument,
   } = documents;
   const canMutateCurrent = canReadDocument && canSend && viewingCurrent;
+  const editableDocument =
+    canReadDocument && displayedDocument?.isCurrent && !currentDocument?.paymentExceptionPending
+      ? currentDocument
+      : undefined;
   const {
     sending,
     resendConfirmation,
@@ -168,12 +178,14 @@ export default function PaySlipGenerationScreen({
     actions.pdfUrl,
     renderedPdfUrl,
   ]);
-  const documentActionDisabledReason = (documentId: string) => {
-    if (!canView || !canSend) return 'You do not have permission to change payslips.';
+  const documentActionDisabledReason = (documentId: string, allowed = canSend) => {
+    if (!canView || !allowed) return 'You do not have permission to change payslips.';
     if (versions.isFetching) return 'Refreshing payslip status.';
     if (!documentStatusKnown) return 'Refresh the payslip before saving.';
     if (currentDocument?.id !== documentId)
       return 'This revision is no longer current. Close this form to select the current revision.';
+    if (currentDocument.paymentExceptionPending)
+      return 'Resolve the payment issue in Salary payments before changing this payslip.';
     return null;
   };
   const retryDocumentStatus =
@@ -284,15 +296,15 @@ export default function PaySlipGenerationScreen({
             >
               {previousAttempts.length ? 'Resend' : 'Send'}
             </Button>
-            {canReadDocument && currentDocument && displayedDocument?.isCurrent && canSend && (
+            {editableDocument && canSend && (
               <>
-                {currentDocument.paymentStatus === 'Finalized' && (
+                {editableDocument.paymentStatus === 'Finalized' && (
                   <Button
                     size="small"
                     disabled={!canMutateCurrent}
                     onClick={(event) => {
                       dialogOpener.current = event.currentTarget;
-                      setAction({ document: currentDocument, mode: 'payment' });
+                      setAction({ document: editableDocument, mode: 'payment' });
                     }}
                   >
                     Record payment
@@ -303,25 +315,27 @@ export default function PaySlipGenerationScreen({
                   disabled={!canMutateCurrent}
                   onClick={(event) => {
                     dialogOpener.current = event.currentTarget;
-                    setAction({ document: currentDocument, mode: 'replace' });
+                    setAction({ document: editableDocument, mode: 'replace' });
                   }}
                 >
                   Replace document details
                 </Button>
-                {canCorrect && ['Finalized', 'Paid'].includes(currentDocument.paymentStatus) && (
-                  <Button
-                    size="small"
-                    disabled={!canMutateCurrent}
-                    onClick={(event) => {
-                      dialogOpener.current = event.currentTarget;
-                      setCorrectionDocument(currentDocument);
-                    }}
-                  >
-                    Correct payroll
-                  </Button>
-                )}
               </>
             )}
+            {editableDocument &&
+              (canCorrect || canApplyCorrection) &&
+              ['Finalized', 'Paid'].includes(editableDocument.paymentStatus) && (
+                <Button
+                  size="small"
+                  disabled={!viewingCurrent}
+                  onClick={(event) => {
+                    dialogOpener.current = event.currentTarget;
+                    setCorrectionDocument(editableDocument);
+                  }}
+                >
+                  {canCorrect ? 'Correct payroll' : 'Review correction'}
+                </Button>
+              )}
           </Stack>
           {canReadDocument && displayedDocument && (
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
@@ -334,7 +348,9 @@ export default function PaySlipGenerationScreen({
               {documentStatusKnown && (
                 <>
                   {' '}
-                  · {currentDocument?.paymentStatus === 'Paid' ? 'Paid' : 'Finalized, unpaid'}
+                  · {currentDocument?.paymentExceptionPending
+                    ? 'Payment under review in Salary payments'
+                    : currentDocument?.paymentStatus === 'Paid' ? 'Paid' : 'Finalized, unpaid'}
                   {currentDocument?.recipientEmail
                     ? ` · Email: ${currentDocument.recipientEmail}`
                     : ' · Add an employee email address to send.'}
@@ -451,7 +467,10 @@ export default function PaySlipGenerationScreen({
         <PayslipCorrectionDialog
           key={correctionDocument.id}
           document={correctionDocument}
-          disabledReason={documentActionDisabledReason(correctionDocument.id)}
+          disabledReason={documentActionDisabledReason(
+            correctionDocument.id,
+            canCorrect || canApplyCorrection
+          )}
           onRetry={retryDocumentStatus}
           canEdit={canCorrect}
           canReview={canReviewCorrection}

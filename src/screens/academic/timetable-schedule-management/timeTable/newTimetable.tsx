@@ -663,7 +663,7 @@ const TimeTableGrid = ({ workspaceTabs }: { workspaceTabs: React.ReactNode }) =>
             buttonIcon = 'mdi:eye-outline';
             buttonColor = 'info';
           } else if (displayStatus === 'Published') {
-            buttonText = 'Edit / View';
+            buttonText = row.hasDraftRevision ? 'Continue Draft' : 'Edit / View';
             buttonIcon = GlobalIcons.edit;
             buttonColor = 'success';
           } else if (displayStatus === 'Conflict Found') {
@@ -1141,7 +1141,7 @@ const TimeTableForm = ({
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetTimetableByStandardDivisionQuery,
-    params: { standardId: classId, divisionId },
+    params: { standardId: classId, divisionId, includeDraft: true },
     options: {
       skip: !classId || !divisionId,
     },
@@ -1196,8 +1196,11 @@ const TimeTableForm = ({
       try {
         const body = transformSlotsToPayload(slots, status);
         await createTimetable({ standardId, divisionId, body }).unwrap();
+        const draftMessage = timetableStatus === 2
+          ? 'Draft saved. The published timetable remains active.'
+          : 'Timetable saved as draft.';
         shikshaMitraToast.success({
-          message: status === 1 ? 'Timetable saved as draft.' : 'Timetable published successfully.',
+          message: status === 1 ? draftMessage : 'Timetable published successfully.',
         });
         setIsDirty(false);
         onClose();
@@ -1209,7 +1212,7 @@ const TimeTableForm = ({
         return false;
       }
     },
-    [createTimetable, divisionId, onClose, setIsDirty, standardId, transformSlotsToPayload]
+    [createTimetable, divisionId, onClose, setIsDirty, standardId, timetableStatus, transformSlotsToPayload]
   );
 
   // API returns type as integers (1 = LECTURE, 0 = BREAK). Transform to string

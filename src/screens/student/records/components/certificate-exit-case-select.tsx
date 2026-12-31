@@ -27,7 +27,7 @@ export default function CertificateExitCaseSelect({
   const cases = (query.currentData?.items ?? []).filter(
     (item) =>
       ['Withdraw', 'Transfer', 'Graduate'].includes(item.outcome) &&
-      ['Approved', 'Scheduled', 'Applied'].includes(item.status) &&
+      ['Approved', 'Scheduled', 'Held', 'Applied'].includes(item.status) &&
       (item.outcome !== 'Graduate' || item.status === 'Applied') &&
       !(query.currentData?.items ?? []).some(
         (correction) => correction.correctionOfId === item.id && correction.status === 'Applied'

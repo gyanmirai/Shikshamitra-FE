@@ -226,8 +226,10 @@ export function buildPayrollBasisPreviewRows({
       const workingUnits = grossWorkingUnits - holidayUnitsExcluded;
       const monthKey = monthStart.format('YYYY-MM');
       const manualBasis = numberOrNull((manualMonthDays[monthKey] || '').trim());
+      // Payroll pays a month without any working day on calendar days, so the monthly salary stays payable.
+      const allHolidays = mode === 'working-days' && workingUnits <= 0;
       const basisDays =
-        mode === 'total-month-days'
+        mode === 'total-month-days' || allHolidays
           ? calendarDays
           : mode === 'manual-days'
             ? manualBasis
@@ -237,7 +239,9 @@ export function buildPayrollBasisPreviewRows({
           ? 'Calendar days'
           : mode === 'manual-days'
             ? 'Manual month'
-            : 'Working days';
+            : allHolidays
+              ? 'Calendar days (no working days)'
+              : 'Working days';
 
       return {
         monthKey,

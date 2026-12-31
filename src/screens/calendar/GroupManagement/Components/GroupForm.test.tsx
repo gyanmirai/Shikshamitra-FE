@@ -22,7 +22,7 @@ const { createGroup, updateGroup, getGroupById, previewRoster, getBoards, getStu
       items: input.ruleBased.roleIds.includes('teacher') && input.skipCount === 0 &&
         (!input.search || 'matching teacher'.includes(input.search.toLowerCase())) &&
         !input.excludedEmployeeIds?.includes('matching-employee')
-        ? [{ id: 'matching-employee', memberType: 1, displayName: 'Matching Teacher' }]
+        ? [{ id: 'matching-employee', memberType: 1, displayName: 'Matching Teacher', roleName: 'Class Teacher', designation: 'Senior Teacher' }]
         : [],
       totalCount: input.ruleBased.roleIds.includes('teacher') ? 11 : 0,
     },
@@ -51,7 +51,7 @@ vi.mock('src/components/customizabaleTable', () => ({
   }: {
     tableId: string;
     headerContent: React.ReactNode;
-    data: { id: string; memberType: number; displayName: string }[];
+    data: { id: string; memberType: number; displayName: string; roleName?: string }[];
     columns: IColumn[];
     noDataText: string;
     onServerPagination: (page: number, pageSize: number) => void;
@@ -66,6 +66,7 @@ vi.mock('src/components/customizabaleTable', () => ({
       {data.map((row) => (
         <div key={row.id}>
           {row.displayName}
+          <span>{columns.find(({ id }) => id === 'roleName')?.render?.(row.roleName, row)}</span>
           {columns.find(({ id }) => id === 'action')?.render?.(undefined, row)}
         </div>
       ))}
@@ -88,6 +89,7 @@ vi.mock('src/components/customizabaleTable', () => ({
           {data.map((row) => (
             <div key={row.id}>
               {row.displayName}
+              <span>{columns.find(({ id }) => id === 'roleName')?.render?.(row.roleName, row)}</span>
               {columns[0]?.render?.(undefined, row)}
               {columns.find(({ id }) => id === 'action')?.render?.(undefined, row)}
             </div>
@@ -162,7 +164,7 @@ it.each(['350.50', '0'])('saves a fee condition with value %s alongside an empty
   expect(studentPanel.getByRole('region', { name: 'Academic Filters' })).toBeVisible();
   const students = within(studentPanel.getByRole('region', { name: 'Student Rules' }));
   fireEvent.click(students.getByRole('button', { name: 'Add student rule' }));
-  const dialog = within(await screen.findByRole('dialog', { name: 'Add Student Rule' }));
+  const dialog = within(await studentPanel.findByRole('group', { name: 'student rule 1' }));
   fireEvent.change(dialog.getByRole('combobox', { name: 'Field' }), {
     target: { value: 'pending' },
   });
@@ -175,14 +177,14 @@ it.each(['350.50', '0'])('saves a fee condition with value %s alongside an empty
   fireEvent.focus(valueInput);
   fireEvent.change(valueInput, { target: { value } });
   fireEvent.click(await screen.findByRole('option', { name: `Use ${value}` }, { timeout: 5000 }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(screen.queryByRole('dialog', { name: 'Add Student Rule' })).not.toBeInTheDocument();
   await selectAudienceTab('Employees');
   const employeePanel = within(screen.getByRole('tabpanel', { name: 'Employees' }));
   expect(employeePanel.getByRole('group', { name: 'Roles' })).toBeVisible();
   expect(screen.queryByRole('tabpanel', { name: 'Students' })).not.toBeInTheDocument();
   const employeeRules = within(employeePanel.getByRole('region', { name: 'Employee Rules' }));
   fireEvent.click(employeeRules.getByRole('button', { name: 'Add employee rule' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add Employee Rule' })).getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(employeeRules.getByRole('button', { name: 'Delete employee rule 1' }));
 
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
   await screen.findByRole('region', { name: 'General Information' });
@@ -302,21 +304,21 @@ it('validates each step and submits the group from the preview', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Teacher' }));
   await selectAudienceTab('Students');
   fireEvent.click(screen.getByRole('button', { name: 'Add student rule' }));
-  const ruleDialog = within(await screen.findByRole('dialog', { name: 'Add Student Rule' }));
+  const ruleDialog = within(await screen.findByRole('group', { name: 'student rule 1' }));
   fireEvent.mouseDown(ruleDialog.getByRole('combobox', { name: 'Field' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Pending Fees' }));
-  fireEvent.click(ruleDialog.getByRole('button', { name: 'Save' }));
+  next();
   const operator = ruleDialog.getByRole('combobox', { name: 'Operator' });
-  expect(operator).toHaveAttribute('aria-invalid', 'true');
+  await waitFor(() => expect(operator).toHaveAttribute('aria-invalid', 'true'));
   expect(operator).toHaveAccessibleDescription('Choose an operator.');
   fireEvent.mouseDown(operator);
   fireEvent.click(await screen.findByRole('option', { name: 'Greater than' }));
-  fireEvent.click(ruleDialog.getByRole('button', { name: 'Save' }));
+  next();
   const value = ruleDialog.getByRole('combobox', { name: 'Value' });
   await waitFor(() => expect(value).toHaveAttribute('aria-invalid', 'true'));
   expect(value).toHaveAccessibleDescription('Choose or enter a value.');
-  fireEvent.click(ruleDialog.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add Student Rule' })).not.toBeInTheDocument());
+  fireEvent.click(ruleDialog.getByRole('button', { name: 'Delete student rule 1' }));
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'student rule 1' })).not.toBeInTheDocument());
   expect(screen.getByRole('region', { name: 'Student Rules' })).toHaveTextContent('0 rules');
   next();
   expect(await screen.findByRole('region', { name: 'General Information' })).toBeInTheDocument();
@@ -403,6 +405,7 @@ it('keeps unchecked rule matches visible and resets the table page when filters 
   const ruleRole = screen.getByRole('checkbox', { name: 'Teacher' });
   await click(ruleRole);
   expect(await screen.findByText('Matching Teacher')).toBeVisible();
+  expect(screen.getByText('Class Teacher')).toBeVisible();
   expect(previewRoster).toHaveBeenLastCalledWith(
     expect.objectContaining({ ruleBased: expect.objectContaining({ roleIds: ['teacher'] }), skipCount: 0 }),
     { skip: false }
@@ -443,7 +446,7 @@ it('saves extra members from multiple searches and removes a direct member from 
         ? [{ id: 'extra-student', memberType: 0, displayName: 'Extra Student', grNumber: 'CB-123' }]
         : search === 'CB-456'
           ? [{ id: 'second-student', memberType: 0, displayName: 'Second Student', grNumber: 'CB-456' }]
-          : [{ id: 'extra-employee', memberType: 1, displayName: 'Extra Employee', identifier: 'EMP-123' }],
+          : [{ id: 'extra-employee', memberType: 1, displayName: 'Extra Employee', identifier: 'EMP-123', roleName: 'Office Clerk', designation: 'Senior Clerk' }],
     },
   }));
   renderGroupForm();
@@ -486,6 +489,7 @@ it('saves extra members from multiple searches and removes a direct member from 
   fireEvent.click(await within(reopened).findByRole('checkbox', { name: /Extra Employee/ }));
   fireEvent.click(within(reopened).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Extra Employee')).toBeVisible();
+  expect(screen.getByText('Office Clerk')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Extra member' }));
   const discardDialog = screen.getByRole('dialog', { name: 'Add Extra Member' });
   fireEvent.change(within(discardDialog).getByRole('searchbox'), { target: { value: 'EMP-123' } });
@@ -677,3 +681,66 @@ it.each([
     })
   );
 }, 60_000);
+
+it('inserts and removes inline clauses and preserves And/Or connectors for both audiences', async () => {
+  const gender = {
+    fieldValue: 4, name: 'Gender', type: 'Enum',
+    operators: [{ name: 'Equals', value: 0 }],
+    options: [{ value: 'Male', label: 'Male' }, { value: 'Female', label: 'Female' }],
+  };
+  getStudentFields.mockReturnValue({ data: [{ ...gender, fieldValue: 2 }] });
+  getEmployeeFields.mockReturnValue({ data: [gender] });
+  getGroupById.mockReturnValue({
+    data: {
+      id: 'group-1', name: 'Joined rules',
+      ruleBased: {
+        studentFilters: [
+          { id: 's1', field: 2, operator: 0, value: 'Male' },
+          { id: 's2', field: 2, operator: 0, value: 'Female' },
+        ],
+        employeeFilters: [
+          { id: 'e1', field: 4, operator: 0, value: 'Male' },
+          { id: 'e2', field: 4, operator: 0, value: 'Female' },
+        ],
+      },
+    },
+  });
+  updateGroup.mockReturnValueOnce({ unwrap: async () => ({ id: 'group-1' }) });
+  renderGroupForm('group-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+  const studentRules = within(await screen.findByRole('region', { name: 'Student Rules' }));
+  fireEvent.click(studentRules.getByRole('button', { name: 'Insert clause below row 1' }));
+  const inserted = within(studentRules.getByRole('group', { name: 'student rule 2' }));
+  expect(inserted.getByRole('combobox', { name: 'Field' })).toHaveValue('');
+  expect(within(studentRules.getByRole('group', { name: 'student rule 3' })).getByRole('combobox', { name: 'Value' })).toHaveValue('Female');
+  fireEvent.click(inserted.getByRole('button', { name: 'Delete student rule 2' }));
+  fireEvent.mouseDown(studentRules.getByRole('combobox', { name: 'And/Or clause 2' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Or' }));
+
+  await selectAudienceTab('Employees');
+  const employeeRules = within(screen.getByRole('region', { name: 'Employee Rules' }));
+  fireEvent.mouseDown(employeeRules.getByRole('combobox', { name: 'And/Or clause 2' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Or' }));
+  expect(screen.queryByRole('dialog', { name: /rule/i })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('region', { name: 'General Information' });
+  expect(within(screen.getByRole('region', { name: 'Student Rules' })).getByText('Or')).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Employee Rules' })).getByText('Or')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(updateGroup).toHaveBeenCalledWith(expect.objectContaining({
+    body: expect.objectContaining({
+      ruleBased: expect.objectContaining({
+        studentFilters: [
+          { field: 2, operator: 0, value: 'Male' },
+          { field: 2, operator: 0, value: 'Female', conjunction: 1 },
+        ],
+        employeeFilters: [
+          { field: 4, operator: 0, value: 'Male' },
+          { field: 4, operator: 0, value: 'Female', conjunction: 1 },
+        ],
+      }),
+    }),
+  })));
+}, 120_000);

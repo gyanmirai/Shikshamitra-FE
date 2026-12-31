@@ -15,8 +15,8 @@ Use `academicPaths` and `academicPermissions` from `src/constants/academic-menu.
 
 ## Guide and shell
 
-`/academic/dashboard` mounts `src/screens/academic/academic-image-dashboard.tsx`, which loads the separate approved-image presentation under `src/screens/academic/dashboard-design/`.
-The prior `src/screens/academic/academic-dashboard.tsx` and all `src/screens/academic/insights/` files remain preserved in code. The new screen reuses their scoped query hook and permission-filtered catalogue without mounting the prior presentation.
+`/academic/dashboard` mounts `src/screens/academic/academic-image-dashboard.tsx`, which loads the Balanced staff dashboard under `src/screens/academic/dashboard-balanced/` or the verified personal dashboard under `src/screens/academic/dashboard-design/`.
+Staff navigate between Overview, Analytics and Checklist using the optional `tab` query parameter. The optional `standardId` and `divisionId` filters are validated against server-returned authorized choices. Division is available only after a class is selected. The dashboard reuses the existing permission-filtered section catalogue.
 The dashboard requires `ShikshaMitra.Module.Academics` and `Academics.Dashboard.View`.
 Its section catalogue reuses existing route constants and checks each destination's exact View grant and module-navigation visibility.
 Role ordering does not grant access.
@@ -60,6 +60,8 @@ Closing a Lecture Slots form removes its action/record context while retaining t
 
 Calendar Settings and the five LMS settings are outside this guide because their navigation entries are inactive.
 Existing Calendar operations, operational Academic pages, and their own route guards retain their current ownership.
+
+The deferred LMS, quiz, activity dashboard, activity management, gradebook and performance-tracking routes return the application's not-found response even when opened by direct URL. Their screen code is preserved for future implementation, and the operational Academics navigation remains available.
 
 `/academic/report-exports/[jobId]` is a contextual report recovery route. It opens from a download link when the authenticated report service reports an expired, unavailable or pending file. The report API checks the signed-in requester before returning status or recovery controls.
 

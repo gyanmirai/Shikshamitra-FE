@@ -34,7 +34,7 @@ export default function StudentReportHistoryControls({
             size="small"
             label="Report type"
             value={reportType.value || allReportTypes}
-            options={[{ value: allReportTypes, label: 'All report types' }, ...reportType.options]}
+            options={[{ value: allReportTypes, label: 'All' }, ...reportType.options]}
             formControlProps={{ sx: { width: { xs: '100%', sm: 245 }, minWidth: 0 } }}
             onChange={(value) => {
               if (typeof value === 'string') {

@@ -130,10 +130,11 @@ The dashboard requires the selected year, board and medium; verified family acco
 `academicInsightsResponse.ts` rejects malformed sections, duplicate keys, non-finite values and invalid timestamps before caching.
 Zero remains a real measurement; null metrics and absent samples remain unavailable.
 
-The query key includes academic context, child selection, tenant, user and permission initialization revision.
+The query key includes academic context, authorized class and division selection or verified child selection, tenant, user and permission initialization revision.
 The identity key is never sent as a request parameter.
 `use-academic-insights.ts` renders only `currentData`, clears child selection on context changes, and skips requests without initialized module and dashboard grants.
-The active route starts this hook before its lazy dashboard presentation loads, so the request and presentation code load concurrently.
+The active route starts `useAcademicDashboardBalanced` before its lazy presentation loads, so the insights request and presentation code load concurrently. After verifying a staff role, this hook reads `GET /academic/dashboard/insights/class-overview` once for the global academic context using the shared authenticated API. The server-authorized rows provide filter choices and scoped metrics. Class and division URL selections must match these rows before they are sent with a narrower insights request. Missing or denied metrics remain unavailable. The class overview query stays in the global context as dashboard tabs and scope filters change.
+The staff dashboard shares its scoped insight query across all three tabs. Daily attention and teaching-week reads use the selected class and division with the verified session-owner guard. Weekly teaching data is requested only on surfaces that display it, and switching tabs retains the selected class and division.
 Unused snapshots remain in memory for five minutes. Returning to the same scope reuses the snapshot immediately; snapshots at least one minute old revalidate in the background.
 Manual refresh always re-reads the current scope. No snapshot is shared across identity, permission revision, academic context or student keys.
 Academic, calendar, class-management and student-attendance mutation tags invalidate active insights.
@@ -176,6 +177,8 @@ These clients replace broad initial reads while retaining existing mutation tags
 | Daily timetable | `useGetDailyTimetableInfiniteQuery` in `timetableManagementApi.ts` | The class and teacher views share one date- and scope-keyed division feed. Load more divisions on demand. Timetable, lecture-slot, calendar, availability, and substitution updates invalidate the cached view. See the [backend daily timetable contract](../../../Shikshamitra-BE/docs/modules/academic/api.md#daily-timetable). |
 | Student Academic 360 drawer | `src/screens/academic/student-academic-360/hooks/useStudentAcademic360Detail.ts` | Query only while open; reset filters/page on student or tab changes. Overview requests 10 tasks/5 exams; detail pages request 20 tasks or 10 exams and retain historical pagination. |
 | Published seating and subject-card teachers | `src/screens/examination/seatingPlan/guided/published/use-published-seating-data.ts`, `src/screens/academic/curriculum-management/subjectAssignment/component/subjectAssignmentForm/hooks/useTeacherSelection.ts` | Keep reusable plan roster queries and delay optional teacher detail reads until needed. |
+
+The Student Academic 360 attendance snapshot displays the backend credit percentage. A null percentage shows an empty credit state even if recent excluded attendance history is available; the client does not derive a percentage from history counts.
 
 Lesson, rubric and reservation tables cap visible page size at 100.
 Their export hooks collect every matching page with the current criteria and cancellation support, rather than exporting only visible rows.

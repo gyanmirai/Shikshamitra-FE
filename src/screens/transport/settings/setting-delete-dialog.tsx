@@ -1,74 +1,91 @@
-import { useRef, useState } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { Alert, Stack, Button } from '@mui/material';
+import type { DeletionReviewItem } from 'src/types/deletion-review';
+import type { TransportSettingDeletionTarget } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
+
+import { useRef, useEffect, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { DependencyDeletionDialog } from 'src/components/change-review/dependency-deletion-dialog';
+import { useGetTransportSettingDeletionReviewQuery } from 'src/redux/transport/vehicle-management/vehicleSettingsApi';
 
 import { settingErrorMessage } from './vehicle-settings-model';
 
 type Props = {
+  target: TransportSettingDeletionTarget;
   label: string;
-  name: string;
-  onDelete: () => Promise<unknown>;
+  onDelete: (concurrencyStamp: string) => Promise<unknown>;
+  onListRefresh: () => unknown;
   onClose: () => void;
 };
 
-export default function SettingDeleteDialog({ label, name, onDelete, onClose }: Props) {
-  const running = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+const getStatus = (error: unknown) => (error as { status?: unknown } | undefined)?.status;
 
-  const confirm = async () => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError('');
+function getLoadError(error: unknown) {
+  if (!error) return undefined;
+  if (getStatus(error) === 401 || getStatus(error) === 403) {
+    return { message: 'You do not have permission to delete this setting.', canRetry: false };
+  }
+  return { message: 'Unable to check whether this setting can be deleted.', canRetry: true };
+}
+
+function SettingsDeletionReview({ label, target, onDelete, onListRefresh, onClose }: Props) {
+  const { currentData, error, isFetching, isLoading, refetch } =
+    useGetTransportSettingDeletionReviewQuery(target, { refetchOnMountOrArgChange: true });
+  const reviewMissing = getStatus(error) === 404;
+  const reconciled = useRef(false);
+
+  const notifyUnavailable = useCallback(() => {
+    onListRefresh();
+    shikshaMitraToast.warning({
+      message: `This ${label.toLowerCase()} is no longer available. Refreshing the list.`,
+    });
+  }, [label, onListRefresh]);
+
+  useEffect(() => {
+    if (!reviewMissing || isFetching || reconciled.current) return;
+    reconciled.current = true;
+    notifyUnavailable();
+    onClose();
+  }, [isFetching, notifyUnavailable, onClose, reviewMissing]);
+
+  const removeSetting = async (item: DeletionReviewItem) => {
+    if (item.id !== target.id || item.kind !== target.kind) {
+      throw new Error('This setting does not support deletion.');
+    }
     try {
-      await onDelete();
-      shikshaMitraToast.success({ message: `${label} deleted.` });
-      onClose();
+      await onDelete(item.concurrencyStamp);
     } catch (failure) {
-      setError(
+      if (getStatus(failure) === 404) {
+        notifyUnavailable();
+        return;
+      }
+      throw new Error(
         settingErrorMessage(failure, `Could not delete this ${label.toLowerCase()}. Try again.`)
       );
-    } finally {
-      running.current = false;
-      setBusy(false);
     }
+    shikshaMitraToast.success({ message: `${label} deleted.` });
   };
 
+  if (reviewMissing) return null;
+
   return (
-    <ConfirmDialog
-      open
-      compactBody
-      title={`Delete ${label}?`}
-      icon={<Iconify icon={GlobalIcons.delete} sx={{ color: 'error.main' }} />}
-      onClose={() => {
-        if (!running.current) onClose();
-      }}
-      disableCancel={busy}
-      content={
-        <Stack spacing={1.5}>
-          <span>
-            Delete <strong>{name}</strong>?
-          </span>
-          {error && <Alert severity="error">{error}</Alert>}
-        </Stack>
-      }
-      action={
-        <Button
-          type="button"
-          size="small"
-          variant="contained"
-          color="error"
-          loading={busy}
-          startIcon={<Iconify icon={GlobalIcons.delete} />}
-          onClick={confirm}
-        >
-          Delete
-        </Button>
-      }
+    <DependencyDeletionDialog
+      reviewLabel={label}
+      review={currentData}
+      isLoading={isLoading || isFetching}
+      loadError={getLoadError(error)}
+      contextIcon="mdi:bus"
+      onRefresh={() => refetch().unwrap()}
+      onDelete={removeSetting}
+      onClose={onClose}
+    />
+  );
+}
+
+export default function SettingDeleteDialog({ target, ...props }: Props) {
+  return (
+    <SettingsDeletionReview
+      key={`${target.kind}-${target.id}-${target.academicYearId}`}
+      target={target}
+      {...props}
     />
   );
 }

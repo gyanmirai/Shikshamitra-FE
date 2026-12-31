@@ -46,6 +46,7 @@ const AttendanceTrackingScreen = () => {
     isFetching,
     data,
     missingYear,
+    waitingForYear,
     periodError,
     setFilter,
     changingYear,
@@ -338,7 +339,9 @@ const AttendanceTrackingScreen = () => {
         data={register.rows}
         getRowKey={(row) => row.employeeId}
         isLoading={
-          changingYear || (!skipRegister && !tableError && (isLoading || (isFetching && !data)))
+          waitingForYear ||
+          changingYear ||
+          (!skipRegister && !tableError && (isLoading || (isFetching && !data)))
         }
         isRefreshing={isFetching && !!data}
         {...register.tableProps}
@@ -412,8 +415,12 @@ const AttendanceTrackingScreen = () => {
         }
       />
 
-      {renderAdjustmentDialog(false)}
-      {renderAdjustmentDialog(true)}
+      {(queryLocked || (register.canAdjust && register.selectableDayRows.length > 0)) && (
+        <>
+          {renderAdjustmentDialog(false)}
+          {renderAdjustmentDialog(true)}
+        </>
+      )}
     </Box>
   );
 };

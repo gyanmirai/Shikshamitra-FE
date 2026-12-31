@@ -11,7 +11,6 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useFormik, setNestedObjectValues } from 'formik';
-import { financeSettingNameSchema } from 'src/utils/finance-name';
 import { roundUpWithinAmount } from 'src/utils/whole-rupee-amount';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { financePermissions } from 'src/constants/finance-menu';
@@ -26,7 +25,12 @@ import {
 import { collectionPolicyPrerequisites } from '../utils/policy-prerequisites';
 import { willBecomeDefaultAutomatically } from '../utils/policy-default';
 import { computeSlabIssues } from '../components/collection/CollectionCommon';
-import { acceptsNumericDraft, validCollectionNumber } from '../collectionNumericLimits';
+import {
+  acceptsNumericDraft,
+  COLLECTION_MAX_SLABS,
+  validCollectionNumber,
+  COLLECTION_SLAB_LIMIT_MESSAGE,
+} from '../collectionNumericLimits';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   normalizePolicyName,
@@ -123,7 +127,7 @@ const validationSchema = Yup.object().shape({
   allocationBasis: Yup.string()
     .oneOf(['Legacy', 'Installment', 'FeeHead'])
     .required('Choose an allocation basis'),
-  policyName: financeSettingNameSchema('Collection Policy Name')
+  policyName: Yup.string()
     .trim()
     .required('Collection Policy Name is required')
     .min(3, 'Must be at least 3 characters')
@@ -194,6 +198,7 @@ const validationSchema = Yup.object().shape({
       then: (schema) =>
         schema
           .min(1, 'Add at least one late-fee slab')
+          .max(COLLECTION_MAX_SLABS, COLLECTION_SLAB_LIMIT_MESSAGE)
           .test(
             'continuous-non-overlapping-ranges',
             'Use valid contiguous slabs from day 1, within the charging cutoff',
@@ -304,8 +309,7 @@ export function useCollectionPolicyForm({
     const v = formik.values;
     const nameValid =
       v.policyName.trim().length >= 3 &&
-      v.policyName.trim().length <= 100 &&
-      financeSettingNameSchema('Collection Policy Name').isValidSync(v.policyName);
+      v.policyName.trim().length <= 100;
     const graceValid = !v.enableLateFee || validCollectionNumber(v.gracePeriodDays, 'days');
 
     let lateFeeValid = true;
@@ -342,6 +346,7 @@ export function useCollectionPolicyForm({
       v.lateFeeType !== 'Slab' ||
       !v.enableLateFee ||
       (v.escalationRules.length > 0 &&
+        v.escalationRules.length <= COLLECTION_MAX_SLABS &&
         !computeSlabIssues(v.escalationRules, v.maximumChargingDays).hasIssues);
 
     const capsValid =
@@ -462,6 +467,7 @@ export function useCollectionPolicyForm({
 
   const addSlab = () => {
     if (
+      formik.values.escalationRules.length >= COLLECTION_MAX_SLABS ||
       formik.values.escalationRules.some(
         (rule) => rule.endDay === null || rule.endDay >= (formik.values.maximumChargingDays ?? 365)
       )

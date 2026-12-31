@@ -5,6 +5,20 @@ import process from 'node:process';
 const repoRoot = process.cwd();
 const docsRoot = path.join(repoRoot, 'docs');
 const requiredFiles = ['README.md', 'routes.md', 'clients.md', 'workflows.md', 'testing.md'];
+const testingFiles = [
+  'ACADEMIC_CALENDAR_TEST_CASES.md',
+  'AGENTIC_TESTING_WORKFLOW.md',
+  'BUG_CLASSIFICATION_POLICY.md',
+  'CI_TESTING_STRATEGY.md',
+  'COVERAGE_POLICY.md',
+  'HEALER_POLICY.md',
+  'PLAYWRIGHT_AUDIT.md',
+  'TEST_DATA_POLICY.md',
+  'TEST_GENERATION_POLICY.md',
+  'TEST_STRATEGY.md',
+  'module-inventory.md',
+  'module-inventory.json',
+];
 const requiredFrontmatter = [
   'module',
   'domain',
@@ -326,7 +340,9 @@ function validateModule(moduleName, maxAgeDays, repoFiles) {
     return;
   }
 
-  for (const fileName of requiredFiles) {
+  const isHandbook = moduleName === 'testing';
+  const expectedFiles = isHandbook ? testingFiles : requiredFiles;
+  for (const fileName of expectedFiles) {
     const filePath = path.join(moduleRoot, fileName);
     if (!fs.existsSync(filePath)) {
       errors.push(`docs/${moduleName}/${fileName} :: required file is missing`);
@@ -337,15 +353,21 @@ function validateModule(moduleName, maxAgeDays, repoFiles) {
     if (entry.isDirectory() && !allowedModuleDirs.has(entry.name)) {
       errors.push(`docs/${moduleName}/${entry.name} :: unexpected active directory`);
     }
-    if (entry.isFile() && entry.name.endsWith('.md') && !requiredFiles.includes(entry.name)) {
+    if (entry.isFile() && entry.name.endsWith('.md') && !expectedFiles.includes(entry.name)) {
       errors.push(`docs/${moduleName}/${entry.name} :: unexpected active markdown file`);
     }
   }
 
   for (const file of listMarkdownFiles(moduleRoot)) {
     const text = fs.readFileSync(file, 'utf8');
-    checkFrontmatter(moduleName, file, text, maxAgeDays);
-    checkReadmeHandoff(file, text);
+    if (isHandbook) {
+      if (!/^# +\S/m.test(text)) {
+        errors.push(`${relative(file)} :: missing testing handbook title`);
+      }
+    } else {
+      checkFrontmatter(moduleName, file, text, maxAgeDays);
+      checkReadmeHandoff(file, text);
+    }
     checkForbiddenText(file, text);
     checkLinks(file, text);
     checkSourcePaths(file, text, repoFiles);

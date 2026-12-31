@@ -11,7 +11,7 @@ import { EsiPolicyFields } from './esi-policy-fields';
 import SalaryTemplateRules from './salary-template-rules';
 import { hasPfDeduction } from './salary-template-form-model';
 import { PfRulePicker, usePfRuleOptions } from './pf-rule-picker';
-import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
+import { SectionCard } from '../../employee/employee-form-fields/staff-information-card';
 
 import type { EditorValues } from './salary-template-form-model';
 

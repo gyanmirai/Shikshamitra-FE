@@ -56,6 +56,7 @@ type Props = {
   academicYearId: string;
   request: ITransportApplicationPayload;
   onClose: () => void;
+  onSuccess?: () => void;
 };
 
 const methods = [
@@ -87,6 +88,7 @@ function TransferForm({
   academicYearId,
   request,
   onClose,
+  onSuccess,
   context,
 }: Props & { context: RouteTransferContext }) {
   const editing = request.applicationType === 2;
@@ -285,6 +287,7 @@ function TransferForm({
           action === 'approve' ? 'Route transfer approved.' : 'Route transfer saved as pending.',
         avoidBottomActions: true,
       });
+      onSuccess?.();
       onClose();
     } catch (error) {
       shikshaMitraToast.error({
@@ -709,7 +712,12 @@ function TransferForm({
   );
 }
 
-export default function RouteTransferDrawer({ academicYearId, request, onClose }: Props) {
+export default function RouteTransferDrawer({
+  academicYearId,
+  request,
+  onClose,
+  onSuccess,
+}: Props) {
   const query = useGetRouteTransferContextQuery(
     { academicYearId, memberId: request.memberId ?? '' },
     { skip: !request.memberId, refetchOnMountOrArgChange: true }
@@ -720,6 +728,7 @@ export default function RouteTransferDrawer({ academicYearId, request, onClose }
         academicYearId={academicYearId}
         request={request}
         onClose={onClose}
+        onSuccess={onSuccess}
         context={query.currentData}
       />
     );

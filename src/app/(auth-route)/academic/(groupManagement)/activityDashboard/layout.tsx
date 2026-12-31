@@ -1,12 +1,6 @@
-'use client';
+import { notFound } from 'next/navigation';
 
-import { academicPermissions } from 'src/constants/academic-menu';
-import StudentPermissionGuard from 'src/components/student-permission-guard';
-
-const ActivityDashboardLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={academicPermissions.groupManagement.dashboard}>
-    {children}
-  </StudentPermissionGuard>
-);
-
-export default ActivityDashboardLayout;
+export default function ActivityDashboardLayout() {
+  // Deferred until activity reporting uses real school data and its permission guard is enabled.
+  notFound();
+}

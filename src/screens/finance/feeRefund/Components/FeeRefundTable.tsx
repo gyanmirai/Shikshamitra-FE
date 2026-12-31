@@ -9,7 +9,7 @@ import { Iconify } from 'src/components/iconify';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FeeRefundStatusType } from 'src/enums/feeRefund-status-type';
-import { Box, Tab, Card, Tabs, Typography, IconButton } from '@mui/material';
+import { Box, Tab, Card, Tabs, IconButton } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
@@ -216,21 +216,6 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
         noDataText={<>No student refund fee data found.</>}
         columns={[
           {
-            stickyPosition: 'left',
-            id: 'name',
-            label: 'Name(Gr No.)',
-            align: 'left',
-            width: 150,
-            minWidth: 150,
-            maxWidth: 200,
-            sticky: true,
-            render: (value, row) => (
-              <Typography variant="caption" fontSize="13px">
-                {value || '-'} {row.grNo && `(${row.grNo})`}
-              </Typography>
-            ),
-          },
-          {
             id: 'rollNo',
             label: 'Roll No.',
             align: 'left',
@@ -240,6 +225,26 @@ const StudentFeeRefundTable: React.FC<StudentFeeRefundTableProps> = ({
             minWidth: 100,
             maxWidth: 150,
             render: (value) => (value ? `${value}` : '-'),
+            sticky: true,
+            stickyPosition: 'left',
+          },
+          {
+            stickyPosition: 'left',
+            id: 'name',
+            label: 'Student Name',
+            align: 'left',
+            width: 150,
+            minWidth: 150,
+            maxWidth: 200,
+            sticky: true,
+          },
+          {
+            id: 'grNo',
+            label: 'GR No.',
+            filterType: 'string',
+            minWidth: 130,
+            isFilter: true,
+            isSort: true,
           },
           {
             id: 'class',

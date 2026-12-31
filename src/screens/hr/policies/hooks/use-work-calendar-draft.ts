@@ -17,6 +17,12 @@ import {
 
 import { defaultCalendarForm } from '../hr-policy-workspace.constants';
 import {
+  toggleSchoolHoliday,
+  followsSchoolCalendar,
+  getCalendarHolidayRows,
+  setFollowsSchoolCalendar,
+} from './work-calendar-draft';
+import {
   toDateInput,
   sortWeekDays,
   holidayRowKey,
@@ -27,7 +33,7 @@ import {
   getHolidayAcademicYearValidationError,
 } from '../hr-policy-workspace-utils';
 
-import type { CalendarYear } from './work-calendar-draft';
+import type { CalendarYear, CalendarHolidayRow } from './work-calendar-draft';
 import type {
   DrawerState,
   WorkspaceTab,
@@ -65,6 +71,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
   const [centralHolidayPreviewRows, setCentralHolidayPreviewRows] = useState<WorkCalendarHoliday[]>(
     []
   );
+  const [centralHolidaysLoaded, setCentralHolidaysLoaded] = useState(false);
   const [holidayReviewError, setHolidayReviewError] = useState('');
   const [holidayReviewInfo, setHolidayReviewInfo] = useState('');
   const [manualHolidayForm, setManualHolidayForm] = useState<ManualHolidayForm>({
@@ -107,6 +114,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
       setHolidayReviewError('');
       setHolidayReviewInfo('');
       setCentralHolidayPreviewRows([]);
+      setCentralHolidaysLoaded(false);
       setManualHolidayForm({ holidayName: '', fromDate: '', toDate: '', notes: '' });
       setManualHolidayDialogOpen(false);
       setEditingManualHolidayIndex(null);
@@ -124,7 +132,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
               effectiveTo: toDateInput(item.effectiveTo),
               weeklyOffPattern: normalizeWeeklyRule(item.weeklyOffPattern, customWeeklyOffs),
               customWeeklyOffs,
-              holidaySyncMode: 'snapshot',
+              holidaySyncMode: item.holidaySyncMode,
               holidays,
             }
           : defaultCalendarForm(currentYear?.startDate)
@@ -135,6 +143,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
           const previewRows = await loadHolidayImportPreview({ academicYearId }).unwrap();
           if (request !== latestRequest.current) return;
           setCentralHolidayPreviewRows(previewRows);
+          setCentralHolidaysLoaded(true);
           if (!item && previewRows.length === 0) {
             setHolidayReviewInfo(
               'No central holidays found for this academic year. Add manual holidays or create holidays in Calendar first.'
@@ -158,18 +167,22 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
     ]
   );
 
+  const calendarHolidayRows = useMemo(
+    () => getCalendarHolidayRows(calendarForm, centralHolidayPreviewRows),
+    [calendarForm, centralHolidayPreviewRows]
+  );
 
   const manualHolidayConflict = useMemo(() => {
     const toDate = manualHolidayForm.toDate || manualHolidayForm.fromDate;
     if (!manualHolidayForm.fromDate || !toDate) return null;
     if (dayjs(toDate).isBefore(dayjs(manualHolidayForm.fromDate), 'day')) return null;
     return findIncludedHolidayOverlap(
-      calendarForm.holidays,
+      calendarHolidayRows.map((row) => row.holiday),
       { fromDate: manualHolidayForm.fromDate, toDate },
       editingManualHolidayIndex
     );
   }, [
-    calendarForm.holidays,
+    calendarHolidayRows,
     editingManualHolidayIndex,
     manualHolidayForm.fromDate,
     manualHolidayForm.toDate,
@@ -193,6 +206,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
         : await loadHolidayImportPreview({ academicYearId }).unwrap();
       if (request !== latestRequest.current) return;
       setCentralHolidayPreviewRows(rows);
+      setCentralHolidaysLoaded(true);
       if (!rows.length) {
         setHolidayReviewInfo(
           'No central holidays found for this academic year. Add manual holidays or create holidays in Calendar first.'
@@ -329,14 +343,18 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
     setFormError,
   ]);
 
-  const updateCalendarHoliday = useCallback(
-    (index: number, changes: Partial<WorkCalendarHoliday>) => {
-      setCalendarForm((current) => ({
-        ...current,
-        holidays: current.holidays.map((item, i) => (i === index ? { ...item, ...changes } : item)),
-      }));
+  const toggleCalendarHoliday = useCallback((row: CalendarHolidayRow) => {
+    setCalendarForm((current) => toggleSchoolHoliday(current, row));
+  }, []);
+
+  const changeHolidaySource = useCallback(
+    (follow: boolean) => {
+      setHolidayReviewInfo('');
+      setCalendarForm((current) =>
+        setFollowsSchoolCalendar(current, follow, centralHolidayPreviewRows)
+      );
     },
-    []
+    [centralHolidayPreviewRows]
   );
 
   const removeManualHoliday = useCallback((index: number) => {
@@ -369,7 +387,11 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
     openManualHolidayDialog,
     closeManualHolidayDialog,
     saveManualHoliday,
-    updateCalendarHoliday,
+    calendarHolidayRows,
+    centralHolidaysLoaded,
+    followsSchoolCalendar: followsSchoolCalendar(calendarForm.holidaySyncMode),
+    changeHolidaySource,
+    toggleCalendarHoliday,
     removeManualHoliday,
   };
 }

@@ -150,6 +150,7 @@ describe('HR recovery presentation and source form lifetime', () => {
   });
 
   it.each([
+    [{ status: 409, data: { error: { code: 'HR:Payroll:030051' } } }, 'A payslip email is being sent.'],
     [{ status: 400, data: { error: { code: 'HR:Payroll:030023' } } }, 'Enter an adjustment amount greater than zero.'],
     [{ status: 400, data: { error: { data: { errors: 'Choose one staff member.' } } } }, 'Choose one staff member.'],
     [{ response: { status: 403, data: { detail: 'secret' } } }, 'You do not have access'],

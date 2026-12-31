@@ -5,6 +5,9 @@ import { GradeEntryWorkflowStatus } from 'src/enums/grade-entry-status';
 
 type Props = {
   canManageMarks: boolean;
+  canVerifyMarks: boolean;
+  canPublishMarks: boolean;
+  canUnlockMarks: boolean;
   canSaveDraft: boolean;
   workflowStatus: GradeEntryWorkflowStatus;
   allMarksAssigned: boolean;
@@ -25,6 +28,9 @@ type Props = {
 
 export function GradeEntryToolbarActions({
   canManageMarks,
+  canVerifyMarks,
+  canPublishMarks,
+  canUnlockMarks,
   canSaveDraft,
   workflowStatus,
   allMarksAssigned,
@@ -42,14 +48,12 @@ export function GradeEntryToolbarActions({
   onPublish,
   onUnlock,
 }: Props) {
-  if (!canManageMarks) return null;
-
   const busy = isSaveDraftLoading || isBulkSaveLoading || isReviewLoading ||
     isRequestChangesLoading || isVerifyLoading || isPublishLoading || isUnlockLoading;
 
   return (
     <>
-      {workflowStatus === GradeEntryWorkflowStatus.Draft && (
+      {canManageMarks && workflowStatus === GradeEntryWorkflowStatus.Draft && (
         <LoadingButton
           variant="outlined"
           size="small"
@@ -62,7 +66,7 @@ export function GradeEntryToolbarActions({
           Save draft
         </LoadingButton>
       )}
-      {(workflowStatus === GradeEntryWorkflowStatus.Draft ||
+      {canManageMarks && (workflowStatus === GradeEntryWorkflowStatus.Draft ||
         workflowStatus === GradeEntryWorkflowStatus.ChangesRequested) && (
         <LoadingButton
           variant="contained"
@@ -81,7 +85,7 @@ export function GradeEntryToolbarActions({
           Review &amp; submit
         </LoadingButton>
       )}
-      {workflowStatus === GradeEntryWorkflowStatus.Submitted && (
+      {canVerifyMarks && workflowStatus === GradeEntryWorkflowStatus.Submitted && (
         <>
           <LoadingButton
             variant="outlined"
@@ -107,7 +111,7 @@ export function GradeEntryToolbarActions({
           </LoadingButton>
         </>
       )}
-      {workflowStatus === GradeEntryWorkflowStatus.Verified && (
+      {canPublishMarks && workflowStatus === GradeEntryWorkflowStatus.Verified && (
         <LoadingButton
           variant="contained"
           size="small"
@@ -125,7 +129,7 @@ export function GradeEntryToolbarActions({
           Publish marks
         </LoadingButton>
       )}
-      {workflowStatus === GradeEntryWorkflowStatus.Published && (
+      {canUnlockMarks && workflowStatus === GradeEntryWorkflowStatus.Published && (
         <LoadingButton
           variant="outlined"
           size="small"

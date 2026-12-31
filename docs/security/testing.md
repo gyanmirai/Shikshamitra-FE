@@ -93,6 +93,13 @@ Retained session props, unknown expiry and tokens within the refresh buffer must
 Changing tenant and role must invalidate the previous query and recheck the new employee and permissions.
 Check the session request count separately from server latency because NextAuth can refresh its provider after a broadcast.
 
+Use `src/redux/auth/authSlice.test.ts` and `load-session-recovery.test.tsx` to verify one session request and no early access.
+Confirm that missing or malformed school permissions and mismatched schools block initialization.
+A verified empty list grants no access.
+Host sign-in uses only the verified tenant-management capabilities.
+Time the account request and the first usable controls after sign-in and on a fresh protected page load.
+The first protected directory read must still wait for verification.
+
 Run these focused files with one worker on memory-constrained Windows workstations:
 
 ```sh
@@ -156,7 +163,7 @@ git diff --check
 
 Run ESLint on touched TypeScript files.
 Run these checks locally before merging feature work.
-The frontend deployment on `main` no longer runs Security Regression automatically.
+The frontend workflow on `main` runs neither Security Regression nor the TypeScript check, so the local run is the only one before deployment.
 The reusable workflow retains its `refs/heads/main` guard and has no standalone trigger.
 The September 17 staging reference uses compact grouped controls, not individual backend action tiles.
 Tests preserve the staging Student bundles and Accounts Settings exceptions while verifying the unchanged server permission IDs.

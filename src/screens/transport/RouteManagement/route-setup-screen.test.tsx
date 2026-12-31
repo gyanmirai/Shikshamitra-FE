@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { screen, within } from '@testing-library/react';
-import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { RouteSetupScreen } from './route-setup-screen';
@@ -197,7 +197,12 @@ it('saves only the changed direction from the timing step', async () => {
   const next = () => drawer.getByRole('button', { name: 'Save & Next' });
   await user.click(next());
   await user.click(next());
-  await user.click(drawer.getByRole('button', { name: 'Tue' }));
+  const tuesday = drawer.getByRole('button', { name: 'Tuesday' });
+  expect(tuesday).toHaveTextContent(/^T$/);
+  expect(tuesday).toHaveAttribute('aria-pressed', 'false');
+  expect(drawer.getByRole('button', { name: 'Monday' })).toHaveAttribute('aria-pressed', 'true');
+  expect(drawer.getByRole('button', { name: 'Sunday' })).toHaveTextContent(/^S$/);
+  await user.click(tuesday);
   await user.click(next());
 
   expect(mocked.persist).toHaveBeenCalledExactlyOnceWith(

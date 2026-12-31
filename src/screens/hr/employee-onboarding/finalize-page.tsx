@@ -27,6 +27,24 @@ const pageSx = {
 const finalizePermission = `${hrPermissions.employee.onboarding}.Finalize`;
 const viewPermission = `${hrPermissions.employee.onboarding}.View`;
 
+function OnboardingLoading({ label }: { label: string }) {
+  return (
+    <Stack spacing={2} aria-label={label} aria-busy="true" sx={{ overflowY: 'auto' }}>
+      <Typography variant="subtitle1">Review</Typography>
+      {['Organization / work assignment', 'Application Details'].map((title) => (
+        <Stack key={title} spacing={1}>
+          <Typography variant="subtitle2">{title}</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            {[1, 2, 3].map((field) => (
+              <Skeleton key={field} variant="rounded" height={40} width="100%" />
+            ))}
+          </Stack>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 export default function FinalizeOnboardingPage({ applicationId }: { applicationId: string }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -57,7 +75,7 @@ export default function FinalizeOnboardingPage({ applicationId }: { applicationI
     return (
       <Box sx={pageSx}>
         {header}
-        <Skeleton variant="rounded" height={240} aria-label="Loading onboarding access" />
+        <OnboardingLoading label="Loading onboarding access" />
       </Box>
     );
   if (!permitted)
@@ -155,10 +173,7 @@ function FinalizeApplicationWorkspace({
         onBack={() => router.push(returnHref)}
       />
       {loading ? (
-        <Stack spacing={2} aria-label="Loading onboarding application" aria-busy="true">
-          <Skeleton height={60} />
-          <Skeleton variant="rounded" height={240} />
-        </Stack>
+        <OnboardingLoading label="Loading onboarding application" />
       ) : (
         <Alert severity={status === 404 || (candidate && !eligible) ? 'warning' : 'error'}>
           <Stack spacing={1} alignItems="flex-start">

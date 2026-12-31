@@ -28,6 +28,7 @@ export default defineConfig({
           if (request.url?.startsWith('/api/host/session-context')) {
             body = {
               accountMode: 'tenant',
+              permissions: fixturePermissions.map((name) => ({ name, isGranted: true })),
               tenantId: request.headers.authorization?.replace('Bearer ', ''),
               canViewTenants: false,
               canCreateTenants: false,

@@ -4,7 +4,7 @@ import { act, render, screen, within, waitFor, fireEvent } from '@testing-librar
 
 import ChargesTable from './ChargesTable';
 
-const mocks = vi.hoisted(() => ({ query: vi.fn(), table: vi.fn() }));
+const mocks = vi.hoisted(() => ({ query: vi.fn(), table: vi.fn(), categoryQuery: vi.fn(), academicYearId: 'year', ready: true }));
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
@@ -15,9 +15,10 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
 }));
 vi.mock('src/redux/finance/ChargeManagement/chargeApi', () => ({
   useGetChargesQuery: vi.fn(),
-  useGetChargeCategoryOptionsQuery: () => ({
-    currentData: [{ id: 'trip', name: 'Trips' }],
-  }),
+  useGetChargeCategoryOptionsQuery: (year: unknown) => {
+    mocks.categoryQuery(year);
+    return { currentData: [{ id: 'trip', name: 'Trips' }] };
+  },
 }));
 vi.mock('src/components/custom-date-range-picker', () => ({
   CustomDateRangePicker: ({ onChange }: { onChange: (value: [dayjs.Dayjs, dayjs.Dayjs]) => void }) => (
@@ -44,8 +45,9 @@ vi.mock('src/screens/finance/hooks/useFinanceAcademicFilters', () => ({
     divisionOptions: [],
     selectedBoard: 'board',
     selectedMedium: 'medium',
-    isReady: true,
-    filterPayload: { academicYearId: 'year' },
+    isReady: mocks.ready,
+    academicYearId: mocks.academicYearId,
+    filterPayload: mocks.ready ? { academicYearId: mocks.academicYearId } : null,
     setSelectedBoard: vi.fn(),
     setSelectedMedium: vi.fn(),
     setSelectedStandardId: vi.fn(),
@@ -101,6 +103,8 @@ const props = {
 describe('Charge lifecycle inbox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.academicYearId = 'year';
+    mocks.ready = true;
     mocks.query.mockImplementation(({ params }) => ({
       data: {
         items: [
@@ -128,6 +132,14 @@ describe('Charge lifecycle inbox', () => {
       isLoading: false,
       isFetching: false,
     }));
+  });
+
+  it('starts the independent category lookup while academic scope is loading', () => {
+    mocks.ready = false;
+    render(<ChargesTable {...props} selectedTab={0} />);
+
+    expect(mocks.categoryQuery).toHaveBeenCalledWith('year');
+    expect(mocks.query.mock.calls.some(([request]) => request.options?.skip === true)).toBe(true);
   });
 
   it('places the page Add Charge action with the tabs and repeats it below the empty message', () => {
@@ -177,6 +189,23 @@ describe('Charge lifecycle inbox', () => {
     expect(screen.getByText('Completed', { selector: 'span' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Rejected 1' }));
     await waitFor(() => expect(mocks.query.mock.lastCall?.[0].params.status).toBe(3));
+  });
+
+  it('requests only page one when the academic year changes from a later page', () => {
+    const { rerender } = render(<ChargesTable {...props} selectedTab={0} />);
+    act(() => mocks.table.mock.lastCall?.[0].onServerPagination(3, 20));
+    expect(mocks.query.mock.lastCall?.[0].params.page).toBe(3);
+
+    mocks.query.mockClear();
+    mocks.academicYearId = 'next-year';
+    rerender(<ChargesTable {...props} selectedTab={0} />);
+
+    expect(mocks.query.mock.calls.length).toBeGreaterThan(0);
+    expect(
+      mocks.query.mock.calls.every(([request]) =>
+        request.params.academicYearId === 'next-year' && request.params.page === 1
+      )
+    ).toBe(true);
   });
 
   it('combines charge filters with search and tabs and clears them without clearing search', () => {

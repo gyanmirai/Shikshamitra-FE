@@ -31,6 +31,43 @@ export type ScopedRecordsReportType = ComplianceReportType | StudentSummaryRepor
 export type RecordsReportType = 'Directory' | 'Changes' | 'Documents' | 'Transitions' | ScopedRecordsReportType;
 export type RecordsReportFormat = 'excel' | 'pdf';
 export type RecordsReportAdmissionTrack = 'General' | 'Rte' | 'Management' | 'Staff' | 'NotRecorded';
+export type RecordsStudentListFilters = {
+  enhanced?: boolean;
+  boardIds?: string[];
+  mediumIds?: string[];
+  standardIds?: string[];
+  divisionIds?: string[];
+  genders?: string[];
+  rollNumberAvailability?: string[];
+  grNumberAvailability?: string[];
+  contactAvailability?: string[];
+  addressAvailability?: string[];
+  statuses?: string[];
+  sections?: string[];
+  admissionTypes?: string[];
+  exitTypes?: string[];
+  capacityStatuses?: string[];
+  includeEmptyDivisions?: boolean;
+  birthDateAvailability?: string[];
+  minimumAge?: number;
+  maximumAge?: number;
+  verificationIssues?: string[];
+  demographicValues?: string[];
+  showClassDivisionBreakdown?: boolean;
+  aadhaarStatuses?: string[];
+  apaarStatuses?: string[];
+  apaarConsentStatuses?: string[];
+  udiseStatuses?: string[];
+  penAvailability?: string[];
+  udiseCodeAvailability?: string[];
+  complianceMissingFields?: string[];
+  identityIssueTypes?: string[];
+  rteStatuses?: string[];
+  scholarshipStatuses?: string[];
+  casteCertificateStatuses?: string[];
+  lastUdiseExportFrom?: string;
+  lastUdiseExportTo?: string;
+};
 export interface RecordsReportInput {
   reportType: RecordsReportType;
   format?: RecordsReportFormat;
@@ -40,6 +77,7 @@ export interface RecordsReportInput {
   mediumId?: string;
   standardId?: string;
   divisionId?: string;
+  listFilters?: RecordsStudentListFilters | null;
   ageAsOf?: string;
   birthdayFrom?: string;
   birthdayTo?: string;
@@ -60,6 +98,7 @@ export interface RecordsReportPreview {
   asOf: string;
   grandTotal?: number | null;
   skippedCount?: number | null;
+  summary?: Record<string, number> | null;
 }
 export interface RecordsReportJob {
   id: string; reportType: RecordsReportType; status: 'Queued' | 'Generating' | 'Completed' | 'Failed' | 'Expired' | 'Cancelled';
@@ -72,9 +111,18 @@ const historyTag = [{ type: studentType.student, id: 'RECORDS-REPORTS' }];
 export const recordsReportApi = api.injectEndpoints({
   endpoints: builder => ({
     getRecordsReportPreview: builder.query<RecordsReportPreview, RecordsReportInput & { expectedSessionOwner?: string }>({
-      query: ({ expectedSessionOwner, ...params }) => ({
+      query: ({ expectedSessionOwner, listFilters, ...params }) => ({
         url: '/students/records/reports/preview',
-        params,
+        params: {
+          ...params,
+          ...(listFilters && {
+            'listFilters.enhanced': true,
+            ...Object.fromEntries(Object.entries(listFilters).flatMap(([field, values]) =>
+              Array.isArray(values) ? values.map((value, index) => [`listFilters.${field}[${index}]`, value]) :
+                values != null && field !== 'enhanced' ? [[`listFilters.${field}`, String(values)]] : []
+            )),
+          }),
+        },
         expectedSessionOwner,
       }),
       transformResponse: (result: RecordsReportPreview | { data?: RecordsReportPreview }) => unwrapRecordsResult(result),

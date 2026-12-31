@@ -1,4 +1,4 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type {
   HodDashboardRow,
   HodStudentDashboard,
@@ -6,14 +6,22 @@ import type {
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { fNumber } from 'src/utils/format-number';
+import { fDate } from 'src/utils/format-time';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
 import { HodRegisterStatus, dashboardProgressSx } from './hod-dashboard-attendance';
-import { hodRowKey, hodClasses, hodClassKey, hodClassName } from './hod-dashboard-data';
+import {
+  hodRowKey,
+  hodClasses,
+  hodClassKey,
+  hodClassName,
+  hodTeacherNames,
+} from './hod-dashboard-data';
 import {
   AdminDashboardPanel,
+  DashboardActionButton,
   DashboardWorkspaceLink,
 } from '../admin-workspace/admin-dashboard-panel';
 
@@ -46,7 +54,9 @@ function SyllabusProgress({ row }: { row: HodDashboardRow }) {
         aria-valuetext={`${completedChapters} of ${totalChapters} chapters complete`}
         sx={{ ...dashboardProgressSx, flex: 1 }}
       />
-      <Typography variant="body2">{percentage}%</Typography>
+      <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+        {fNumber(completedChapters)}/{fNumber(totalChapters)}
+      </Typography>
     </Stack>
   );
 }
@@ -100,6 +110,68 @@ export function HodClassesDialog({
   );
 }
 
+export function HodTeachersDialog({
+  data,
+  onClose,
+}: {
+  data: HodStudentDashboard;
+  onClose: () => void;
+}) {
+  const rows = (data.reportingTeachers ?? []).map((teacher) => {
+    const assignments = data.rows.filter((row) =>
+      row.teachers?.some(({ id }) => id === teacher.id)
+    );
+    return {
+      ...teacher,
+      classes: hodClasses(assignments)
+        .map(({ label }) => label)
+        .join(', '),
+      subjects: [...new Set(assignments.map(({ subjectName }) => subjectName))].join(', '),
+    };
+  });
+  const columns: IColumn[] = [
+    {
+      id: 'name',
+      label: 'Teacher',
+      rowHeader: true,
+      minWidth: 130,
+      isSort: false,
+      isFilter: false,
+    },
+    { id: 'classes', label: 'Classes', minWidth: 120, isSort: false, isFilter: false },
+    { id: 'subjects', label: 'Subjects', minWidth: 100, isSort: false, isFilter: false },
+  ];
+  return (
+    <CustomDialog
+      open
+      handleClose={onClose}
+      title="Reporting Teachers"
+      maxWidth="md"
+      hasForm={false}
+      guardUnsavedChanges={false}
+    >
+      <DialogScrollContent>
+        <CustomizableTable
+          variant="embedded"
+          tableId="hod-dashboard-teachers"
+          tableTitle="Reporting teachers"
+          columns={columns}
+          data={rows}
+          getRowKey={(row) => row.id}
+          isShowedDense={false}
+          isSearch={false}
+          isFilter={false}
+          isPagination={false}
+          showToolbar={false}
+          showCheckbox={false}
+          noDataText="No reporting teachers match these filters."
+          wrapperProps={{ sx: { boxShadow: 'none' } }}
+        />
+      </DialogScrollContent>
+    </CustomDialog>
+  );
+}
+
 export function HodClassDetails({
   row,
   register,
@@ -121,6 +193,12 @@ export function HodClassDetails({
       {row && (
         <DialogScrollContent>
           <Stack spacing={2}>
+            {Boolean(row.teachers?.length) && (
+              <Stack spacing={0.5}>
+                <Typography variant="subtitle2">Reporting teachers</Typography>
+                <Typography variant="body2">{hodTeacherNames(row)}</Typography>
+              </Stack>
+            )}
             {register && (
               <Stack direction="row" useFlexGap spacing={1} alignItems="center" flexWrap="wrap">
                 <Typography variant="subtitle2">Register status</Typography>
@@ -138,10 +216,28 @@ export function HodClassDetails({
                 <Typography variant="subtitle2">Syllabus Progress</Typography>
                 <SyllabusProgress row={row} />
                 {(row.behindChapters ?? 0) > 0 && (
-                  <Typography variant="body2" color="text.secondary">
-                    {fNumber(row.behindChapters!)}{' '}
-                    {row.behindChapters === 1 ? 'overdue chapter' : 'overdue chapters'}
-                  </Typography>
+                  <Stack spacing={0.5}>
+                    <Typography variant="body2" color="text.secondary">
+                      {fNumber(row.behindChapters!)}{' '}
+                      {row.behindChapters === 1 ? 'overdue chapter' : 'overdue chapters'}
+                    </Typography>
+                    {row.behindChapterItems?.map((chapter) => (
+                      <Stack
+                        key={chapter.id}
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        gap={1}
+                      >
+                        <Typography variant="body2">{chapter.title}</Typography>
+                        {chapter.dueDate && (
+                          <Typography variant="caption" color="text.secondary">
+                            {fDate(chapter.dueDate)}
+                          </Typography>
+                        )}
+                      </Stack>
+                    ))}
+                  </Stack>
                 )}
               </Stack>
             )}
@@ -194,6 +290,7 @@ export function HodDashboardProgress({
   filter,
   onClear,
   onOpenClass,
+  search = '',
 }: {
   data?: HodStudentDashboard;
   loading: boolean;
@@ -201,8 +298,21 @@ export function HodDashboardProgress({
   filter: ProgressFilter;
   onClear: () => void;
   onOpenClass: (row: HodDashboardRow) => void;
+  search?: string;
 }) {
+  const searchTerm = search.trim().toLocaleLowerCase();
   const rows = (data?.rows ?? []).filter((row) => {
+    if (
+      searchTerm &&
+      ![
+        hodClassName(row),
+        row.subjectName,
+        hodTeacherNames(row),
+        row.boardName,
+        row.mediumName,
+      ].some((value) => value?.toLocaleLowerCase().includes(searchTerm))
+    )
+      return false;
     if (filter === 'syllabus') return (row.behindChapters ?? 0) > 0;
     if (filter === 'evaluations') return (row.pendingEvaluations ?? 0) > 0;
     return true;
@@ -213,50 +323,53 @@ export function HodDashboardProgress({
     [
       {
         id: 'standardName',
-        label: 'Class',
+        label: 'Class / Division',
         rowHeader: true,
         minWidth: 100,
         render: (_value, row) => classLabels.get(hodClassKey(row as HodDashboardRow)),
       },
       { id: 'subjectName', label: 'Subject', minWidth: 95 },
       {
-        id: 'register',
-        label: 'Register status',
-        minWidth: 130,
-        render: (_value, row) => {
-          const register = registers.get(hodClassKey(row as HodDashboardRow));
-          return register ? <HodRegisterStatus status={register.status} /> : <MissingValue />;
-        },
+        id: 'teachers',
+        label: 'Teacher',
+        minWidth: 120,
+        render: (_value, row) => hodTeacherNames(row as HodDashboardRow),
       },
-      {
-        id: 'progress',
-        label: 'Syllabus progress',
-        minWidth: 160,
-        render: (_value, row) => <SyllabusProgress row={row as HodDashboardRow} />,
-      },
-      ...(filter === 'syllabus'
+      ...(data?.canViewProgress
         ? [
             {
+              id: 'progress',
+              label: 'Syllabus progress',
+              minWidth: 160,
+              render: (_value: unknown, row: IData) => (
+                <SyllabusProgress row={row as HodDashboardRow} />
+              ),
+            },
+            {
               id: 'behindChapters',
-              label: 'Overdue chapters',
+              label: 'Behind schedule',
               minWidth: 90,
               align: 'right' as const,
-              render: (value: number) => fNumber(value),
+              render: (value: number | null) => (value == null ? <MissingValue /> : fNumber(value)),
+            },
+          ]
+        : []),
+      ...(data?.canViewEvaluations
+        ? [
+            {
+              id: 'pendingEvaluations',
+              label: 'Pending evaluations',
+              minWidth: 100,
+              align: 'right' as const,
+              render: (value: number | null) => (value == null ? <MissingValue /> : fNumber(value)),
             },
           ]
         : []),
       {
-        id: 'pendingEvaluations',
-        label: 'Pending evaluations',
-        minWidth: 100,
-        align: 'right',
-        render: (value: number | null) => (value == null ? <MissingValue /> : fNumber(value)),
-      },
-      {
         id: 'action',
         label: 'Action',
         align: 'right',
-        minWidth: 108,
+        minWidth: 64,
         sticky: true,
         stickyPosition: 'right',
         excludeFromExport: true,
@@ -269,16 +382,10 @@ export function HodDashboardProgress({
           )
             return null;
           return (
-            <Button
-              variant="outlined"
-              size="small"
-              color="inherit"
+            <DashboardActionButton
+              label={`Open class details for ${hodClassName(row)}, ${row.subjectName}`}
               onClick={() => onOpenClass(row)}
-              aria-label={`Open class details for ${hodClassName(row)}, ${row.subjectName}`}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              Open class
-            </Button>
+            />
           );
         },
       },

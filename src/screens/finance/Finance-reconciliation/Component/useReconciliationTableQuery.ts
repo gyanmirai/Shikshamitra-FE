@@ -26,7 +26,7 @@ export function useReconciliationTableQuery(queryParams?: GetReconciliationListP
           page: page + 1,
           pageSize: state.pageSize,
           search: state.search || undefined,
-          filters: supportsColumnFilters ? serializeFinanceTableFilters(state.filters) : undefined,
+          filters: supportsColumnFilters ? serializeFinanceTableFilters(state.filters, { studentName: 'studentNameOnly' }) : undefined,
         }
       : undefined,
     tableProps: {

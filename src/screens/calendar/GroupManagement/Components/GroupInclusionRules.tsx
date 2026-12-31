@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
+import { RuleConjunction } from 'src/enums/rule-conjunction';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { Iconify } from 'src/components/iconify';
 import { DetailSection } from 'src/components/detail-view';
@@ -37,6 +38,7 @@ type RuleField = {
 
 type Condition = {
   id: string;
+  conjunction: string;
   field?: string;
   operator: string;
   operatorLabel?: string;
@@ -53,9 +55,10 @@ const compactTableSx = {
 function describeRules(rules: IFilter[] | undefined, fields: RuleField[] | undefined): Condition[] {
   return (rules ?? []).map((rule, index) => {
     const id = rule.id || String(index);
+    const conjunction = index === 0 ? '—' : rule.conjunction === RuleConjunction.Or ? 'Or' : 'And';
     const field = fields?.find((item) => item.fieldValue === rule.field);
     const operator = field?.operators.find((item) => item.value === rule.operator);
-    if (!field || !operator) return { id, operator: '—', value: '—' };
+    if (!field || !operator) return { id, conjunction, operator: '—', value: '—' };
     const values = rule.operator === IN_OPERATOR ? rule.value.split(',') : [rule.value];
     const formattedValues = values.map((item) => {
       const key = item.trim();
@@ -67,6 +70,7 @@ function describeRules(rules: IFilter[] | undefined, fields: RuleField[] | undef
 
     return {
       id,
+      conjunction,
       field: field.name,
       operator: getRuleOperator(rule.operator, operator.name).symbol,
       operatorLabel: getRuleOperator(rule.operator, operator.name).name,
@@ -123,6 +127,7 @@ function ConditionsTable({
   const roleConditions: Condition[] = [...roleIds].map((id) => ({
     id: `role-${id}`,
     field: 'Employee role',
+    conjunction: '—',
     operator: '—',
     value: rolesById.get(id) || 'Unavailable role',
   }));
@@ -144,9 +149,10 @@ function ConditionsTable({
       <Table size="small" aria-label={label} sx={{ ...compactTableSx, tableLayout: 'fixed' }}>
         <TableHead>
           <TableRow>
-            <TableCell sx={{ width: '22%' }}>Applies to</TableCell>
-            <TableCell sx={{ width: '30%' }}>Field</TableCell>
-            <TableCell sx={{ width: '23%' }}>Operator</TableCell>
+            <TableCell sx={{ width: '20%' }}>Applies to</TableCell>
+            <TableCell sx={{ width: '15%' }}>And/Or</TableCell>
+            <TableCell sx={{ width: '25%' }}>Field</TableCell>
+            <TableCell sx={{ width: '17%' }}>Operator</TableCell>
             <TableCell>Value</TableCell>
           </TableRow>
         </TableHead>
@@ -154,20 +160,23 @@ function ConditionsTable({
           .filter((row) => row.conditions.length > 0)
           .map((row) => (
             <TableBody key={row.audience}>
-              {row.conditions.map(({ id, field, operator, operatorLabel, value }, index) => (
-                <TableRow key={id}>
-                  {index === 0 && (
-                    <TableCell component="th" scope="rowgroup" rowSpan={row.conditions.length}>
-                      {row.audience}
+              {row.conditions.map(
+                ({ id, conjunction, field, operator, operatorLabel, value }, index) => (
+                  <TableRow key={id}>
+                    {index === 0 && (
+                      <TableCell component="th" scope="rowgroup" rowSpan={row.conditions.length}>
+                        {row.audience}
+                      </TableCell>
+                    )}
+                    <TableCell>{conjunction}</TableCell>
+                    <TableCell>{field ?? row.unavailableField}</TableCell>
+                    <TableCell title={operatorLabel} aria-label={operatorLabel}>
+                      {operator}
                     </TableCell>
-                  )}
-                  <TableCell>{field ?? row.unavailableField}</TableCell>
-                  <TableCell title={operatorLabel} aria-label={operatorLabel}>
-                    {operator}
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{value}</TableCell>
-                </TableRow>
-              ))}
+                    <TableCell sx={{ fontWeight: 600 }}>{value}</TableCell>
+                  </TableRow>
+                )
+              )}
             </TableBody>
           ))}
       </Table>

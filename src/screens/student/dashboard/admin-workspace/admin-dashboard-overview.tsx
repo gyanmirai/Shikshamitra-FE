@@ -1,5 +1,8 @@
 import type { GrantedPermission } from 'src/utils/permissions';
-import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/student-module-dashboard-types';
+import type {
+  StudentModuleDashboardLink,
+  StudentModuleDashboardMetric,
+} from 'src/redux/student/dashboard/student-module-dashboard-types';
 
 import { useState, useEffect } from 'react';
 import { fNumber } from 'src/utils/format-number';
@@ -10,6 +13,7 @@ import {
   DashboardActionLink,
   DashboardMetricIcon,
   DashboardRetryButton,
+  DashboardActionButton,
 } from './admin-dashboard-panel';
 
 import type { StudentSectionQueries } from '../hooks/use-student-dashboard-sections';
@@ -98,16 +102,26 @@ export function DashboardAnimatedCount({ value }: { value: number }) {
   );
 }
 
+export function DashboardCount({ value }: { value: number }) {
+  return (
+    <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
+      {fNumber(value)}
+    </Typography>
+  );
+}
+
 export function AdminDashboardOverview({
   queries,
   links,
   permissions,
   principal = false,
+  onPreview,
 }: {
   queries: StudentSectionQueries;
   links: StudentModuleDashboardLink[];
   permissions: GrantedPermission[];
   principal?: boolean;
+  onPreview?: (metric: StudentModuleDashboardMetric) => void;
 }) {
   const overview = principal ? principalOverview : adminOverview;
   const visible = overview.filter(
@@ -151,10 +165,7 @@ export function AdminDashboardOverview({
                 {loading ? (
                   <Skeleton width={48} height={31} aria-label={`Loading ${item.label}`} />
                 ) : metric ? (
-                  <DashboardAnimatedCount
-                    key={`${metric.href}:${metric.value}`}
-                    value={metric.value}
-                  />
+                  <DashboardCount value={metric.value} />
                 ) : (
                   <Typography variant="body2" color="text.secondary">
                     Unavailable
@@ -163,6 +174,8 @@ export function AdminDashboardOverview({
               </Stack>
               {query.isError ? (
                 <DashboardRetryButton label={`Retry ${item.label}`} onClick={query.refetch} />
+              ) : metric && onPreview ? (
+                <DashboardActionButton label={`${item.label}: ${fNumber(metric.value)}. View details`} onClick={() => onPreview(metric)} />
               ) : (
                 <DashboardActionLink
                   href={metric?.href}

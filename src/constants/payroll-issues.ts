@@ -110,6 +110,20 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  TDS_REVIEW_REQUIRED: {
+    label: 'TDS review required.',
+    guidance:
+      'Check estimated salary and TDS already withheld. Add a TDS deduction or record why no further TDS is due.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  TDS_RULES_UNAVAILABLE: {
+    label: 'Manual TDS review required.',
+    guidance:
+      'Check recurring deductions first. On a reviewed row, choose Manual salary TDS and give a reason, or record why no further TDS is due.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PF_RULE_REVIEW_REQUIRED: {
     label: 'Review the PF rule for this month.',
     guidance:
@@ -157,6 +171,12 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  ESI_POLICY_REQUIRED: {
+    label: 'ESIC policy missing for this month',
+    guidance: 'Assign an ESIC policy that covers this salary month, then refresh the payroll preview.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   ESI_ENROLLMENT_REVIEW_REQUIRED: {
     label: 'ESI enrollment review required',
     guidance: 'Review ESIC enrollment for the affected staff in statutory settings.',
@@ -191,6 +211,20 @@ export const PAYROLL_ISSUE_LABELS: Record<
     guidance: 'Review the salary deduction rule in the assigned attendance policy.',
     severity: 'CRITICAL',
     color: 'error',
+  },
+  PREVIOUS_EMPLOYMENT_PAY_OVERLAP: {
+    label: 'Earlier employment is already paid for some of these days',
+    guidance:
+      'Correct the payslip from the earlier employment record so it stops at the last working day, then calculate again.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  SAME_MONTH_REHIRE_REVIEW: {
+    label: 'Left and returned in the same month',
+    guidance:
+      'Review PF and professional tax by hand. Both employment records could apply the monthly limits.',
+    severity: 'WARNING',
+    color: 'warning',
   },
   NO_WORKING_DAYS: {
     label: 'No working days configured',

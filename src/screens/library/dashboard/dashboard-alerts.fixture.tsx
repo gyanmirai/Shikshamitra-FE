@@ -1,20 +1,14 @@
-import type { ReactNode } from 'react';
-
 import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { mapLibraryDashboardOverviewDto } from 'src/redux/library/library-adapters';
 
-import PrincipalDashboard from './principal';
-import AdminAlerts from './admin/admin-alerts';
+import { DashboardContent } from '.';
 import { dashboardFinancePayload } from './dashboard-finance-data.fixture';
 import { reservationWrapper } from '../BookList/Components/BookView/reservation-test-fixture';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('src/components/chart', () => ({ Chart: () => null, useChart: (value: unknown) => value }));
-vi.mock('src/components/scrollbar', () => ({
-  Scrollbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
 
 export const financialNotices = [
   {
@@ -81,9 +75,15 @@ export function mountAlertDashboard(
   grants = ['Library.Dashboard.View']
 ) {
   const fixture = reservationWrapper(grants);
-  const Component = role === 'admin' ? AdminAlerts : PrincipalDashboard;
+
   return {
     ...fixture,
-    ...render(<Component overview={mapLibraryDashboardOverviewDto(payload)} />, fixture),
+    ...render(
+      <DashboardContent
+        principal={role === 'principal'}
+        overview={mapLibraryDashboardOverviewDto(payload)}
+      />,
+      fixture
+    ),
   };
 }

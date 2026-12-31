@@ -15,6 +15,7 @@ describe('getLearningTaskTableActions', () => {
       onEdit: vi.fn(),
       onPublish: vi.fn(),
       onClose: vi.fn(),
+      onReviewReminders: vi.fn(),
       onViewSubmissions: vi.fn(),
       onDelete: vi.fn(),
     });
@@ -44,5 +45,6 @@ describe('getLearningTaskTableActions', () => {
     });
 
     expect(actions[0].id).toBe('edit');
+    expect(actions.some((action) => action.id === 'reminder')).toBe(false);
   });
 });

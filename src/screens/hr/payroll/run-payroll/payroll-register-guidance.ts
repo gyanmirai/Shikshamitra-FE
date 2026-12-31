@@ -2,7 +2,7 @@ import type { PayrollApprovalSettings } from 'src/redux/runPayroll/payroll-appro
 
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 
-import { isAttendanceReviewBlocked } from './payroll-register-row';
+import { isPayrollReviewBlocked } from './payroll-register-row';
 
 import type { PayrollRow } from './payroll-register-row';
 import type { usePayrollPreviewRun } from './use-payroll-preview-run';
@@ -10,7 +10,7 @@ import type { usePayrollPreviewRun } from './use-payroll-preview-run';
 type RegisterContext = {
   preview: Pick<
     ReturnType<typeof usePayrollPreviewRun>,
-    'isCurrent' | 'isStale' | 'isPreparing' | 'fetching' | 'error'
+    'isCurrent' | 'isStale' | 'isPreparing' | 'fetching' | 'error' | 'registerCriteria'
   >;
   canLockPayroll: boolean;
   canReviewPayroll: boolean;
@@ -25,7 +25,7 @@ type RegisterContext = {
   lockableIds: string[];
   selectedPendingIds: string[];
   selectedReviewedIds: string[];
-  sendableRows: PayrollRow[];
+  sendableRows: Pick<PayrollRow, 'id' | 'netSalary'>[];
 };
 
 function getLockGuidance({
@@ -98,7 +98,29 @@ export function getRegisterGuidance(context: RegisterContext) {
     selectedPendingIds,
   } = context;
   if (registerBusy || preview.error || preview.isStale || !isDataForSelectedMonth) return null;
-  if (!selectableRows.length && tableData.some(isAttendanceReviewBlocked)) return null;
+  if (approvalMode === 'Paused') return null;
+  if (!selectedRows.length && tableData.length && preview.isCurrent && canReviewPayroll) {
+    if (preview.registerCriteria?.reviewState === 'RECHECK')
+      return 'Check the recalculated amounts and issues before marking these staff reviewed again.';
+    if (
+      preview.registerCriteria?.reviewState === 'BLOCKED' ||
+      preview.registerCriteria?.issueClass === 'CRITICAL' ||
+      (preview.registerCriteria?.issueCode && tableData.some((row) => row.issueSeverity === 'CRITICAL'))
+    )
+      return 'Open staff details to check the blockers. Fix the underlying issues, then recalculate payroll.';
+  }
+  if (!selectableRows.length && tableData.some(isPayrollReviewBlocked)) return null;
+  if (approvalMode === 'Combined') {
+    if (!canReviewPayroll && !canSubmitPayroll)
+      return 'Open Approval progress to check your assigned batches.';
+    if (!preview.isCurrent || payrollActionBusy) return 'Wait for the current payroll rows.';
+    if (sendableRows.length && canSubmitPayroll)
+      return `${sendableRows.length} of ${selectedRows.length} selected staff ready for section review. Principal approval follows automatically.`;
+    if (selectedPendingIds.length) return 'Check the selected staff and mark them reviewed.';
+    if (selectedRows.some((row) => row.hasPendingSectionReview))
+      return 'Review is already in progress. Check Approval progress for the next decision.';
+    return 'Select reviewed staff to send for section review. Only the final approver can issue payslips.';
+  }
   if (
     approvalMode === 'SectionReview' &&
     canSubmitPayroll &&
@@ -108,7 +130,7 @@ export function getRegisterGuidance(context: RegisterContext) {
   ) {
     return 'Send reviewed staff for section review. Check the section batches before locking payroll.';
   }
-  if (approvalMode !== 'Active' && approvalMode !== 'Paused') return getLockGuidance(context);
+  if (approvalMode !== 'Active') return getLockGuidance(context);
   if (!canReviewPayroll && !canSubmitPayroll)
     return canLockPayroll
       ? 'Open Approval batches to review staff and salary amounts before finalizing.'

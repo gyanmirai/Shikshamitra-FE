@@ -13,6 +13,7 @@ import { LoadingButton } from 'src/components/loading-button';
 import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { useGetStaffExitImpactQuery } from 'src/redux/hr/staff-exit-api';
 import { useGetEmployeeActivationReadinessQuery } from 'src/redux/hr/compensation-revision-api';
 import {
   useUpdateEmployeeStatusMutation,
@@ -34,6 +35,8 @@ import {
 
 import { HrSetupLink } from '../recovery/hr-setup-controls';
 import { normalizeHrFailure } from '../recovery/hr-failure';
+import { StaffExitImpactNotice } from './staff-exit-impact-notice';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
@@ -61,6 +64,7 @@ const ChangeStatusForm = ({
   status,
   employeeName,
   lastWorkingDay,
+  awaitingRehireApproval,
   joiningDate,
   onStatusUpdated,
 }: {
@@ -69,17 +73,19 @@ const ChangeStatusForm = ({
   status: EmployeeStatusType;
   employeeName: string;
   lastWorkingDay?: string;
+  awaitingRehireApproval?: boolean;
   joiningDate?: string;
   onStatusUpdated?: () => void;
 }) => {
   const options = getEmployeeStatusOptions(status);
   const exited = isTerminalEmployeeStatus(status);
+  const today = dayjs(indiaToday());
   const defaultEffectiveDate =
     lastWorkingDay &&
     dayjs(lastWorkingDay).isValid() &&
-    !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
+    !dayjs(lastWorkingDay).isAfter(today, 'day')
       ? dayjs(lastWorkingDay)
-      : dayjs().startOf('day');
+      : today;
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
@@ -208,7 +214,20 @@ const ChangeStatusForm = ({
     !isCheckingManagerReports &&
     !hasDeactivationCheckError &&
     deactivationCheck?.canDeactivate === false;
+  const exitDay =
+    !exited &&
+    isTerminalEmployeeStatus(selectedStatus) &&
+    formik.values.effectiveDate?.isValid() &&
+    !formik.errors.effectiveDate
+      ? formik.values.effectiveDate.format('YYYY-MM-DD')
+      : undefined;
+  const exitImpact = useGetStaffExitImpactQuery(
+    { employeeId, lastDay: exitDay ?? '' },
+    { skip: !employeeId || !exitDay, refetchOnMountOrArgChange: true }
+  );
+  const exitImpactPending = Boolean(exitDay) && (exitImpact.isFetching || exitImpact.isError);
   const disableStatusUpdate =
+    exitImpactPending ||
     exited || hasActiveReports || isCheckingManagerReports || hasDeactivationCheckError || activationBlocked;
 
   useEffect(() => {
@@ -304,13 +323,20 @@ const ChangeStatusForm = ({
             <Alert severity="warning">
               {exited
                 ? 'This staff member has left or retired. Their employment status is final.'
-                : 'This will disable sign-in immediately. You cannot undo this exit from Staff Status.'}
+                : 'This will disable sign-in immediately and record the last working day in the Service Book. A later correction needs a second person’s approval in the Service Book. Complete clearance separately.'}
+            </Alert>
+          )}
+          {selectedStatus === EmployeeStatusType.Inactive && (
+            <Alert severity="warning">
+              {status === EmployeeStatusType.Inactive
+                ? 'Saving Inactive turns off sign-in until this staff member is marked Active.'
+                : 'This will turn off sign-in and end open sessions immediately. Marking this staff member Active again turns sign-in back on.'}
             </Alert>
           )}
           {formik.values.status.value !== EmployeeStatusType.Active && (
             <DatePicker
               label="Effective Date"
-              disableFuture
+              maxDate={today}
               minDate={joiningDate ? dayjs(joiningDate.slice(0, 10)) : undefined}
               format="DD-MM-YYYY"
               value={formik.values.effectiveDate}
@@ -329,6 +355,14 @@ const ChangeStatusForm = ({
                       : 'Applies to Inactive, Left and Retired statuses.',
                 },
               }}
+            />
+          )}
+          {exitDay && (
+            <StaffExitImpactNotice
+              impact={exitImpact.currentData}
+              isFetching={exitImpact.isFetching}
+              isError={exitImpact.isError}
+              onRetry={exitImpact.refetch}
             />
           )}
           <TextField
@@ -363,6 +397,12 @@ const ChangeStatusForm = ({
           {activating && (
             <Alert severity={activation.isError ? 'error' : 'warning'} variant="outlined">
               <Stack spacing={1}>
+                {awaitingRehireApproval && (
+                  <Typography variant="body2">
+                    This is a new employment period. Activating this returning staff member approves
+                    any pending sign-in access. Confirm their new payroll setup and permissions first.
+                  </Typography>
+                )}
                 <Typography variant="body2">
                   {activation.isFetching
                     ? 'Checking activation requirements…'

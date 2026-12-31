@@ -16,12 +16,14 @@ export const staffLabel = (staff: Staff) => `${staff.name} (${staff.code})`;
 export function StaffPicker({
   owner,
   academicYearId,
+  excludeCycleId,
   label,
   value,
   onChange,
 }: {
   owner: string;
   academicYearId: string;
+  excludeCycleId?: string;
   label: string;
   value: Staff | null;
   onChange: (next: Staff | null) => void;
@@ -31,7 +33,7 @@ export function StaffPicker({
   const [open, setOpen] = useState(false);
   useDebounceEffect(() => setSearch(input.trim()), 300, [input]);
   const query = useAppraisalStaffQuery(
-    { owner, academicYearId, search },
+    { owner, academicYearId, search, excludeCycleId },
     { skip: !open || search !== input.trim() }
   );
   const data = query.currentData;
@@ -67,7 +69,7 @@ export function StaffPicker({
 }
 
 export function ActionDialog({
-  launch = false,
+  cycleAction,
   title,
   info,
   close,
@@ -78,7 +80,7 @@ export function ActionDialog({
   confirmation,
   validation,
 }: {
-  launch?: boolean;
+  cycleAction?: 'launch' | 'append';
   title: string;
   info: string;
   close: () => void;
@@ -96,13 +98,15 @@ export function ActionDialog({
   const status =
     failure && typeof failure === 'object' && 'status' in failure ? failure.status : null;
   const denied = status === 403 || status === 404;
-  const blocked = denied || (!launch && status === 409);
+  const blocked = denied || (!cycleAction && status === 409);
   const failureMessage =
-    launch && status === 409
+    cycleAction === 'launch' && status === 409
       ? 'A cycle with this name already exists in the selected year. Check whether it launched before choosing another name.'
-      : status === 400 && (launch || action === 'Reassign reviewer')
-        ? 'Check dates and active staff accounts. Staff need Self access. Reviewers need review access and scope for the assigned staff. Contributors need review access and must be outside the review pair.'
-        : pilotErrorMessage(failure);
+      : cycleAction === 'append' && status === 409
+        ? 'Check for staff already assigned to this cycle. Remove them from this batch before trying again.'
+        : status === 400 && (cycleAction || action === 'Reassign reviewer')
+          ? 'Check dates and active staff accounts. Staff need Self access. Reviewers need review access and scope for the assigned staff. Contributors need review access and must be outside the review pair.'
+          : pilotErrorMessage(failure);
   const requestClose = () => {
     if (pending.current) return;
     if (dirty && !denied) setConfirm('discard');

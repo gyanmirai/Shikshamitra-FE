@@ -108,7 +108,6 @@ export const PAYROLL_SATURDAY_POLICY_OPTIONS = [
 ];
 
 export const ATTENDANCE_ADVANCED_KEYS: AttendanceAdvancedKey[] = [
-  'absentThresholdPercentage',
   'graceTime',
   'maxLateAllowedPerMonth',
   'penaltyType',
@@ -123,6 +122,11 @@ export const ATTENDANCE_ADVANCED_KEYS: AttendanceAdvancedKey[] = [
   'payrollPreviewEnabled',
 ];
 
+/** The calendar follows the school's holidays and stores only its own changes to them. */
+export const LINKED_HOLIDAYS = 'linked_with_overrides';
+/** The calendar uses only the holidays saved in it. */
+export const FIXED_HOLIDAYS = 'snapshot';
+
 export const defaultCalendarForm = (start?: string | null): WorkCalendarForm => ({
   name: '',
   status: 'active',
@@ -130,7 +134,7 @@ export const defaultCalendarForm = (start?: string | null): WorkCalendarForm => 
   effectiveTo: '',
   weeklyOffPattern: 'saturday_sunday',
   customWeeklyOffs: [],
-  holidaySyncMode: 'snapshot',
+  holidaySyncMode: LINKED_HOLIDAYS,
   holidays: [],
 });
 

@@ -27,6 +27,11 @@ describe('catalog query scope', () => {
     ).toMatchObject({ page: 1, pageSize: 10, view: 'list', alphabet: 'ALL' });
   });
 
+  it('rejects pages beyond the API integer range', () => {
+    const query = new URLSearchParams('year=current&page=2147483648');
+    expect(readCatalogQuery(query, 'current').page).toBe(1);
+  });
+
   it('updates search and paging atomically without deleting unrelated route state', () => {
     const previous = new URLSearchParams('page=4&year=previous&panel=books');
     const next = changeCatalogQuery(previous, 'current', { search: 'ગુજરાતી', page: 1 });

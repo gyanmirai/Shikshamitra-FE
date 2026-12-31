@@ -1,4 +1,5 @@
 import { Box, Typography } from '@mui/material';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import CustomTooltip from 'src/components/custom-tooltip';
 
 interface ChapterDescriptionCellProps {
@@ -25,7 +26,7 @@ export function ChapterDescriptionCell({ value, htmlContent }: ChapterDescriptio
               '& p': { m: 0 },
               '& p + p': { mt: 1 },
             }}
-            dangerouslySetInnerHTML={{ __html: htmlContent }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }}
           />
         )
       }

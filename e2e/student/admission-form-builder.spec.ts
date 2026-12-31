@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 
+import { mockSessionPermissions } from '../shared/session-permissions';
+
 const draft = {
   id: '11111111-1111-1111-1111-111111111111',
   name: 'Admission application 2027-28',
@@ -45,22 +47,12 @@ test.describe('Admission Form Builder', { tag: ['@student', '@accessibility', '@
         },
       })
     );
-    await page.route('**/api/permission-management/permissions*', (route) =>
-      route.fulfill({
-        json: {
-          groups: [
-            {
-              permissions: [
-                { name: 'ShikshaMitra.Module.Students', isGranted: true },
-                { name: 'Students.Admissions.Forms.View', isGranted: true },
-                { name: 'Students.Admissions.Forms.Manage', isGranted: true },
-                { name: 'Students.Admissions.Forms.Publish', isGranted: true },
-              ],
-            },
-          ],
-        },
-      })
-    );
+    await mockSessionPermissions(page, [
+      { name: 'ShikshaMitra.Module.Students', isGranted: true },
+      { name: 'Students.Admissions.Forms.View', isGranted: true },
+      { name: 'Students.Admissions.Forms.Manage', isGranted: true },
+      { name: 'Students.Admissions.Forms.Publish', isGranted: true },
+    ]);
     await page.route('**/api/student/enrollment/admissions/forms/metadata/field-types*', (route) =>
       route.fulfill({ json: { data: [] } })
     );

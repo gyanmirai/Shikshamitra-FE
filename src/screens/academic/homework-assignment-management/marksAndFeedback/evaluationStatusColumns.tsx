@@ -17,7 +17,7 @@ const submissionStatuses = [
   'Draft',
   'Needs Review',
 ];
-const evaluationStatuses = ['Not Started', 'Draft', 'Needs Review', 'Reviewed'];
+const evaluationStatuses = ['Not Started', 'Draft', 'Needs Review', 'Reviewed', 'Not Applicable'];
 
 type Options = Omit<ComponentProps<typeof EvaluationRowActions>, 'row'>;
 
@@ -30,8 +30,10 @@ export function getEvaluationStatusColumns(options: Options): IColumn[] {
       minWidth: 150,
       isFilter: true,
       filterType: 'enum',
-      enumOptions: submissionStatuses.map((label, value) => ({ label, value })),
-      filterValue: (_value, row) => row.status,
+      enumOptions: [...submissionStatuses.map((label, value) => ({ label, value })),
+        { label: 'Not Applicable', value: 'notApplicable' }],
+      filterValue: (_value, row) => row.isLateJoiner ? 'notApplicable' : row.status,
+      exportValue: (_value, row) => row.isLateJoiner ? 'Not Applicable' : row.submissionStatusLabel,
       render: (_value, row) => <EvaluationStatusChip row={row} />,
     },
     {
@@ -46,7 +48,9 @@ export function getEvaluationStatusColumns(options: Options): IColumn[] {
       enumOptions: evaluationStatuses.map((label) => ({ label, value: label })),
       filterValue: (_value, row) => getFeedbackStatusLabel(row),
       sortValue: (_value, row) => getFeedbackStatusLabel(row),
-      exportValue: (_value, row) => getFeedbackStatusLabel(row),
+      exportValue: (_value, row) => row.isLateJoiner
+        ? `Not Applicable: ${row.eligibilityReason || "Joined after this task was assigned"}`
+        : getFeedbackStatusLabel(row),
       render: (_value, row) => <FeedbackStatusChip row={row} />,
     },
     {

@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-23
+updated_on: 2026-12-27
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -58,6 +58,76 @@ Upload and row edits require the Biometric Attendance Add grant, and only confir
 The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
+## Device events
+
+In Device Integration, select **Review device events** to review all school dates independently of the import month.
+School-wide Biometric Attendance View access is required.
+Filter the [drawer](../../src/screens/hr/biometricAttendance/device-events-drawer.tsx) by Pending, Failed or Applied.
+Check the range and total for the selected status and use **Refresh** to recheck the current page.
+Pending events await the opposite punch from the same provider or a recheck after an interruption.
+An ordered pair can mark an unmarked scheduled day under Integrated capture.
+Check the attendance date and the time zone shown beside each punch.
+Resolve conflicting punches and existing marks through the attendance register.
+When the server permits a retry and the operator has Add permission, confirm **Retry event** after resolving the cause.
+If the response is interrupted, check the refreshed status before retrying.
+
+## Attendance email
+
+Open **Notification** then **Attendance** with school-wide Notification View access.
+Enable each desired status with Notification Add permission or disable it with Notification Delete permission.
+Only future attendance changes can queue a message for the marked employee through their current active school login.
+One employee can receive at most one message per attendance date and status.
+Disabling a rule cancels pending work at the next processing attempt and cannot recall mail already in flight.
+Delivery History separates the attendance date from the queue time and shows Pending, Processing, Accepted by provider, Cancelled, Failed or Uncertain.
+Choose **Pending** under **Delivery status** for the oldest waiting messages first.
+Waiting times are estimates based on the browser clock at the last refresh.
+Choose **Refresh** to check the current page or **First page** if the queue has shrunk.
+All other views show the newest messages first.
+Provider acceptance does not confirm receipt.
+Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again.
+
+## Check HR delivery
+
+Open **Notification** then **Delivery History** with school-wide Notification View permission.
+Choose a school total to see that status across HR events and attendance emails.
+Use **Delivery status**, **Source** and **Channel** to narrow the list.
+Pending shows the oldest queued records first.
+**Accepted by provider** does not prove mailbox receipt.
+For **Uncertain**, check provider records before contacting the employee again.
+For **Failed**, correct the cause first and use **Retry** only if available.
+Refresh after a retry to check progress.
+
+With Notification Add permission you can also use **Send test email** on **HR Events** when delivery and email are configured.
+Choose **Send to me** and check your verified school login mailbox.
+The test does not send staff data or apply draft settings.
+
+## HR event notifications
+
+**Notification** opens on **HR Events** for staff with school-wide Notification View access.
+Search by event, category or recipient group and filter by the saved delivery choice.
+**Preview** shows an example with fictional values and sends nothing.
+**Channels** explains delivery availability, email setup and the planned WhatsApp and SMS channels.
+See the [channel checklist](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/notification-channels.md).
+
+Notification Add permission is required to change events.
+Start with **In app** and add **Email** where supported and configured.
+Turning off **In app** also stops that event's email.
+Issued and corrected payslips use their own email process.
+Group actions apply only to the eligible matching events in that section.
+**In app only** turns on matching events and clears event emails.
+The footer counts all unsaved changes, including hidden events.
+Choose **Review changes** to compare saved and proposed delivery, then **Save changes** to update the school in one operation.
+Only new events use the changes.
+**Discard** clears the draft after confirmation.
+If settings change during editing, compare the latest values and choose **Use saved** or **Keep draft** before trying again.
+Removed rules cannot be reactivated here.
+
+Notices open the exact record from the bell or inbox.
+A leave notice opens the request in Leave Center approvals with **Approve**, **Reject** or **Review balance credit** when the viewer may act.
+The employee's own notice opens the request in My Leave.
+Payroll notices open the batch, payslip correction notices open the employee's payslip for that month, and appraisal notices open the review.
+Closing the record removes only its own value from the address, so the current filters remain.
+
 ## Staff profile replacements
 
 Both Add Staff and the profile editor require a name when contact, occupation or address details are entered for a relative.
@@ -84,18 +154,44 @@ Lookups support retries and ignore responses from a previous session.
 Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
 Review the assignment impact before confirming an override.
 
-Left and Retired are final statuses and immediately disable sign-in for the linked account.
+Inactive turns off sign-in and ends open sessions immediately, and marking the person Active again turns sign-in back on.
+New hires waiting for activation keep their setup login until someone saves Inactive for them.
+Left and Retired immediately disable sign-in for the linked account and cannot be reversed from Change Status.
 Check the effective date and remarks before saving.
+The dialog lists attendance, leave and locked pay after the chosen day, and Update stays disabled until that check finishes.
 The directory and service book omit Change Status for completed exits.
-The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
+The employee status dialog shows advisory Library clearance when Left or Retired is selected.
+Saving the exit records the final Service Book milestone with the effective date as the last working day.
+Follow up separately in the [Service Book](#staff-service-book).
+
+For a returning employee, choose **Rehire Staff** from the latest exited row after its last working day.
+This requires Staff Directory View, Add and Edit.
+The blank form links a new period and requires matching identity details and a new joining date no later than today in India.
+Complete payroll setup and verify permissions before approving access through **Change Status**.
+The previous period stays closed and its personal details and account email are read-only.
+The returning employee’s date of birth, joining date, PAN and Aadhaar are fixed for the new period.
 
 For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+The option appears when the server has published rules for the selected month.
+The preview comes from the server and the saved deduction must match its rule and amount.
 Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
 Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
 Changing either input clears the confirmation.
 Repeat with current totals each month, including the final March reconciliation.
-Use a manual deduction for cases outside the supported tax year or with exceptions.
+Choose **Manual salary TDS** for cases when no rules are available for the selected month or with exceptions.
+Enter the verified amount and explain how it was checked.
+An ordinary deduction with a reserved tax name cannot be used to record withholding.
 A zero calculation needs no posting.
+**TDS review required** blocks locking when estimated salary for the tax year suggests tax is due or the estimate exceeds the supported calculation range.
+Open the employee from Run Payroll, then add a TDS adjustment to a reviewed row or enter a reason and select **Record no TDS due**.
+The reason lasts for the tax year and the review returns if the estimated salary rises.
+Recording a reason needs payroll adjustment permission and recalculates payroll.
+**Manual TDS review required** blocks locking when no rules are available for the selected month.
+Check the April to March period shown in the staff drawer.
+A recurring TDS line alone does not complete the review.
+Reconcile it first, then add **Manual salary TDS** to the reviewed row or record why no further TDS is due.
+Use the same manual option under **One-off amounts** when correcting an unpaid payslip.
+Adjust TDS on an already paid payslip in the next open payroll.
 The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
 Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
 Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
@@ -166,6 +262,9 @@ Open a row to fetch its current review, next permitted action and history.
 The review table uses server paging and keeps confidential data out of exports.
 Managers select New cycle to configure dates, adapt an English or Gujarati example or build their own criteria, and add staff assignments.
 Confirm the launch only after checking the fixed criteria, weights and review period.
+Managers can add up to 100 staff per batch by opening an eligible review and choosing Add staff to cycle.
+Each batch uses the original cycle settings.
+Reviews of staff who have left or retired are marked read-only for eligible managers.
 Use Reassign reviewer with a reason if responsibility changes before assessment.
 Staff submit reflections and reviewers record evidence, scores, feedback and development plans.
 A separate manager publishes the assessment.
@@ -229,11 +328,23 @@ If a request's detail read fails, its dialog stays open and offers Retry for tem
 Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
-Leave Center opens Approvals with pending requests across the selected academic year.
+Leave Center opens Team for leave reviewers and My Balance for everyone else.
+Team lists requests to decide and approved absences for the next 14 days, without leave reasons.
+Approvals shows pending requests across the selected academic year.
 Month narrows the rows and export to a single month.
 Locked payroll prevents leave approval and cancellation for affected dates.
+End leave early is available on another person's approved leave that covers more than one day.
+Enter the first day back at work and a reason.
+Days in a locked payroll month show as Credit pending until a different person chooses Review balance credit and approves or declines them.
+Use the Credit pending status to list those requests.
+The request details show the return date, original end date, returned days and credit decision.
+HR can enter past dates when applying for another person, while everyone's own leave starts today or later.
 
-Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
+Approving unpaid leave on days already marked as worked shows those dates and warns that their pay would be removed.
+Approve anyway confirms exactly those dates.
+Apply Leave shows the same warning with Submit anyway when the unpaid rule needs no approval, and changing the request asks again.
+
+Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule for the signed-in person's own leave. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
 
 ## HR setup wizard
 
@@ -277,6 +388,10 @@ This wizard does not change staff creation, finalization, activation, or payroll
 
 ## Employee onboarding behavior
 
+Onboarding staff need school-wide scope as well as the permission for each action.
+If access is denied, the list and detail pages explain the scope requirement.
+Applicants continue to use their invitation link.
+
 Cancel, Close and Escape offer to keep or discard unsaved invitation details.
 Discarding or creating an invite clears the candidate and work assignment for the next invitation.
 The dialog blocks edits and repeated submissions while creating the link and preserves the draft if creation fails.
@@ -313,7 +428,7 @@ Backend authorization and error contracts remain owned by the [HR API documentat
 
 Before submission, onboarding editors with view access can copy an unexpired invitation or replace it while its status is Invitation sent.
 Leaving the page or changing the signed-in school or account cancels any pending clipboard action.
-The Staff tab in HR Notifications lists pending invitations.
+The Invitations tab in HR Notifications lists pending invitations.
 Pending status does not confirm delivery.
 Authorized school-wide editors can customize the plain-text introduction while the application supplies the mandatory link and expiry.
 Workflow statuses move forward, while Finalized, Rejected, and Withdrawn applications are terminal and their status selector is disabled.
@@ -325,7 +440,13 @@ Final Review lists the specific unmet staff, assignment, academic-access, permis
 Correction links expand only the target's enclosing accordions before focusing it. A retained PF/ESIC off-reason stays accessible after switching the scheme on, with an explanation that it is unused while on; its existing length validation remains enforced, and the operator can correct or explicitly clear it without changing enrollment.
 The public application requires a name for entered family details and organization, designation, and start date for entered work details.
 Public date checks use the Asia/Kolkata institution date, and untouched work rows are omitted from the payload.
-The public onboarding form requires both a resume and a photo before submission; Staff Directory's optional-photo rule does not apply to this flow.
+The public onboarding form requires both a resume and a photo before submission.
+Share the entire link privately, including the fragment after `#`.
+The public page sends the invitation only in the dedicated API header and omits session cookies.
+An invalid or missing fragment shows an invalid link without contacting the API.
+Changing the fragment resets the form, including selected uploads.
+After a rate limit, keep the form open and wait a minute before trying again.
+Keyboard users can revisit completed steps and move to the first invalid field when validation fails.
 Selected files retain their upload validation, and backend file rules remain owned by the HR API contract.
 Employee role selectors fail closed unless the backend marks the role with Employee `roleAudience` and `employeeOnboardingAssignable: true`, and Admin, Super Admin, Student, and Parent remain excluded.
 Missing employee-group metadata remains compatible with both employee groups only after the role passes that explicit onboarding approval.
@@ -368,6 +489,13 @@ Dashboard refreshes retain the current staff member’s loaded data and offer re
 
 ## Attendance and payroll interaction behavior
 
+Bulk actions skip the signed-in staff member.
+An authorized school administrator can edit their own mark individually with an audit reason.
+Other operators should ask an authorized colleague or request a correction.
+File and device imports by an operator cannot change that operator's attendance.
+Correcting a late arrival can change penalties later that month.
+If a dependent day is locked, the entire correction fails.
+
 Mark Attendance groups the date, staff group, department and Apply/Clear controls in one responsive toolbar.
 Apply commits the draft group/department values and resets paging; changing the date also returns to the first page.
 Clear filters removes group, department, table search, column criteria and sorting together while keeping the selected date.
@@ -378,6 +506,14 @@ Department matching is defined by the [backend attendance contract](https://gith
 Manual attendance uses the India calendar date for today, matching the HR dashboard regardless of browser time zone.
 Marking requires Add permission and locking or unlocking requires Delete permission.
 Future days cannot be locked.
+A holiday closes a row only when that staff member's own calendars have the day off, so other groups can be marked normally.
+To record work on a holiday, choose Present or Half Day and enter the reason.
+The row then shows Worked on holiday, which adds no pay.
+Attendance policy labels its holiday work choice as not applied to pay yet.
+Worked time below the policy's half-day threshold counts as absent.
+Saved marks keep their status until they are saved, imported or recalculated again.
+When the policy turns off manual correction, saved marks and their times are read-only with the reason in a tooltip, while remarks stay editable.
+Mark this page as skips those rows.
 Reset on manual attendance restores the last loaded day state, including an approved leave status, instead of inventing a new pending state.
 Changing the selected attendance date clears the prior date's rows and lock state until the new response arrives, and row, save, reset, and lock actions stay disabled during that transition.
 Manual Present and Half Day clock values are retained independently when a user switches between those statuses before saving.
@@ -404,6 +540,10 @@ Percentage calculation bases load complete metadata through cached, sequential p
 Policies & Rules → Overview provides shared guidance and preserves direct access to Work Calendars, Attendance Policies, Leave Policies, Payroll Policies, and Policy Assignments in the HR sidebar.
 Each page shows its current title in the shared header and uses the global academic-year selector without a duplicate year row or navigation tabs.
 On policy routes, the primary table fills the remaining workspace and the breadcrumb returns to Overview.
+In the leave policy editor, choose an academic year before saving.
+If validation fails, focus moves to the first invalid field and individual errors remain beside the affected dates, policy details and paid or unpaid rules until corrected.
+Zero paid days are distinct from unlimited unpaid leave.
+
 Open **Review year-end settlements** from the leave policy toolbar for the selected academic year.
 Settlement review and actions require school-wide HR scope.
 The drawer shows how unused paid leave is carried forward, paid through payroll, or forfeited, with blockers and the payroll month listed per staff member.
@@ -414,10 +554,17 @@ On mobile, policy identity and status columns scroll with the table while row ac
 
 ### Run Payroll preview feedback
 
+If an assigned in-platform ESIC policy has no effective version, review other staff while the affected employee's setup is corrected.
+Generate a fresh preview after the change.
+
 Review and unreview require the existing RunPayroll Add action, independently of the Lock grant.
 Review, adjustment, lock and preview completions belong to the month/year and mounted session that submitted them.
 Navigating away and back does not authorize an earlier completion to reload payroll, clear a new selection or replace a later adjustment draft.
 Ignoring an obsolete UI completion does not cancel an already submitted server operation; reopening reads current server state.
+
+The lock, send and approval dialogs warn about selected staff with undecided leave in the payroll month.
+The warning does not stop payroll, but locked payroll prevents later approval of that leave.
+If the check fails, the dialog says so and still allows the decision.
 
 Before locking reviewed rows, the workbench records the operation ID and selected row count in tab storage for the operator, school, year and month.
 It does not persist employee IDs, amounts or override reasons.
@@ -437,7 +584,8 @@ Select all checks eligible rows on the visible page.
 Mark Reviewed includes explicitly checked pending rows from previous pages of this preview, up to 500 staff per request.
 The header shows the count from other pages and offers Clear selection.
 Changing the run, period, search, filters, sort or page size clears the selection.
-Lock, approval and Unmark act on the current page only.
+Lock, Unmark and single-step approval submissions act on the current page only.
+Section Review + Principal Approval carries explicitly selected reviewed staff across pages of the same preview, up to 1,000 staff per submission.
 Pending rows with missing attendance show Attendance missing in Issues and cannot be selected for review.
 Record attendance and recalculate payroll to make those rows reviewable.
 Review operations retain the visible rows while the server saves and the current result reloads.
@@ -452,13 +600,29 @@ For the approval workflow, the register header also shows month status and the f
 The read-only drawer starts closed, opens from the right on desktop, and fills the screen on mobile.
 Its checks cover attendance, salary setup, payroll policies, and additional server-reported blockers.
 The attendance check links to manual attendance.
+For a current preview, **Show staff** opens the register at the specific reported issue.
+Under **All staff this month**, open a nonzero count to see **Blocked**, **Ready to review**, **Pending finalization** or **Finalized** staff.
+The server counts each group across the month before search and pagination.
+**Show blockers** opens the unissued staff with blocking issues when these counts are available.
+Older responses use the **Blocking issues** column filter instead.
+If recalculation invalidated previous reviews, **Reviews to repeat** shows the count reported by the server and filters to those staff.
+These shortcuts replace the current search and filters, keep the sort and page size, and start on page one.
+**Show all staff** clears the search and filters.
+Clear the selection before using a shortcut so earlier selections cannot silently disappear.
 Preview summary values come from the run-level readiness aggregate, including when search returns no employees.
 Unavailable checks are not shown as ready, and genuine zero totals remain visible.
 Closing the drawer restores focus without changing table selection, search, or pagination.
 Changing month or academic year closes the drawer and discards the previous context.
-Initial preparation uses the shared table loader with no visible loading copy.
+Use **View** on a register row to load that employee's breakdown.
+While the details load, the drawer shows the staff identity without amounts or adjustment controls.
+Use **Retry** for a failed read, or **Reload register** if the details no longer match the selected row.
+Neither action starts a new calculation.
+The initial read uses the shared table loader.
 When saved staff names arrive before payroll details, the register shows the names and leaves financial and review cells blank with a padded progress indicator above the table.
 Recalculation retains completed rows with localized progress.
+The active run reports queued, calculating and saving stages for the selected month and academic year.
+The progress bar shows a percentage only for valid completed and total staff counts while calculating.
+Completing the staff count still leaves the server to save the results and the register to refresh.
 Search and pagination show table progress without labelling payroll outdated.
 Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
 The toast clears when the state resolves or the operator leaves the month or academic year.
@@ -482,6 +646,13 @@ The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
+Use the batch picker to move through 25 decisions at a time.
+The staff table shows up to 100 people in one sortable list.
+For larger batches, review 25 staff at a time by default or search by name or staff code.
+Staff, payable days and visible net pay sort across the whole batch.
+Search and page changes affect only the display.
+The confirmation shows the full staff count, and a targeted return checks all staff before the picker becomes available.
+If the full list cannot be verified, close the confirmation, check the latest batch and reopen Return to HR.
 An authorized approver confirms the whole batch from its details.
 Open confirmations wait while the list or selected batch refreshes.
 Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
@@ -489,7 +660,14 @@ Within one confirmation, a retry of the same request reuses its command key.
 Changing the trimmed reason or previous batch starts a new command.
 While blocked employees remain pending, the register header shows Partially finalized and the finalized staff count.
 If evidence changed, the full pending batch returns to HR for fresh review.
-A school-wide workflow manager can update the approver or activate, pause and resume approval in Payroll Settings → Approval Workflow.
+A school-wide workflow manager can select Direct Finalization, Section Review, Principal Approval or Section Review + Principal Approval in Payroll Settings → Approval Workflow.
+Check the workflow preview, eligible reviewers and final approver as applicable, enter a reason and choose Save workflow.
+Combined reviewer counts exclude the selected final approver.
+After a version conflict the editor waits for current settings before allowing a new save.
+The optional alternate approver can handle submissions the final approver cannot approve.
+Only Principal Approval offers the self-finalization option for other staff.
+Resolve pending batches before switching workflows.
+Pause workflow and Resume workflow control availability separately.
 Run Payroll links to that page only when a configuration issue affects monthly work.
 The link retains the selected payroll month for the return to the register.
 Where the school enables it, eligible users can explicitly create a batch for themselves and confirm it separately.
@@ -498,6 +676,8 @@ Review sheet Excel and Review sheet PDF use the exact ready selection or pending
 ### Run Payroll section review
 
 In Payroll Settings → Approval Workflow, a school-wide workflow manager can assign one review role per school section and see the currently eligible reviewers.
+When sections span academic years, School section lists matches for the selected academic year first.
+Other years remain searchable because the workflow covers the school and saving replaces the complete set of routes.
 HR marks payable rows reviewed in the register and uses Send for section review to hand off the selected staff.
 Section review batches shows each available section, its role, the payroll and payable-day evidence, and any recorded decision.
 An eligible reviewer can mark the batch reviewed or return it to HR with a reason.
@@ -507,6 +687,28 @@ Rows awaiting section review stay selectable for locking and cannot be unmarked 
 Recalculating payroll does not clear a returned review for that employee and payroll month.
 HR can mark replacement payroll rows reviewed while an older section review remains open.
 The school’s paper signature remains an administrative step outside the application.
+
+### Section Review + Principal Approval
+
+HR selects reviewed staff and chooses Send for section review.
+When staff match more than one section, select one of their eligible sections before confirming.
+Open Approval progress to check the consolidated submission and individual section decisions.
+Filter by step, staff count, reviewer or status to find a decision.
+The review counts cover all current steps even while filters are active.
+The section inbox shows staff attendance, leave and payable days without register access for users with only Review section.
+Open a section and choose Mark section reviewed or Return to HR.
+For a return with several staff, select the affected staff and enter a reason.
+The principal can use Add section to return to select a section together and then adjust individual selections.
+Use the consolidated batch to identify outstanding corrections and resubmit the corrected rows through Send for section review.
+Resubmit returned staff from one batch at a time and send new staff separately.
+If the payroll evidence has changed, the stale batch returns in full for a fresh review.
+When a former section reviewer takes over as final approver, the affected staff require another independent section review.
+Once all required reviews are complete the batch moves automatically to the principal.
+Only the assigned final approver can use Approve and finalize to issue the batch’s payslips.
+After a decision succeeds, the batch selector and approval progress show the confirmed status while the details refresh.
+If a previous version returns, use Refresh to check the latest figures without submitting the decision again.
+The HR lock and section override controls are unavailable in this workflow.
+Recording payment is separate.
 
 ## Salary template preview recovery
 
@@ -527,6 +729,11 @@ The backend owns the rejection rules and safe error metadata; see its [salary te
 
 Policy workspaces show page-specific guidance, keep save errors next to the submit action, and search employee assignment targets through the server after two characters.
 Work calendars prevent all seven days from becoming weekly offs and constrain effective-date years to 1900 through 2100 before submission.
+Holiday Review offers Follow the school calendar or Use only the holidays listed here.
+New work calendars follow the school calendar, and editing a calendar keeps its saved choice.
+A calendar that follows the school shows its current holidays live and saves only removed school holidays and manual holidays.
+Switching to a fixed list copies the holidays shown, so it waits until the school holidays have loaded.
+The payroll preview shows calendar days for a month without any working day.
 The leave-policy impact drawer is read-only, and archive confirmation is a separate explicit action.
 Attendance advanced-rule disclosure preserves both draft values and the save payload; a separate cancelable reset lists the values it will replace with existing form defaults.
 Changing the selected work calendar preserves the explicit default-policy choice.
@@ -562,36 +769,64 @@ Scheduling, delivery, AI planning, and result sharing are excluded.
 ## HR leadership dashboard behavior
 
 The English-only `/hr/dashboard` requires the exact `HR.Dashboard.View` grant for every role.
-The shared HR heading and breadcrumbs remain visible during loading, empty results, failed reads, and refreshes.
-Workforce, Pending leave, Onboarding, and Appraisals form the primary module grid, followed by one seven-day attendance chart and saved payroll progress.
-Pending leave counts visible requests, while Leave Center determines which requests the viewer can review.
-The grid fills the desktop row with the visible summaries, uses up to two columns on tablet, and uses one column on mobile.
-Module details use aligned labels and values without workflow buttons or footer links.
-The attendance date field sits beside the section heading, above a single Present-count chart and compact read-only daily counts.
-The field also spells out the selected date to disambiguate the browser's numeric date format.
-When the weekly series contains no present staff, the chart area distinguishes no recorded presence from an empty staff scope.
-Staff Directory and existing module workflows own detailed tables and decisions.
-Current scope, current IST date, and the backend generation timestamp appear above the grid.
-Only attendance changes through the date field, with the selected date retained in the URL.
-All other module summaries remain current even when attendance shows a historical date.
-During a date change, the current-work summaries stay visible and the attendance chart waits for the selected date.
-If that date fails to load, the current-work summaries are marked stale and the date field stays available for recovery.
-When the overview succeeds but attendance is unavailable, the dashboard announces that state after the date changes.
-Obsolete staff-filter and chart-view URL keys are removed with a dismissible explanation.
-Scoped onboarding shows Unavailable with its backend explanation and no shortcut.
-Unavailable and failed summaries do not display zero, while real empty results do.
-The selected date shows the full status breakdown, and a screen-reader list exposes present/total counts for all seven days.
-Attendance counts stay neutral, and overlapping review flags remain separate from status totals.
-Payroll progress uses saved counts, and its complete saved timestamp converts to IST before formatting.
-Months with no saved staff show the month and the empty-state message.
-Refresh performs a read, reserves progress space, and announces explicit results without announcing each background poll.
-Operational reads refresh every 60 seconds while focused, on focus return, and after relevant cache invalidations.
-Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
-Identity, tenant, or grant changes remount the dashboard with a separate cache identity and zero unused cache retention.
-The dashboard is read-only and does not expose module shortcuts, Mark Attendance, Open Payroll, Add Staff, or HR Reports actions.
-Appraisal list, detail, and evidence queries use the same access identity and clear results after failed reads.
+The screen answers what needs action today before it shows totals.
+One read of `GET /api/hr/dashboard/overview` supplies every section.
+
+| Section | Shows | Needs |
+| --- | --- | --- |
+| Needs Your Attention | Ranked work with a count, a reason and a link | Any of attendance, leave, payroll, onboarding or appraisals |
+| Attendance Today | Attendance rate, status split and the last seven days | Attendance dashboard access |
+| Payroll | Issued payslips and the current step of the month | Payroll dashboard access |
+| Who's Away | Staff away today and approved leave for the next seven days | Leave access |
+| People | Active staff, onboarding and appraisals | Any of those three grants |
+
+Attention items follow one order: people affected today, then this month's payroll and overdue appraisals, then open queues.
+The dashboard groups them under Today, Soon and Open and omits groups without tasks.
+The total counts tasks, so multiple tasks can involve the same staff member.
+Phones show six items and a control for the rest, and wider screens show them all.
+An item links only when the destination's own module and page guards would admit the viewer.
+When a section fails or the account cannot read it, the list names that check and never reports all clear.
+Payroll adds the one step that moves the month forward, such as recalculating, reviewing, locking or recording payments, and lists blocked staff separately.
+Leave items open the Team tab because Approvals lists one month of the selected academic year.
+Staff without a work calendar appear as a setup task and are not counted as conflicting records.
+The attendance rate is present plus half-day staff divided by the staff expected that day.
+Expected staff excludes approved leave, days off and staff without a work calendar.
+The rate states how many of them are not marked yet, and a day with nobody expected says why instead of showing 0%.
+Selecting an earlier day in the seven-day strip previews it from loaded data without another request.
+Use the attendance dashboard for older dates.
+Retired filter and date keys are removed from the URL with a dismissible explanation.
+
+Forbidden sections are omitted.
+Unavailable and failed sections say so in words and never display zero, while real empty results do.
 Role names never substitute for a permission, and backend capabilities and section states constrain displayed content.
+Refresh performs a read and announces its result without announcing each background poll.
+Reads repeat every 60 seconds while focused, on focus return and after relevant cache invalidations.
+Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
+Identity, tenant or grant changes remount the dashboard with a separate cache identity.
 Backend rules remain canonical in [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#operational-hr-dashboard).
+
+### Submodule dashboards
+
+| Screen | Read | Purpose |
+| --- | --- | --- |
+| Attendance Dashboard | `GET /api/hr/dashboard/attendance` | Daily status, names to follow up and departments ordered by missing staff |
+| Payroll Overview | `GET /api/payroll/run/overview` | Progress through the month, what blocks payslips, net pay and the six-month trend |
+| Leave Center, Team | `GET /api/leave-management/team-overview` | Requests to decide and staff away over the next 14 days |
+
+`/hr/payroll/dashboard` keeps its own guard and renders the same Payroll Overview screen.
+Department and staff names on the attendance dashboard require Attendance Tracking View.
+Payroll Overview requires an academic year and keeps the month inside it.
+Payroll steps are exclusive and add up to the staff count.
+The issued count includes unpaid, paid and under-review payslips.
+Net pay on issued payslips includes all three amounts.
+Payroll Overview excludes **Under review** from both **Paid** and **Left to pay** until Finance verifies the transfer.
+The HR dashboard also counts disputed payments separately.
+Run Payroll View adds the latest calculated total, and Payslip View alone shows issued amounts without progress.
+Amounts use the shared payroll currency format and come from the server without client arithmetic beyond the unpaid remainder.
+Shortened lists say how many records they show out of the total, and day charts have a text list of their counts.
+Departments with nothing marked show the unmarked count instead of 0% present.
+Shared sections, bars, lists and wording live in `src/screens/hr/components/dashboard/`.
+Bars are plain elements, so these screens load without a chart library.
 
 ## Integration rules
 
@@ -617,6 +852,8 @@ Staff set their first password from the expiring setup link in their welcome ema
 The reset page removes the fragment after reading it.
 The separate sign-in link prefills the editable school code.
 Professional tax rules require the applicable state or union territory, effective start and salary range.
+Paise between whole-rupee ranges belong to the lower range, and a wider gap still blocks payroll.
+When tax starts just above a limit, start the next range one paisa higher, such as 12,000.01.
 New staff salary setup and onboarding also require an explicit state or union territory.
 The staff editor starts with the saved revision’s state when available.
 Changing the state invalidates a previous calculation.
@@ -634,6 +871,9 @@ The action reuses the enrollment drawer and requires Statutory Schemes View; its
 The onboarding drawer omits unavailable contribution totals and the settings-only override history.
 Saving registration refreshes activation readiness and clears the previous salary calculation without resetting salary inputs.
 Pending PF/ESIC registration appears as a warning and a direct staff-editor action; valid salary setup remains activatable.
+While PF applies, the PF card asks whether the person is a pension scheme (EPS) member.
+The question starts unanswered and never defaults to Yes or No.
+The PF and ESIC registration list shows the answer, and filtering Pension member by Needs answer lists everyone still to review.
 Enrollment failures and background refreshes preserve the open draft.
 Salary templates pair PF and ESIC under Statutory defaults.
 Choose Calculate in ShikshaMitra with a named policy, or Handled outside ShikshaMitra with a required reason.
@@ -741,18 +981,22 @@ Run Payroll and payslips distinguish Full-month gross, attendance-adjusted Gross
 Gross Salary is a read-only summary, separate from the regular earning lines that allocate it.
 The backend calculation contract and policy behavior are documented in [HR backend workflows](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md#built-in-gross-salary).
 
-## Payroll overview navigation and status refresh
+## Payroll overview navigation and refresh
 
 The payroll overview, monthly payslips and salary-document periods read the selected `month=YYYY-MM` from the URL.
 Overview links into Run Payroll and Payslips, salary setup recovery and payroll breadcrumbs retain that month.
 Changing month drops the previous preview generation and page while preserving unrelated query fields.
 Reload and browser navigation restore the URL month; invalid month values fall back to the current month.
 
-Payroll Overview opens with its own navigation grant, and only the separate Run Payroll View grant enables monthly readiness reads and Refresh status.
+Payroll Overview opens with its own navigation grant.
+Run Payroll View or Payroll Dashboard View adds progress and blockers, and Run Payroll View or Payslip View adds amounts.
+Without any of these grants the screen makes no payroll request.
 The overview links to payroll tasks and blocker recovery destinations only when the user can open them.
+Issue links open the register filtered to that issue.
+Attendance, salary structure and policy problems link to their staff from the cause itself, and the list below it holds only the remaining issues.
 
-Refresh status repeats the month lookup or reads the existing preview status and employee results without starting a calculation or replacing its review generation.
-The action remains unavailable while an initial lookup or generation is in progress.
+Refresh rereads the overview without starting a calculation.
+A failed refresh keeps the last figures with a stale label.
 Open Run Payroll to generate or recalculate the selected month.
 Known overview blockers use the shared payroll issue labels and recovery guidance, and unknown codes use a safe readable message rather than internal identifiers.
 
@@ -789,6 +1033,10 @@ Attendance templates use Staff Code and Staff Name; imports accept Employee alia
 
 ## Payslip completion requirements
 
+When a connection fails before mail handoff, wait for the scheduled retry.
+If delivery is uncertain, verify the outcome with the mail administrator before requesting another send.
+A payslip with an active handoff cannot be changed until the attempt is resolved.
+
 Version 2 correction displays the frozen school-local time on dates with accepted punch evidence.
 Use Restore original punch on an eligible side to restore that side from the first issued document and leave the other side available for an independent edit.
 Approval-only dates remain visible as read-only attendance.
@@ -807,7 +1055,9 @@ The deferred review does not change payroll rules, document immutability, signat
 The owning [payslip specification](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/payslip-design.md) defines issuance, money, corrections, email and acceptance requirements.
 Keep the existing Payslips route, standard breadcrumbs and employee/month controls.
 Use one server-generated document for the screen document preview, Print, Download and email attachment.
-PDF.js renders the stored document with a bundled worker rather than relying on native PDF frames.
+After the authorized PDF arrives, the viewer loads PDF.js and its dedicated worker in parallel.
+Print stays unavailable until every page has rendered.
+If the worker fails, Retry starts a fresh worker for the same document.
 The PDF zoom control offers fit-width and explicit scales with keyboard-accessible scrolling on narrow screens.
 Changing zoom reuses the same rendered pages and keeps the controls outside the A4 print content.
 
@@ -865,6 +1115,12 @@ Keep this comparison inside a bounded, keyboard-focusable table container, with 
 Attendance edits disable review and reissue until recalculated.
 For a reviewed paid correction, select a later settlement month and calculate its payroll through the existing preview service.
 Apply settlement requires a current successful target preview and the existing payroll Lock permission.
+Reissue and settlement follow the school's payroll approval setting.
+With an independent approver, only that person can complete the correction, and they must not have started, calculated or reviewed it.
+The approver opens it with **Review correction** and needs payslip View, payroll View and payroll Lock.
+When self-finalization is allowed, someone with preparation, Submit and Lock permissions can also complete it.
+A paused approval workflow blocks completion for everyone.
+The dialog names the approver or explains what is blocking completion, and the server makes the final decision.
 Changing the month or academic year invalidates the selected target run; interrupted requests from another selection cannot enable settlement.
 Successful settlement leaves the paid document unchanged and requires target payroll regeneration, review and locking.
 Failed settlement retains the month and shows the server's actionable error.
@@ -966,6 +1222,7 @@ Selecting Not covered under PF allows saving with just the coverage choice and m
 Selecting Handled outside ShikshaMitra also needs only the effective month and turns off in-app PF for all staff from that month.
 Salary setup displays the school decision in place of PF enrollment controls, and payroll registration review uses the same decision for the selected month.
 Its write requires the exact PF Add capability and backend-confirmed school-wide scope.
+The effective month can be in the past while payroll is not locked for the months it covers, and a refused month keeps the entries with the reason.
 The page shows a compact coverage summary and opens a focused configuration dialog on request.
 Loading and failed reads never claim that coverage is missing; failed reads offer Retry.
 Confirmed missing current-month coverage offers Set up PF coverage, while read-only users are directed to an authorized school-wide HR administrator.
@@ -1003,18 +1260,50 @@ ESIC eligibility and contributions use classified earnings automatically; salary
 
 Payroll Management > Payslips & Reports opens a sidebar group with separate pages for Monthly Payslips, Employee Statements and School Payroll Register.
 Monthly Payslips opens with a searchable history of issued payslips, newest pay period first.
-Filter by pay period, search by employee name or code, or open a row to view the issued document.
+Filter by pay period or search by employee name or code.
+Press Enter to search immediately, or pause typing to search automatically.
+Clearing the field immediately removes the staff filter, including when you leave and return to the list.
+View is unavailable on the previous results while the search text is changing.
+Open a matching row to view the issued document.
 Find by employee opens the staff and pay-period selectors to check availability, including for payslips that have yet to be issued.
+Salary payments opens the month's **Unpaid**, **Paid** and **Under review** lists at `?view=payments`.
+The tab counts and net pay total cover the month even when search or filters narrow the table.
+Use **Export** for all matching rows in the current status, with masked account and reference details.
+Select staff to download a bank sheet or record one payment date and reference for all of them.
+The button counts show how many of the selected staff each action covers, and the Bank sheet column explains who is left off.
+Select all covers every staff member matching the current search and column filters, across pages.
+Earlier selections stay selected when you change the search or filters.
+Clearing the checked header removes the original matching group and keeps other selections.
+Use **Clear selection** to start over and select at most 1,000 staff at a time.
+When bank details have changed or the issued account cannot be verified, confirm the masked accounts with the listed staff and select the confirmation checkbox before downloading.
+If the selection or accounts change, choose **Refresh list** and review the payment details again.
+Neither action moves money, and the payment reference is masked after saving.
+If a payment receipt is incomplete, retry with the same details to check the original result.
+Start a fresh selection to record a previously skipped payment once its hold is resolved.
+If a transfer is uncertain, use **Report issue** before attempting another payment.
+On paid rows you can also report an incorrect or returned transfer.
+Give a reason without account or personal details and open **Under review** to check the hold.
+An open issue excludes that payslip from bank sheets and ordinary payment recording and pauses correction and document replacement.
+An independent Finance reviewer uses **Resolve** and records a verified reference and resolution note.
+Confirm a completed payment with its actual date and time, including a replacement transfer if needed.
+Only an originally unpaid payslip can return to **Unpaid** through **No payment made** and **Confirm unpaid**.
+If confirmation is interrupted, check the latest status and retry with the same evidence only if the issue still needs action.
 The Settings action opens the shared payslip and statement settings when permitted.
 The centered PDF starts at Fit width in a bounded keyboard-scrollable viewport, with zoom controls outside the PDF scroll area.
 The surrounding workspace scrolls independently to delivery history and document versions.
 Settings samples retain their Fit page default.
 Monthly issuance retains its existing immutable PDF workflow.
 Employee Statements places staff, pay-period filters, range shortcuts, and document options in the shared table header.
+Press Enter while a staff search is waiting to submit it immediately.
+Use the arrow keys and Enter to select a result.
 Table search and column filters apply to the statement results, while the shared Columns and Export controls manage the preview.
 The table header shows period totals or displayed row totals when table criteria are active.
 School Payroll Register uses the shared full-height table with a single payroll month and refresh in the header.
 Use Columns in the table toolbar to apply the school or personal layout, select optional columns and reorder them.
+Moving an included column keeps the current rows and totals visible and uses the same pending preview if one is loading, including during search, filtering and sorting.
+Use Refresh preview to read the latest issued records.
+If a salary document refresh fails, the previous rows, totals and report notes stay hidden until a successful read.
+Changing the field selection still requests a new preview, and saves and exports use the displayed order.
 The chooser lists fixed columns above the scrollable optional fields.
 An authorized school-wide payslip settings manager can save the shared layout.
 Any authorized register reader can save a personal copy for the same school and reuse it across devices.
@@ -1033,7 +1322,9 @@ The settings workspace places shared section cards beside a live A4 sample PDF o
 The sample starts at Fit page inside a bounded, keyboard-accessible PDF viewport, with Fit width, 25%-200% presets and Zoom in / Zoom out buttons outside the scrolling pages.
 Zooming reuses the rendered pages without requesting another PDF; appearance changes generate a new sample and return it to Fit page.
 The compact preview header holds Download sample PDF, with optional guidance in its information tooltip and one visible sample-data notice.
-Appearance edits debounce a read-only sample request; the viewer and Download sample PDF use the same returned bytes from the backend issuance renderer.
+Appearance edits debounce a read-only sample request.
+The viewer and Download sample PDF use the same returned bytes from the backend issuance renderer.
+Switching a setting back during an update keeps the old download hidden until a fresh sample arrives.
 Samples contain explicitly synthetic staff/payroll data and current Institute Setup branding.
 Statement columns and delivery do not change this payslip preview.
 Reset defaults changes the draft only; Save persists it, and Cancel/navigation use the existing unsaved-change guard.
@@ -1047,21 +1338,6 @@ Identity, totals and all nonzero deductions remain mandatory.
 
 Staff Edit Payroll saves its statutory draft before bank changes through Save and Save & Next.
 Its navigation guard and busy state include both editors.
-
-## Operational dashboard decision cues
-
-The active `/hr/dashboard` screen consumes `hrOperationalDashboardApi.ts` and uses exact permissions and backend scope to determine visible cards and actions.
-Pending leave requests use an informational Awaiting decision label, while positive overdue appraisal counts use a warning label.
-Attendance uses one read-only seven-day Present chart, a selected-day present/total count, and a compact status summary.
-The date input sits beside the section heading; the dashboard has no day navigation buttons, chart selectors, highlighted attendance tiles, legend, or expandable details.
-A screen-reader list exposes each day's present and total counts without extra interactive controls.
-Needs review remains a separate count because it can overlap attendance statuses.
-Payroll guidance describes saved records only and distinguishes absent records, pending reviews, fully locked records, and reviewed records that remain unlocked.
-The guidance does not imply payroll readiness, payment completion, or authority to lock records.
-Refresh and the attendance date input are viewing controls only.
-Date, scope, and freshness use a compact caption row grouped with the standard breadcrumb header.
-The dashboard uses the shared inline CustomBreadcrumbs defaults without local colour or action-alignment overrides.
-Loading uses matching placeholders, while failed, unavailable, and forbidden summaries do not display actionable counts or completion messages.
 
 ## Payroll structure salary overview
 
@@ -1117,6 +1393,10 @@ When activation is rejected, the last server-reported blockers remain available 
 Open Reporting > Reports to generate a report or reopen captured results.
 Choose Generate report, select a published template, then choose the reporting period and applicable staff filters.
 Salary statement templates require exactly one staff member before generation.
+PF contributions, ESI contributions and Professional tax each cover one whole month of issued payslips.
+Their Check before filing column lists missing or unclear details, and unknown pension amounts show as a dash on screen and stay blank in downloads, never as zero.
+Run warnings share one alert so the result table stays in view.
+The [backend contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/reporting-workspace.md#statutory-contribution-reports) owns the row and amount rules.
 Generation opens the fixed captured result, where downloads, cancellation, retry, and Generate again retain their existing behavior.
 Back from report options restores the template chooser's filters.
 
@@ -1148,7 +1428,7 @@ The HR audit intentionally retains these exceptions:
 | Surface | Reason |
 | --- | --- |
 | `hrNotification/Components/*`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
-| `employee/employee-dashboard.tsx` data notice; `hr-dashboard/components/OperationalDashboardSecondary.tsx`; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
+| `employee/employee-dashboard.tsx` data notice; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
 | ESIC settings draft impact and staff-review summaries | Existing neutral outlined treatment already follows the feedback guide; preserve issue counts and review actions |
 | Dashboard alert categories, audit-event badges, attendance/leave states, metrics, charts, selected controls, and small help icons | Colors identify domain states or affordances; they are not equivalent informational/loading banners |
 | Shared toast, confirmation, validation recovery, warning/error/success, and table loading components | Preserve their established semantic and recovery behavior; this change is scoped to HR inline context |
@@ -1204,6 +1484,25 @@ Use a paper reference for a missing scan or for confidential material held elsew
 An issued letter can be downloaded by authorized school staff for manual delivery to the former employee.
 The inspection summary contains one employee and one part of the timeline; originals are downloaded separately.
 
-Record the final exit on or after the agreed last working day and open **Staff Status** to apply the separate operational change.
-The Library indicators show the current loan and custody information available to the caller.
-Later Library returns and HR handover entries leave the recorded exit intact.
+Use **Open Staff Status** for a permanent exit on or after the agreed last working day.
+A separate exit entry is available only for history.
+Correcting an operational exit milestone preserves the last working day.
+Use **Correct exit date** or **Undo exit** under **Exit corrections** for a wrong date or an exit entered by mistake.
+A different person with payroll lock permission opens the same Service Book to approve or decline.
+The requester can withdraw the request.
+After an undone exit, a user administrator chooses **Turn on sign-in** and assigns access scopes again.
+Payroll staff can use **Prepare settlement** under **Final settlement** after the exit.
+It suggests unused leave and shows the notice that was not worked, and other dues or recoveries can be added by name.
+The card shows the payroll month, amounts, net pay and anything that blocks the lock.
+Use **Change settlement** or **Remove** until that payroll is locked.
+Viewing needs Run Payroll View and editing also needs Run Payroll Adjustments.
+See the [backend rules](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md#final-settlement) for pricing and later months.
+After the exit, refresh the **Clearance checklist** to see current Library loans and custody.
+Ask Library staff to verify restricted, limited or unavailable counts.
+Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
+Choose a review date between the last working day and today.
+These checks do not record Library returns, issue payments or change staff access.
+
+## Payroll bank funding
+
+The Lock Reviewed Payroll dialog and final approval dialog select an active school bank account for the academic year. The default account is preselected when configured. The dialog shows net salary payable, available and remaining recorded balances. An unconfigured opening balance, unavailable bank or insufficient balance blocks confirmation. Successful locking refreshes the payroll register, bank activity and Finance Expenses. Payroll expense rows are source-owned and appear with the Payroll category.

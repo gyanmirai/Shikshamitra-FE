@@ -32,6 +32,7 @@ import {
 
 import SlabTimelinePreview from './SlabTimelinePreview';
 import CollectionNumberField from './CollectionNumberField';
+import { COLLECTION_MAX_SLABS, COLLECTION_SLAB_LIMIT_MESSAGE } from '../../collectionNumericLimits';
 import { SectionCard, computeSlabIssues, CollectionInfoTip } from './CollectionCommon';
 
 interface CollectionLateFeeSectionProps {
@@ -48,6 +49,7 @@ export default function CollectionLateFeeSection({
   removeSlab,
 }: CollectionLateFeeSectionProps) {
   const isLateFeeEnabled = Boolean(formik.values.enableLateFee);
+  const slabCount = formik.values.escalationRules.length;
   const { overlapIndices } = computeSlabIssues(
     formik.values.escalationRules,
     formik.values.maximumChargingDays
@@ -420,6 +422,7 @@ export default function CollectionLateFeeSection({
                       onClick={addSlab}
                       disabled={
                         disabled ||
+                        slabCount >= COLLECTION_MAX_SLABS ||
                         formik.values.escalationRules.some(
                           (rule: any) =>
                             rule.endDay === null ||
@@ -430,6 +433,16 @@ export default function CollectionLateFeeSection({
                       Add Slab
                     </Button>
                   </Stack>
+
+                  {slabCount >= COLLECTION_MAX_SLABS && (
+                    <FormHelperText
+                      role="status"
+                      error={slabCount > COLLECTION_MAX_SLABS}
+                      sx={{ mb: 1.5 }}
+                    >
+                      {COLLECTION_SLAB_LIMIT_MESSAGE}
+                    </FormHelperText>
+                  )}
 
                   <SlabTimelinePreview
                     rules={formik.values.escalationRules}
@@ -660,7 +673,8 @@ export default function CollectionLateFeeSection({
                     </TableContainer>
                   )}
                   {formik.touched.escalationRules &&
-                    typeof formik.errors.escalationRules === 'string' && (
+                    typeof formik.errors.escalationRules === 'string' &&
+                    formik.errors.escalationRules !== COLLECTION_SLAB_LIMIT_MESSAGE && (
                       <FormHelperText error sx={{ mx: 1.75, mt: 0.75 }}>
                         {formik.errors.escalationRules}
                       </FormHelperText>

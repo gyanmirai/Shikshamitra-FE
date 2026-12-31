@@ -82,6 +82,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       isCreate: false,
       readOnly: false,
       formEmployee: null,
+      rehire: false,
       form: { onFalse: () => {} },
       template: null,
       navigation: { requestNavigation: (navigate: () => void) => navigate() },
@@ -97,6 +98,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       salaryStructureHref,
       month: dayjs('2026-10-01'),
       selectedMonthKey: '2026-10',
+      canOpenOverview: true,
       currentTabLabel: 'Work Calendars',
       currentWorkspace: { value: 'reviews', label: 'Reviews' },
       view: 'history',
@@ -154,10 +156,14 @@ describe('HR breadcrumb route contract', () => {
   }
 
   it('matches the verified Run Payroll hierarchy and overview destination', () => {
-    expect(trails(`${screenRoot}payroll/run-payroll/runPayroll.tsx`)[0]).toEqual([
-      { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
-      { name: 'Run Payroll' },
+    const file = `${screenRoot}payroll/run-payroll/runPayroll.tsx`;
+    expect(trails(file)).toEqual([
+      [
+        { name: 'Payroll Management', href: '/hr/payroll?month=2026-10' },
+        { name: 'Run Payroll' },
+      ],
     ]);
+    expect(trails(file, { canOpenOverview: false })).toEqual([[{ name: 'Run Payroll' }]]);
   });
 
   it.each(Object.values(payrollDocumentPages).map(({ title }) => title))(
@@ -295,6 +301,11 @@ describe('HR breadcrumb route contract', () => {
       expect(links[0].onClick).toBeTypeOf('function');
     }
   );
+
+  it('shows rehire separately from updating the previous period', () => {
+    const links = trails(`${screenRoot}employee/employee.tsx`, { rehire: true })[0];
+    expect(links.map((link) => link.name)).toEqual(['Staff Directory', 'Rehire Staff']);
+  });
 
   it('includes the nested ESIC policies location', () => {
     const links = trails(

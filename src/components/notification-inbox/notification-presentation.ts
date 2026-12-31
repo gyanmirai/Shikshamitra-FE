@@ -33,6 +33,9 @@ const featureLabels: Readonly<Record<string, string>> = {
   'Student.AttendanceDigest': 'Attendance',
   'Finance.Payment': 'Payments',
   'Finance.Fee': 'Fees',
+  'HR.LeaveReminder': 'Leave',
+  'HR.PayrollSubmission': 'Payroll',
+  'HR.OnboardingApplication': 'Staff applications',
 };
 
 export function announcementPriority(item: NotificationInboxItem) {

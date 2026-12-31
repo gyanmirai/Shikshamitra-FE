@@ -23,8 +23,26 @@ export default function CashReceiptTable({ queryParams }: {
         tableId="reconciliation-cash-receipts"
         tableTitle="Cash Receipts"
         columns={[
+          {
+            id: 'rollNumber',
+            label: 'Roll No.',
+            minWidth: 100,
+            isFilter: false,
+            isSort: false,
+          },
+          {
+            id: 'studentName',
+            label: 'Student Name',
+            minWidth: 180,
+          },
+          {
+            id: 'grNumber',
+            label: 'GR No.',
+            minWidth: 130,
+            isFilter: false,
+            isSort: false,
+          },
           { id: 'receiptNumber', label: 'Receipt No.', minWidth: 160 },
-          { id: 'studentName', label: 'Student', minWidth: 180 },
           { id: 'receiptScope', label: 'Receipt Covers', minWidth: 130 },
           { id: 'paymentMethodLabel', label: 'Payment Method', minWidth: 130 },
           {

@@ -4,24 +4,26 @@ import type { RootState } from 'src/redux/store';
 
 import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
-import { useState, Suspense } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useState, Suspense, useEffect } from 'react';
 import { Box, Button, Skeleton } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import { hasGrantedPermission } from 'src/utils/permissions';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { TransportStatus } from 'src/enums/trasnport-status';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { useStatusRouteStopDataMutation } from 'src/redux/transport/vehicle-management/routeStopApi';
+import { useGetTransportApplicationQuery } from 'src/redux/transport/vehicle-management/member-manage-api';
 import {
   transportPaths,
   transportPermissions,
   transportSeatingPermissions,
 } from 'src/constants/transport-menu';
 
-import { requestErrorMessage } from './request-workflow';
 import { TransportDrawer } from '../components/transport-form-drawer';
+import { isReviewable, requestErrorMessage } from './request-workflow';
 import TransportRequestTable from './Components/TransportRequestTable';
 
 import type { ITransportApplicationPayload } from './type';
@@ -41,16 +43,63 @@ type Screen =
 
 function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const [screen, setScreen] = useState<Screen | null>(null);
+  const router = useRouter();
+  const params = useSearchParams();
+  const linkedRequestId = params.get('requestId');
+  const requestedAction = params.get('action');
+  const [localScreen, setScreen] = useState<Screen | null>(null);
   const [cancelRequest, setCancelRequest] = useState<ITransportApplicationPayload | null>(null);
   const [updateStatus, { isLoading: isCancelling }] = useStatusRouteStopDataMutation();
   const canAddStop = hasGrantedPermission(permissions, transportPermissions.stopManagement);
   const canTransfer = hasGrantedPermission(permissions, transportSeatingPermissions.write);
+  const canViewRequest = hasNavigationPermission(
+    permissions,
+    transportPermissions.applicationManagement
+  );
+  const linked = useGetTransportApplicationQuery(
+    { applicationId: linkedRequestId ?? '', academicYearId: academicYearId ?? '' },
+    { skip: !academicYearId || !linkedRequestId || !canViewRequest }
+  );
+  const linkedRequest = linked.isError
+    ? undefined
+    : (linked.currentData as ITransportApplicationPayload | undefined);
+  const linkedScreen: Screen | null = linkedRequest
+    ? {
+        mode:
+          requestedAction === 'review' && canTransfer && isReviewable(linkedRequest.status)
+            ? linkedRequest.applicationType === 2
+              ? 'transfer'
+              : 'review'
+            : 'view',
+        request: linkedRequest,
+      }
+    : null;
+  const screen = localScreen ?? linkedScreen;
   const canAttachStop =
     hasGrantedPermission(permissions, 'Transport.RouteManagement.Add') &&
     hasGrantedPermission(permissions, `${transportPermissions.routeManagement}.Publish`);
 
-  const closeScreen = () => setScreen(null);
+  const closeScreen = () => {
+    setScreen(null);
+    if (linkedRequestId) {
+      const next = new URLSearchParams(params.toString());
+      next.delete('requestId');
+      next.delete('action');
+      router.replace(`${transportPaths.applicationManagement}${next.size ? `?${next}` : ''}`, {
+        scroll: false,
+      });
+    }
+  };
+  useEffect(() => {
+    if (linked.isError)
+      shikshaMitraToast.error({
+        message: requestErrorMessage(
+          linked.error,
+          'Could not load the selected transport request.'
+        ),
+        dedupeKey: 'transport-dashboard-request',
+      });
+  }, [linked.error, linked.isError]);
   const confirmCancellation = async () => {
     if (!cancelRequest?.id || !academicYearId || isCancelling) return;
     try {
@@ -98,6 +147,9 @@ function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
           }
           sx={{ px: 1 }}
         />
+        {linkedRequestId && linked.isFetching && !linkedRequest && (
+          <Skeleton variant="rounded" height={48} aria-label="Loading selected request" />
+        )}
         <Suspense fallback={<Skeleton variant="rounded" sx={{ flex: 1, minHeight: 0 }} />}>
           <TransportRequestTable
             academicYearId={academicYearId}
@@ -200,5 +252,9 @@ function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
 
 export default function TransportRequests() {
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
-  return <RequestsWorkspace key={academicYearId} academicYearId={academicYearId} />;
+  return (
+    <Suspense fallback={<Skeleton variant="rounded" sx={{ flex: 1, minHeight: 0 }} />}>
+      <RequestsWorkspace key={academicYearId} academicYearId={academicYearId} />
+    </Suspense>
+  );
 }

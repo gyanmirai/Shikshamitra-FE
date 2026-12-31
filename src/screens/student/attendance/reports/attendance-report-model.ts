@@ -6,6 +6,7 @@ import type {
   AttendanceReportType,
   AttendanceReportFormat,
   AttendanceReportGender,
+  AttendanceReportCriteria,
   AttendanceReportRequest,
 } from 'src/redux/student/attendance-management/report-api';
 
@@ -20,57 +21,57 @@ export type AttendanceReportPeriod = 'register' | 'daily' | 'month' | 'monthly-r
 
 export const attendanceReportDefinitions = {
   EligibleRegister: {
-    name: 'Eligible Attendance Register',
+    name: 'Student Attendance Register',
     description: 'Review attendance credit and recording completeness for eligible school days.',
     icon: 'mdi:clipboard-text-outline',
     categoryId: 'registers',
     period: 'register',
-    fileName: 'eligible-attendance-register',
+    fileName: 'student-attendance-register',
   },
   DailyStrengthAttendanceSummary: {
-    name: 'Daily Strength & Attendance Summary',
+    name: 'Daily Attendance Summary',
     description:
       'See eligible student strength, submitted attendance and recording gaps by class and division for one day.',
     icon: 'mdi:calendar-check-outline',
     categoryId: 'daily-summaries',
     period: 'daily',
-    fileName: 'daily-strength-attendance-summary',
+    fileName: 'daily-attendance-summary',
   },
   DailyStrengthGenderSummary: {
-    name: 'Daily Strength & Gender Summary',
+    name: 'Daily Attendance by Gender',
     description:
       'See the same daily attendance breakdown by gender, including students whose gender is not recorded.',
     icon: 'mdi:chart-box-outline',
     categoryId: 'daily-summaries',
     period: 'daily',
-    fileName: 'daily-strength-gender-summary',
+    fileName: 'daily-attendance-by-gender',
   },
   MonthlyStrengthAttendanceSummary: {
-    name: 'Monthly Strength & Attendance Summary',
+    name: 'Monthly Attendance Summary',
     description:
       'Compare opening and closing strength, attendance student-days, and attendance percentage for a month.',
     icon: 'mdi:calendar-check-outline',
     categoryId: 'monthly-summaries',
     period: 'month',
-    fileName: 'monthly-strength-attendance-summary',
+    fileName: 'monthly-attendance-summary',
   },
   MonthlyStrengthSummary: {
-    name: 'Monthly Strength Summary',
+    name: 'Monthly Student Strength',
     description:
       'See opening and closing eligible student strength by class and division for a month.',
     icon: 'mdi:chart-box-outline',
     categoryId: 'monthly-summaries',
     period: 'month',
-    fileName: 'monthly-strength-summary',
+    fileName: 'monthly-student-strength',
   },
   MonthlyStrengthSummaryDateRange: {
-    name: 'Monthly Strength Summary (Date Range)',
+    name: 'Student Strength Trend',
     description:
       'See opening and closing strength month by month within a selected academic-year date range.',
     icon: 'mdi:calendar-range-outline',
     categoryId: 'monthly-summaries',
     period: 'monthly-range',
-    fileName: 'monthly-strength-summary-date-range',
+    fileName: 'student-strength-trend',
   },
 } satisfies Record<
   AttendanceReportType,
@@ -106,9 +107,14 @@ export function attendanceReportRequest(
   scope: Omit<AttendanceRegisterRequest, 'skipCount' | 'maxResultCount'>,
   reportType: AttendanceReportType,
   format: AttendanceReportFormat,
-  gender?: AttendanceReportGender
+  gender?: AttendanceReportGender,
+  criteria?: AttendanceReportCriteria
 ): AttendanceReportRequest {
   const period = attendanceReportDefinitions[reportType]?.period;
+  if (criteria) {
+    const { boardId, educationMediumId, standardId, divisionId, ...base } = scope;
+    return { ...attendanceReportRequest(base, reportType, format), reportType, belowTargetOnly: false, criteria };
+  }
   if (period === 'register') return { ...scope, format };
   const request = { ...scope, reportType, format, belowTargetOnly: false };
   if (period === 'daily') return { ...request, endDate: scope.startDate };
@@ -163,6 +169,13 @@ export function attendancePickerHref(
     to: isRegister ? request?.endDate.slice(0, 10) : undefined,
     gender:
       period === 'month' || period === 'monthly-range' ? (request?.gender ?? undefined) : undefined,
+    boards: request?.criteria?.boardIds.join(',') || undefined,
+    mediums: request?.criteria?.mediumIds.join(',') || undefined,
+    classes: request?.criteria?.classIds.join(',') || undefined,
+    divisions: request?.criteria?.divisionIds.join(',') || undefined,
+    genders: request?.criteria?.genders.join(',') || undefined,
+    attendanceStatuses: request?.criteria?.attendanceStatuses.join(',') || undefined,
+    recordingStatuses: request?.criteria?.recordingStatuses.join(',') || undefined,
     belowTarget: undefined,
     assignedOnly: request?.assignedClassesOnly ? '1' : undefined,
     format: request?.format,

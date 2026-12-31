@@ -16,10 +16,13 @@ import {
   Stack,
   Radio,
   Switch,
+  FormLabel,
   TextField,
   Accordion,
   RadioGroup,
   Typography,
+  FormControl,
+  FormHelperText,
   FormControlLabel,
   AccordionSummary,
   AccordionDetails,
@@ -46,6 +49,7 @@ export const statutoryProfileSchema = Yup.object({
       is: false,
       then: (schema) => schema.trim().required('Enter a reason for turning PF off.'),
     }),
+  pensionMember: Yup.boolean().nullable(),
   applyEsic: Yup.boolean().required(),
   esicInsuranceNumber: Yup.string()
     .trim()
@@ -168,7 +172,8 @@ export function StatutoryProfileFields({
       {!pfCoveragePending && !pfHandledExternally && pfCoverageNotApplicable && (
         <Stack spacing={1.5}>
           <Alert severity="info">
-            This school is not covered under PF for this salary month. A new PF enrollment is not required.
+            This school is not covered under PF for this salary month. A new PF enrollment is not
+            required.
           </Alert>
           {pfSettings}
         </Stack>
@@ -331,6 +336,34 @@ export function StatutoryProfileFields({
                     {field(scheme.number, scheme.numberLabel, readOnly)}
                     {scheme.code === 'PF' && field('uanNumber', 'UAN', readOnly)}
                   </Box>
+                )}
+                {scheme.code === 'PF' && apply && (
+                  <FormControl disabled={readOnly}>
+                    <FormLabel id={`${descriptionId}-pension`} sx={{ typography: 'body2' }}>
+                      Pension scheme member (EPS)
+                    </FormLabel>
+                    <RadioGroup
+                      row
+                      aria-labelledby={`${descriptionId}-pension`}
+                      aria-describedby={`${descriptionId}-pension-help`}
+                      value={
+                        form.values.pensionMember == null
+                          ? ''
+                          : form.values.pensionMember
+                            ? 'YES'
+                            : 'NO'
+                      }
+                      onChange={(_, value) => form.setFieldValue('pensionMember', value === 'YES')}
+                    >
+                      <FormControlLabel value="YES" control={<Radio size="small" />} label="Yes" />
+                      <FormControlLabel value="NO" control={<Radio size="small" />} label="No" />
+                    </RadioGroup>
+                    <FormHelperText id={`${descriptionId}-pension-help`} sx={{ mx: 0 }}>
+                      {form.values.pensionMember == null
+                        ? 'Not answered yet. Check the PF record before choosing. Salary can be processed without it.'
+                        : 'Decides how the employer PF share is divided between pension and PF.'}
+                    </FormHelperText>
+                  </FormControl>
                 )}
                 {(!apply ||
                   Boolean(form.values[scheme.reason]) ||

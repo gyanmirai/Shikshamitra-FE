@@ -12,11 +12,14 @@ const state = vi.hoisted(() => ({
   rows: [] as any[],
   details: [] as any[],
   deferExpansion: false,
+  renderDialog: vi.fn(),
   adjust: vi.fn(),
   bulk: vi.fn(),
   refetch: vi.fn(),
   fetchEmployeeDays: vi.fn(),
   registerQuery: vi.fn(),
+  year: { id: 'year' } as { id?: string },
+  yearReady: true,
   tableCriteria: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
@@ -25,7 +28,7 @@ const state = vi.hoisted(() => ({
 vi.mock('react-redux', () => ({
   useSelector: (read: any) =>
     read({
-      globalState: { currentYear: { id: 'year' } },
+      globalState: { currentYear: state.year, academicYearReady: state.yearReady },
       auth: {
         permissions: [{ name: 'HR.AttendanceAndLeave.AttendanceTracking.Add', isGranted: true }],
       },
@@ -51,15 +54,17 @@ vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: state.success, error: state.error },
 }));
 vi.mock('src/components/customDialog', () => ({
-  default: ({ open, children, handleClose }: any) =>
-    open ? (
+  default: ({ open, children, handleClose }: any) => {
+    state.renderDialog(open);
+    return open ? (
       <div role="dialog">
         <button type="button" aria-label="Close dialog" onClick={handleClose}>
           Close
         </button>
         {children}
       </div>
-    ) : null,
+    ) : null;
+  },
   DialogScrollContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('src/screens/hr/utils/table-values', () => ({ durationHours: () => 0 }));
@@ -81,7 +86,8 @@ vi.mock('src/redux/hr/attendanceApi', () => ({
   useLazyGetGroupedAttendanceRegisterQuery: () => [state.fetchEmployeeDays],
   useGetGroupedAttendanceRegisterQuery: (params: { includeDays?: boolean }, options: { skip?: boolean }) => {
     state.registerQuery(params, options);
-    if (params.includeDays) return { currentData: options.skip ? undefined : { items: state.details } };
+    if (options.skip) return {};
+    if (params.includeDays) return { currentData: { items: state.details } };
     return {
       currentData: { items: state.rows, totalCount: state.rows.length },
       refetch: state.refetch,
@@ -91,10 +97,10 @@ vi.mock('src/redux/hr/attendanceApi', () => ({
   useBulkAdjustAttendanceRegisterMutation: () => [state.bulk, { isLoading: false }],
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: function Table({ columns, data }: any) {
+  default: function Table({ columns, data, isLoading }: any) {
     const [expanded, setExpanded] = React.useState(false);
     return (
-      <div>
+      <div data-testid="attendance-table" aria-busy={isLoading}>
         {data.map((row: any, index: number) => (
           <div key={index}>
             {columns.find((column: any) => column.id === 'actions')?.render?.(null, row)}
@@ -203,6 +209,8 @@ const staleEditor = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.year = { id: 'year' };
+  state.yearReady = true;
   state.refetch.mockImplementation(() => ({
     unwrap: async () => ({ items: state.rows, totalCount: state.rows.length }),
   }));
@@ -224,6 +232,19 @@ beforeEach(() => {
   }));
 });
 afterEach(cleanup);
+
+it('waits for year selection before asking for it or reading attendance', () => {
+  state.year = {};
+  state.yearReady = false;
+  const view = render(<AttendanceTrackingScreen />);
+  expect(screen.getByTestId('attendance-table')).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByText(/Select an academic year/)).toBeNull();
+  expect(state.tableCriteria.mock.lastCall?.[0].skip).toBe(true);
+  expect(state.registerQuery.mock.calls.every(([, options]) => options.skip)).toBe(true);
+  state.yearReady = true;
+  view.rerender(<AttendanceTrackingScreen />);
+  expect(screen.getByText('Select an academic year')).toBeVisible();
+});
 
 it('refetches direct and filtered register reads on reopen', () => {
   show([day('manual_status')]);
@@ -670,6 +691,7 @@ it('requests only summaries until an employee row expands, then loads that emplo
   try {
     render(<AttendanceTrackingScreen />);
     expect(state.registerQuery.mock.calls.every(([params]) => params.includeDays === false)).toBe(true);
+    expect(state.renderDialog).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Expand staff' }));
     await waitFor(() => expect(state.registerQuery).toHaveBeenCalledWith(
@@ -677,6 +699,9 @@ it('requests only summaries until an employee row expands, then loads that emplo
       expect.objectContaining({ skip: false })
     ));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(state.renderDialog).toHaveBeenCalledWith(true);
   } finally {
     state.deferExpansion = false;
   }

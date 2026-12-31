@@ -2,7 +2,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, afterEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import PublicAdmissionInquiryScreen from './index';
 
@@ -124,6 +124,10 @@ describe('public parent inquiry with real configured fields', () => {
   });
 
   it('shows verified children only after sign-in and submits the selected sibling once confirmed', async () => {
+    const widget = vi.fn(
+      (_container: HTMLElement, _options: { callback: (token: string) => void }) => 'widget'
+    );
+    vi.stubGlobal('turnstile', { render: widget, remove: vi.fn() });
     auth.getSession.mockResolvedValueOnce(null).mockResolvedValue({ accessToken: 'parent-token' });
     auth.signIn.mockResolvedValue({ ok: true });
     const requests: { url: string; options: RequestInit }[] = [];
@@ -148,6 +152,8 @@ describe('public parent inquiry with real configured fields', () => {
           ok: true,
           json: async () => ({
             admissionCycleName: '2026',
+            captchaRequired: true,
+            captchaSiteKey: 'test-site',
             source: 0,
             offerings: [offering],
             form,
@@ -177,12 +183,20 @@ describe('public parent inquiry with real configured fields', () => {
       admissionOfferingId: 'offer-1',
       guardianPhone: '9876543210',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add as sibling' }));
+    const confirm = screen.getByRole('button', { name: 'Add as sibling' });
+    expect(confirm).toBeDisabled();
+    await waitFor(() => expect(widget).toHaveBeenCalledTimes(2));
+    act(() => widget.mock.lastCall![1].callback('sibling-test-token'));
+    fireEvent.click(confirm);
     await screen.findByRole('heading', { name: 'Thank you!' });
     expect(screen.getByText('INQ-2026-000003')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit Another Inquiry' })).toBeEnabled();
     expect(requests).toHaveLength(2);
     expect(requests[1].url).toMatch(/public-token\/verified-parent-submissions$/);
+    expect(requests[1].options.headers).toMatchObject({
+      'X-Turnstile-Token': 'sibling-test-token',
+      Authorization: 'Bearer parent-token',
+    });
     expect(JSON.parse(String(requests[1].options.body))).toMatchObject({
       siblingStudentId: 'child-1',
       applicantFirstName: 'Riya',

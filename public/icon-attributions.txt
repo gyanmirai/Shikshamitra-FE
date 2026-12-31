@@ -63,7 +63,7 @@ Eva Icons (eva)
 Author: Akveo
 Source: https://github.com/akveo/eva-icons/
 License: MIT — https://github.com/akveo/eva-icons/blob/master/LICENSE.txt
-Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill, eva:more-vertical-fill
+Bundled icons: eva:arrow-ios-downward-fill, eva:arrow-ios-forward-fill, eva:more-vertical-fill, eva:search-fill
 
 Fluent UI System Icons (fluent)
 Author: Microsoft Corporation
@@ -1011,3 +1011,9 @@ Author: Pictogrammers
 Source: https://github.com/Templarian/MaterialDesign
 License: Apache 2.0 - https://github.com/Templarian/MaterialDesign/blob/master/LICENSE
 Bundled glyphs: undo, redo, content-paste, pencil, eye, eye-off, lock, lock-open, format-align-left, layers-outline, group, ungroup, content-copy, delete, cursor-default-outline, hand-back-right-outline, format-text, image-plus, account-box-outline, domain, rectangle-outline, circle-outline, minus, qrcode, barcode.
+
+Finance Dashboard icons (mdi)
+Author: Pictogrammers
+Source: https://github.com/Templarian/MaterialDesign
+License: Apache 2.0
+Bundled glyphs: arrow-right, chevron-right, refresh, clipboard-text-outline, calendar-alert, account-clock-outline, cash-multiple, cash-register, account-cog-outline, flash-outline, clipboard-alert-outline, finance, cash-minus, account-school-outline, chart-line, credit-card-outline, account-group-outline, calendar-clock-outline, percent-outline, clipboard-edit-outline, cash-clock, clipboard-check-outline.

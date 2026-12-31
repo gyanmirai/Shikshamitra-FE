@@ -1,13 +1,20 @@
-import { createRef } from 'react';
+import { createRef, StrictMode } from 'react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import PayslipPdfViewer from './payslip-pdf-viewer';
 
-const pdf = vi.hoisted(() => ({ getDocument: vi.fn(), destroy: vi.fn(), terminate: vi.fn(), cancel: vi.fn() }));
+const pdf = vi.hoisted(() => ({
+  getDocument: vi.fn(),
+  destroy: vi.fn(),
+  destroyWrapper: vi.fn(),
+  started: vi.fn(),
+  terminate: vi.fn(),
+  cancel: vi.fn(),
+}));
 vi.mock('src/components/preview-document/pdf-preview/pdfjs', () => ({
   getDocument: pdf.getDocument,
-  PDFWorker: { create: () => ({}) },
+  PDFWorker: { create: () => ({ destroy: pdf.destroyWrapper }) },
 }));
 
 function documentWithText(text: string, count = 1) {
@@ -19,13 +26,98 @@ function documentWithText(text: string, count = 1) {
   }) };
 }
 
+class ViewerWorker {
+  onerror: (() => void) | null = null;
+
+  onmessageerror: (() => void) | null = null;
+
+  terminate = pdf.terminate;
+
+  constructor() {
+    pdf.started(this);
+  }
+}
+
 describe('canonical PDF renderer', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     pdf.destroy.mockResolvedValue(undefined);
-    vi.stubGlobal('Worker', class { terminate = pdf.terminate; });
+    vi.stubGlobal('Worker', ViewerWorker);
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('handles a failed worker before the renderer loads and retries with a fresh worker', async () => {
+    pdf.started.mockImplementationOnce((worker: ViewerWorker) =>
+      queueMicrotask(() => worker.onerror?.())
+    );
+    pdf.getDocument.mockReturnValue({
+      promise: Promise.resolve(documentWithText('Recovered')),
+      destroy: pdf.destroy,
+    });
+    const ready = vi.fn();
+    render(
+      <StrictMode>
+        <PayslipPdfViewer url="blob:issued" title="Payslip" contentRef={createRef<HTMLDivElement>()} onReady={ready} />
+      </StrictMode>
+    );
+    await screen.findByText('The payslip PDF could not be displayed.');
+    expect(pdf.started).toHaveBeenCalledOnce();
+    expect(pdf.terminate).toHaveBeenCalledOnce();
+    expect(pdf.getDocument).not.toHaveBeenCalled();
+    expect(ready).not.toHaveBeenCalledWith('blob:issued');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:issued'));
+    expect(pdf.started).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards a late page after a worker message failure and bounds shutdown', async () => {
+    let finish!: (source: ReturnType<typeof documentWithText>) => void;
+    let acknowledge!: () => void;
+    pdf.destroy.mockReturnValue(new Promise<void>((resolve) => { acknowledge = resolve; }));
+    pdf.getDocument.mockReturnValue({
+      promise: new Promise((resolve) => { finish = resolve; }),
+      destroy: pdf.destroy,
+    });
+    const ready = vi.fn();
+    render(<PayslipPdfViewer url="blob:issued" title="Payslip" contentRef={createRef<HTMLDivElement>()} onReady={ready} />);
+    await waitFor(() => expect(pdf.getDocument).toHaveBeenCalledOnce());
+    vi.useFakeTimers();
+    try {
+      const [worker] = pdf.started.mock.calls[0] as [ViewerWorker];
+      act(() => worker.onmessageerror?.());
+      await act(async () => { finish(documentWithText('Obsolete')); });
+      expect(screen.getByRole('alert')).toHaveTextContent('could not be displayed');
+      expect(ready).not.toHaveBeenCalledWith('blob:issued');
+      expect(screen.queryByText('Obsolete')).not.toBeInTheDocument();
+      expect(pdf.destroy).toHaveBeenCalledOnce();
+      expect(pdf.terminate).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pdf.terminate).toHaveBeenCalledOnce();
+      acknowledge();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pdf.destroyWrapper).toHaveBeenCalledOnce();
+      expect(pdf.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['resolve', 'reject'])('closes both worker handles once on document shutdown (%s)', async (outcome) => {
+    if (outcome === 'reject') pdf.destroy.mockRejectedValueOnce(new Error('Worker closed'));
+    pdf.getDocument.mockReturnValue({
+      promise: Promise.resolve(documentWithText('Issued')),
+      destroy: pdf.destroy,
+    });
+    const ready = vi.fn();
+    const view = render(
+      <PayslipPdfViewer url="blob:issued" title="Payslip" contentRef={createRef<HTMLDivElement>()} onReady={ready} />
+    );
+    await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:issued'));
+    view.unmount();
+    await waitFor(() => expect(pdf.terminate).toHaveBeenCalledOnce());
+    expect(pdf.destroy).toHaveBeenCalledOnce();
+    expect(pdf.destroyWrapper).toHaveBeenCalledOnce();
+  });
 
   it('renders all pages from the stored artifact before enabling print content', async () => {
     const source = documentWithText('Employee ESI 75.00 Net pay 9925.00', 2);
@@ -65,6 +157,9 @@ describe('canonical PDF renderer', () => {
     const ready = vi.fn();
     render(<PayslipPdfViewer url="blob:issued-pdf" title="Official payslip PDF" contentRef={contentRef} onReady={ready} />);
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:issued-pdf'));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'PDF zoom' })).not.toHaveAttribute('aria-disabled', 'true')
+    );
     const originalCanvas = contentRef.current?.querySelector('canvas');
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'PDF zoom' }));
@@ -100,6 +195,9 @@ describe('canonical PDF renderer', () => {
       />
     );
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:sample'));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'PDF zoom' })).not.toHaveAttribute('aria-disabled', 'true')
+    );
     expect(screen.getByRole('combobox', { name: 'PDF zoom' })).toHaveTextContent('Fit page');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'PDF zoom' }));
     fireEvent.click(screen.getByRole('option', { name: /^100%$/ }));

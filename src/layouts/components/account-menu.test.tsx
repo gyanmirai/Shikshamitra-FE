@@ -28,6 +28,7 @@ const onLeaveCenter = vi.fn();
 const onAttendance = vi.fn();
 const onPayslips = vi.fn();
 const onTraining = vi.fn();
+const institutionName = 'Shree Swaminarayan Gurukul International School';
 const iconFetch = _api.getFetch();
 
 beforeAll(() => {
@@ -73,7 +74,7 @@ function Harness({
         <AccountMenuContent
           identity={accountIdentity}
           titleId="test-account-title"
-          institutionName="DDVS"
+          institutionName={institutionName}
           canUseSelfLeaveCenter={staff}
           onClose={() => setAnchorEl(null)}
           onPassword={onPassword}
@@ -147,12 +148,15 @@ it('wraps account content and lets action rows grow while keeping consistent min
   fireEvent.click(screen.getByRole('button', { name: `Account menu for ${longName}` }));
   const dialog = await screen.findByRole('dialog', { name: 'My Account' });
 
-  const name = within(dialog).getByText(longName);
+  const summary = within(dialog).getByRole('region', { name: 'Profile summary' });
+  const name = within(summary).getByText(longName);
   expect(name).toHaveStyle({ overflowWrap: 'anywhere' });
-  const role = within(dialog).getByText('Admin');
+  const role = within(summary).getByText('Admin');
   expect(role).toBeVisible();
-  expect(within(dialog).queryByText('Role')).not.toBeInTheDocument();
-  expect(role.parentElement).toContainElement(within(dialog).getByText('admin-ddvs@ddvs.com'));
+  expect(within(summary).queryByText('Role')).not.toBeInTheDocument();
+  expect(role.parentElement).toContainElement(name);
+  expect(within(summary).getByText('admin-ddvs@ddvs.com')).toBeVisible();
+  expect(within(summary).getByText(institutionName)).toHaveStyle({ overflowWrap: 'anywhere' });
 
   const menuItems = within(dialog).getAllByRole('menuitem');
   expect(menuItems.length).toBeGreaterThan(1);
@@ -165,9 +169,11 @@ it('wraps account content and lets action rows grow while keeping consistent min
   expect(menu.parentElement).toHaveStyle({ overflowY: 'auto' });
   expect(menu.parentElement).not.toContainElement(logout);
   expect(within(dialog).getByRole('separator', { name: 'Account sign out' })).toBeVisible();
+  expect(logout).toHaveClass('MuiButton-outlined');
+  expect(logout).not.toHaveClass('MuiButton-fullWidth');
   expect(logout).toHaveStyle({
     height: 'auto',
-    minHeight: '48px',
+    minHeight: '44px',
     whiteSpace: 'normal',
   });
 });

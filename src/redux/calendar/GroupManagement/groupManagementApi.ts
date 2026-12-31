@@ -1,3 +1,4 @@
+import type { RuleConjunction } from 'src/enums/rule-conjunction';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { IGroup } from 'src/screens/calendar/GroupManagement/Components/type';
 
@@ -6,7 +7,12 @@ import { serializeCommunicationColumnFilters } from 'src/redux/communication/com
 
 import { calendarModuleApi } from '../calendarApi';
 
-type GroupRuleInput = { field: number; operator: number; value: string };
+type GroupRuleInput = {
+  field: number;
+  operator: number;
+  value: string;
+  conjunction?: RuleConjunction;
+};
 
 type GroupSelectionInput = {
   divisionIds: string[];
@@ -45,6 +51,7 @@ export type GroupAudienceRosterMember = {
   standardName?: string | null;
   divisionName?: string | null;
   designation?: string | null;
+  roleName?: string | null;
   mobileNumber?: string | null;
   email?: string | null;
   isDirect: boolean;

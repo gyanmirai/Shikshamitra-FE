@@ -2,6 +2,7 @@ import { api } from 'src/redux/service';
 import { studentType, studentLeaveType, studentTakeAttendanceType } from 'src/redux/tagTypes';
 
 export type StudentLeaveListQuery = {
+  identityKey?: string;
   boardId?: string;
   academicYearId?: string;
   filterText?: string;
@@ -29,7 +30,7 @@ export type StudentLeaveStatusCounts = {
 export const StudentLeaveApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getStudentLeave: builder.query({
-      query: (params: StudentLeaveListQuery = {}) => ({
+      query: ({ identityKey: _identityKey, ...params }: StudentLeaveListQuery = {}) => ({
         url: `/students/attendance/leaves`,
         method: 'GET',
         params,
@@ -40,12 +41,20 @@ export const StudentLeaveApi = api.injectEndpoints({
       StudentLeaveStatusCounts,
       Omit<StudentLeaveListQuery, 'status' | 'sorting' | 'skipCount' | 'maxResultCount'>
     >({
-      query: (params) => ({
+      query: ({ identityKey: _identityKey, ...params }) => ({
         url: '/students/attendance/leaves/status-counts',
         method: 'GET',
         params,
       }),
       providesTags: [studentLeaveType.studentLeave],
+    }),
+    getStudentLeaveDetails: builder.query<any, { id: string; identityKey?: string }>({
+      query: ({ id }) => ({
+        url: `/students/attendance/leaves/${encodeURIComponent(id)}`,
+        method: 'GET',
+      }),
+      providesTags: [studentLeaveType.studentLeave],
+      keepUnusedDataFor: 0,
     }),
     addStudentLeave: builder.mutation({
       query: (data) => ({
@@ -115,6 +124,7 @@ export const StudentLeaveApi = api.injectEndpoints({
 export const {
   useGetStudentLeaveQuery,
   useGetStudentLeaveStatusCountsQuery,
+  useGetStudentLeaveDetailsQuery,
   useAddStudentLeaveMutation,
   useUpdateStudentLeaveMutation,
   useApproveStudentLeaveMutation,

@@ -4,6 +4,7 @@ import type { FormikProps } from 'formik';
 
 import React, { memo } from 'react';
 import { Box, Grid, Typography } from '@mui/material';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 
 import type { INotificationSendSchema } from './type';
@@ -49,9 +50,10 @@ const MessagePreview = ({ formik }: MessagePreviewProps) => {
               '& p': { m: 0 },
             }}
             dangerouslySetInnerHTML={{
-              __html:
+              __html: sanitizeHtml(
                 selectedTemplate?.message ||
                 '<span style="color:Gray">Message body will appear here...</span>',
+              ),
             }}
           />
         </Grid>

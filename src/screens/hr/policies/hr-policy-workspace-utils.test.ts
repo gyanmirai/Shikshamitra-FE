@@ -164,7 +164,8 @@ describe('HR policy workspace date-only academic year handling', () => {
       monthKey: '2026-05',
       workingUnits: 0,
       holidayUnitsExcluded: 21,
-      basisDays: 0,
+      basisDays: 31,
+      source: 'Calendar days (no working days)',
     });
   });
 

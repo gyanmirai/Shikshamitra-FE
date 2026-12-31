@@ -10,6 +10,15 @@ audience: humans-and-agents
 
 # Find Finance frontend clients
 
+## Admin dashboard
+
+`src/redux/finance/financeDashboardApi.ts` supplies the overview and activity queries and the
+period checklist query. The initial overview returns authorized academic filter options and
+year-wide work. Scoped fee balances and period activity use the selected academic placement;
+review request counts use the selected date interval and permitted academic-year scope. The
+checklist query runs for Analytics and Period Checklist, and assignment coverage loads in
+Overview. Query keys include the signed-in tenant, user and initialization context.
+
 ## Permission and academic filters
 
 The staff worklists for Collections, Charges, Concession, Adjustment, Refund, Invoice and Receipt,
@@ -24,6 +33,8 @@ The Security editor groups the exact actions provided by the backend catalogue. 
 check the caller's current grant and the server's allowed actions before offering a row command.
 The Adjustment worklist uses the existing update and delete mutations for pending requests.
 The edit form passes the request ID to eligibility so it can show the credit held by that request.
+The create form shares the class-by-medium reference query with the worklist, reusing its cached
+catalogue and existing class invalidation tags.
 See [Staff access and academic scope](../../../Shikshamitra-BE/docs/modules/finance/api.md#staff-access-and-academic-scope).
 
 ## Fee Structure editor reads
@@ -41,10 +52,25 @@ requests. Results preserve class order and every saved structure; a failed class
 returns an error instead of an incomplete source list.
 Payment Term source-year options are requested when the Clone dialog opens, subject to the existing Clone permission.
 
-Internal Finance navigation defers route downloads until navigation. The shared
-`src/components/nav-section/hooks.tsx` passes `prefetch={false}` through `RouterLink`;
-query preservation, permissions, external links and non-link groups retain their
-normal behavior. A first visit may need to fetch the destination route files.
+Internal Finance navigation generally defers route downloads until navigation.
+Collection, Refund, Concession and Proration Policy routes allow Next.js partial
+prefetching, using their own route loading boundaries. Editor, detail, audit and
+version panels load when opened. The policy list keeps matching cached results
+visible during background refreshes. On direct entry, the existing academic year,
+board and user-scope requests start alongside session-context verification and the
+header reuses those recent results. The policy route guards and API cache invalidation
+remain in effect.
+
+## Adjustment worklist loading
+
+The Adjustments route has a content loading boundary and allows partial route prefetching.
+Its list loads first; creation, editing, details and decision components load on demand.
+On direct entry, academic year, board hierarchy and user scope reads start alongside
+session-context verification. The header reuses recent completed reads, and the list
+uses the selected year's scoped board hierarchy for class and division choices when
+available, falling back to the existing medium standards query when needed. Class,
+division and UserScope changes invalidate the board hierarchy cache. Same-query list
+refreshes retain current results while displaying a progress indicator.
 
 ## Admission assignment context
 
@@ -123,6 +149,10 @@ See the [backend contract](../../../Shikshamitra-BE/docs/modules/finance/api.md#
 Focused checks: `RefundSelection.test.tsx` and `RefundForm.test.tsx` in the refund form folder.
 
 Refund detail responses include `concurrencyStamp`; `useUpdateFeeRefundMutation` sends it to `PUT /fee-refunds/{id}` with the edited payload and invalidates the existing refund cache tags.
+
+The fee refund worklist requests `summaryOnly: true` through `useGetFeeRefundsQuery` and opens the full detail endpoint for individual records. Changes to academic context, search or filters reset the page before the new list query starts.
+
+The Refunds and Collections routes permit partial Next.js route prefetching through their loading boundaries. Direct authenticated entry starts the existing academic-year and user-scope reads during session verification. The refund creation/edit form and decision form load only when opened.
 The edit form preserves unchanged masked beneficiary account/UPI values; entering a replacement uses ordinary payment-field validation.
 Create and replacement requests keep their existing mutation paths.
 See the [Pending edit contract](../../../Shikshamitra-BE/docs/modules/finance/references/fee-refund-payout-workflow.md#edit-a-pending-request).
@@ -204,6 +234,8 @@ The Concession Type settings client includes inactive records for administration
 Concession evidence retains the scoped `UploadButton` workflow because each document has server-defined limits and a staged/authenticated preview contract; the generic uploader has a fixed 5 MB limit and different URL normalization. Compact outlined document cards reuse `FileThumbnail` with the filename only, so thumbnails do not fetch protected evidence. Native file-chooser returns do not refresh fee eligibility. Actual returns from another setup tab/window still refresh prerequisites. Document-only edits do not invalidate the financial preview; financial inputs and eligibility changes do.
 
 `ConcessionManagement/concessionManagementApi.ts` is the single concession-request client. It owns typed context, calculation preview, draft, submit, detail, evidence, list, approval context/preview, approve, reject, withdraw, delete-draft, reversal preview, and reversal endpoints. Context responses may require an explicit fee-assignment selection before active concession policies and types become available. The form selects one active policy and sends its exact version on preview/draft/create/update; the policy is not selected in Fee Structure. Submit and approve send the latest server fingerprint; existing-request commands send the request stamp, approval and reversal lines send due-row stamps, and mutations retain one idempotency key for retries of the same logical action. Detail and list contracts include server-derived available actions, while detail/student views include timeline entries. The client invalidates concession request, posting, and account views after balance-changing actions. The retired duplicate `concessionRequestApi.ts` client must not be restored.
+
+The Concessions route uses a route loading skeleton and partial navigation prefetch. The list loads before the request form, decision form and detail view, which are imported when opened. On direct entry the authenticated session bootstrap starts the same year, board and user-scope requests used by the header. The worklist can reuse responses for the identical query for up to 30 seconds on remount; request mutations invalidate the existing concession tags and session ownership changes clear the shared cache.
 
 Collection Policy Version History and its policy-specific Audit Trail both lazily query `GET /finance/collection-policies/{id}/versions`. The immutable version stream is the canonical source for create, edit, clone, archive, and unarchive events; the UI renders the same records either as field-level version diffs or as a lifecycle audit timeline. Both row actions require the Collection Policy `ViewVersions` permission.
 
@@ -315,6 +347,8 @@ Reconciliation list queries for every payment method wait until `queryParams.aca
 
 The feeReceiptApi list/detail contract adds paymentMethodLabel and pdfFileName. ReceiptPreviewDialog displays the method and downloads the authenticated PDF blob using pdfFileName. Receipt kind enum values remain unchanged; display labels use Provisional Receipt / Receipt. The combined document label is supplied by the backend. Reconciliation approve/reject mutations invalidate receiptType.receipt. Tab counts still include cashOfficial in the API contract; the Reconciliation screen renders only non-cash tabs and falls back to Cheque for unsupported tab parameters.
 
+Direct Receipts entry starts the year's academic context, board list and current user's scope reads during account verification. The route has a prefetched loading boundary. The receipt list reuses results younger than 15 seconds when returning to the same filters, with collection and reconciliation invalidations still refreshing the affected data. Receipt preview code, detail and PDF requests load when a receipt is opened.
+
 Reconciliation PDF downloads also use `/v1/fee-receipts/{id}/pdf`. The mutation returns `{ blob, fileName }`; `fileName` comes from the exposed Content-Disposition header (UTF-8 filename preferred). Approved rows select the linked receipt ID, and their preview displays the official number.
 
 Collection PDF downloads use that same endpoint for both `feeReceiptId` and `chargeReceiptId`;
@@ -374,6 +408,10 @@ Backend contracts are owned by [Finance API documentation](../../../Shikshamitra
 Finance table search fields use the exact placeholder `Search` through the shared table’s `searchFieldProps`. Keep search fields, existing accessible labels, query handling and filtering unchanged when applying this presentation convention.
 
 ## Policy read performance
+
+The four policy workspaces use the academic-year catalogue and the year-only user scope response for the global year
+picker. These requests start during session initialization so the picker and list can reuse them. Board and medium
+options are fetched again when a route requiring them is opened.
 
 Policy tables reset their offset before requesting a different academic year while preserving search, filters and page size. Collection default choices are skipped until its editor opens; Collection and Proration request only the first active default candidate.
 

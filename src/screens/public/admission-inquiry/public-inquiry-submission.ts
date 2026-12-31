@@ -22,6 +22,15 @@ export async function readPublicInquirySubmission(
       errorCode === 'Admissions.PublicInquiry.DuplicateStudent' ||
       errorCode === 'Admissions.InquiryDuplicateStudent';
     if (duplicate) throw new Error(duplicateMessage);
+    if (
+      errorCode === 'Admissions.PublicInquiry.CaptchaRequired' ||
+      errorCode === 'Admissions.PublicInquiry.CaptchaInvalid'
+    ) {
+      throw new Error('Complete the security check again and retry.');
+    }
+    if (errorCode === 'Admissions.PublicInquiry.CaptchaUnavailable') {
+      throw new Error('Security verification is temporarily unavailable. Please try again later.');
+    }
     throw new Error(isGenericApiProblemMessage(detail) ? fallback : detail);
   }
 

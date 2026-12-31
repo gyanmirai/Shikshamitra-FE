@@ -60,6 +60,9 @@ export interface ISchoolWiseAnnouncement {
   notification_preferences: string[];
   isAllowAcknoledgement: boolean;
   viewedBy?: number;
+  sendingCount?: number;
+  sentCount?: number;
+  failedCount?: number;
 }
 
 /**

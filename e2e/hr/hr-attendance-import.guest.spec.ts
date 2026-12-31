@@ -55,6 +55,18 @@ async function mockImport(
       };
     } else if (pathname.endsWith('/host/session-context')) {
       json = {
+        permissions: [
+          'ShikshaMitra.Module.HR',
+          'ShikshaMitra.Module.HR.AttendanceManagement',
+          'HR.AttendanceAndLeave.BiometricAttendance',
+          'HR.AttendanceAndLeave.BiometricAttendance.View',
+          'HR.AttendanceAndLeave.BiometricAttendance.Add',
+          'HR.AttendanceAndLeave.ImportAttendance',
+          'HR.AttendanceAndLeave.ImportAttendance.View',
+          'HR.AttendanceAndLeave.ImportAttendance.Add',
+        ]
+          .filter((name) => mode !== 'read-only' || !name.endsWith('.Add'))
+          .map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: month.id,
         setupCompleted: true,
@@ -63,26 +75,6 @@ async function mockImport(
         canCreateTenants: false,
         canUpdateTenants: false,
         canManageTenantStatus: false,
-      };
-    } else if (pathname.includes('permission-management')) {
-      json = {
-        groups: [
-          {
-            name: 'Attendance',
-            permissions: [
-              'ShikshaMitra.Module.HR',
-              'ShikshaMitra.Module.HR.AttendanceManagement',
-              'HR.AttendanceAndLeave.BiometricAttendance',
-              'HR.AttendanceAndLeave.BiometricAttendance.View',
-              'HR.AttendanceAndLeave.BiometricAttendance.Add',
-              'HR.AttendanceAndLeave.ImportAttendance',
-              'HR.AttendanceAndLeave.ImportAttendance.View',
-              'HR.AttendanceAndLeave.ImportAttendance.Add',
-            ]
-              .filter((name) => mode !== 'read-only' || !name.endsWith('.Add'))
-              .map((name) => ({ name, isGranted: true })),
-          },
-        ],
       };
     } else if (pathname.endsWith('/me/preferences')) {
       json = { toast: { position: 'bottom-end', buttonMode: 'none', displayTimeMs: 5000 } };
@@ -221,7 +213,21 @@ test('file selection previews attendance and only explicit confirmation saves it
   await expect(preview).not.toBeVisible();
 });
 
-test('legacy Excel is blocked in the direct import screen', async ({ page }) => {
+test('an old import bookmark uses the same review and history after confirmation', async ({ page }) => {
+  const requests = await mockImport(page);
+  await page.goto('/hr/biometric-integration');
+  await page.locator('input[type="file"]').setInputFiles(file);
+  const preview = page.getByRole('dialog', { name: 'Review Attendance Import' });
+  await expect(preview.getByText('Staff Code was not found.')).toBeVisible();
+  await preview.getByRole('button', { name: 'Confirm import' }).click();
+  await expect(preview).not.toBeVisible();
+  expect(requests.confirmations).toBe(1);
+  await expect(page.getByText('Alice Test', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More actions for staff.csv' })).toBeVisible();
+  await expect(page).toHaveURL(/\/hr\/biometric-attendance\/?$/);
+});
+
+test('legacy Excel is blocked after following the direct import bookmark', async ({ page }) => {
   const requests = await mockImport(page);
   await page.goto('/hr/biometric-integration');
   const picker = page.locator('input[type="file"]');

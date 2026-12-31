@@ -28,19 +28,21 @@ Active Fee Structure editor, typed client and browser checks: [workspace impleme
 ## Dashboard presentation
 
 The exact Finance Dashboard grant protects the menu and route. Admin and IT Administrator
-sessions open the existing admin dashboard. On that screen, activity and balance cards come
-first, followed by Needs Attention, the class balance table, Daily Collections, and Payment Methods.
-The activity date range updates confirmed activity and charts. Fee balances, actionable reviews,
-and open payouts cover the selected academic year. The upcoming fees card uses unpaid fees due
-over the next 30 days, bounded by the academic year. Accounts Net Movement retains the API's
-confirmed Accounts income less expenses. Paid-refund totals are unavailable in the dashboard
-activity response. The missing-assignment count uses the scoped Structure Assignment list total.
+sessions open the Finance Dashboard workspace with Overview, Analytics and Period Checklist tabs.
+The global academic year and local Board, Medium, Class and Division filters define fee scope.
+Overview displays current fee balance cards, period activity, quick actions, year-wide review work
+and fee assignment coverage. Analytics displays scoped fee balances, aging, confirmed receipt
+activity, payment methods, account movement and request counts. Chart data opens in the shared
+read-only dialog, and the class balance table remains available. The Period Checklist filters
+confirmed activity and currently actionable requests created within the selected dates by module.
+Account activity and reviewer queues follow the caller's authorized academic-year scope.
 
 Cards and review rows open the owning submodule when the user has its exact view grant.
+The module filter is available on Period Checklist. The reviewer links use the existing
+year-wide review register; the selected period restricts the dashboard request counts.
 Approval work uses the existing reviewer filter. Needs Attention scrolls within the work list.
-Payout and completed refund links open the corresponding Refunds status. The class table starts
-with the largest overdue balances and keeps its combined Board and medium dropdown available
-when there is one placement. It also offers class, search, filter, and export controls. Class
+Payout and completed refund links open the corresponding Refunds status. The analytics class table starts
+with the largest overdue balances and supports search, sorting and permitted export. Class
 links open Collections with the board, medium, class, and an overdue or outstanding balance
 filter. The assignment link opens the unassigned-students filter in Structure Assignment.
 The role dashboard at the same route opens for Principal, Finance Officer, Cashier, Accountant,

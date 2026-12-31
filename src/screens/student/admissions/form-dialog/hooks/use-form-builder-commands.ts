@@ -6,6 +6,7 @@ import type {
   AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { useRef } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetAdmissionFormSystemFieldsQuery } from 'src/redux/student/admissions/admission-forms-api';
 
@@ -16,7 +17,11 @@ import { newField, nextFieldOrder, nextFieldDisplayOrder } from '../form-dialog-
 import { addressOrderMessage, getAddressLocationField } from '../form-address-dependencies';
 import { classInterestOptions, isClassInterestQuestion } from '../../admission-class-question';
 import { nextStepNumber, nextSectionNumber, getAdmissionFormStepGroups } from '../form-step-groups';
-import { studentFieldLabel, configureStudentField, connectStudentAddressFields } from '../student-field-configuration';
+import {
+  studentFieldLabel,
+  configureStudentField,
+  connectStudentAddressFields,
+} from '../student-field-configuration';
 import {
   getInquiryFieldPlacementTarget,
   placeBuilderFieldsInInquirySection,
@@ -60,8 +65,26 @@ export function useFormBuilderCommands(
   onSelect: (sectionId: string, fieldId: string | null) => void,
   inheritedFields: AdmissionFormField[] = [],
   onSelectInherited?: (field: AdmissionFormField) => void,
-  selectedInquirySection?: AdmissionFormSection
+  selectedInquirySection?: AdmissionFormSection,
+  reservedFieldCodes?: { current: Set<string> }
 ) {
+  const localReservedCodes = useRef(new Set<string>());
+  const reserveCodes = (sections: AdmissionFormSection[] = formik.values.sections) => {
+    const codes = reservedFieldCodes?.current ?? localReservedCodes.current;
+    [...formik.initialValues.sections, ...formik.values.sections, ...sections].forEach(
+      ({ fields }) =>
+        fields.forEach(({ code, bindingType }) => {
+          if (bindingType === 1) codes.add(code.toUpperCase());
+        })
+    );
+    return new Set([
+      ...codes,
+      ...formik.values.sections.flatMap(({ fields }) =>
+        fields.map(({ code }) => code.toUpperCase())
+      ),
+      ...inheritedFields.map(({ code }) => code.toUpperCase()),
+    ]);
+  };
   const isStepper = formik.values.layoutType === 1;
   const steps = getAdmissionFormStepGroups(formik.values.sections);
   const systemFieldsQuery = useGetAdmissionFormSystemFieldsQuery(undefined, {
@@ -74,6 +97,7 @@ export function useFormBuilderCommands(
     fieldId: string,
     placementIds = [fieldId]
   ) => {
+    reserveCodes(sections);
     const target = selectedInquirySection
       ? getInquiryFieldPlacementTarget(formik.values, selectedInquirySection)
       : undefined;
@@ -212,13 +236,15 @@ export function useFormBuilderCommands(
     systemBinding?: string,
     preset?: AdmissionFieldPreset
   ) => {
+    const usedCodes = reserveCodes();
     const academicChoice = getAcademicGroupChoice(systemBinding);
     if (preset?.key === 'class-selector' || academicChoice) {
       const result = addAcademicClassSelector(
         formik.values,
         selectedSectionId,
         inheritedFields,
-        academicChoice
+        academicChoice,
+        usedCodes
       );
       if (result.incompatibleSource) {
         shikshaMitraToast.warning({
@@ -243,7 +269,8 @@ export function useFormBuilderCommands(
         selectedSectionId,
         addressChoice,
         systemFields,
-        inheritedFields
+        inheritedFields,
+        usedCodes
       );
       if (result.incompatibleSource) {
         shikshaMitraToast.warning({
@@ -350,18 +377,13 @@ export function useFormBuilderCommands(
     const metadata = systemFields.find((item) => item.key === systemBinding);
     const field = newField(
       section.id,
-      nextFieldOrder(formik.values.sections),
+      nextFieldOrder(formik.values.sections, usedCodes),
       metadata?.fieldType ?? fieldType,
       preset
     );
     field.displayOrder = nextFieldDisplayOrder(formik.values.sections);
     if (isClassInterest) {
       field.code = 'CLASS_INTERESTED';
-      const usedCodes = new Set(
-        formik.values.sections.flatMap((item) =>
-          item.fields.map((itemField) => itemField.code.toUpperCase())
-        )
-      );
       for (let suffix = 2; usedCodes.has(field.code); suffix += 1)
         field.code = `CLASS_INTERESTED_${suffix}`;
       field.bindingKey = field.code;
@@ -508,7 +530,8 @@ export function useFormBuilderCommands(
     const result = materializeAdmissionFormSectionTemplate(
       templateId,
       formik.values,
-      selectedSectionId
+      selectedSectionId,
+      reserveCodes()
     );
     result.section.fields = result.section.fields.filter(
       (field) => !conflictsWithInquiryDefaultName(formik.values, field.bindingKey)
@@ -520,6 +543,7 @@ export function useFormBuilderCommands(
       return;
     }
     formik.setFieldValue('sections', [...formik.values.sections, result.section]);
+    reserveCodes([result.section]);
     onSelect(result.section.id, null);
     if (result.skippedSystemBindings.length) {
       shikshaMitraToast.info({

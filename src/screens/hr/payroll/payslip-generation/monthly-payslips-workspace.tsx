@@ -13,8 +13,10 @@ import { Stack, Button, Typography } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useGetIssuedPayslipsQuery } from 'src/redux/hr/payslip-api';
+import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
+import SalaryPaymentsWorkspace from '../salary-payments';
 import PayslipViewer from '../salarySlip-generate/salarySlipGenerate';
 import { formatPayslipIssueDate } from '../salarySlip-generate/payslip-issue-date';
 
@@ -27,10 +29,13 @@ export default function MonthlyPayslipsWorkspace() {
   const monthParam = params.get('month');
   const monthYear = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) ? monthParam : null;
   const [detail, setDetail] = useState<IssuedPayslip | 'lookup' | null>(null);
+  const [linkedEmployeeId, clearLinkedEmployee] = useLinkedRecord('employee');
+  const paymentsView = params.get('view') === 'payments' && !(linkedEmployeeId && monthYear);
   const [searchTerm, setSearchTerm] = useState('');
   const [search, setSearch] = useState('');
   const [paging, setPaging] = useState({ scope: '', page: 0, size: 25 });
   const querySearch = search.trim();
+  const pendingSearch = searchTerm.trim() !== querySearch;
   const scope = JSON.stringify([monthYear, querySearch]);
   const page = paging.scope === scope ? paging.page : 0;
   const issued = useGetIssuedPayslipsQuery(
@@ -40,13 +45,19 @@ export default function MonthlyPayslipsWorkspace() {
       skipCount: page * paging.size,
       maxResultCount: paging.size,
     },
-    { refetchOnMountOrArgChange: 15, refetchOnFocus: true }
+    { refetchOnMountOrArgChange: 15, refetchOnFocus: true, skip: paymentsView }
   );
   const changePeriod = (value: Dayjs | null) => {
     if (value && !value.isValid()) return;
     const next = new URLSearchParams(params.toString());
     if (value) next.set('month', value.format('YYYY-MM'));
     else next.delete('month');
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
+  const setPaymentsView = (open: boolean) => {
+    const next = new URLSearchParams(params.toString());
+    if (open) next.set('view', 'payments');
+    else next.delete('view');
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
   const columns = useMemo<IColumn[]>(
@@ -84,9 +95,11 @@ export default function MonthlyPayslipsWorkspace() {
       {
         id: 'isPaid',
         label: 'Status',
-        minWidth: 95,
+        minWidth: 125,
         isSort: false,
-        render: (value) => (
+        render: (value, row) => row.paymentExceptionPending ? (
+          <Label color="warning">Under review</Label>
+        ) : (
           <Label color={value ? 'success' : 'info'}>{value ? 'Paid' : 'Issued'}</Label>
         ),
       },
@@ -102,6 +115,7 @@ export default function MonthlyPayslipsWorkspace() {
         render: (_, row) => (
           <ThreeDotsActions
             showViewIcon
+            disableViewIcon={pendingSearch}
             showThreeDots={false}
             viewLabel={`View payslip for ${row.employeeName}, ${formatPeriod(row.monthYear)}`}
             handleViewClick={() => setDetail(row as IssuedPayslip)}
@@ -109,10 +123,23 @@ export default function MonthlyPayslipsWorkspace() {
         ),
       },
     ],
-    []
+    [pendingSearch]
   );
-  if (detail) {
-    const selection = detail === 'lookup' ? undefined : detail;
+  const linked =
+    linkedEmployeeId && monthYear
+      ? {
+          employeeId: linkedEmployeeId,
+          employeeName:
+            issued.currentData?.items.find((item) => item.employeeId === linkedEmployeeId)
+              ?.employeeName ?? 'Staff payslip',
+          monthYear,
+        }
+      : null;
+  if (paymentsView) {
+    return <SalaryPaymentsWorkspace key={monthYear} onBack={() => setPaymentsView(false)} />;
+  }
+  if (detail || linked) {
+    const selection = detail === 'lookup' ? undefined : (detail ?? linked ?? undefined);
     return (
       <Stack spacing={2} sx={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', pb: 2 }}>
         <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1 }}>
@@ -120,7 +147,10 @@ export default function MonthlyPayslipsWorkspace() {
             size="small"
             color="inherit"
             startIcon={<Iconify icon="mdi:arrow-left" />}
-            onClick={() => setDetail(null)}
+            onClick={() => {
+              setDetail(null);
+              clearLinkedEmployee();
+            }}
           >
             Back to payslips
           </Button>
@@ -167,15 +197,24 @@ export default function MonthlyPayslipsWorkspace() {
               </Typography>
             )}
           </Stack>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Iconify icon="mdi:account-search-outline" />}
-            onClick={() => setDetail('lookup')}
-            sx={{ alignSelf: { xs: 'flex-start', sm: 'center' }, flexShrink: 0 }}
-          >
-            Find by employee
-          </Button>
+          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ flexShrink: 0 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:account-search-outline" />}
+              onClick={() => setDetail('lookup')}
+            >
+              Find by employee
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:bank-outline" />}
+              onClick={() => setPaymentsView(true)}
+            >
+              Salary payments
+            </Button>
+          </Stack>
         </Stack>
       }
       columns={columns}
@@ -191,11 +230,34 @@ export default function MonthlyPayslipsWorkspace() {
       showFullScreen={false}
       serverSideSearch
       searchTerm={searchTerm}
-      onSearchInputChange={setSearchTerm}
+      onSearchInputChange={(value) => {
+        setSearchTerm(value);
+        // Leaving the list cancels the table's debounce. A blank field must not keep a filter.
+        if (!value) setSearch('');
+      }}
       onServerSearch={setSearch}
       searchFieldProps={{
         placeholder: 'Search staff name or code',
-        inputProps: { maxLength: 100 },
+        inputProps: {
+          maxLength: 100,
+          enterKeyHint: 'search',
+          onKeyDown: (event) => {
+            if (
+              event.key !== 'Enter' ||
+              event.defaultPrevented ||
+              event.repeat ||
+              event.nativeEvent.isComposing ||
+              event.nativeEvent.keyCode === 229 ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            ) return;
+
+            event.preventDefault();
+            setSearch(event.currentTarget.value);
+          },
+        },
       }}
       serverSidePagination
       totalCount={issued.isError ? 0 : (issued.currentData?.totalCount ?? 0)}

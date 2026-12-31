@@ -48,7 +48,10 @@ export type ManualAttendanceApiEmployeeRow = {
   isHoliday?: boolean;
   holidayName?: string | null;
   holidayReason?: string | null;
+  holidayWorkReason?: string | null;
   isApprovedLeave?: boolean;
+  isOwnAttendance?: boolean;
+  canEditOwnAttendance?: boolean;
   approvedLeaveId?: string | null;
   approvedLeaveKind?: string | null;
   approvedLeaveLabel?: string | null;
@@ -57,6 +60,7 @@ export type ManualAttendanceApiEmployeeRow = {
   hasApprovedShiftRelativeHalfDay?: boolean;
   hasSavedAttendance?: boolean;
   requiresExplicitPunchEdit?: boolean;
+  manualCorrectionBlocked?: boolean;
   captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
   source?: string | null;
   status?: number;
@@ -126,10 +130,16 @@ export const mapManualAttendanceDayResponseToRows = (
       remarks: item.remarks || '',
       warnings: item.warnings || [],
       errors: item.errors || [],
-      isHoliday: item.isHoliday || data?.isHoliday || false,
-      holidayName: item.holidayName || data?.holidayName,
-      holidayReason: item.holidayReason || data?.holidayReason,
+      // A school holiday can be a working day in some staff calendars, so only the row decides.
+      isHoliday: item.isHoliday || false,
+      holidayName: item.holidayName,
+      holidayReason: item.holidayReason,
+      holidayWorkReason: item.holidayWorkReason || '',
+      savedHolidayWorkReason: item.holidayWorkReason || '',
       isApprovedLeave: item.isApprovedLeave || false,
+      isOwnAttendance: Boolean(item.isOwnAttendance),
+      canEditOwnAttendance: Boolean(item.canEditOwnAttendance),
+      ...(item.manualCorrectionBlocked && { manualCorrectionBlocked: true }),
       approvedLeaveId: item.approvedLeaveId,
       approvedLeaveKind: item.approvedLeaveKind,
       approvedLeaveLabel: item.approvedLeaveLabel,

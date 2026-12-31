@@ -18,9 +18,11 @@ import {
   Typography,
 } from '@mui/material';
 
-import { emptyTdsDraft } from './salary-tds';
+import { manualTdsReason } from './salary-tds';
 import { SalaryTdsFields } from './salary-tds-fields';
 import {
+  newAdjustment,
+  type AdjustmentType,
   getPayrollAdjustmentSourceLabel,
   isSystemGeneratedPayrollAdjustment,
 } from './run-payroll-adjustment-utils';
@@ -69,7 +71,7 @@ export function PayrollAdjustmentsCard({
     : undefined;
   if (removal && !pending) setRemoval(null);
   const earningOptions = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
-    skip: !activeRowCanAdjust || adjustmentDraft.isEarning !== 'true',
+    skip: !activeRowCanAdjust || adjustmentDraft.type !== 'earning',
   });
   return (
     <Card variant="outlined" sx={{ p: { xs: 1, sm: 1.25 } }}>
@@ -194,11 +196,14 @@ export function PayrollAdjustmentsCard({
           </Typography>
         ) : (
           <Grid container spacing={1}>
-            <Grid size={{ xs: 12, sm: 5 }}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <TextField
                 fullWidth
                 size="small"
                 label="Name"
+                error={Boolean(adjustments.nameError)}
+                helperText={adjustments.nameError}
+                slotProps={{ htmlInput: { maxLength: 100 } }}
                 disabled={Boolean(tds)}
                 value={adjustmentDraft.name}
                 onChange={(event) =>
@@ -209,31 +214,30 @@ export function PayrollAdjustmentsCard({
                 }
               />
             </Grid>
-            <Grid size={{ xs: 6, sm: 3 }}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <TextField
                 select
                 fullWidth
                 size="small"
                 label="Type"
-                value={adjustmentDraft.isEarning}
-                onChange={(event) =>
-                  setAdjustmentDraft((prev) => ({
-                    ...prev,
-                    isEarning: event.target.value,
-                    ...(event.target.value === 'tds'
-                      ? { name: 'TDS', reason: 'Salary TDS under the default new regime', amount: '' }
-                      : prev.isEarning === 'tds'
-                        ? { name: '', reason: '', amount: '', tds: emptyTdsDraft }
-                        : {}),
-                  }))
-                }
+                value={adjustmentDraft.type}
+                onChange={(event) => {
+                  const type = event.target.value as AdjustmentType;
+                  setAmountTouched(false);
+                  setAdjustmentDraft((prev) =>
+                    [prev.type, type].some((item) => item === 'tds' || item === 'manualTds')
+                      ? newAdjustment(type)
+                      : { ...prev, type }
+                  );
+                }}
               >
-                <MenuItem value="true">Earning</MenuItem>
-                <MenuItem value="false">Deduction</MenuItem>
-                <MenuItem value="tds">Salary TDS</MenuItem>
+                <MenuItem value="earning">Earning</MenuItem>
+                <MenuItem value="deduction">Deduction</MenuItem>
+                {adjustments.supportsTdsCalculation && <MenuItem value="tds">Salary TDS</MenuItem>}
+                <MenuItem value="manualTds">Manual salary TDS</MenuItem>
               </TextField>
             </Grid>
-            <Grid size={{ xs: 6, sm: 4 }}>
+            <Grid size={{ xs: 12, sm: 4 }}>
               <NumericFormatCustom
                 fullWidth
                 size="small"
@@ -263,7 +267,7 @@ export function PayrollAdjustmentsCard({
                 />
               </Grid>
             )}
-            {adjustmentDraft.isEarning === 'true' && (
+            {adjustmentDraft.type === 'earning' && (
               <Grid size={12}>
                 <TextField
                   select
@@ -285,6 +289,8 @@ export function PayrollAdjustmentsCard({
                 fullWidth
                 size="small"
                 label="Reason"
+                slotProps={{ htmlInput: { maxLength: 500 } }}
+                helperText={adjustmentDraft.type === 'manualTds' && manualTdsReason}
                 value={adjustmentDraft.reason}
                 onChange={(event) =>
                   setAdjustmentDraft((prev) => ({
@@ -300,7 +306,7 @@ export function PayrollAdjustmentsCard({
                   size="small"
                   variant="contained"
                   loading={createAdjustmentLoading || updateAdjustmentLoading}
-                  disabled={!activeRowCanAdjust || Boolean(tds && (!tds.amount || !tds.input?.confirmedResidentSalaryOnly))}
+                  disabled={!activeRowCanAdjust || Boolean(adjustments.nameError) || Boolean(tds && (!tds.amount || !tds.input?.confirmedResidentSalaryOnly))}
                   startIcon={
                     <Iconify
                       icon={editingAdjustmentId ? 'solar:diskette-bold' : 'solar:add-circle-bold'}

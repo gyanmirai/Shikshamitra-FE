@@ -94,6 +94,10 @@ function hasAuthoritativePendingDays(items: readonly LeaveBalance[]): boolean {
   return items.some((item) => item?.pendingDays != null);
 }
 
+export function needsPendingHistory(balanceData?: LeavePage<LeaveBalance> | null): boolean {
+  return balanceData?.items?.some((item) => item.pendingDays == null) ?? false;
+}
+
 function getPendingUnits(item: LeaveBalance): number {
   return toFiniteNumber(item?.pendingDays);
 }
@@ -175,7 +179,7 @@ export function buildLeaveOverview(
     : pendingItems.reduce((sum: number, item) => sum + getLeaveUnits(item), 0);
   const pendingDaysByPaidType = new Map<string, number>();
   const pendingDaysByLeaveTypeName = new Map<string, number>();
-  if (balanceItems.some((item) => item.pendingDays == null)) {
+  if (needsPendingHistory(balanceData)) {
     pendingItems.forEach((item) => {
       const paidType = getPaidType(item);
       const units = getLeaveUnits(item);

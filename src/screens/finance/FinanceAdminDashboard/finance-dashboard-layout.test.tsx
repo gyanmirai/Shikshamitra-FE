@@ -8,6 +8,7 @@ import FinanceDashboardLayout from 'src/screens/finance/components/FinanceDashbo
 import ExposureAtlas from './Components/ExposureAtlas';
 import { FinanceActivityMetrics } from './Components/MoneyTransitMap';
 import { FinanceAttentionQueue } from './Components/FinanceActionRail';
+import { FinancePeriodChecklist } from './Components/FinancePeriodChecklist';
 
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ toolbarFilters }: { toolbarFilters: ReactNode }) => <div>{toolbarFilters}</div>,
@@ -112,10 +113,15 @@ it('links available activity to the exact view grants and preserves accounts net
 });
 
 it.each([0, 300])('renders the server-reported paid-refund total %s', (paidRefunds) => {
-  render(<FinanceActivityMetrics activity={{ ...activity, paidRefunds }} permissions={[
-    grant(financePermissions.fees.refundActions.view),
-  ]} />);
-  expect(screen.getByRole('link', { name: /refunds paid/i })).toHaveTextContent(`₹ ${paidRefunds}.00`);
+  render(
+    <FinanceActivityMetrics
+      activity={{ ...activity, paidRefunds }}
+      permissions={[grant(financePermissions.fees.refundActions.view)]}
+    />
+  );
+  expect(screen.getByRole('link', { name: /refunds paid/i })).toHaveTextContent(
+    `₹ ${paidRefunds}.00`
+  );
 });
 
 it('keeps approval links distinct from payment and ignores work without a destination grant', () => {
@@ -152,4 +158,44 @@ it('keeps approval links distinct from payment and ignores work without a destin
   expect(scroll).toContainElement(assignmentLink);
   expect(assignmentLink).toHaveAttribute('href', '/finance/fee-structure-assign?status=unassigned');
   expect(within(assignmentLink).getByText('7')).toBeVisible();
+});
+
+it('filters period checklist rows by module and exact destination permissions', () => {
+  const permissions = [
+    grant(`${financePermissions.fees.collections}.View`),
+    grant(`${financePermissions.fees.invoicesAndReceipts}.View`),
+    grant(financePermissions.fees.refundActions.view),
+    grant(financePermissions.fees.refundActions.approve),
+  ];
+  const work = [
+    { kind: 'refundReview' as const, count: 2, amount: null },
+    { kind: 'adjustmentReview' as const, count: 4, amount: null },
+  ];
+  const { rerender } = render(
+    <FinancePeriodChecklist
+      activity={activity}
+      work={work}
+      module="all"
+      permissions={permissions}
+      periodLabel="02 Dec 2026"
+    />
+  );
+  expect(screen.getByRole('link', { name: /review confirmed receipts/i })).toBeVisible();
+  expect(screen.getByRole('link', { name: /refunds awaiting your review/i })).toHaveAttribute(
+    'href',
+    '/finance/fee-refund?awaitingMyReview=true'
+  );
+  expect(screen.queryByText(/adjustments awaiting your review/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  rerender(
+    <FinancePeriodChecklist
+      activity={activity}
+      work={work}
+      module="receipts"
+      permissions={permissions}
+      periodLabel="02 Dec 2026"
+    />
+  );
+  expect(screen.getByRole('link', { name: /review confirmed receipts/i })).toBeVisible();
+  expect(screen.queryByText(/refunds awaiting your review/i)).not.toBeInTheDocument();
 });

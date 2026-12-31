@@ -12,7 +12,7 @@ export type PayrollStatutoryTrace = {
   EmployeePercentage?: number;
   EmployerPercentage?: number;
 };
-export type PayrollLine = { name: string; amount: number };
+export type PayrollLine = { name: string; amount: number; semanticType?: string };
 
 export type PayrollRow = {
   isOwnPayroll?: boolean;
@@ -55,6 +55,8 @@ export type PayrollRow = {
   compensationNormalizedProtectedAmount?: number | null;
   compensationTargetDifference?: number | null;
   payrollAdjustments: PayrollAdjustment[];
+  hasPayrollAdjustments: boolean;
+  requiresDetails: boolean;
   prorationFactor: number;
   dayCalculationMode: string;
   employeeStateInsuranceRuleId?: string | null;
@@ -74,10 +76,11 @@ export const statusColor = {
   LOCKED: 'success',
 } as const;
 
-export function isAttendanceReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
+export function isPayrollReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
   return (
     row.status === 'PENDING' &&
-    (row.issueCodes.includes('NO_ATTENDANCE') ||
+    (row.issueCodes.includes('ESI_POLICY_REQUIRED') ||
+      row.issueCodes.includes('NO_ATTENDANCE') ||
       row.issueCodes.includes('PAYROLL_DAY_COVERAGE_REQUIRED'))
   );
 }

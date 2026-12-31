@@ -174,7 +174,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
       feeCollectionItems?.map((item) => ({
         ...item,
         id: feeCollectionRowId(item),
-        name: `${item.studentName || '-'}${item.grNumber ? ` (${item.grNumber})` : ''}`,
+        name: item.studentName || '-',
         standardDivision: item.standardDivision || '-',
         rollNumber: item.rollNumber || '-',
         totalFees: item.totalFees ?? 0,
@@ -327,8 +327,20 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
           }
           columns={[
             {
-              id: 'name',
-              label: 'Student (GR No.)',
+              id: 'rollNumber',
+              label: 'Roll No.',
+              filterType: 'string',
+              align: 'left',
+              isFilter: true,
+              width: 140,
+              minWidth: 140,
+              maxWidth: 150,
+              sticky: pinStudent,
+              stickyPosition: 'left',
+            },
+            {
+              id: 'studentName',
+              label: 'Student Name',
               filterType: 'string',
               align: 'left',
               isFilter: true,
@@ -339,6 +351,14 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
               stickyPosition: 'left',
             },
             {
+              id: 'grNumber',
+              label: 'GR No.',
+              filterType: 'string',
+              minWidth: 130,
+              isFilter: true,
+              isSort: true,
+            },
+            {
               id: 'standardDivision',
               label: 'Class/Division',
               filterType: 'string',
@@ -346,16 +366,6 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
               align: 'left',
               width: 180,
               minWidth: 180,
-              maxWidth: 150,
-            },
-            {
-              id: 'rollNumber',
-              label: 'Roll No.',
-              filterType: 'string',
-              align: 'left',
-              isFilter: true,
-              width: 140,
-              minWidth: 140,
               maxWidth: 150,
             },
             {
@@ -532,7 +542,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
                       {
                         id: 'collect',
                         label: `Collect fee for ${row.name}`,
-                        icon: 'mdi:cash-plus',
+                        icon: 'solar:hand-money-linear',
                         disabled:
                           !access.canAdd ||
                           !row.studentId ||

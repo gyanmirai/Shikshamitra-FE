@@ -99,6 +99,7 @@ it('returns to transport settings from the header when no changes are pending', 
   const user = userEvent.setup();
   getSavedPin.mockReturnValue(schoolPin);
   renderWithTransportYear(<SchoolLocationSettings />);
+  expect(screen.queryByRole('heading', { name: 'Transport Distance' })).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Back' }));
   expect(push).toHaveBeenCalledExactlyOnceWith('/transport/settings');

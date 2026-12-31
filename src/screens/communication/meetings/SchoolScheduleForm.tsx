@@ -60,15 +60,9 @@ import { scheduleSections, displayLocationMode } from './schedulePresentation';
 import { useCommunicationYearGuard } from '../hooks/use-communication-year-guard';
 import { ChannelFormatPanel } from '../announcement/components/form/ChannelFormats';
 import CommunicationChannelChoices from '../components/CommunicationChannelChoices';
-import ScheduleDateField, { inScheduleDateRange, invalidScheduleDate } from './ScheduleDateField';
-import {
-  formatRepeatDescription,
-  suggestStartDay,
-  repeatUntilError,
-  initialRepeatMode,
-  ScheduleRepeatFields,
-  repeatAfterStartChange,
-} from './ScheduleRepeatFields';
+import { inScheduleDateRange, invalidScheduleDate } from './ScheduleDateField';
+import ScheduleTimingField, { meetingDateTime, scheduleTimingKeys } from './ScheduleTimingField';
+import { repeatUntilError, initialRepeatMode } from './ScheduleRepeatFields';
 
 import type { ScheduleDateRange } from './ScheduleDateField';
 
@@ -79,7 +73,6 @@ type FormValues = ScheduleInput &
     message: string;
     repeatEnabled: boolean;
   };
-const meetingField = { xs: 12, md: 3 } as const;
 
 function splitMeetingTiming(form: ScheduleInput): MeetingTiming {
   return {
@@ -89,15 +82,24 @@ function splitMeetingTiming(form: ScheduleInput): MeetingTiming {
   };
 }
 
-function meetingDateTime(date?: string, time?: string) {
-  if (!date || !time) return undefined;
-  if (date === invalidScheduleDate || time === invalidScheduleDate) return invalidScheduleDate;
-  return `${date}T${time}`;
-}
-
 function schoolNextMinute(timeZone: string) {
   const next = (Math.floor(Date.now() / 60_000) + 1) * 60_000;
   return localDateField(new Date(next).toISOString(), timeZone, false);
+}
+
+function defaultScheduleTimes(timeZone: string, range?: ScheduleDateRange, calendarDate?: string) {
+  const now = dayjs(schoolNextMinute(timeZone));
+  let start = now.add((30 - (now.minute() % 30)) % 30, 'minute');
+  if (calendarDate && calendarDate > now.format('YYYY-MM-DD'))
+    start = dayjs(`${calendarDate}T09:00`);
+  if (range && start.format('YYYY-MM-DD') < range.minDate) start = dayjs(`${range.minDate}T09:00`);
+  let end = start.add(30, 'minute');
+  if (!end.isSame(start, 'day')) {
+    start = end.startOf('day').add(9, 'hour');
+    end = start.add(30, 'minute');
+  }
+  if (range && end.format('YYYY-MM-DD') > range.maxDate) return undefined;
+  return { startLocal: start.format('YYYY-MM-DDTHH:mm'), endLocal: end.format('YYYY-MM-DDTHH:mm') };
 }
 const locationFields = { xs: 12, sm: 6, lg: 4 } as const;
 const formatChannels: number[] = [CommunicationChannelType.InApp, CommunicationChannelType.Email];
@@ -264,6 +266,7 @@ const fieldSelectors: Record<string, string> = {
   audience: '#announcement-audience-groups',
   message: '[aria-labelledby="schedule-message-label"][contenteditable="true"]',
   channels: '#schedule-channels-group',
+  ...Object.fromEntries(scheduleTimingKeys.map((key) => [key, '#schedule-timing'])),
 };
 
 function scheduleFieldErrors(
@@ -439,10 +442,8 @@ export default function SchoolScheduleForm({
     if (form.repeat?.endMode === 'After' && remaining && remaining > 0) {
       form.repeat = { ...form.repeat, count: remaining };
     }
-    if (!existing && calendarDate && `${calendarDate}T09:00` >= schoolNextMinute(form.timeZone)) {
-      form.startLocal = `${calendarDate}T09:00`;
-      form.endLocal = `${calendarDate}T09:30`;
-    }
+    if (!existing)
+      Object.assign(form, defaultScheduleTimes(form.timeZone, dateRange, calendarDate));
     return { ...form, ...splitMeetingTiming(form), repeatEnabled: Boolean(form.repeat) };
   });
   const [repeatMode, setRepeatMode] = useState(() =>
@@ -483,18 +484,8 @@ export default function SchoolScheduleForm({
       window.removeEventListener('focus', refresh);
     };
   }, [values.timeZone]);
-  const today = clock.slice(0, 10);
   const displayKind = values.kind || 'Meeting';
   const isTimedMeeting = displayKind === 'Meeting' && !values.allDay;
-  const { meetingDate } = values;
-  const startTimeMinimum = meetingDate === today ? clock.slice(11, 16) : undefined;
-  const afterStart =
-    values.startLocal && values.startLocal !== invalidScheduleDate
-      ? dayjs(values.startLocal).add(1, 'minute').format('YYYY-MM-DDTHH:mm')
-      : undefined;
-  const earliestEnd = afterStart && afterStart > clock ? afterStart : clock;
-  const endTimeMinimum =
-    earliestEnd.slice(0, 10) === meetingDate ? earliestEnd.slice(11, 16) : undefined;
   const academicYearConfirmation = useCommunicationYearGuard(formik.dirty, actionsLocked);
   const closeForm = () => {
     if (actionsLocked) return;
@@ -534,8 +525,6 @@ export default function SchoolScheduleForm({
           : channelLabel(id),
       })),
   ];
-  const inYear = (value?: string) =>
-    Boolean(dateRange && value && inScheduleDateRange(value, dateRange));
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setFieldValue(key, value);
     if (!reviewAttempted && formik.errors[key]) formik.setFieldError(key, undefined);
@@ -657,56 +646,6 @@ export default function SchoolScheduleForm({
       setReview(undefined);
       setError(scheduleError(failure));
     }
-  };
-  const repeatDate = isTimedMeeting ? meetingDate : values.startLocal;
-  const nextMatchingDay =
-    isTimedMeeting && values.repeat ? suggestStartDay(values.repeat, repeatDate) : undefined;
-  const suggested =
-    inYear(nextMatchingDay) && nextMatchingDay! >= today ? nextMatchingDay : undefined;
-  const updateMeetingTiming = (change: MeetingTiming, reanchor = false) => {
-    setValues((previous) => {
-      const timing = {
-        meetingDate: previous.meetingDate,
-        startTime: previous.startTime,
-        endTime: previous.endTime,
-        ...change,
-      };
-      return {
-        ...previous,
-        ...timing,
-        startLocal: meetingDateTime(timing.meetingDate, timing.startTime),
-        endLocal: meetingDateTime(timing.meetingDate, timing.endTime),
-        repeat:
-          reanchor && previous.repeat
-            ? repeatAfterStartChange(
-                previous.repeat,
-                repeatMode,
-                previous.meetingDate,
-                timing.meetingDate ?? ''
-              )
-            : previous.repeat,
-      };
-    });
-    if (!reviewAttempted) {
-      Object.keys(change).forEach((key) => formik.setFieldError(key, undefined));
-    }
-  };
-  const applySuggestedDate = () => {
-    if (suggested && isTimedMeeting) updateMeetingTiming({ meetingDate: suggested });
-  };
-  const changeStart = (startLocal: string) => {
-    setValues((previous) => ({
-      ...previous,
-      startLocal,
-      repeat: previous.repeat
-        ? repeatAfterStartChange(previous.repeat, repeatMode, previous.startLocal, startLocal)
-        : null,
-      endLocal:
-        previous.allDay && startLocal !== invalidScheduleDate && !previous.endLocal
-          ? startLocal
-          : previous.endLocal,
-    }));
-    if (!reviewAttempted && formik.errors.startLocal) formik.setFieldError('startLocal', undefined);
   };
   const textField = (key: 'title' | 'venue' | 'joinLink', label: string, required = false) => (
     <ShakingTextField error={Boolean(fieldError(key))}>
@@ -926,139 +865,45 @@ export default function SchoolScheduleForm({
                           : 'Academic year dates are unavailable.'}
                       </Alert>
                     )}
-                    {displayKind === 'Meeting' && values.repeatEnabled && values.repeat && (
-                      <Typography
-                        variant="body2"
-                        color="text.primary"
-                        aria-live="polite"
-                        sx={{ textAlign: 'center', fontWeight: 700, pb: 1 }}
-                      >
-                        {formatRepeatDescription(
-                          values.repeat,
-                          repeatDate,
-                          values.startTime,
-                          values.endTime
-                        )}
-                      </Typography>
-                    )}
-                    <Grid container spacing={1.5}>
-                      {isTimedMeeting ? (
-                        <>
-                          <Grid size={meetingField}>
-                            <ScheduleDateField
-                              id="schedule-meetingDate"
-                              label="Meeting date"
-                              dateOnly
-                              range={dateRange}
-                              minDate={today}
-                              value={meetingDate}
-                              onChange={(date) => updateMeetingTiming({ meetingDate: date }, true)}
-                              error={fieldError('meetingDate')}
-                            />
-                          </Grid>
-                          <Grid size={meetingField}>
-                            <ScheduleDateField
-                              id="schedule-startTime"
-                              label="Start time"
-                              timeOnly
-                              range={dateRange}
-                              minimum={startTimeMinimum}
-                              disabled={!inYear(meetingDate) || meetingDate! < today}
-                              value={values.startTime}
-                              onChange={(time) => updateMeetingTiming({ startTime: time })}
-                              error={fieldError('startTime')}
-                            />
-                          </Grid>
-                          <Grid size={meetingField}>
-                            <ScheduleDateField
-                              id="schedule-endTime"
-                              label="End time"
-                              timeOnly
-                              range={dateRange}
-                              minimum={endTimeMinimum}
-                              disabled={
-                                !inYear(meetingDate) ||
-                                meetingDate! < today ||
-                                Boolean(afterStart && afterStart.slice(0, 10) > meetingDate!)
-                              }
-                              value={values.endTime}
-                              onChange={(time) => updateMeetingTiming({ endTime: time })}
-                              error={fieldError('endTime')}
-                            />
-                          </Grid>
-                          <Grid size={meetingField}>
-                            <ScheduleRepeatFields
-                              value={values.repeat}
-                              mode={repeatMode}
-                              enabled={values.repeatEnabled}
-                              dates={{ date: repeatDate, range: dateRange, minDate: today }}
-                              error={fieldError('repeatFrequency')}
-                              disabled={!values.kind || busy}
-                              onEnable={() => set('repeatEnabled', true)}
-                              onDisable={() => {
-                                setValues((previous) => ({
-                                  ...previous,
-                                  repeat: null,
-                                  repeatEnabled: false,
-                                }));
-                                setRepeatMode('None');
-                              }}
-                              onChange={(rule, mode) => {
-                                setValues((previous) => ({
-                                  ...previous,
-                                  repeat: rule,
-                                  repeatEnabled: Boolean(rule),
-                                }));
-                                if (!reviewAttempted)
-                                  formik.setFieldError('repeatFrequency', undefined);
-                                setRepeatMode(mode);
-                              }}
-                            />
-                          </Grid>
-                        </>
-                      ) : (
-                        <>
-                          <Grid size={half}>
-                            <ScheduleDateField
-                              id="schedule-startLocal"
-                              label={values.allDay ? 'Start date' : 'Start date and time'}
-                              range={dateRange}
-                              dateOnly={values.allDay}
-                              minDate={today}
-                              minimum={values.allDay ? today : clock}
-                              value={values.startLocal}
-                              onChange={changeStart}
-                              error={fieldError('startLocal')}
-                            />
-                          </Grid>
-                          <Grid size={half}>
-                            <ScheduleDateField
-                              id="schedule-endLocal"
-                              label={values.allDay ? 'End date' : 'End date and time'}
-                              range={dateRange}
-                              minDate={
-                                values.allDay && inYear(values.startLocal)
-                                  ? values.startLocal
-                                  : earliestEnd.slice(0, 10)
-                              }
-                              minimum={values.allDay ? today : earliestEnd}
-                              dateOnly={values.allDay}
-                              value={values.endLocal}
-                              onChange={(value) => set('endLocal', value)}
-                              error={fieldError('endLocal')}
-                            />
-                          </Grid>
-                        </>
+                    <ScheduleTimingField
+                      value={{
+                        meetingDate: values.meetingDate,
+                        startTime: values.startTime,
+                        endTime: values.endTime,
+                        startLocal: values.startLocal,
+                        endLocal: values.endLocal,
+                        repeat: values.repeat,
+                      }}
+                      mode={repeatMode}
+                      timedMeeting={isTimedMeeting}
+                      allDay={values.allDay}
+                      clock={clock}
+                      range={dateRange}
+                      disabled={!values.kind || busy}
+                      errors={Object.fromEntries(
+                        scheduleTimingKeys.map((key) => [key, fieldError(key)])
                       )}
-                    </Grid>
-                    {suggested && values.endLocal !== invalidScheduleDate && (
-                      <Alert
-                        severity="info"
-                        action={<Button onClick={applySuggestedDate}>Use date</Button>}
-                      >
-                        The next date matching this pattern is {suggested}.
-                      </Alert>
-                    )}
+                      validate={(timing) =>
+                        scheduleFieldErrors(
+                          { ...values, ...timing, repeatEnabled: Boolean(timing.repeat) },
+                          initial,
+                          dateRange,
+                          reviewAttempted
+                        )
+                      }
+                      onChange={(timing, mode) => {
+                        setValues((previous) => ({
+                          ...previous,
+                          ...timing,
+                          repeatEnabled: Boolean(timing.repeat),
+                        }));
+                        if (!reviewAttempted)
+                          scheduleTimingKeys.forEach((field) =>
+                            formik.setFieldError(field, undefined)
+                          );
+                        setRepeatMode(mode);
+                      }}
+                    />
                   </FormSectionCard>
                   <FormSectionCard
                     title="Message"
@@ -1196,6 +1041,7 @@ export default function SchoolScheduleForm({
                         )}
                         title={values.title}
                         description={values.message}
+                        documentNames={values.attachments.map((file) => file.name)}
                         link={values.locationMode === 'InPerson' ? '' : (values.joinLink ?? '')}
                         startDate={
                           values.startLocal && values.startLocal !== invalidScheduleDate

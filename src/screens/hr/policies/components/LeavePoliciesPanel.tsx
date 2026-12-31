@@ -46,7 +46,7 @@ export function LeavePoliciesPanel({ onHistory }: { onHistory?: (policy: ILeaveP
     formCloseState.current = state;
     setFormBusy(state.busy);
   }, []);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear, academicYearReady } = useSelector((state: RootState) => state.globalState);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canCreate = hasGrantedPermission(permissions, hrLeavePolicyPermissions.create);
   const canEdit = hasGrantedPermission(permissions, hrLeavePolicyPermissions.edit);
@@ -360,7 +360,7 @@ export function LeavePoliciesPanel({ onHistory }: { onHistory?: (policy: ILeaveP
         onRetry={refetch}
         isRefreshing={isLoading && Boolean(leavePolicyData)}
         paginationDisabled={isLoading}
-        isLoading={isLoading && !leavePolicyData}
+        isLoading={(!currentYear?.id && !academicYearReady) || (isLoading && !leavePolicyData)}
         isSearch
         serverSidePagination
         serverSideSearch

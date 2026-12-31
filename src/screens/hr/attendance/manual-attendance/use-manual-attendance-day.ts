@@ -17,6 +17,7 @@ import {
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
+  needsHolidayWorkReason,
   canEditManualAttendanceRow,
   restoreManualAttendanceRows,
   reapplyManualAttendanceDraft,
@@ -94,6 +95,11 @@ export function useManualAttendanceDay() {
     [employeeData]
   );
   const isDirty = changedRows.length > 0;
+  const [selfEditReason, setSelfEditReason] = useState('');
+  const needsSelfEditReason = changedRows.some((row) => row.isOwnAttendance && row.canEditOwnAttendance);
+  useEffect(() => {
+    if (!needsSelfEditReason) setSelfEditReason('');
+  }, [needsSelfEditReason]);
 
   const { query, setQuery, exportTable, table } = useManualAttendanceTable(
     toAttendanceDateParam(date),
@@ -223,7 +229,7 @@ export function useManualAttendanceDay() {
     [applyDate, date, discardConfirmDialog, isDirty]
   );
   const updateRow = useCallback(
-    (id: string, patch: Partial<Pick<ManualRows[number], 'remarks' | 'timeIn' | 'timeOut'>>) => {
+    (id: string, patch: Partial<Pick<ManualRows[number], 'remarks' | 'timeIn' | 'timeOut' | 'holidayWorkReason'>>) => {
       setEmployeeData((prev) =>
         prev.map((emp) =>
           emp.id === id && canEditManualAttendanceRow(emp) ? { ...emp, ...patch } : emp
@@ -234,7 +240,7 @@ export function useManualAttendanceDay() {
   );
 
   const statusReadOnly =
-    !canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear;
+    !canMutateCurrentDay || isLocked || isFutureDate || isOutsideAcademicYear;
   const setRowStatus = useCallback(
     (id: string, status: AttendanceStatusType) => {
       if (statusReadOnly) {
@@ -261,11 +267,10 @@ export function useManualAttendanceDay() {
     (status: AttendanceStatusType) =>
       isManualAttendanceBulkStatusDisabled(employeeData, status, {
         isLocked: isLocked || !canMutateCurrentDay,
-        isHoliday,
         isFutureDate,
         isOutsideAcademicYear,
       }),
-    [canMutateCurrentDay, employeeData, isFutureDate, isHoliday, isLocked, isOutsideAcademicYear]
+    [canMutateCurrentDay, employeeData, isFutureDate, isLocked, isOutsideAcademicYear]
   );
 
   const showTimeColumns = useMemo(
@@ -302,9 +307,9 @@ export function useManualAttendanceDay() {
       return false;
     }
 
-    if (isHoliday) {
+    if (dirtyRows.some(needsHolidayWorkReason)) {
       shikshaMitraToast.error({
-        message: holidayReason || 'Attendance cannot be marked on a holiday.',
+        message: 'Enter why each marked staff member worked on the holiday.',
       });
       return false;
     }
@@ -331,6 +336,7 @@ export function useManualAttendanceDay() {
     return saveDay({
       date,
       rows: dirtyRows,
+      selfEditReason,
       reload: () => refetchDayAttendance().unwrap(),
       apply: syncRowsFromDayResponse,
       refreshDraft: async () => {
@@ -350,19 +356,13 @@ export function useManualAttendanceDay() {
     });
   };
 
-  const lockDisabled = !dayReady || isHoliday || (!isLocked && isFutureDate);
+  const missingSelfEditReason = needsSelfEditReason && !selfEditReason.trim();
+  const lockDisabled = !dayReady || (!isLocked && (isFutureDate || missingSelfEditReason));
   const handleLockToggle = async () => {
     if (!canLock || (!isLocked && isFutureDate)) return;
     if (!dayReady) {
       shikshaMitraToast.warning({
         message: 'Wait for attendance to finish loading for the selected date.',
-      });
-      return;
-    }
-
-    if (isHoliday) {
-      shikshaMitraToast.error({
-        message: holidayReason || 'Holiday dates cannot be locked for attendance.',
       });
       return;
     }
@@ -424,6 +424,10 @@ export function useManualAttendanceDay() {
     dayReady,
     isDirty,
     isUpdating,
+    needsSelfEditReason,
+    missingSelfEditReason,
+    selfEditReason,
+    setSelfEditReason,
     substitution,
     statusReadOnly,
     showTimeColumns,

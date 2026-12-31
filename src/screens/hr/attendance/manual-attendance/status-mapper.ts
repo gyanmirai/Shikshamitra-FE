@@ -24,6 +24,11 @@ export const MANUAL_ATTENDANCE_STATUS_FILTER_OPTIONS = [
 
 export const APPROVED_LEAVE_EDIT_REASON =
   'Approved leave cannot be changed here. Update the leave request first.';
+export const HOLIDAY_ABSENT_REASON =
+  'Nobody is expected on a holiday. Mark Present or Half Day only for staff who worked.';
+export const MANUAL_CORRECTION_BLOCKED_REASON =
+  'The attendance policy does not allow this mark to be changed by hand.';
+export const OWN_ATTENDANCE_READ_ONLY = 'Ask another authorized staff member to record your attendance.';
 
 type ManualAttendanceTimeStatus =
   typeof MANUAL_ATTENDANCE_UI_STATUS.Present | typeof MANUAL_ATTENDANCE_UI_STATUS.HalfDay;
@@ -38,9 +43,15 @@ export type ManualAttendanceSaveRow = {
   employeeId?: string;
   status?: ManualAttendanceUiStatus | string;
   isApprovedLeave?: boolean;
+  isOwnAttendance?: boolean;
+  canEditOwnAttendance?: boolean;
   hasApprovedShiftRelativeHalfDay?: boolean;
   hasSavedAttendance?: boolean;
+  isHoliday?: boolean;
+  holidayWorkReason?: string;
+  savedHolidayWorkReason?: string;
   requiresExplicitPunchEdit?: boolean;
+  manualCorrectionBlocked?: boolean;
   savedTimeIn?: string;
   savedTimeOut?: string;
   savedStatus?: ManualAttendanceUiStatus | string;
@@ -67,7 +78,6 @@ export type ManualAttendanceTimeValidationIssue<TRow extends ManualAttendanceShi
 
 export type ManualAttendanceBulkStatusDisabledState = {
   isLocked?: boolean;
-  isHoliday?: boolean;
   isFutureDate?: boolean;
   isOutsideAcademicYear?: boolean;
 };
@@ -81,8 +91,9 @@ export type ManualAttendanceDayActionState = {
 };
 
 export const canEditManualAttendanceRow = (row: ManualAttendanceSaveRow) =>
-  row.hasApprovedShiftRelativeHalfDay ||
-  (!row.isApprovedLeave && row.status !== MANUAL_ATTENDANCE_UI_STATUS.OnLeave);
+  (!row.isOwnAttendance || row.canEditOwnAttendance === true) &&
+  (row.hasApprovedShiftRelativeHalfDay ||
+    (!row.isApprovedLeave && row.status !== MANUAL_ATTENDANCE_UI_STATUS.OnLeave));
 
 export const applyManualAttendanceStatusDefaults = <TRow extends ManualAttendanceShiftTimeRow>(
   row: TRow,
@@ -191,8 +202,20 @@ export const restoreManualAttendanceRows = <TRow extends ManualAttendanceSaveRow
       : row.timeByStatus,
   })) as TRow[];
 
+export const needsHolidayWorkReason = (row: ManualAttendanceSaveRow) =>
+  Boolean(
+    row.isHoliday &&
+    mapManualAttendanceStatusToWire(row.status) &&
+    !row.holidayWorkReason?.trim()
+  );
+
+// The first reason on a mark saved before the day became a holiday also needs the status.
+const addsHolidayWorkReason = (row: ManualAttendanceSaveRow) =>
+  Boolean(row.isHoliday && row.holidayWorkReason?.trim() && !row.savedHolidayWorkReason);
+
 const isManualAttendanceRemarksOnly = (row: ManualAttendanceSaveRow) =>
   row.hasSavedAttendance &&
+  !addsHolidayWorkReason(row) &&
   row.status === row.savedStatus &&
   (row.timeIn || '') === (row.savedTimeIn || '') &&
   (row.timeOut || '') === (row.savedTimeOut || '');
@@ -284,6 +307,7 @@ export const isManualAttendanceRowDirty = (
   return (
     row.status !== original.status ||
     (row.remarks || '') !== (original.remarks || '') ||
+    (row.holidayWorkReason || '') !== (original.holidayWorkReason || '') ||
     (row.timeIn || '') !== (original.timeIn || '') ||
     (row.timeOut || '') !== (original.timeOut || '')
   );
@@ -313,10 +337,16 @@ export const reapplyManualAttendanceDraft = <TRow extends ManualAttendanceSaveRo
     if (!original || !draft || !canEditManualAttendanceRow(row)) return row;
     return {
       ...row,
-      ...(draft.status !== original.status && { status: draft.status }),
-      ...(draft.timeIn !== original.timeIn && { timeIn: draft.timeIn }),
-      ...(draft.timeOut !== original.timeOut && { timeOut: draft.timeOut }),
+      ...(!row.manualCorrectionBlocked && {
+        ...(draft.status !== original.status && { status: draft.status }),
+        ...(draft.timeIn !== original.timeIn && { timeIn: draft.timeIn }),
+        ...(draft.timeOut !== original.timeOut && { timeOut: draft.timeOut }),
+      }),
       ...(draft.remarks !== original.remarks && { remarks: draft.remarks }),
+      ...(row.isHoliday &&
+        draft.holidayWorkReason !== original.holidayWorkReason && {
+          holidayWorkReason: draft.holidayWorkReason,
+        }),
     };
   });
 };
@@ -325,8 +355,14 @@ export const getManualAttendanceStatusDisabledReason = (
   row: ManualAttendanceSaveRow,
   status: ManualAttendanceUiStatus
 ): string | null => {
+  if (row.isOwnAttendance && !row.canEditOwnAttendance) {
+    return OWN_ATTENDANCE_READ_ONLY;
+  }
   if (!canEditManualAttendanceRow(row)) {
     return APPROVED_LEAVE_EDIT_REASON;
+  }
+  if (row.manualCorrectionBlocked) {
+    return MANUAL_CORRECTION_BLOCKED_REASON;
   }
 
   if (
@@ -336,13 +372,25 @@ export const getManualAttendanceStatusDisabledReason = (
     return 'Saved attendance cannot be reset to Pending. Choose a recorded status instead.';
   }
 
+  // Absent stays available on a saved mark so holiday work recorded by mistake can be withdrawn.
+  if (
+    row.isHoliday &&
+    status === MANUAL_ATTENDANCE_UI_STATUS.Absent &&
+    (row.savedStatus ?? row.status) === MANUAL_ATTENDANCE_UI_STATUS.Pending
+  ) {
+    return HOLIDAY_ABSENT_REASON;
+  }
+
   return null;
 };
 
 export const applyManualAttendanceBulkStatus = <TRow extends ManualAttendanceSaveRow>(
   rows: TRow[],
   status: ManualAttendanceUiStatus
-) => rows.map((row) => applyManualAttendanceRowStatus(row, status));
+) =>
+  rows.map((row) =>
+    row.isOwnAttendance || row.isHoliday ? row : applyManualAttendanceRowStatus(row, status)
+  );
 
 export const isManualAttendanceBulkStatusDisabled = (
   rows: ManualAttendanceSaveRow[],
@@ -351,12 +399,15 @@ export const isManualAttendanceBulkStatusDisabled = (
 ) =>
   Boolean(
     state.isLocked ||
-    state.isHoliday ||
     state.isFutureDate ||
     state.isOutsideAcademicYear ||
     rows.length === 0 ||
     rows.every(
-      (row) => row.status === status || getManualAttendanceStatusDisabledReason(row, status)
+      (row) =>
+        row.isOwnAttendance ||
+        row.isHoliday ||
+        row.status === status ||
+        getManualAttendanceStatusDisabledReason(row, status)
     )
   );
 
@@ -385,6 +436,7 @@ type ManualAttendanceSaveEntry = {
   employeeId: string;
   statusWire?: ManualAttendanceStatusWire;
   remarks: string;
+  holidayWorkReason?: string;
 } & (
   | { inTime: string | null; outTime: string | null }
   | { inPunchEdit: PunchEdit; outPunchEdit: PunchEdit }
@@ -404,10 +456,14 @@ export const buildManualAttendanceSaveEntries = (rows: ManualAttendanceSaveRow[]
       return [];
     }
 
+    const holidayWork = row.isHoliday &&
+      row.holidayWorkReason?.trim() && { holidayWorkReason: row.holidayWorkReason.trim() };
+
     if (isManualAttendanceRemarksOnly(row)) {
       return [
         {
           employeeId,
+          ...holidayWork,
           inPunchEdit: { operation: 'keep' },
           outPunchEdit: { operation: 'keep' },
           remarks: row.remarks || '',
@@ -430,11 +486,13 @@ export const buildManualAttendanceSaveEntries = (rows: ManualAttendanceSaveRow[]
       const shouldSendStatus =
         statusChanged ||
         !row.hasSavedAttendance ||
+        addsHolidayWorkReason(row) ||
         inPunchEdit.operation !== 'keep' ||
         outPunchEdit.operation !== 'keep';
       return [
         {
           employeeId,
+          ...holidayWork,
           ...(shouldSendStatus ? { statusWire } : {}),
           inPunchEdit,
           outPunchEdit,
@@ -446,6 +504,7 @@ export const buildManualAttendanceSaveEntries = (rows: ManualAttendanceSaveRow[]
     return [
       {
         employeeId,
+        ...holidayWork,
         statusWire,
         inTime: row.captureMode === 'manual_status' ? null : toAttendanceWireTime(row.timeIn),
         outTime: row.captureMode === 'manual_status' ? null : toAttendanceWireTime(row.timeOut),

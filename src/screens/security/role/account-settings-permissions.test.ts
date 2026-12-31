@@ -10,6 +10,17 @@ import {
   getNodeActionPermissionNamesForAction,
 } from './account-settings-permissions';
 
+it('keeps attendance-only section review independent of salary access and payroll actions', () => {
+  const root = 'HR.PayrollManagement.RunPayroll';
+  const node = { permissionName: [`${root}.View`, `${root}.ReviewSection`] };
+  const actions = ['View', 'Add', 'ReviewSection', 'Submit', 'Lock', 'ManageWorkflow'];
+  const catalog = actions.map((action) => ({ name: `${root}.${action}`, isGranted: false }));
+  expect(getNodePermissionActions(node.permissionName, catalog)).toEqual(actions);
+  expect(getAffectedNodePermissionNames(node, 'ReviewSection', true, catalog)).toEqual(
+    new Set([`${root}.ReviewSection`])
+  );
+});
+
 describe('Statutory Schemes permission groups', () => {
   const root = 'HR.PayrollManagement.Settings.StatutorySchemes';
   const node = { permissionName: `${root}.View` };

@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
-import { it, expect, describe } from 'vitest';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import {
   getEmployeeStatusOptions,
@@ -10,18 +10,30 @@ import {
 } from './change-status-utils';
 
 describe('staff change status form', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-24T18:31:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('rejects an exit before joining but permits the joining date', async () => {
     const schema = createChangeStatusValidationSchema('2026-01-21');
     const values = { status: { value: EmployeeStatusType.Left }, remarks: 'Test exit' };
     await expect(schema.validate({ ...values, effectiveDate: dayjs('2026-01-20') })).rejects.toThrow('date of joining');
     await expect(schema.validate({ ...values, effectiveDate: dayjs('2026-01-21') })).resolves.toBeTruthy();
   });
-  it('rejects a future exit effective date', async () => {
-    await expect(changeStatusValidationSchema.validate({
+  it('uses the school date at midnight in India to reject future exits', async () => {
+    const exit = (date: string) => changeStatusValidationSchema.validate({
       status: { value: EmployeeStatusType.Left },
-      effectiveDate: dayjs().add(1, 'day'),
-      remarks: 'Future exit',
-    })).rejects.toThrow('Effective date must be today or earlier');
+      effectiveDate: dayjs(date),
+      remarks: 'Exit',
+    });
+    await expect(exit('2026-12-25')).resolves.toBeTruthy();
+    await expect(exit('2026-12-26')).rejects.toThrow('Effective date must be today or earlier');
+    vi.setSystemTime(new Date('2026-12-24T18:29:59Z'));
+    await expect(exit('2026-12-25')).rejects.toThrow('Effective date must be today or earlier');
   });
   it('requires remarks for Left or Retired status', async () => {
     await expect(

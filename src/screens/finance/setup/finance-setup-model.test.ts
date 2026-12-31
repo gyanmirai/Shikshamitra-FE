@@ -27,7 +27,7 @@ describe('Finance setup navigation and truthful progress', () => {
       setting: null,
     });
     expect(getFinanceSetupPosition('assignment', 'fee-structures')).toEqual({
-      stage: 'assignment',
+      stage: 'operations',
       setting: null,
     });
   });

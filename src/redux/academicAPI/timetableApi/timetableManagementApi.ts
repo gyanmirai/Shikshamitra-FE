@@ -42,9 +42,10 @@ export const timetableManagementApi = academicApi.injectEndpoints({
     }),
 
     getTimetableByStandardDivision: builder.query({
-      query: ({ standardId, divisionId }: { standardId: string; divisionId: string }) => ({
+      query: ({ standardId, divisionId, includeDraft }: { standardId: string; divisionId: string; includeDraft?: boolean }) => ({
         url: `academics/timetable/by-standard/${standardId}/division/${divisionId}`,
         method: 'GET',
+        params: includeDraft ? { includeDraft: true } : undefined,
       }),
       providesTags: [academicType.timetableManagement],
     }),

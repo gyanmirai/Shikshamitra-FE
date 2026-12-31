@@ -11,7 +11,7 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { formatStudentName } from 'src/utils/format-student-name';
 import { useLazyGetStudentsByDivisionQuery } from 'src/redux/student';
-import { useLazyGetClassByMediumQuery } from 'src/redux/class/classApi';
+import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
 import type { IAdjustmentFullFormValues } from '../types/adjustmentFormValues';
 
 const AdjustmentGeneralInfoCard: React.FC<{
@@ -25,12 +25,11 @@ const AdjustmentGeneralInfoCard: React.FC<{
   const [mediums, setMediums] = useState<any[]>([]);
   const [allDivisions, setAllDivisions] = useState<any[]>([]);
 
-  const [
-    getClassByMedium,
-    { currentData: classes, isLoading: classLoading, isFetching: classFetching },
-  ] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyGetClassByMediumQuery,
+  const { currentData: classes, isLoading: classLoading, isFetching: classFetching } = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetClassByMediumQuery,
+    params: values.mediumId,
+    options: { skip: !values.mediumId, refetchOnMountOrArgChange: false },
   });
   const scopedClasses = useMemo(
     () =>
@@ -115,10 +114,6 @@ const AdjustmentGeneralInfoCard: React.FC<{
       )
     );
   }, [values.boardId, boards, scopeOptions]);
-
-  useEffect(() => {
-    if (values.mediumId) getClassByMedium(values.mediumId);
-  }, [values.mediumId, getClassByMedium]);
 
   useEffect(() => {
     setAllDivisions(

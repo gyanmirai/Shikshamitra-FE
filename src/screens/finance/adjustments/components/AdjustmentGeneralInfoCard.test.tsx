@@ -7,6 +7,7 @@ import { buildAdjustmentInitialValues } from '../types/adjustmentFormValues';
 
 const lookup = vi.hoisted(() => ({
   trigger: vi.fn(),
+  classQuery: vi.fn(),
   year: {
     boards: [{ id: 'board', name: 'CBSE', educationMediums: [{ id: 'medium', name: 'English' }] }],
   },
@@ -40,7 +41,10 @@ vi.mock('src/redux/student', () => ({
   useLazyGetStudentsByDivisionQuery: () => [lookup.trigger, { currentData: lookup.students }],
 }));
 vi.mock('src/redux/class/classApi', () => ({
-  useLazyGetClassByMediumQuery: () => [lookup.trigger, { currentData: lookup.classes }],
+  useGetClassByMediumQuery: (...args: unknown[]) => {
+    lookup.classQuery(...args);
+    return { currentData: lookup.classes };
+  },
 }));
 vi.mock('src/components/custom-select', () => ({ default: () => null }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: vi.fn() } }));
@@ -61,6 +65,10 @@ function StudentPicker() {
 
 it('shows clean names in the options and selected value while retaining student identifiers', async () => {
   render(<StudentPicker />);
+  expect(lookup.classQuery).toHaveBeenCalledWith(
+    'medium',
+    expect.objectContaining({ skip: false, refetchOnMountOrArgChange: false })
+  );
   const input = screen.getByRole('combobox', { name: /student/i });
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 

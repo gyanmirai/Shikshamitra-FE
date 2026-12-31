@@ -13,6 +13,7 @@ import { useSelector } from 'react-redux';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import { RuleConjunction } from 'src/enums/rule-conjunction';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
 import CloseIcon from '@mui/icons-material/Close';
@@ -151,10 +152,11 @@ interface IGroupFormValues extends Omit<IGroup, 'ruleBased' | 'nameBased'> {
 }
 
 function toRuleInputs(filters: FilterRow[]) {
-  return filters.filter(isConfiguredFilter).map(({ field, operator, value }) => ({
+  return filters.filter(isConfiguredFilter).map(({ field, operator, value, conjunction }, index) => ({
     field,
     operator,
     value: value.trim(),
+    ...(index > 0 && conjunction === RuleConjunction.Or && { conjunction }),
   }));
 }
 
@@ -653,6 +655,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         standardName,
         divisionName,
         designation,
+        roleName,
       } = member;
       addedIds[memberType].add(id);
       return {
@@ -664,6 +667,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         standardName: standardName ?? undefined,
         divisionName: divisionName ?? undefined,
         designation: designation ?? undefined,
+        roleName: roleName ?? undefined,
       };
     });
     formik.setValues((values) => ({
@@ -759,7 +763,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             hidden={audienceTab !== value}
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+              gridTemplateColumns: 'minmax(0, 1fr)',
               gap: 2,
               '&[hidden]': { display: 'none' },
             }}
@@ -772,6 +776,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
               setFieldValue={formik.setFieldValue}
               ruleFields={ruleFields}
               academicYearId={currentYear?.id ?? ''}
+              showErrors={Boolean(formik.touched.selection)}
             />
           </Box>
         ))}

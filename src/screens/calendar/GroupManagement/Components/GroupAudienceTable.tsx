@@ -388,7 +388,7 @@ export function GroupMatchingMembersTable({
       rollNumber: member.rollNumber,
       standardName: member.standardName,
       divisionName: member.divisionName,
-      designation: member.designation || member.roleName,
+      roleName: member.roleName,
       isDirect: true,
     }));
   const searchTerms = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -493,9 +493,9 @@ export function GroupMatchingMembersTable({
     searchValue: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' '),
     render: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' / ') || '—',
   };
-  const designationColumn: IColumn = {
-    id: 'designation',
-    label: 'Designation',
+  const roleColumn: IColumn = {
+    id: 'roleName',
+    label: 'Role',
     minWidth: 130,
     render: (value: string | null | undefined) => value || '—',
   };
@@ -526,11 +526,11 @@ export function GroupMatchingMembersTable({
       ),
     },
     nameColumn,
-    ...(memberType === 0 ? [classDivisionColumn] : [designationColumn]),
+    ...(memberType === 0 ? [classDivisionColumn] : [roleColumn]),
   ];
   const extraColumns: IColumn[] = [
     nameColumn,
-    ...(memberType === 0 ? [classDivisionColumn] : [designationColumn]),
+    ...(memberType === 0 ? [classDivisionColumn] : [roleColumn]),
     {
       id: 'action',
       label: 'Actions',

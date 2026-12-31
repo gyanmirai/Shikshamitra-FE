@@ -6,7 +6,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
 import { getIn, useFormik } from 'formik';
-import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
@@ -14,6 +13,7 @@ import PhoneInput from 'src/components/phone-input';
 import { alpha, useTheme } from '@mui/material/styles';
 import { ReligionTypeArray } from 'src/enums/religion';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { useRef, useState, useEffect, useSyncExternalStore } from 'react';
 import CityComponent from 'src/components/stardard-address/city-component';
 import StateComponent from 'src/components/stardard-address/state-component';
 import CountryComponent from 'src/components/stardard-address/country-component';
@@ -37,8 +37,8 @@ import {
   Stepper,
   Tooltip,
   MenuItem,
-  StepLabel,
   TextField,
+  StepButton,
   Typography,
   IconButton,
   InputLabel,
@@ -100,7 +100,36 @@ type ProblemDetails = {
   };
 };
 
-const API_BASE = `${process.env.NEXT_PUBLIC_API_URL}/api`;
+const applicationEndpoint = `${process.env.NEXT_PUBLIC_API_URL || ''}/api/public/employee-applications`;
+const limitMessage = 'Too many attempts. Wait a minute and try again.';
+
+function requestApplication(token: string, body?: FormData) {
+  return fetch(body ? `${applicationEndpoint}/submit` : applicationEndpoint, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-Employee-Application-Token': token },
+    cache: 'no-store',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    body,
+  });
+}
+
+function subscribeToInvitation(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+function readInvitation() {
+  const tokens = new URLSearchParams(window.location.hash.slice(1)).getAll('token');
+  return tokens.length === 1 && /^[a-zA-Z0-9_-]{43}$/.test(tokens[0]) ? tokens[0] : '';
+}
+
+export function EmployeeInvitation() {
+  const token = useSyncExternalStore(subscribeToInvitation, readInvitation, () => null);
+  if (token === null) return null;
+  return <PublicEmployeeApplicationScreen token={token} />;
+}
 
 const steps = [
   'Personal Information',
@@ -1637,13 +1666,23 @@ export default function PublicEmployeeApplicationScreen({ token }: { token: stri
 }
 
 function EmployeeApplicationForm({ token }: { token: string }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusInvalidField = () => {
+    requestAnimationFrame(() => {
+      const form = formRef.current;
+      const invalid = form?.querySelector<HTMLElement>('[aria-invalid="true"]:not([disabled])');
+      (invalid ?? form?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+    });
+  };
   const [application, setApplication] = useState<PublicApplication | null>(null);
   const [resume, setResume] = useState<File | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [activeStep, setActiveStep] = useState(0);
   const [maxVisitedStep, setMaxVisitedStep] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [loadFailure, setLoadFailure] = useState<'invalid' | 'unavailable' | null>(null);
+  const [loadFailure, setLoadFailure] = useState<'invalid' | 'unavailable' | 'limited' | null>(
+    null
+  );
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadErrors, setUploadErrors] = useState<EmployeeApplicationUploadErrors>({
@@ -1676,12 +1715,17 @@ function EmployeeApplicationForm({ token }: { token: string }) {
         if (resume) body.append('resume', resume);
         if (photo) body.append('photo', photo);
 
-        const response = await fetch(`${API_BASE}/public/employee-applications/${token}/submit`, {
-          method: 'POST',
-          body,
-        });
+        const response = await requestApplication(token, body);
 
+        if (response.status === 429) {
+          setError(limitMessage);
+          return;
+        }
         if (!response.ok) {
+          if (response.status >= 500) {
+            setError('Could not submit your application. Keep this page open and try again.');
+            return;
+          }
           const problem = await parseSubmitProblem(response);
           Object.entries(problem.fieldErrors).forEach(([path, message]) => {
             helpers.setFieldError(path, message);
@@ -1691,14 +1735,14 @@ function EmployeeApplicationForm({ token }: { token: string }) {
           if (firstPath) {
             setActiveStep(stepForPath(firstPath));
           }
-          throw new Error(problem.summary);
+          setError(problem.summary);
+          focusInvalidField();
+          return;
         }
 
         setSubmitted(true);
-      } catch (submitError) {
-        setError(
-          submitError instanceof Error ? submitError.message : 'Could not submit application.'
-        );
+      } catch {
+        setError('Could not confirm submission. Check your connection and try again.');
       } finally {
         helpers.setSubmitting(false);
       }
@@ -1709,9 +1753,15 @@ function EmployeeApplicationForm({ token }: { token: string }) {
     let mounted = true;
     const load = async () => {
       try {
-        const response = await fetch(`${API_BASE}/public/employee-applications/${token}`, {
-          cache: 'no-store',
-        });
+        if (!token) {
+          setLoadFailure('invalid');
+          return;
+        }
+        const response = await requestApplication(token);
+        if (response.status === 429) {
+          if (mounted) setLoadFailure('limited');
+          return;
+        }
         if (!response.ok) {
           const problem = await response.json().catch(() => null);
           if (mounted) {
@@ -1742,41 +1792,28 @@ function EmployeeApplicationForm({ token }: { token: string }) {
     };
   }, [token, retry]);
 
-  const validateStep = async () => {
-    // Run formik's full validation — this is the only call that actually
-    // populates formik.errors, making inline fieldError() work correctly.
-    const allErrors = await formik.validateForm();
-
-    const root = stepErrorRoots[activeStep];
-
-    // Check whether the current step has any errors
-    const hasErrors = root ? Boolean((allErrors as any)[root]) : Object.keys(allErrors).length > 0;
-
-    if (hasErrors) {
-      // Touch ONLY the current step's fields so that:
-      //   - Inline helper text appears under each invalid field
-      //   - Family / Additional / Work / Upload fields on other steps
-      //     are NOT touched and don't show spurious errors
-      formik.setTouched(
-        root ? { [root]: touchAll((formik.values as any)[root]) } : touchAll(formik.values),
-        false // don't re-trigger validateForm after setTouched
+  const goToStep = async (target: number) => {
+    if (target > activeStep) {
+      const allErrors = await formik.validateForm();
+      const invalid = stepErrorRoots.findIndex(
+        (root, index) => index < target && Boolean(getIn(allErrors, root))
       );
-      setError('Please fix the highlighted fields before continuing.');
-      return false;
+      if (invalid >= 0) {
+        const root = stepErrorRoots[invalid];
+        formik.setTouched({ [root]: touchAll(getIn(formik.values, root)) }, false);
+        setActiveStep(invalid);
+        setError('Please fix the highlighted fields before continuing.');
+        focusInvalidField();
+        return;
+      }
     }
 
     setError(null);
-    return true;
+    setMaxVisitedStep((visited) => Math.max(visited, target));
+    setActiveStep(target);
   };
 
-  const handleNext = async () => {
-    if (!(await validateStep())) return;
-    setActiveStep((current) => {
-      const next = Math.min(current + 1, steps.length - 1);
-      setMaxVisitedStep((visited) => Math.max(visited, next));
-      return next;
-    });
-  };
+  const handleNext = () => goToStep(Math.min(activeStep + 1, steps.length - 1));
 
   const renderStep = () => {
     switch (activeStep) {
@@ -1825,7 +1862,7 @@ function EmployeeApplicationForm({ token }: { token: string }) {
         <Alert
           severity="error"
           action={
-            loadFailure === 'unavailable' && (
+            loadFailure !== 'invalid' && (
               <Button
                 color="inherit"
                 size="small"
@@ -1841,7 +1878,9 @@ function EmployeeApplicationForm({ token }: { token: string }) {
         >
           {loadFailure === 'invalid'
             ? 'This application link is invalid or no longer available.'
-            : 'Could not load your application. Please try again.'}
+            : loadFailure === 'limited'
+              ? limitMessage
+              : 'Could not load your application. Please try again.'}
         </Alert>
       </Box>
     );
@@ -1959,13 +1998,21 @@ function EmployeeApplicationForm({ token }: { token: string }) {
           >
             <Box
               component="form"
-              onSubmit={formik.handleSubmit}
+              ref={formRef}
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (formik.isSubmitting) return;
+                if (activeStep < steps.length - 1) handleNext();
+                else formik.handleSubmit(event);
+              }}
               sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}
             >
               {/* ── Sticky top: stepper + error banner ── */}
               <Box sx={{ flexShrink: 0, px: { xs: 2, md: 3 }, pt: { xs: 2, md: 3 }, pb: 1 }}>
                 {/* Desktop Stepper */}
                 <Stepper
+                  nonLinear
                   activeStep={activeStep}
                   alternativeLabel
                   sx={{ display: { xs: 'none', md: 'flex' }, mb: 1 }}
@@ -1974,14 +2021,15 @@ function EmployeeApplicationForm({ token }: { token: string }) {
                     <Step
                       key={label}
                       completed={index < activeStep}
-                      onClick={() => {
-                        if (index <= maxVisitedStep) {
-                          setActiveStep(index);
-                        }
-                      }}
-                      sx={{ cursor: index <= maxVisitedStep ? 'pointer' : 'default' }}
+                      disabled={index > maxVisitedStep || formik.isSubmitting}
                     >
-                      <StepLabel>{label}</StepLabel>
+                      <StepButton
+                        type="button"
+                        aria-current={index === activeStep ? 'step' : undefined}
+                        onClick={() => goToStep(index)}
+                      >
+                        {label}
+                      </StepButton>
                     </Step>
                   ))}
                 </Stepper>
@@ -1995,7 +2043,7 @@ function EmployeeApplicationForm({ token }: { token: string }) {
                 </Box>
 
                 {error && (
-                  <Alert severity="error" sx={{ mt: 1 }}>
+                  <Alert severity="error" tabIndex={-1} sx={{ mt: 1 }}>
                     {error}
                   </Alert>
                 )}

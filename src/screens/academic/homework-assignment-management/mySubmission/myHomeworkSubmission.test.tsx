@@ -27,8 +27,8 @@ vi.mock('src/components/customizabaleTable', () => ({
 }));
 
 // DatePicker stub – renders a plain input so tests can assert its presence
-vi.mock('@mui/x-date-pickers', () => ({
-  DatePicker: ({ label, value, onChange }: any) => (
+vi.mock('src/components/academic-date-picker', () => ({
+  AcademicDatePicker: ({ label, value, onChange }: any) => (
     <input
       data-testid="date-picker"
       aria-label={label}

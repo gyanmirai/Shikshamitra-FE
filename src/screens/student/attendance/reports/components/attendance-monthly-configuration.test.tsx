@@ -2,11 +2,11 @@ import dayjs from 'dayjs';
 import { it, vi, expect } from 'vitest';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 
 import AttendanceRegisterConfiguration from './attendance-register-configuration';
 
-const { update } = vi.hoisted(() => ({ update: vi.fn() }));
+const { update, changeCriteria, resetCriteria } = vi.hoisted(() => ({ update: vi.fn(), changeCriteria: vi.fn(), resetCriteria: vi.fn() }));
 
 vi.mock('../use-attendance-register-scope', () => ({
   useAttendanceRegisterScope: () => ({
@@ -28,6 +28,10 @@ vi.mock('../use-attendance-register-scope', () => ({
     },
     hasScope: true,
     valid: true,
+    criteria: { boardIds: [], mediumIds: [], classIds: ['class-1'], divisionIds: [], genders: ['NotRecorded'], attendanceStatuses: [], recordingStatuses: [] },
+    options: { boardIds: [{ value: 'board', label: 'GSEB' }], mediumIds: [], classIds: [{ value: 'class-1', label: 'Class 1' }], divisionIds: [] },
+    changeCriteria,
+    resetCriteria,
   }),
 }));
 vi.mock('../../setting/attendance-context', () => ({ AttendanceClassFilters: () => null }));
@@ -49,7 +53,7 @@ it('uses inclusive From and To and never sends an Attendance Type in the Date Ra
 
   expect(screen.getByRole('group', { name: 'From' })).toBeVisible();
   expect(screen.getByRole('group', { name: 'To' })).toBeVisible();
-  expect(screen.getByRole('combobox', { name: 'Gender' })).toHaveTextContent('Not recorded');
+  expect(screen.getByRole('combobox', { name: 'Gender' })).toHaveTextContent('Not Recorded');
   expect(screen.queryByRole('combobox', { name: 'Attendance Type' })).not.toBeInTheDocument();
   const settings = screen.getByRole('region', { name: 'Report settings' });
   const preview = screen.getByRole('button', { name: 'Preview' });
@@ -61,11 +65,34 @@ it('uses inclusive From and To and never sends an Attendance Type in the Date Ra
   expect(queue).toHaveBeenCalledWith({
     academicYearId: 'year',
     reportType: 'MonthlyStrengthSummaryDateRange',
-    standardId: 'class-1',
     startDate: '2026-11-20',
     endDate: '2026-12-05',
     belowTargetOnly: false,
-    gender: 'NotRecorded',
+    criteria: { boardIds: [], mediumIds: [], classIds: ['class-1'], divisionIds: [], genders: ['NotRecorded'], attendanceStatuses: [], recordingStatuses: [] },
     format: 'excel',
   });
+});
+
+it.each([
+  'EligibleRegister', 'DailyStrengthAttendanceSummary', 'DailyStrengthGenderSummary',
+  'MonthlyStrengthAttendanceSummary', 'MonthlyStrengthSummary', 'MonthlyStrengthSummaryDateRange',
+] as const)('shows searchable scope checkboxes and All for %s', (reportType) => {
+  render(<LocalizationProvider dateAdapter={AdapterDayjs}>
+    <AttendanceRegisterConfiguration owner="tenant:staff" reportType={reportType} busy={false} onQueue={vi.fn()} />
+  </LocalizationProvider>);
+  ['Board', 'Medium', 'Division'].forEach((label) => expect(screen.getByRole('combobox', { name: label })).toHaveTextContent('All'));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Board' }));
+  const menu = screen.getByRole('listbox', { name: 'Board' });
+  expect(within(menu).getByRole('option', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.change(within(menu).getByRole('textbox', { name: 'Search Board' }), { target: { value: 'GSEB' } });
+  fireEvent.click(within(menu).getByRole('option', { name: 'GSEB' }));
+  expect(changeCriteria).toHaveBeenCalledWith('boardIds', ['board']);
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  expect(screen.queryByRole('textbox', { name: 'Search Report' })).not.toBeInTheDocument();
+  if (reportType !== 'MonthlyStrengthSummary' && reportType !== 'MonthlyStrengthSummaryDateRange') {
+    expect(screen.getByRole('combobox', { name: 'Attendance Status' })).toHaveTextContent('All');
+    expect(screen.getByRole('combobox', { name: 'Recording Status' })).toHaveTextContent('All');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+  expect(resetCriteria).toHaveBeenCalled();
 });

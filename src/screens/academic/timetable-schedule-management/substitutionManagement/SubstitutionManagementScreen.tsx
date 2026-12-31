@@ -124,7 +124,6 @@ import {
   conflictOptions,
   priorityOptions,
   sourceTypeOptions,
-  suggestedTeachers,
   lectureSlotOptions,
   acknowledgementOptions,
   affectedLectureTemplates,
@@ -1303,7 +1302,7 @@ const SubstitutionManagementScreen = () => {
         ? hasCreateLectureSelection
           ? (createSuggestedTeacherResult?.map(mapApiSuggestedTeacher) ?? [])
           : []
-        : (suggestedTeacherResult?.map(mapApiSuggestedTeacher) ?? suggestedTeachers),
+        : (suggestedTeacherResult?.map(mapApiSuggestedTeacher) ?? []),
     [
       createDialogOpen,
       createSuggestedTeacherResult,

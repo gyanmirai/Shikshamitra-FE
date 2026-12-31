@@ -11,17 +11,31 @@ const compareText = (left: string, right: string) =>
 const toList = (value: unknown) =>
   Array.isArray(value) ? value.map(normalize) : normalize(value).split(',').map((item) => item.trim());
 
-export function evaluateAdmissionRule(rule: unknown, values: Record<string, string>): boolean {
+function parseRuleNumber(value: string, retainedRegistration: boolean): number {
+  const text = value.trim();
+  if (retainedRegistration) {
+    // Student Profile retains its established blank-as-zero rule for historical Registration forms.
+    if (!text) return 0;
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : NaN;
+  }
+  // Admissions evaluates decimals using invariant NumberStyles.Number on the server.
+  const signed = text.replace(/^([^+-]+)([+-])$/, '$2$1');
+  if (!/^[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)$/.test(signed)) return NaN;
+  const number = Number(signed.replace(/,/g, ''));
+  return Math.abs(number) <= 7.922816251426434e28 ? number : NaN;
+}
+
+export function evaluateAdmissionRule(rule: unknown, values: Record<string, string>, retainedRegistration = false): boolean {
   if (!rule || typeof rule !== 'object') return true;
   const expression = rule as Rule;
   if (Array.isArray(expression.conditions)) {
-    const results = expression.conditions.map((condition) => evaluateAdmissionRule(condition, values));
+    const results = expression.conditions.map((condition) => evaluateAdmissionRule(condition, values, retainedRegistration));
     return expression.operator?.toUpperCase() === 'ANY' ? results.some(Boolean) : results.every(Boolean);
   }
   const actual = expression.field ? values[expression.field] ?? '' : '';
   const expected = normalize(expression.value);
-  const actualNumber = Number(actual);
-  const expectedNumber = Number(expected);
+  const actualNumber = parseRuleNumber(actual, retainedRegistration);
+  const expectedNumber = parseRuleNumber(expected, retainedRegistration);
   const numeric = Number.isFinite(actualNumber) && Number.isFinite(expectedNumber);
   switch (expression.operator?.toLowerCase()) {
     case 'equals': return compareText(actual, expected) === 0;
@@ -42,13 +56,17 @@ export function evaluateAdmissionRule(rule: unknown, values: Record<string, stri
   }
 }
 
-export function isAdmissionRuleVisible(ruleJson: string | null | undefined, values: Record<string, string>) {
+export function isAdmissionRuleVisible(ruleJson: string | null | undefined, values: Record<string, string>, retainedRegistration = false) {
   if (!ruleJson) return true;
   try {
-    return evaluateAdmissionRule(JSON.parse(ruleJson), values);
+    return evaluateAdmissionRule(JSON.parse(ruleJson), values, retainedRegistration);
   } catch {
     return false;
   }
+}
+
+export function isRetainedRegistrationRuleVisible(ruleJson: string | null | undefined, values: Record<string, string>) {
+  return isAdmissionRuleVisible(ruleJson, values, true);
 }
 
 export function readAdmissionFormValue(value?: string | null) {

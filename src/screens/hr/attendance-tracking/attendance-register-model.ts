@@ -59,6 +59,7 @@ export type AttendanceRegisterRow = {
   isDayLocked: boolean;
   isPayrollLocked: boolean;
   isHoliday?: boolean;
+  workedOnHoliday?: boolean;
   holidayName?: string | null;
   holidayReason?: string | null;
   canEdit: boolean;

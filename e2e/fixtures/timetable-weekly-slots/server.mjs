@@ -65,12 +65,6 @@ http
       send(200, { weekly });
       return;
     }
-    if (url.pathname === '/api/permission-management/permissions') {
-      send(200, {
-        groups: [{ permissions: permissionNames.map((name) => ({ name, isGranted: true })) }],
-      });
-      return;
-    }
     if (url.pathname === '/api/academics/timetable/settings/weekly-lecture-slots') {
       if (req.method === 'POST') {
         const totalLectures = body.subjects.reduce(
@@ -135,7 +129,11 @@ http
       headers: { ...req.headers, host: '127.0.0.1:4479' },
       ...(!['GET', 'HEAD'].includes(req.method) ? { body: raw } : {}),
     });
-    send(upstream.status, await upstream.json());
+    const result = await upstream.json();
+    if (url.pathname === '/api/host/session-context' && upstream.ok && result.accountMode === 'tenant') {
+      result.permissions = permissionNames.map((name) => ({ name, isGranted: true }));
+    }
+    send(upstream.status, result);
   })
   .listen(4477, '127.0.0.1', () =>
     process.stdout.write('Weekly lecture regression API ready on 4477\n')

@@ -30,7 +30,8 @@ export function addAddressFieldGroup(
   selectedSectionId: string | null,
   choice: NonNullable<ReturnType<typeof getAddressGroupChoice>>,
   metadata: AdmissionFormSystemFieldMetadata[],
-  inheritedFields: AdmissionFormField[]
+  inheritedFields: AdmissionFormField[],
+  reservedCodes: Iterable<string> = []
 ) {
   const { group, name } = choice;
   const section = form.sections.find(
@@ -48,7 +49,11 @@ export function addAddressFieldGroup(
     };
   const local = form.sections.flatMap((item) => item.fields);
   const usedCodes = new Set(
-    [...local, ...inheritedFields].map((field) => field.code.toUpperCase())
+    [
+      ...local.map((field) => field.code),
+      ...inheritedFields.map((field) => field.code),
+      ...reservedCodes,
+    ].map((code) => code.toUpperCase())
   );
   const inherited = group
     ? addressNames.map((part) =>

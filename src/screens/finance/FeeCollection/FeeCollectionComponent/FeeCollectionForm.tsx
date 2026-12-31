@@ -33,7 +33,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
-import { PaymentMethodLabels } from 'src/enums/finance-payment-method';
+import { PaymentMethod, PaymentMethodLabels } from 'src/enums/finance-payment-method';
 import { FormPrerequisiteState } from 'src/components/form-prerequisites';
 import { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -118,6 +118,16 @@ const ONLINE_PAYMENT_METHOD_KEYS = new Set([
   'Debit Card',
   'Bank Transfer (NEFT/RTGS/IMPS)',
 ]);
+
+const COLLECTION_PAYMENT_METHOD_ORDER = [
+  PaymentMethod.CASH,
+  PaymentMethod.CHEQUE,
+  PaymentMethod.UPI,
+  PaymentMethod.BANK_TRANSFER,
+  PaymentMethod.CREDIT_CARD,
+  PaymentMethod.DEBIT_CARD,
+  PaymentMethod.DEMAND_DRAFT,
+].map((method) => PaymentMethodLabels[method]);
 
 type GeneratedReceipt = {
   id: string;
@@ -529,7 +539,7 @@ const FeeCollectComponentForm = ({
   // ── Payment methods available for this student, gated by allowOnlineCollection ──
   const availablePaymentMethods = useMemo(() => {
     const allowOnline = formData?.allowOnlineCollection ?? true;
-    const allKeys = Object.keys(paymentMethodsConfig);
+    const allKeys = COLLECTION_PAYMENT_METHOD_ORDER;
     return allowOnline ? allKeys : allKeys.filter((key) => !ONLINE_PAYMENT_METHOD_KEYS.has(key));
   }, [formData?.allowOnlineCollection]);
 
@@ -924,6 +934,10 @@ const FeeCollectComponentForm = ({
       0
     );
   const enteredAmount = Number(formik.values.payment.amount);
+  const paymentAmountError =
+    hasCollectibleItems && (formik.touched.payment?.amount || formik.submitCount > 0)
+      ? formik.errors.payment?.amount
+      : undefined;
   const hasValidAllocation = enteredAmount > 0 && toPaise(enteredAmount) <= toPaise(finalAmount);
   const showLiveAllocation =
     hasValidAllocation && (usesAutomaticAllocation || enteredAmount < finalAmount);
@@ -999,7 +1013,9 @@ const FeeCollectComponentForm = ({
   const balancePaise = toPaise(finalAmount) - toPaise(totalAllocated);
 
   const showOverAllocationWarning =
-    balancePaise < 0 && (Boolean(formik.touched.payment?.amount) || formik.submitCount > 0);
+    hasCollectibleItems &&
+    balancePaise < 0 &&
+    (Boolean(formik.touched.payment?.amount) || formik.submitCount > 0);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const changeSelection = (
@@ -1331,6 +1347,7 @@ const FeeCollectComponentForm = ({
   );
   const selectedFeeItems = formik.values.selectedItems;
   const selectedChargeIds = formik.values.charges;
+  const clearUnavailableAmount = !hasCollectibleItems && formik.values.payment.amount !== '';
   const setCollectionValues = formik.setValues;
   const previousCharges = useRef(chargesData);
 
@@ -1349,6 +1366,7 @@ const FeeCollectComponentForm = ({
     );
     const nextTotal = selectionTotal(next.items, next.charges, chargesData);
     if (
+      clearUnavailableAmount ||
       toPaise(currentTotal) !== toPaise(nextTotal) ||
       next.items.length !== selectedFeeItems.length ||
       next.items.some((item, index) => item !== selectedFeeItems[index]) ||
@@ -1361,10 +1379,11 @@ const FeeCollectComponentForm = ({
           charges: next.charges,
           payment: {
             ...values.payment,
-            amount:
-              toPaise(currentTotal) === toPaise(nextTotal) ||
-              (Number(values.payment.amount) < currentTotal &&
-                Number(values.payment.amount) <= nextTotal)
+            amount: clearUnavailableAmount
+              ? ''
+              : toPaise(currentTotal) === toPaise(nextTotal) ||
+                  (Number(values.payment.amount) < currentTotal &&
+                    Number(values.payment.amount) <= nextTotal)
                 ? values.payment.amount
                 : selectionAmount(next.items, next.charges, chargesData),
           },
@@ -1380,6 +1399,7 @@ const FeeCollectComponentForm = ({
     chargesData,
     selectedFeeItems,
     selectedChargeIds,
+    clearUnavailableAmount,
     setCollectionValues,
   ]);
   const filterMatches: Record<SelectionFilterKey, LedgerSelection> = {
@@ -2034,12 +2054,7 @@ const FeeCollectComponentForm = ({
                         }}
                       >
                         <Box>
-                          <ShakingTextField
-                            error={Boolean(
-                              (formik.touched.payment?.amount || formik.submitCount > 0) &&
-                              formik.errors.payment?.amount
-                            )}
-                          >
+                          <ShakingTextField error={Boolean(paymentAmountError)}>
                             <NumericFormatCustom
                               fullWidth
                               size="small"
@@ -2048,24 +2063,18 @@ const FeeCollectComponentForm = ({
                               name="payment.amount"
                               required
                               value={formik.values.payment.amount ?? ''}
+                              disabled={!hasCollectibleItems}
                               roundToWholeRupees={false}
                               decimalScale={2}
                               onValueChange={(values, source) => {
-                                if (source.source === 'event') {
+                                if (hasCollectibleItems && source.source === 'event') {
                                   setExpandedSummaryGroups({ fees: false, charges: false });
                                   updatePayment('amount', values.value);
                                 }
                               }}
                               onBlur={formik.handleBlur}
-                              error={Boolean(
-                                (formik.touched.payment?.amount || formik.submitCount > 0) &&
-                                formik.errors.payment?.amount
-                              )}
-                              helperText={
-                                formik.touched.payment?.amount || formik.submitCount > 0
-                                  ? (formik.errors.payment?.amount as string)
-                                  : undefined
-                              }
+                              error={Boolean(paymentAmountError)}
+                              helperText={paymentAmountError}
                             />
                           </ShakingTextField>
                         </Box>
@@ -2373,11 +2382,6 @@ const FeeCollectComponentForm = ({
                           ...current,
                           [group]: !current[group],
                         }))
-                      }
-                      emptyText={
-                        !hasCollectibleItems
-                          ? 'No payment is needed. There is no outstanding amount to collect.'
-                          : undefined
                       }
                       fixedFeeOrder={usesAutomaticAllocation}
                       disabled={collectLoading || adaptedOutcomeUnresolved || collectionReadBlocked}

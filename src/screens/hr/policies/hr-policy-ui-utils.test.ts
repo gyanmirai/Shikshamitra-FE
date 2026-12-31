@@ -47,9 +47,8 @@ describe('HR policy UI utilities', () => {
   });
 
   it('requires full day threshold to be strictly greater than half day threshold', () => {
-    expect(isAttendanceThresholdOrderValid(75, 50, 0)).toBe(true);
-    expect(isAttendanceThresholdOrderValid(50, 50, 0)).toBe(false);
-    expect(isAttendanceThresholdOrderValid(75, 40, 50)).toBe(false);
+    expect(isAttendanceThresholdOrderValid(75, 50)).toBe(true);
+    expect(isAttendanceThresholdOrderValid(50, 50)).toBe(false);
   });
 
   it('normalizes default flags so only active policies can be default', () => {

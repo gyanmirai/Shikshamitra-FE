@@ -28,12 +28,11 @@ const percentageColor = (percentage: number) => {
 
 export function AttendanceSnapshot({ attendance, isLoading }: AttendanceSnapshotProps) {
   const records = attendance?.recentHistory || [];
-  const presentCount = attendance?.presentDays || records.filter(isPresentRecord).length;
-  const totalCount = attendance?.totalDays || records.length;
-  const percentage =
-    attendance?.percentage ?? (totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0);
+  const presentCount = attendance?.presentDays ?? 0;
+  const totalCount = attendance?.totalDays ?? 0;
+  const percentage = attendance?.percentage;
   const recent = records.slice(0, 5);
-  const color = percentageColor(percentage);
+  const color = percentageColor(percentage ?? 0);
 
   return (
     <Card variant="outlined" sx={{ p: 2, height: '100%', borderRadius: 2 }}>
@@ -63,21 +62,27 @@ export function AttendanceSnapshot({ attendance, isLoading }: AttendanceSnapshot
         <Box sx={{ minHeight: 160, display: 'grid', placeItems: 'center' }}>
           <CircularProgress size={24} />
         </Box>
-      ) : totalCount > 0 ? (
+      ) : percentage != null || records.length > 0 ? (
         <Stack spacing={1}>
           <Box>
             <Stack direction="row" alignItems="baseline" spacing={1}>
-              <Typography variant="h4" sx={{ color: `${color}.main` }}>{percentage}%</Typography>
+              <Typography variant="h4" color={percentage == null ? 'text.secondary' : `${color}.main`}>
+                {percentage == null ? '—' : `${percentage}%`}
+              </Typography>
               <Typography variant="body2" color="text.secondary">
-                {presentCount}/{totalCount} present
+                {percentage == null
+                  ? 'No eligible submitted attendance'
+                  : `${presentCount}/${totalCount} marked days present`}
               </Typography>
             </Stack>
-            <LinearProgress
-              variant="determinate"
-              value={percentage}
-              color={color}
-              sx={{ mt: 1, height: 8, borderRadius: 1 }}
-            />
+            {percentage != null && (
+              <LinearProgress
+                variant="determinate"
+                value={percentage}
+                color={color}
+                sx={{ mt: 1, height: 8, borderRadius: 1 }}
+              />
+            )}
           </Box>
           {recent.length > 0 && (
             <Stack spacing={1}>

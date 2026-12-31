@@ -3,7 +3,7 @@ module: library
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-11-20
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -182,6 +182,25 @@ The owning Members View is sufficient for this read; no per-row Finance call or 
 Search, sorting, filtering and export are unavailable because this endpoint supplies only paging.
 Existing memberCharges/libraryCharge/member-ID tags remain the cache boundary.
 
+## Academic year selection
+
+The Dashboard, All Books and Library Members pages use the selected school year without board or medium choices.
+The initial subscriptions and the header share the live year list and the current user's year scope for that school.
+Entering circulation or reservations restores the full hierarchy and board list.
+The dashboard still waits for an authorized academic year.
+
+## Dashboard entry
+
+`/library/dashboard` renders one client in `src/screens/library/dashboard/index.tsx` behind the existing Dashboard View guard.
+Both layouts read `currentData` from one live `GET /api/library/dashboard/overview` subscription keyed by `academicYearId`.
+The client waits for the selected year and rejects a missing or different returned year.
+A failed read hides retained metrics, including during retry after a denied refresh.
+Missing numeric measurements map to null while recorded zeros remain visible.
+The daily table uses school dates without local time conversion.
+Only **Show chart** loads the shared weekly chart, using the same samples without another request.
+Shortcuts open each workspace once with its own View permission.
+The owning workspaces check Add, Issue and Return before showing those actions.
+
 ## Dashboard Finance summary
 
 The existing `dashboard-api.ts` overview query supplies the selected year and keeps the dashboard cache tag.
@@ -199,6 +218,16 @@ The client preserves supplied titles, messages and counts for collectible, overd
 It performs no balance or school-date classification.
 The charge-register link requires current Charges View and the exact supported Library destination; unavailable or unsupported links leave the notice readable.
 When `financePosition` is absent or null, pending/overdue financial demands are replaced by an unavailable notice while review and nonfinancial notices remain visible.
+
+## Direct entry to Dashboard, All Books and Members
+
+The authenticated layout hints both API connections while the browser loads the page scripts.
+Each screen retains its own access checks and request scope.
+The overview waits for the selected academic year.
+The catalogue still needs the verified school, All Books View and a selected academic year.
+`src/components/auth-route-layout/initial-workspace-reads.tsx` keeps the academic picker mounted while deferring school branding and the navigation list for the first render.
+`src/screens/library/BookList/Components/LIbraryMainScreen/useCatalogPage.ts` owns the paged query and the search delay.
+For a three-title fixture, check three enabled title buttons and a single catalogue request before opening a title.
 
 ## Client rules
 

@@ -97,7 +97,7 @@ describe('linked field answer types', () => {
       code: 'PREFERENCE_TRANSPORTREQUIRED',
       label: 'Preferences idea',
       helpText: 'Our custom prompt',
-      visibilityRuleJson: '{"field":"PREFERENCE_TRANSPORTREQUIRED","operator":"IsNotEmpty"}',
+      visibilityRuleJson: '{"field":"APPLICANT_FIRSTNAME","operator":"IsNotEmpty"}',
       translations: { hi: { label: 'Custom label' } },
       required: true,
     };

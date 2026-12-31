@@ -25,6 +25,7 @@ type ApplicationActions = {
   handleCopyInviteLink: (application: EmployeeApplication) => Promise<void>;
   requestDeleteApplication: (application: EmployeeApplication) => void;
   mayManageLinks: boolean;
+  mayDelete: boolean;
   mayFinalize: boolean;
   regenerateLoading: boolean;
 };
@@ -73,7 +74,7 @@ function applicationActions(application: EmployeeApplication, actions: Applicati
       onClick: () => actions.handleCopyInviteLink(application),
     });
   }
-  if (status !== EmployeeApplicationStatus.Finalized) {
+  if (actions.mayDelete && status !== EmployeeApplicationStatus.Finalized) {
     items.push({
       id: 'delete',
       label: 'Delete',
@@ -94,9 +95,11 @@ export function useOnboardingColumns({
   requestDeleteApplication,
   handleOpenFinalize,
   mayManageLinks,
+  mayDelete,
   regenerateLoading,
   mayFinalize,
 }: ApplicationActions) {
+  const actionWidth = mayManageLinks || mayDelete || mayFinalize ? 176 : 104;
   return useMemo<IColumn[]>(
     () => [
       {
@@ -198,8 +201,8 @@ export function useOnboardingColumns({
         excludeFromExport: true,
         id: 'actions',
         label: 'Actions',
-        width: 176,
-        minWidth: 176,
+        width: actionWidth,
+        minWidth: actionWidth,
         sticky: true,
         stickyPosition: 'right' as const,
         isSort: false,
@@ -214,6 +217,7 @@ export function useOnboardingColumns({
             requestDeleteApplication,
             handleOpenFinalize,
             mayManageLinks,
+            mayDelete,
             regenerateLoading,
             mayFinalize,
           });
@@ -235,12 +239,14 @@ export function useOnboardingColumns({
       },
     ],
     [
+      actionWidth,
       handleCopyInviteLink,
       handleOpenApplication,
       handleRegenerateLink,
       requestDeleteApplication,
       handleOpenFinalize,
       mayManageLinks,
+      mayDelete,
       regenerateLoading,
       mayFinalize,
     ]

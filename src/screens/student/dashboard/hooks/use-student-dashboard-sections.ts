@@ -4,6 +4,7 @@ import type {
   StudentModuleDashboardSection,
 } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 import { useGetStudentModuleDashboardSectionQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
 export type StudentSectionQuery = {
@@ -21,18 +22,22 @@ export function useStudentDashboardSections(
   academicYearId?: string,
   scope: StudentDashboardScope = {},
   enabled = true,
-  attendanceDate?: string
+  attendanceDate?: string,
+  live = false,
+  summaryOnly = false
 ): StudentSectionQueries {
   const options = (section: StudentDashboardSectionKey) => ({
     skip: !enabled || !academicYearId || !sections.includes(section),
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
+    ...(live ? dashboardLiveQueryOptions : {}),
   });
   const input = (section: StudentDashboardSectionKey) => ({
     identityKey,
     academicYearId: academicYearId ?? '',
     section,
+    summaryOnly: (summaryOnly && section !== 'attendance') || undefined,
     ...scope,
   });
   const records = useGetStudentModuleDashboardSectionQuery(input('records'), options('records'));

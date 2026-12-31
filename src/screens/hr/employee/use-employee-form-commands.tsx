@@ -34,12 +34,14 @@ import type { EmployeeEditRecord } from './types';
 import type { EmployeeFormValues } from './employee-form-initial-values';
 
 export function useEmployeeFormCommands({
+  previousEmploymentId,
   editData,
   activeStep,
   currentYear,
   setCreatedEmployeeId,
 }: {
   editData?: EmployeeEditRecord | null;
+  previousEmploymentId?: string;
   activeStep: number;
   currentYear?: { id?: string } | null;
   setCreatedEmployeeId: (id: string) => void;
@@ -110,7 +112,7 @@ export function useEmployeeFormCommands({
   const handleBasicInformation = useCallback(
     async (values: EmployeeFormValues, formik: FormikProps<EmployeeFormValues>) => {
       if (!values.employeeId) {
-        const body = buildPersonalInfoCreatePayload(values);
+        const body = buildPersonalInfoCreatePayload(values, previousEmploymentId);
         const formData = new FormData();
         formData.append('Data', JSON.stringify(body));
 
@@ -127,7 +129,7 @@ export function useEmployeeFormCommands({
       }
       return getResolvedEmployeeIdentity(values, editData);
     },
-    [addEmployee, editData, setCreatedEmployeeId]
+    [addEmployee, editData, previousEmploymentId, setCreatedEmployeeId]
   );
 
   const handleFamilyInformation = useCallback(

@@ -107,6 +107,26 @@ const admissionFormSectionSchema = Yup.object({
     }),
 });
 
+const sectionsSchema = Yup.array()
+  .of(admissionFormSectionSchema)
+  .test('one-class-interest', duplicateClassInterestMessage, function (sections) {
+    const fields = (sections ?? [])
+      .flatMap((section) => section.fields ?? [])
+      .filter(isClassInterestQuestion);
+    if (fields.length > 1) return this.createError({ message: duplicateClassInterestMessage });
+    return (
+      fields.every(classInterestConfigurationValid) ||
+      this.createError({ message: classInterestConfigurationMessage })
+    );
+  })
+  .test('sections-or-inheritance', 'Add at least one section', function (sections) {
+    const root = this.parent as CreateUpdateAdmissionForm;
+    return Boolean(
+      sections?.length ||
+      (root.purpose === 1 && root.inheritance?.enabled && root.inheritance.sources.length)
+    );
+  });
+
 export const admissionFormSchema = Yup.object({
   printSettings: Yup.object({
     template: Yup.string().oneOf(['simple', 'boxed-grid', 'structured-classic']).optional(),
@@ -169,25 +189,7 @@ export const admissionFormSchema = Yup.object({
       );
     })
     .optional(),
-  sections: Yup.array()
-    .of(admissionFormSectionSchema)
-    .test('one-class-interest', duplicateClassInterestMessage, function (sections) {
-      const fields = (sections ?? [])
-        .flatMap((section) => section.fields ?? [])
-        .filter(isClassInterestQuestion);
-      if (fields.length > 1) return this.createError({ message: duplicateClassInterestMessage });
-      return (
-        fields.every(classInterestConfigurationValid) ||
-        this.createError({ message: classInterestConfigurationMessage })
-      );
-    })
-    .test('sections-or-inheritance', 'Add at least one section', function (sections) {
-      const root = this.parent as CreateUpdateAdmissionForm;
-      return Boolean(
-        sections?.length ||
-        (root.purpose === 1 && root.inheritance?.enabled && root.inheritance.sources.length)
-      );
-    }),
+  sections: sectionsSchema,
 });
 
 export const FIELD_TYPES: [string, AdmissionFormField['fieldType']][] = [
@@ -254,14 +256,26 @@ const FIELD_TYPE_ICONS: Record<AdmissionFormField['fieldType'], string> = {
 export const fieldTypeIcon = (fieldType: AdmissionFormField['fieldType']) =>
   FIELD_TYPE_ICONS[fieldType];
 
-export function nextFieldOrder(sections: CreateUpdateAdmissionForm['sections']) {
+export function nextFieldOrder(
+  sections: CreateUpdateAdmissionForm['sections'],
+  reservedCodes: Iterable<string> = []
+) {
   const fieldCodes = new Set(
-    sections.flatMap((section) => section.fields.map((field) => field.code.toUpperCase()))
+    [
+      ...sections.flatMap((section) => section.fields.map((field) => field.code)),
+      ...reservedCodes,
+    ].map((code) => code.toUpperCase())
   );
   let order = 0;
   while (fieldCodes.has(`FIELD_${order + 1}`)) order += 1;
   return order;
 }
+
+export const admissionDraftSchema = admissionFormSchema.shape({
+  sections: sectionsSchema.of(
+    admissionFormSectionSchema.shape({ fields: Yup.array().of(admissionFormFieldSchema) })
+  ),
+});
 
 export function nextFieldDisplayOrder(sections: CreateUpdateAdmissionForm['sections']) {
   return (

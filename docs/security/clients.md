@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: Reference
 status: canonical
-updated_on: 2026-12-01
+updated_on: 2026-12-30
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -50,6 +50,14 @@ The backend's [permission feedback contract](https://github.com/gyanmirai/Shiksh
 
 `src/redux/auth/load-session.tsx` initializes private account context and effective permissions only outside the `(public-route)` route group. Public inquiry and employee-application pages do not trigger private bootstrap requests or automatic sign-out. Authenticated route guards still require a usable session and verified matching user/tenant context before rendering protected content.
 
+The client requests `/api/host/session-context?includePermissions=true` with caching disabled and validates the effective school grants before initializing Redux.
+On protected school routes with the full academic picker, `src/components/auth-route-layout/academic-workspace-reads.tsx` starts the year, board and user scope subscriptions during the initial account check.
+The verified header consumes those same RTK Query results and owns selection, error feedback and focus or reconnect refreshes.
+Returning from a route without the picker, changing account or school, and retrying verification renew the subscriptions.
+HR keeps its separate year-only requests and the delayed approval settings entry.
+The protected page still waits for verified access before it can request records.
+Permission editors still use the full catalogue with grant sources.
+The school response carries the built-in admin source for each grant independently of role claims.
 Account-context and permission reads fail closed. Network errors, ordinary 403 responses, server errors, and malformed context show the shared account-access retry state without destroying the Auth.js session. Explicit retry reloads verification, including after a later setup-completion refresh fails. Current 401 responses, invalid private sessions, and 403 `TENANT_INACTIVE` still invalidate authentication; the latter retains the inactive-school login reason. Token-refresh policy in `src/auth-token.ts` is unchanged.
 
 Bootstrap and employee requests are cancelled on token, identity or public-route transitions. Request IDs and tenant checks prevent late completions from restoring old state. The shared RTK Query service captures the session-cache revision and access token: invalidated lookups stop before dispatch, and obsolete 401/inactive-school responses cannot sign out a replacement session. Requests are not automatically replayed.

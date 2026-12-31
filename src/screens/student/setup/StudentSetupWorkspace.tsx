@@ -11,9 +11,9 @@ import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { SetupFlowShell } from 'src/components/setup-flow';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useStudentSetupStateQuery } from 'src/redux/student/setup/api';
+import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import GlobalAcademicSearch from 'src/layouts/components/global-academic-search';
 
 import StudentSetupFooter from './StudentSetupFooter';
@@ -43,16 +43,17 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
   const lastGood = useRef<{ key: string; state: StudentSetupState } | null>(null);
   if (query.currentData?.academicYearId === scope.academicYearId) lastGood.current = { key: scopeKey, state: query.currentData };
   const data = lastGood.current?.key === scopeKey ? lastGood.current.state : undefined;
-  const state = data ? { ...data, settings: data.settings.map((status) => ({ ...status,
-    canView: status.canView && hasGrantedPermission(permissions, studentSetupSettings.find((item) => item.key === status.key)?.permission),
-  })) } : undefined;
+  const state = data ? { ...data, settings: data.settings.flatMap((status) => {
+    const setting = studentSetupSettings.find((item) => item.key === status.key);
+    return setting ? [{ ...status, canView: status.canView && hasGrantedPermission(permissions, setting.permission) }] : [];
+  }) } : undefined;
   const progress = useStudentSetupProgress(scope, state);
   const { position } = progress;
   const blocked = form.dirty || form.busy;
   const guideBusy = progress.saving || progress.navigating || reloading;
   const disabled = blocked || guideBusy || query.isFetching || query.isError || !state || progress.conflict;
   const tableStage = ['admissions', 'numbering', 'records'].includes(position.stage);
-  const fullWidth = Boolean(position.setting && position.setting !== 'records-policy');
+  const fullWidth = Boolean(position.setting);
   const allowed = state?.settings.filter((item) => item.canView).map((item) => item.key) ?? [];
   const activeStep = studentSetupStages.findIndex((item) => item.key === position.stage);
   const stageItems = studentSetupSettings.filter((item) => item.stage === position.stage && allowed.includes(item.key));

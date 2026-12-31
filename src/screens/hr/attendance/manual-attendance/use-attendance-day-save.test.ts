@@ -12,7 +12,32 @@ vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { error: mocks.error, success: mocks.success },
 }));
 
+it('requires and submits a trimmed reason for an administrator editing their own mark', async () => {
+  const { result } = renderHook(useAttendanceDaySave);
+  const options = {
+    date: dayjs('2026-12-21'),
+    rows: [{ id: 'admin', isOwnAttendance: true, canEditOwnAttendance: true,
+      status: 'Present' as const, captureMode: 'manual_status' as const }],
+    reload: vi.fn().mockResolvedValue({ items: [] }),
+    apply: vi.fn(),
+    refreshDraft: vi.fn(),
+  };
+  mocks.write.mockClear();
+  mocks.write.mockReturnValue({ unwrap: () => Promise.resolve({ upsertedCount: 1 }) });
+  await act(async () => {
+    expect(await result.current.saveDay({ ...options, selfEditReason: '  ' })).toBe(false);
+    expect(await result.current.saveDay({ ...options, selfEditReason: 'a'.repeat(257) })).toBe(false);
+  });
+  expect(mocks.write).not.toHaveBeenCalled();
+  await act(async () => {
+    expect(await result.current.saveDay({ ...options, selfEditReason: '  Clock offline  ' })).toBe(true);
+  });
+  expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({ selfEditReason: 'Clock offline' }));
+  mocks.write.mockReset();
+});
+
 it('shows a paused save and preserves the draft for a successful retry', async () => {
+  mocks.write.mockClear();
   const failure = { status: 409, data: { errorCode: 'HR:Attendance:WritesPaused' } };
   mocks.write.mockReturnValueOnce({ unwrap: () => Promise.reject(failure) });
   mocks.write.mockReturnValueOnce({ unwrap: () => Promise.resolve({ upsertedCount: 1 }) });

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
+import { syntheticPayments } from './payments';
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const auth = fileURLToPath(new URL('../staff-policy-access/auth.ts', import.meta.url));
@@ -10,6 +12,7 @@ const defaultSettings = () => ({
   mode: 'Legacy',
   version: 0,
   approverId: null,
+  alternateApproverId: null,
   allowSelfFinalization: false,
   sectionRoutes: [] as { stageId: string; roleId: string }[],
 });
@@ -23,11 +26,18 @@ let locked = false;
 const section = { id: 'stage-primary', name: 'Primary' };
 const reviewerRole = { id: 'role-primary', name: 'Primary principal' };
 const reviewer = { id: 'section-reviewer', name: 'Test Section Principal' };
-const staffEvidence = {
+const attendanceEvidence = {
   employeeId: 'fixture-staff-1',
   employeeName: 'Asha Rao',
   employeeIdentifier: 'PAY-001',
   payableDays: 22,
+  presentDays: 19,
+  totalWorkingDays: 22,
+  halfWorkingDays: 0,
+  leaveUnitsByTypeJson: '{"leave":3}',
+};
+const staffEvidence = {
+  ...attendanceEvidence,
   totalEarnings: 42000,
   totalDeduction: 3600,
   netPay: 38400,
@@ -40,11 +50,26 @@ const sectionBatchDto = (actor: string) => sectionBatch && ({
   reviewerRoleId: reviewerRole.id,
   reviewerRoleName: reviewerRole.name,
   staffCount: 1,
-  netPay: staffEvidence.netPay,
+  cycleId: approvalSettings.mode === 'Combined' ? 'cycle' : null,
+  netPay: actor === 'review-only' ? 0 : staffEvidence.netPay,
+  salaryVisible: actor !== 'review-only',
   isStale: false,
   resolvedByName: sectionBatch.state === 'Pending' ? null : reviewer.name,
-  allowedActions: actor === reviewer.id && sectionBatch.state === 'Pending' ? ['review', 'return'] : [],
+  allowedActions: [reviewer.id, 'review-only'].includes(actor) && sectionBatch.state === 'Pending' ? ['review', 'return'] : [],
 });
+const parentBatch = (actor: string) => ({
+  id: 'cycle', cycleId: 'cycle', staffCount: 1, salaryVisible: true, netPay: staffEvidence.netPay,
+  version: sectionBatch?.version ?? 1, isStale: false,
+  state: locked ? 'Finalized' : sectionBatch?.state === 'Reviewed' ? 'Pending' : 'Waiting',
+  returnedEmployeeIds: sectionBatch?.state === 'Returned' ? [staffEvidence.employeeId] : [],
+  resolutionReason: sectionBatch?.resolutionReason,
+  allowedActions: actor === 'principal' && sectionBatch?.state === 'Reviewed' && !locked ? ['finalize', 'return'] : [],
+});
+const approvalBatches = (actor: string) => {
+  if (!sectionBatch) return [];
+  if (approvalSettings.mode !== 'Combined' || actor === 'review-only') return [sectionBatchDto(actor)];
+  return actor === 'principal' ? [parentBatch(actor)] : [parentBatch(actor), sectionBatchDto(actor)];
+};
 const months = new Map([['run-1', '2026-09']]);
 const status = (id = 'run-1') => ({
   id,
@@ -60,7 +85,7 @@ const status = (id = 'run-1') => ({
 export default defineConfig({
   root: here,
   publicDir: `${repo}/public`,
-  cacheDir: `${repo}/node_modules/.vite/payroll-overview`,
+  cacheDir: `${repo}/.artifacts/payroll-overview/vite`,
   resolve: {
     alias: [
       { find: 'next/navigation', replacement: navigation },
@@ -102,27 +127,81 @@ export default defineConfig({
           const input = body ? JSON.parse(body) : {};
           const actor = req.headers.cookie?.match(/(?:^|; )payrollFixtureActor=([^;]+)/)?.[1] ?? '';
           const json = (value: unknown) => res.end(JSON.stringify(value));
-          if (path === '/api/payroll/run/approval-settings') return json(approvalSettings);
+          if (path === '/api/payroll/salary-payments' || path === '/api/payroll/salary-payments/selection') {
+            if (actor !== 'payments') {
+              res.statusCode = 403;
+              return json({detail:'Payments access required.'});
+            }
+            const params = new URL(req.url!, 'http://127.0.0.1').searchParams;
+            return json(syntheticPayments(params, path.endsWith('/selection') ? input : undefined));
+          }
+          if (req.method === 'GET' && /^\/api\/payroll\/run\/(previews|submissions)\/[^/]+\/undecided-leave$/.test(path))
+            return json([]);
+          if (path === '/api/payroll/run/approval-settings')
+            return json({ ...approvalSettings, canManage: actor === 'manager' });
           if (path === '/api/payroll/run/approval-settings/section-options')
-            return json({ stages: [section], roles: [reviewerRole] });
+            return json({
+              stages: [
+                { id: 'old', name: 'Primary (previous year)', academicYearId: 'year-2025' },
+                { ...section, academicYearId: 'year-2026' },
+              ],
+              roles: [reviewerRole],
+            });
           if (path === '/api/payroll/run/approval-settings/section-reviewers') return json([reviewer]);
-          if (path === '/api/payroll/run/approval-settings/sections' && req.method === 'PUT') {
+          if (path === '/api/payroll/run/approval-settings/workflow' && req.method === 'PUT') {
             approvalSettings = {
               ...approvalSettings,
-              mode: input.sectionRoutes.length ? 'SectionReview' : 'Legacy',
+              mode: input.mode,
+              approverId: input.approverId,
+              alternateApproverId: input.alternateApproverId,
+              allowSelfFinalization: input.allowSelfFinalization,
               version: approvalSettings.version + 1,
               sectionRoutes: input.sectionRoutes,
             };
-            return json(approvalSettings);
+            return json({ ...approvalSettings, canManage: actor === 'manager' });
           }
+          if (path === '/api/payroll/run/section-options') return json([]);
+          if (path === '/api/payroll/run/funding-options')
+            return json([
+              {
+                id: 'fixture-payroll-bank',
+                name: 'School payroll bank',
+                isDefault: true,
+                openingBalance: 1_000_000,
+                credits: 0,
+                debits: 0,
+                availableBalance: 1_000_000,
+              },
+            ]);
           if (path === '/api/payroll/run/section-reviews' && req.method === 'POST') {
             sectionBatch = { state: 'Pending', version: 1 };
-            return json([sectionBatchDto(actor)]);
+            return json(approvalBatches(actor));
           }
-          if (path === '/api/payroll/run/submissions') return json(sectionBatch ? [sectionBatchDto(actor)] : []);
-          if (path === '/api/payroll/run/submissions/section-batch-1')
-            return json({ submission: sectionBatchDto(actor), items: [staffEvidence] });
-          if (sectionBatch && actor === reviewer.id && req.method === 'POST') {
+          if (path === '/api/payroll/run/submissions/summary' || path === '/api/payroll/run/submissions/page') {
+            const batches = approvalBatches(actor);
+            const summary = {
+              totalCount: batches.length,
+              pendingSections: batches.filter((b) => b?.state === 'Pending' && 'stageId' in b).length,
+              pendingApprovals: batches.filter((b) => b?.state === 'Pending' && !('stageId' in b)).length,
+              hasCorrections: batches.some((b) =>
+                b?.state === 'Waiting' && 'returnedEmployeeIds' in b && b.returnedEmployeeIds.length),
+            };
+            return json(path.endsWith('/summary') ? summary : { items: batches, summary, offset: 0 });
+          }
+          if (path === '/api/payroll/run/submissions') return json(approvalBatches(actor));
+          if (path === '/api/payroll/run/submissions/cycle/staff' && actor !== 'review-only')
+            return json({ submission: parentBatch(actor), items: [staffEvidence], totalCount: 1 });
+          if (path === '/api/payroll/run/submissions/cycle/finalize' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
+            locked = true;
+            return json(parentBatch(actor));
+          }
+          if (path === '/api/payroll/run/submissions/cycle/return' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
+            sectionBatch = { state: 'Returned', version: sectionBatch.version + 1, resolutionReason: input.reason };
+            return json(parentBatch(actor));
+          }
+          if (path === '/api/payroll/run/submissions/section-batch-1/staff')
+            return json({ submission: sectionBatchDto(actor), totalCount: 1, items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
+          if (sectionBatch && [reviewer.id, 'review-only'].includes(actor) && req.method === 'POST') {
             if (path === '/api/payroll/run/submissions/section-batch-1/review') {
               sectionBatch = { state: 'Reviewed', version: sectionBatch.version + 1 };
               return json(sectionBatchDto(actor));
@@ -149,6 +228,52 @@ export default defineConfig({
           }
           if (path === '/api/payroll/run/approval-settings/approvers')
             return res.end(JSON.stringify([{ id: 'principal', name: 'Test Principal' }]));
+          if (path === '/api/payroll/run/overview') {
+            const { searchParams } = new URL(req.url!, 'http://127.0.0.1');
+            const month = searchParams.get('month')!;
+            const calculated = Array.from(months.values()).includes(month);
+            const canViewCycle = actor !== 'overview-payslips';
+            return json({
+              month,
+              generatedAt: '2026-09-30T05:30:00Z',
+              capabilities: {
+                canViewCycle,
+                canViewWorkingAmounts: canViewCycle,
+                canViewIssuedAmounts: true,
+              },
+              cycle: canViewCycle
+                ? {
+                    staffCount: 2,
+                    notCalculated: calculated ? 0 : 2,
+                    toReview: calculated ? 1 : 0,
+                    reviewed: calculated && !locked ? 1 : 0,
+                    submitted: 0,
+                    issued: calculated && locked ? 1 : 0,
+                    paid: 0,
+                    underReview: 0,
+                    blockedCount: calculated ? 1 : 0,
+                    missingAttendanceCount: 0,
+                    missingSalaryStructureCount: 0,
+                    policyConfigurationIssueCount: 0,
+                    blockingIssues: calculated
+                      ? [
+                          { code: 'ESI_WAGE_CLASSIFICATION_REQUIRED', count: 1 },
+                          { code: 'NEW_UNKNOWN_BLOCKER', count: 1 },
+                        ]
+                      : [],
+                    runState: calculated ? 'Current' : 'NotStarted',
+                    lastCalculatedAt: calculated ? '2026-09-29T05:30:00Z' : null,
+                  }
+                : null,
+              amounts: {
+                workingNetPay: canViewCycle && calculated ? 70400 : null,
+                issuedNetPay: calculated && locked ? 38400 : 0,
+                paidNetPay: 0,
+                underReviewNetPay: 0,
+              },
+              trend: [{ month, staffCount: calculated && locked ? 1 : 0, netPay: calculated && locked ? 38400 : 0 }],
+            });
+          }
           if (path === '/api/payroll/run/previews/current') {
             const { searchParams } = new URL(req.url!, 'http://127.0.0.1');
             const month = searchParams.get('month');
@@ -175,15 +300,18 @@ export default defineConfig({
                   {
                     employeeId: 'fixture-staff-1', employeeName: 'Asha Rao',
                     employeeIdentifier: 'PAY-001', payableDays: 22, totalWorkingDays: 22,
-                    grossSalary: 39500, totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
+                    fullGrossSalary: 39500, grossSalary: 39500, additionalEarnings: 2500,
+                    totalEarnings: 42000, totalDeduction: 3600, netPay: 38400,
                     previousMonthNetPay: 37800, netPayDelta: 600, netPayDeltaPercent: 1.59,
                     reviewStatus: locked ? 'LOCKED' : 'REVIEWED', isLocked: locked, issueCodes: [],
                     hasPendingSectionReview: !locked && sectionBatch?.state === 'Pending',
+                    isSubmitted: !locked && approvalSettings.mode === 'Combined' && sectionBatch?.state === 'Reviewed',
                   },
                   {
                     employeeId: 'fixture-staff-2', employeeName: 'Vikram Shah',
                     employeeIdentifier: 'PAY-002', payableDays: 20, totalWorkingDays: 22,
-                    grossSalary: 34800, totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
+                    fullGrossSalary: 38280, grossSalary: 34800, additionalEarnings: 0,
+                    totalEarnings: 34800, totalDeduction: 2800, netPay: 32000,
                     previousMonthNetPay: 33800, netPayDelta: -1800, netPayDeltaPercent: -5.33,
                     reviewStatus: 'PENDING', issueCodes: ['ESI_WAGE_CLASSIFICATION_REQUIRED'],
                   },
@@ -193,7 +321,10 @@ export default defineConfig({
             const reviewState = criteria.get('reviewState');
             const issueCode = criteria.get('issueCode');
             const issueClass = criteria.get('issueClass');
+            const employeeId = criteria.get('employeeId');
+            const compact = criteria.get('compact') === 'true';
             const matchingRows = registerRows.filter((row) =>
+              (!employeeId || employeeId === row.employeeId) &&
               (!search || `${row.employeeName} ${row.employeeIdentifier}`.toLowerCase().includes(search)) &&
               (!reviewState || row.reviewStatus === reviewState) &&
               (!issueCode || row.issueCodes.some((code) => code === issueCode)) &&
@@ -206,29 +337,27 @@ export default defineConfig({
                 return direction * (left[sort] - right[sort]);
               return direction * left.employeeName.localeCompare(right.employeeName);
             });
-            if (criteria.get('rowsOnly') === 'true') {
-              const pageSize = Number(criteria.get('pageSize') ?? 25);
-              const start = Number(criteria.get('page') ?? 0) * pageSize;
-              return res.end(JSON.stringify({
-                registerRows: matchingRows.slice(start, start + pageSize).map((row) => ({
-                  employeeId: row.employeeId,
-                  employeeName: row.employeeName,
-                  employeeIdentifier: row.employeeIdentifier,
-                  payableDays: row.payableDays,
-                  netPay: row.netPay,
-                  isLocked: Boolean(row.isLocked),
-                })),
-              }));
-            }
             return res.end(
               JSON.stringify({
+                previewLookup: criteria.get('includePreview') === 'true'
+                  ? { currentRun: id ? status(id) : null }
+                  : undefined,
                 previewRunId: id ?? null,
                 isCurrent: Boolean(id),
                 isGenerated: false,
                 totalCount: matchingRows.length,
                 currentPage: 0,
                 pageSize: 25,
-                items: matchingRows,
+                registerItems: compact
+                  ? matchingRows.map((row) => ({ ...row, hasPayrollAdjustments: false }))
+                  : undefined,
+                items: compact ? [] : matchingRows.map((row) => ({
+                  ...row,
+                  presentDays: row.payableDays,
+                  prorationFactor: row.payableDays / row.totalWorkingDays,
+                  dayCalculationMode: 'Working days',
+                  payrollAdjustments: [],
+                })),
                 readiness: {
                   month: requestedMonth ?? months.get(id!) ?? '2026-09',
                   employeeCount: registerRows.length || 1,

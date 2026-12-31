@@ -64,8 +64,6 @@ const actionPresentation: Record<AttendanceMark, { label: string; icon: string }
   UndoDropOff: { label: 'Undo drop-off', icon: 'mdi:undo-variant' },
   DidNotRide: { label: 'Mark absent', icon: 'mdi:close-circle-outline' },
   UndoDidNotRide: { label: 'Undo absence', icon: 'mdi:undo-variant' },
-  Flag: { label: 'Flag for review', icon: 'mdi:flag-outline' },
-  ClearFlag: { label: 'Clear flag', icon: 'mdi:flag-outline' },
 };
 
 type RosterProps = {
@@ -109,13 +107,6 @@ function StudentStatus({ rider, boarding }: { rider: AttendanceRider; boarding: 
       ) : (
         <Label color={riderStatusColors[status]}>{status}</Label>
       )}
-      {rider.flagReason && (
-        <CustomTooltip title={rider.flagReason} arrow describeChild>
-          <Label color="warning" tabIndex={0}>
-            Flagged for review
-          </Label>
-        </CustomTooltip>
-      )}
     </Stack>
   );
 }
@@ -147,7 +138,7 @@ export default function AttendanceRoster(props: Props) {
     if (document.activeElement !== trigger && document.activeElement !== document.body) return;
     const target = trigger.isConnected
       ? (trigger as HTMLElement)
-      : row.querySelector<HTMLButtonElement>('[data-testid="table-action-attendance-exceptions"]');
+      : row.querySelector<HTMLButtonElement>('[data-testid="table-action-attendance-primary"]');
     (row.isConnected && target ? target : (headingRef.current ?? searchRef.current))?.focus();
   }, [busy]);
 
@@ -230,8 +221,7 @@ export default function AttendanceRoster(props: Props) {
       sticky: true,
       stickyPosition: 'right',
       width: 156,
-      exportValue: (status, rider) =>
-        [status, rider.flagReason && 'Flagged for review'].filter(Boolean).join(' · '),
+      exportValue: (_, rider) => riderStatus(rider as AttendanceRider, boardingStop),
       render: (_, rider) => (
         <StudentStatus rider={rider as AttendanceRider} boarding={boardingStop} />
       ),
@@ -248,7 +238,7 @@ export default function AttendanceRoster(props: Props) {
             align: 'left' as const,
             sticky: true,
             stickyPosition: 'right' as const,
-            width: 168,
+            width: 120,
             render: (_: unknown, rider: unknown) => rowActions(rider as AttendanceRider),
           },
         ]

@@ -25,7 +25,7 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Grid, Paper, Button, Skeleton, Typography } from '@mui/material';
+import { Box, Grid, Paper, Alert, Button, Skeleton, Pagination, Typography } from '@mui/material';
 import {
   AttendanceStatusType,
   AttendanceStatusOptions,
@@ -202,6 +202,7 @@ const StudentAttendanceDashboardScreen = () => {
             }
           />
           <DivisionOverview
+            key={selectedDivision.divisionId}
             selectedDivision={selectedDivision}
             setSelectedDivision={setSelectedDivision}
             selectedMonth={selectedMonth}
@@ -289,10 +290,13 @@ const DivisionOverview = ({ selectedDivision, selectedMonth }: any) => {
     skipCount: 0,
     maxResultCount: 10,
   });
-  const { data: students, isLoading: studentsLoading } = useGetStudentsByDivisionQuery(
-    { divisionId: selectedDivision?.divisionId, skipCount: 0, maxResultCount: 25 },
+  const [studentPage, setStudentPage] = useState(1);
+  const studentPageSize = 25;
+  const { data: lastStudents, currentData: students, isLoading: studentsLoading, isFetching: studentsFetching, isError: studentsError, refetch: retryStudents } = useGetStudentsByDivisionQuery(
+    { divisionId: selectedDivision?.divisionId, skipCount: (studentPage - 1) * studentPageSize, maxResultCount: studentPageSize },
     { skip: !selectedDivision?.divisionId }
   );
+  const studentPageCount = Math.ceil((students?.totalCount ?? lastStudents?.totalCount ?? 0) / studentPageSize);
   const studentRows =
     students?.items?.map((student: any) => ({
       ...student,
@@ -367,17 +371,20 @@ const DivisionOverview = ({ selectedDivision, selectedMonth }: any) => {
 
           <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
             <Box mt={1} p={0.5} display="flex" flexDirection="column" gap={1}>
-              {studentsLoading && (
+              {(studentsLoading || studentsFetching) && !students && (
                 <Typography variant="body2" color="text.secondary">
                   Loading students...
                 </Typography>
               )}
-              {!studentsLoading && studentRows.length === 0 && (
+              {studentsError && (
+                <Alert severity="error" action={<Button size="small" color="inherit" onClick={() => retryStudents()}>Retry</Button>}>Students could not be loaded.</Alert>
+              )}
+              {!studentsError && !studentsLoading && !studentsFetching && students && studentRows.length === 0 && (
                 <Typography variant="body2" color="text.secondary">
                   No students found.
                 </Typography>
               )}
-              {studentRows.map((student: any, index: number) => (
+              {!studentsError && studentRows.map((student: any, index: number) => (
                 <Paper
                   key={student.studentId || index}
                   sx={{
@@ -389,7 +396,7 @@ const DivisionOverview = ({ selectedDivision, selectedMonth }: any) => {
                     cursor: 'pointer',
                     transition: 'all 0.3s ease-in-out',
                     background:
-                      selectedStudent === student ? theme.vars.palette.action.hover : 'initial',
+                      selectedStudent?.studentId === student.studentId ? theme.vars.palette.action.hover : 'initial',
                     '&:hover': { scale: '1.03', background: theme.vars.palette.action.hover },
                   }}
                   elevation={6}
@@ -414,6 +421,11 @@ const DivisionOverview = ({ selectedDivision, selectedMonth }: any) => {
               ))}
             </Box>
           </Scrollbar>
+          {studentPageCount > 1 && (
+            <Pagination size="small" count={studentPageCount} page={studentPage} disabled={studentsFetching}
+              onChange={(_, page) => { setStudentPage(page); setSelectedStudent(null); setHistoryQuery((previous) => ({ ...previous, skipCount: 0 })); }}
+              aria-label="Student list pages" sx={{ pt: 1, display: 'flex', justifyContent: 'center' }} />
+          )}
         </Paper>
       </Grid>
 

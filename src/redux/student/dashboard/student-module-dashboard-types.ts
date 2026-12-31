@@ -79,7 +79,14 @@ export type StudentDashboardAttentionItem = {
   href: string;
 };
 export type StudentDashboardAttendanceToday = {
-  studentAttendance?: { present: number; absent: number; onApprovedLeave: number } | null;
+  studentAttendance?: {
+    present: number;
+    absent: number;
+    onApprovedLeave: number;
+    expectedStudents?: number | null;
+    markedStudents?: number | null;
+    notMarkedStudents?: number | null;
+  } | null;
   schoolDate: string;
   schoolToday?: string;
   timeZone?: string;
@@ -126,19 +133,39 @@ export type StaffDashboardDivision = {
 };
 
 export type StaffStudentDashboard = {
+  generatedAt?: string;
   options: StudentDashboardFilterOptions;
   rows: StaffDashboardDivision[];
+  classes?: {
+    standardId: string;
+    className: string;
+    divisions: number;
+    students: number;
+    href: string;
+  }[];
   attendance: StaffDashboardAttendance | null;
   activeStudents: number | null;
   directoryHref: string | null;
   pendingLeave: number | null;
   leaveHref: string | null;
+  admissions?: StudentModuleDashboardSection | null;
+  leaveAnalytics?: {
+    from: string;
+    to: string;
+    pending: number;
+    approved: number;
+    rejected: number;
+    href: string;
+  } | null;
 };
 
 export type StaffStudentDashboardInput = StudentDashboardQueryIdentity &
   StudentDashboardScope & {
     academicYearId: string;
     date?: string;
+    includeAdmissions?: boolean;
+    from?: string;
+    to?: string;
   };
 
 export type HodDashboardPath = {
@@ -153,12 +180,24 @@ export type HodDashboardPath = {
   mediumName?: string;
 };
 
+export type HodDashboardTeacher = { id: string; name: string };
+
+export type HodDashboardChapter = { id: string; title: string; dueDate?: string | null };
+
+export type HodDashboardAttendancePoint = {
+  date: string;
+  expectedRegisters: number | null;
+  submittedRegisters: number | null;
+};
+
 export type HodDashboardRow = HodDashboardPath & {
   completedChapters: number | null;
   totalChapters: number | null;
   pendingEvaluations: number | null;
   pendingTasks?: { id: string; title: string; kind: string; pendingCount: number }[] | null;
   behindChapters: number | null;
+  teachers?: HodDashboardTeacher[];
+  behindChapterItems?: HodDashboardChapter[] | null;
 };
 
 export type HodDashboardRegister = {
@@ -180,6 +219,8 @@ export type HodStudentDashboard = {
   options: HodDashboardPath[];
   rows: HodDashboardRow[];
   registers: HodDashboardRegister[];
+  reportingTeachers?: HodDashboardTeacher[];
+  attendanceTrend?: HodDashboardAttendancePoint[];
 };
 
 export type HodStudentDashboardInput = StudentDashboardQueryIdentity & {
@@ -188,16 +229,19 @@ export type HodStudentDashboardInput = StudentDashboardQueryIdentity & {
   standardId?: string;
   divisionId?: string;
   date?: string;
+  from?: string;
+  to?: string;
 };
 export type StudentDashboardSectionInput = StudentDashboardQueryIdentity &
   StudentDashboardScope & {
     section: StudentDashboardSectionKey;
+    summaryOnly?: boolean;
     academicYearId: string;
     date?: string;
   };
 export type StudentDashboardClassStrengthInput = Omit<
   StudentDashboardSectionInput,
-  'section' | 'date'
+  'section' | 'date' | 'summaryOnly'
 >;
 
 export type TeacherDashboardClass = {
@@ -250,11 +294,65 @@ export type TeacherStudentDashboard = {
 export type TeacherStudentDashboardTrend = {
   from: string | null;
   to: string | null;
-  points: { date: string; percentage: number | null }[];
+  points: {
+    date: string;
+    percentage: number | null;
+    expectedRegisters?: number | null;
+    submittedRegisters?: number | null;
+  }[];
   belowTargetCount: number;
   threshold: number;
   reportHref?: string | null;
   belowTargetHref?: string | null;
+  belowTargetReportHref?: string | null;
+  expectedRegisters?: number | null;
+  submittedRegisters?: number | null;
+  present?: number | null;
+  absent?: number | null;
+  approvedLeave?: number | null;
+  classes?: (TeacherDashboardClass & {
+    activeStudents: number | null;
+    expectedRegisters: number | null;
+    submittedRegisters: number | null;
+    attendanceRate: number | null;
+    reportHref?: string | null;
+  })[];
+  belowTargetDetailsVisible?: boolean;
+  belowTargetStudents?: {
+    studentId: string;
+    enrollmentId: string;
+    name: string;
+    className: string;
+    divisionName: string;
+    percentage: number;
+    expectedDays: number;
+    recordedDays: number;
+    isProvisional?: boolean;
+    lastAbsentDate?: string | null;
+    href?: string | null;
+  }[];
+};
+
+export type TeacherStudentDashboardFollowUps = {
+  schoolDate: string;
+  from: string | null;
+  to: string | null;
+  repeatedAbsenceDetailsVisible: boolean;
+  repeatedAbsenceStudentCount: number;
+  repeatedAbsences: {
+    studentId: string;
+    enrollmentId: string;
+    studentName: string;
+    standardId: string;
+    divisionId: string;
+    className: string;
+    divisionName: string;
+    consecutiveDays: number;
+    from: string;
+    to: string;
+    href?: string | null;
+  }[];
+  reportHref?: string | null;
 };
 
 export type TeacherStudentDashboardInput = StudentDashboardQueryIdentity & {
@@ -266,4 +364,8 @@ export type TeacherStudentDashboardInput = StudentDashboardQueryIdentity & {
 export type TeacherStudentDashboardTrendInput = Omit<TeacherStudentDashboardInput, 'date'> & {
   from?: string;
   to?: string;
+};
+export type TeacherStudentDashboardFollowUpsInput = Omit<TeacherStudentDashboardInput, 'date'> & {
+  schoolDate: string;
+  from?: string;
 };

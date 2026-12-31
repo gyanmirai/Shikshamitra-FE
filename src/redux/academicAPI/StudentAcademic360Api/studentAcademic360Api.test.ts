@@ -2,9 +2,13 @@
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
-import { it, expect, describe, afterEach } from 'vitest';
+import { it, vi, expect, describe, afterEach } from 'vitest';
 
 import { studentAcademic360Api } from './studentAcademic360Api';
+
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
+});
 
 const stores: Array<ReturnType<typeof createStore>> = [];
 function createStore() {

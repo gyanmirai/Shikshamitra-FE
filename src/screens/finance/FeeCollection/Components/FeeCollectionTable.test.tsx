@@ -186,7 +186,7 @@ describe('Collections status', () => {
     );
     const totalRow = screen.getByText('Total', { exact: true }).closest('tr')!;
     expect(within(totalRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'Total', '', '', formatNumber(107800, 'INR'), '₹ 0', '₹ 1,500',
+      'Total', '', '', '', formatNumber(107800, 'INR'), '₹ 0', '₹ 1,500',
       '₹ 60,024', '₹ 47,776', '₹ 0', '—', '₹ 350', '₹ 0', '', '',
     ]);
   });
@@ -202,7 +202,8 @@ describe('Collections status', () => {
       />
     );
     const headings = screen.getAllByRole('columnheader').map((header) => header.textContent);
-    expect(headings.slice(3)).toEqual([
+    expect(headings.slice(0, 4)).toEqual(['Roll No.', 'Student Name', 'GR No.', 'Class/Division']);
+    expect(headings.slice(4)).toEqual([
       'Total Fees',
       'Total Concession Amount',
       'Refund Amount',
@@ -243,7 +244,8 @@ describe('Collections status', () => {
       />
     );
 
-    const unassignedRow = screen.getByText('Sara Hiren Akbari (10096)').closest('tr')!;
+    const unassignedRow = screen.getByText('Sara Hiren Akbari', { exact: true }).closest('tr')!;
+    expect(within(unassignedRow).getByText('10096', { exact: true })).toBeVisible();
     expect(within(unassignedRow).getByText('No Fee Assigned')).toBeVisible();
     expect(within(unassignedRow).queryByText('Paid')).not.toBeInTheDocument();
     const paidRow = screen.getByText('Paid Student').closest('tr')!;

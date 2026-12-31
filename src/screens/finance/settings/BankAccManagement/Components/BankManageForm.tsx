@@ -1,9 +1,12 @@
 'use client';
 
+import NumericFormatCustom from 'src/components/custom-numeric-format';
 import type { RootState } from 'src/redux/store';
 import type { BankAccountExistingUsesUpdate } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
 import { useFormik } from 'formik';
+import FileUploader from 'src/components/custom-upload';
+import { fileToBase64 } from 'src/utils/file-to-base64';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -25,6 +28,7 @@ import {
   usePutBankAccountMutation,
   usePostBankAccountMutation,
   useGetBankAccountVersionImpactQuery,
+  useDownloadBankAccountDocumentMutation,
 } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
 import { getBankAccountInitialValues } from './bankInitialValues';
@@ -34,6 +38,9 @@ import { bankAccountValidationSchema } from './BankValidationSchema';
 const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editData }) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [saveError, setSaveError] = useState('');
+  const [documentError, setDocumentError] = useState('');
+  const [encodingDocument, setEncodingDocument] = useState(false);
+  const [downloadDocument, downloadState] = useDownloadBankAccountDocumentMutation();
 
   const [pendingFormValues, setPendingFormValues] = useState<ReturnType<
     typeof getBankAccountInitialValues
@@ -61,6 +68,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
     initialValues: getBankAccountInitialValues(editData),
     validationSchema: bankAccountValidationSchema,
     onSubmit: async (values) => {
+      if (documentError) return;
       if (editData?.id) {
         setSaveError('');
         setPendingFormValues(values);
@@ -76,10 +84,21 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
     existingUses?: BankAccountExistingUsesUpdate
   ) => {
     setSaveError('');
+    setEncodingDocument(true);
     try {
+      const document =
+        values.document instanceof File
+          ? {
+              fileName: values.document.name,
+              content: (await fileToBase64(values.document)).split(',')[1],
+            }
+          : undefined;
       // Transform form data to API format
       const payload = {
+        document,
+        ...(editData && values.documentChanged && !values.document ? { removeDocument: true } : {}),
         bankName: values.bankName.trim(),
+        openingBalance: values.openingBalance === '' ? null : Number(values.openingBalance),
         branchName: values.branchName.trim(),
         branchAddress: values.branchAddress || '',
         accountHolderName: values.accountHolderName.trim(),
@@ -123,6 +142,8 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
       } else {
         setSaveError(problem.message);
       }
+    } finally {
+      setEncodingDocument(false);
     }
   };
   const handleSubmit = useCallback(() => {
@@ -143,7 +164,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
       'eligible manual expense entries'
     ),
   ].filter(Boolean);
-  const saving = isAddLoading || isUpdateLoading;
+  const saving = isAddLoading || isUpdateLoading || encodingDocument;
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
@@ -317,7 +338,8 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
                     inputProps={{ inputMode: 'numeric' }}
                     error={formik.touched.accountNumber && Boolean(formik.errors.accountNumber)}
                     helperText={
-                      (formik.touched.accountNumber && formik.errors.accountNumber) || 'Enter 6–18 digits.'
+                      (formik.touched.accountNumber && formik.errors.accountNumber) ||
+                      'Enter 6–18 digits.'
                     }
                   />
                 </ShakingTextField>
@@ -391,11 +413,87 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
                     error={formik.touched.upiId && Boolean(formik.errors.upiId)}
-                    helperText={(formik.touched.upiId && formik.errors.upiId) || 'Use a UPI ID such as name@bank.'}
+                    helperText={
+                      (formik.touched.upiId && formik.errors.upiId) ||
+                      'Use a UPI ID such as name@bank.'
+                    }
                   />
                 </ShakingTextField>
               </Grid>
             </Grid>
+          </FormSectionCard>
+
+          <FormSectionCard
+            title="Opening balance"
+            icon={GlobalIcons.bankAccount}
+            descriptionTooltip="Balance at the beginning of the academic year, before recorded credits and debits."
+          >
+            <NumericFormatCustom
+              name="openingBalance"
+              label="Opening balance"
+              fullWidth
+              size="small"
+              value={formik.values.openingBalance}
+              valueIsNumericString
+              decimalScale={2}
+              roundToWholeRupees={false}
+              isAllowed={({ floatValue }) =>
+                floatValue === undefined || (floatValue >= 0 && floatValue <= 999999999999.99)
+              }
+              onValueChange={(values, source) => {
+                if (source.source === 'event') formik.setFieldValue('openingBalance', values.value);
+              }}
+              onBlur={formik.handleBlur}
+              error={Boolean(formik.touched.openingBalance && formik.errors.openingBalance)}
+              helperText={
+                formik.errors.openingBalance ||
+                'Enter 0 explicitly when there is no opening balance.'
+              }
+            />
+          </FormSectionCard>
+          <FormSectionCard
+            title="Documents"
+            icon="solar:document-bold-duotone"
+            descriptionTooltip="Attach a supporting bank account document, such as a cancelled cheque or account statement."
+          >
+            <FileUploader
+              value={formik.values.document ?? undefined}
+              multiple={false}
+              showVisibleDocumentCount={1}
+              disabled={saving || !!pendingFormValues || downloadState.isLoading}
+              accept=".pdf,.docx,.png,.jpg,.jpeg"
+              maxFileSizeMb={5}
+              loadFile={editData?.id ? () => downloadDocument(editData.id).unwrap() : undefined}
+              primaryText="Upload Document"
+              secondaryText="Supports PDF, DOCX, PNG, JPG/JPEG (Max 5MB)"
+              dragProps={{
+                sx: { flexDirection: formik.values.document ? 'row' : 'column', gap: 1 },
+              }}
+              validateFile={(file) => {
+                if (!file.size) return 'Select a non-empty file.';
+                if (file.name.length > 255 || !/\.(pdf|docx|png|jpe?g)$/i.test(file.name))
+                  return 'Select a PDF, DOCX, PNG or JPG/JPEG document.';
+                return undefined;
+              }}
+              onChange={(file) => {
+                setDocumentError('');
+                formik.setFieldValue('document', file ?? null);
+                formik.setFieldValue('documentChanged', !!file || !!editData?.document);
+              }}
+              onReject={setDocumentError}
+            />
+            {documentError && (
+              <Alert
+                severity="error"
+                action={
+                  <Button color="inherit" size="small" onClick={() => setDocumentError('')}>
+                    Dismiss
+                  </Button>
+                }
+              >
+                {documentError}
+              </Alert>
+            )}
           </FormSectionCard>
         </Stack>
       </DialogScrollContent>
@@ -404,7 +502,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
         <Button
           startIcon={<Iconify icon={GlobalIcons.cancel} />}
           onClick={() => onClose(null, false)}
-          disabled={isAddLoading || isUpdateLoading}
+          disabled={saving}
           variant="outlined"
           size="small"
         >
@@ -421,8 +519,8 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
           type="button"
           variant="contained"
           size="small"
-          loading={isAddLoading || isUpdateLoading}
-          disabled={isAddLoading || isUpdateLoading}
+          loading={saving}
+          disabled={saving || !!documentError}
           onClick={handleSubmit}
         >
           {editData ? 'Update' : 'Submit'}

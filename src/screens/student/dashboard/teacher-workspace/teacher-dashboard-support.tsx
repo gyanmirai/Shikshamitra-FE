@@ -1,3 +1,4 @@
+import type { DateRange } from 'src/components/custom-date-range-picker';
 import type { BirthdayPeriod } from 'src/redux/student/records/student-birthdays-api';
 import type { TeacherStudentDashboard } from 'src/redux/student/dashboard/student-module-dashboard-types';
 
@@ -5,21 +6,29 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { fNumber } from 'src/utils/format-number';
 import { Scrollbar } from 'src/components/scrollbar';
-import CustomSelect from 'src/components/custom-select';
 import { studentPaths } from 'src/constants/student-menu';
 import { EmptyContent } from 'src/components/empty-content';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { useGetStudentBirthdaysQuery } from 'src/redux/student/records/student-birthdays-api';
+import { dashboardLiveQueryOptions } from 'src/redux/student/dashboard/student-dashboard-cache';
 import { Box, Menu, Stack, Button, Divider, MenuItem, Skeleton, Typography } from '@mui/material';
 
 import { teacherClassLabels } from './teacher-dashboard-class-labels';
-import { formatBirthdayDate } from '../../records/student-birthday-filters';
 import { useBirthdaySchoolDay } from '../../records/use-birthday-school-day';
 import {
   AdminDashboardPanel,
   DashboardMetricIcon,
+  DashboardActionButton,
   DashboardWorkspaceLink,
 } from '../admin-workspace/admin-dashboard-panel';
+import {
+  parseBirthdayDate,
+  formatBirthdayDate,
+  birthdayPresetDates,
+  getBirthdayDateRange,
+  birthdayDateShortcuts,
+} from '../../records/student-birthday-filters';
 
 type BirthdayProps = {
   data: TeacherStudentDashboard;
@@ -34,13 +43,10 @@ type SupportProps = BirthdayProps & {
   onOpenPending: () => void;
 };
 
-const birthdayPeriods = [
-  { value: 'today', label: 'Today' },
-  { value: 'next7Days', label: 'Next 7 days' },
-  { value: 'thisMonth', label: 'This month' },
-];
-
-function LeaveRequestsAction({ data, divisionId }: Pick<SupportProps, 'data' | 'divisionId'>) {
+export function LeaveRequestsAction({
+  data,
+  divisionId,
+}: Pick<SupportProps, 'data' | 'divisionId'>) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const options = data.classes.flatMap((item) =>
     item.pendingLeaveHref && (!divisionId || item.divisionId === divisionId)
@@ -96,20 +102,49 @@ function LeaveRequestsAction({ data, divisionId }: Pick<SupportProps, 'data' | '
   );
 }
 
-function TeacherAttention({
+export function TeacherAttention({
   data,
   divisionId,
   pendingCount,
   onOpenPending,
-}: Pick<SupportProps, 'data' | 'divisionId' | 'pendingCount' | 'onOpenPending'>) {
+  repeatedAbsenceCount,
+  followUpLoading,
+  followUpError,
+  retryFollowUp,
+  openTasks,
+}: Pick<SupportProps, 'data' | 'divisionId' | 'pendingCount' | 'onOpenPending'> & {
+  repeatedAbsenceCount?: number;
+  followUpLoading?: boolean;
+  followUpError?: boolean;
+  retryFollowUp?: () => unknown;
+  openTasks?: (queue?: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const absences = data.absences ?? [];
   const hasLeave = data.pendingLeaveCount != null;
   const showPending = pendingCount != null;
-  if (!hasLeave && !showPending && data.absences == null) return null;
+  if (
+    !hasLeave &&
+    !showPending &&
+    data.absences == null &&
+    repeatedAbsenceCount == null &&
+    !followUpLoading &&
+    !followUpError
+  )
+    return null;
 
   return (
-    <AdminDashboardPanel title="Needs Attention" icon="mdi:clipboard-alert-outline">
+    <AdminDashboardPanel
+      title="Needs Attention & student follow-up"
+      icon="mdi:clipboard-alert-outline"
+      action={
+        openTasks && (
+          <Button size="small" color="inherit" onClick={() => openTasks()}>
+            View tasks
+          </Button>
+        )
+      }
+    >
       <Stack spacing={1.25}>
         {showPending && (
           <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
@@ -119,9 +154,10 @@ function TeacherAttention({
               <Typography variant="subtitle1">{fNumber(pendingCount)}</Typography>
             </Box>
             {pendingCount > 0 && (
-              <Button size="small" color="inherit" variant="outlined" onClick={onOpenPending}>
-                View registers
-              </Button>
+              <DashboardActionButton
+                label="View registers to submit in tasks"
+                onClick={() => (openTasks ? openTasks('registers') : onOpenPending())}
+              />
             )}
           </Stack>
         )}
@@ -132,8 +168,42 @@ function TeacherAttention({
               <Typography variant="body2">Pending leave requests</Typography>
               <Typography variant="subtitle1">{fNumber(data.pendingLeaveCount)}</Typography>
             </Box>
-            {Boolean(data.pendingLeaveCount) && (
-              <LeaveRequestsAction data={data} divisionId={divisionId} />
+            {Boolean(data.pendingLeaveCount) &&
+              (openTasks ? (
+                <DashboardActionButton
+                  label="View pending leave requests"
+                  onClick={() => openTasks('leave')}
+                />
+              ) : (
+                <LeaveRequestsAction data={data} divisionId={divisionId} />
+              ))}
+          </Stack>
+        )}
+        {(repeatedAbsenceCount != null || followUpLoading || followUpError) && (
+          <Stack direction="row" alignItems="center" gap={1}>
+            <DashboardMetricIcon icon="mdi:account-alert-outline" />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="body2">Repeated absences</Typography>
+              {followUpError ? (
+                <Typography variant="caption" color="text.secondary">
+                  Could not load
+                </Typography>
+              ) : followUpLoading && repeatedAbsenceCount == null ? (
+                <Skeleton width={32} />
+              ) : (
+                <Typography variant="subtitle1">{fNumber(repeatedAbsenceCount ?? 0)}</Typography>
+              )}
+            </Box>
+            {followUpError && (
+              <Button size="small" onClick={retryFollowUp}>
+                Retry
+              </Button>
+            )}
+            {!followUpError && Boolean(repeatedAbsenceCount) && openTasks && (
+              <DashboardActionButton
+                label="View repeated absences"
+                onClick={() => openTasks('repeated-absences')}
+              />
             )}
           </Stack>
         )}
@@ -205,9 +275,11 @@ function TeacherAttention({
   );
 }
 
-function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: BirthdayProps) {
+export function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: BirthdayProps) {
   const schoolDayKey = useBirthdaySchoolDay();
-  const [period, setPeriod] = useState<Exclude<BirthdayPeriod, 'custom'>>('next7Days');
+  const [range, setRange] = useState<{ startDate: string; endDate: string }>();
+  const period: BirthdayPeriod = range ? 'custom' : 'next7Days';
+  const customRange = range && getBirthdayDateRange(range.startDate, range.endDate);
   const scope = data.classes.find((item) => item.divisionId === divisionId);
   const query = useGetStudentBirthdaysQuery(
     {
@@ -217,14 +289,13 @@ function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: Bir
       assignedOnly: true,
       divisionId: scope?.divisionId,
       period,
+      ...range,
       skipCount: 0,
-      maxResultCount: 2,
+      maxResultCount: 8,
     },
     {
-      skip: Boolean(divisionId && !scope),
-      refetchOnMountOrArgChange: true,
-      refetchOnFocus: true,
-      refetchOnReconnect: true,
+      skip: Boolean((divisionId && !scope) || customRange?.error),
+      ...dashboardLiveQueryOptions,
     }
   );
   const page = query.isError ? undefined : query.currentData;
@@ -233,26 +304,43 @@ function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: Bir
     assignedOnly: '1',
     year: academicYearId,
     period,
+    ...range,
     ...(scope && { division: scope.divisionId }),
   })}`;
   const denied =
     query.error && 'status' in query.error && [401, 403].includes(Number(query.error.status));
 
   if (denied || (divisionId && !scope)) return null;
+  const reference = parseBirthdayDate(page?.schoolDate ?? schoolDayKey);
+  const pickedRange: DateRange =
+    customRange?.dates ?? (reference ? birthdayPresetDates('next7Days', reference) : [null, null]);
+  const selectRange = ([from, to]: DateRange) => {
+    if (!from || !to) {
+      setRange(undefined);
+      return;
+    }
+    setRange({ startDate: from.format('YYYY-MM-DD'), endDate: to.format('YYYY-MM-DD') });
+  };
 
   return (
     <AdminDashboardPanel
-      title="Upcoming Birthdays"
+      title="Birthdays"
       icon="mdi:cake-variant-outline"
+      actionFullWidthOnMobile
       action={
-        <CustomSelect
-          label="Birthday period"
-          value={period}
-          options={birthdayPeriods}
-          size="small"
-          onChange={(value) => setPeriod(value as typeof period)}
-          formControlProps={{ sx: { minWidth: 120 } }}
-        />
+        <Box sx={{ width: { xs: '100%', sm: 248 }, maxWidth: 1 }}>
+          <CustomDateRangePicker
+            label="Birthday dates"
+            dateFormat="DD/MM/YYYY"
+            value={pickedRange}
+            referenceDate={reference ?? undefined}
+            showShortcuts
+            shortcuts={reference ? birthdayDateShortcuts(reference) : undefined}
+            onChange={selectRange}
+            error={Boolean(customRange?.error)}
+            helperText={customRange?.error}
+          />
+        </Box>
       }
     >
       <Stack spacing={1} aria-busy={query.isFetching}>
@@ -269,6 +357,10 @@ function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: Bir
           >
             Birthdays could not be loaded.
           </StudentFeedback>
+        ) : customRange?.error ? (
+          <Typography variant="body2" color="text.secondary">
+            Choose a valid birthday range.
+          </Typography>
         ) : !page ? (
           <Stack spacing={0.5} role="status" aria-label="Loading birthdays">
             <Skeleton variant="rounded" height={32} />
@@ -291,7 +383,17 @@ function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: Bir
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="subtitle2" noWrap title={student.studentName}>
-                    {student.studentName}
+                    {student.canOpenProfile ? (
+                      <Link
+                        prefetch={false}
+                        href={`${studentPaths.records.studentList}?student=${encodeURIComponent(student.studentId)}&view=overview&year=${encodeURIComponent(academicYearId)}`}
+                        style={{ color: 'inherit' }}
+                      >
+                        {student.studentName}
+                      </Link>
+                    ) : (
+                      student.studentName
+                    )}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
                     {[student.standardName, student.divisionName].filter(Boolean).join(' · ')}
@@ -313,7 +415,7 @@ function TeacherBirthdays({ data, academicYearId, identityKey, divisionId }: Bir
             <DashboardWorkspaceLink
               href={href}
               label="View birthdays"
-              text="View birthdays"
+              text="Show more"
               icon="mdi:cake-variant-outline"
             />
           </Box>

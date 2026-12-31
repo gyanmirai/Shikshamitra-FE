@@ -119,6 +119,7 @@ export interface IHomeworkTableProps {
   canAdd?: boolean;
   canView?: boolean;
   canDelete?: boolean;
+  canReviewReminders?: boolean;
 }
 
 export interface TStudentGrade {

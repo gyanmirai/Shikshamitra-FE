@@ -51,6 +51,7 @@ import {
   getAdmissionInquiryIdentityErrors,
 } from 'src/screens/student/admissions/admission-inquiry-model';
 
+import { TurnstileChallenge } from './turnstile-challenge';
 import { projectPublicInquirySections } from './public-inquiry-schema';
 import { type SiblingReview, VerifiedSiblingDialog } from './verified-sibling-dialog';
 import {
@@ -104,6 +105,8 @@ type PublicOffering = {
   unavailableReason?: string | null;
 };
 type PublicContext = {
+  captchaRequired?: boolean;
+  captchaSiteKey?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
   offerings: PublicOffering[];
@@ -547,6 +550,9 @@ function InquiryForm({
   const reviewRequested = useRef(false);
   const [requestError, setRequestError] = useState('');
   const [siblingReview, setSiblingReview] = useState<SiblingReview | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const captchaRequired = context.captchaRequired === true;
   const submission = useRef<{ payload: string; requestId?: string } | null>(null);
   const inquiryUrl = `${apiBase}/public/admission-inquiries/${encodeURIComponent(token)}`;
   const sections = projectPublicInquirySections(context.form?.sections ?? [])
@@ -668,7 +674,12 @@ function InquiryForm({
           })),
       };
 
-      const sendInquiry = (verified?: { studentId: string; accessToken: string }) => {
+      const sendInquiry = async (
+        challengeToken: string | null,
+        verified?: { studentId: string; accessToken: string }
+      ) => {
+        if (captchaRequired && !challengeToken)
+          throw new Error('Complete the security check before submitting your inquiry.');
         const body = verified ? { ...payload, siblingStudentId: verified.studentId } : payload;
         const serializedPayload = JSON.stringify(body);
         if (submission.current?.payload !== serializedPayload) {
@@ -684,6 +695,7 @@ function InquiryForm({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            ...(challengeToken && { 'X-Turnstile-Token': challengeToken }),
             ...(verified && { Authorization: `Bearer ${verified.accessToken}` }),
           },
           body: JSON.stringify({ ...body, requestId: submission.current.requestId }),
@@ -696,13 +708,16 @@ function InquiryForm({
           guardianPhone: identity.guardianPhone,
           guardianEmail: identity.guardianEmail,
           parentRelationship: identity.parentRelationship,
-          submit: (studentId, accessToken) => sendInquiry({ studentId, accessToken }),
+          captchaRequired,
+          captchaSiteKey: context.captchaSiteKey,
+          submit: (studentId, accessToken, challengeToken) =>
+            sendInquiry(challengeToken, { studentId, accessToken }),
         });
         return;
       }
 
       try {
-        const response = await sendInquiry();
+        const response = await sendInquiry(captchaToken);
         onSubmitted(
           await readPublicInquirySubmission(
             response,
@@ -715,6 +730,11 @@ function InquiryForm({
             ? failure.message
             : 'We could not receive your inquiry. Check the details and try again.'
         );
+      } finally {
+        if (captchaRequired) {
+          setCaptchaToken(null);
+          setCaptchaReset((value) => value + 1);
+        }
       }
     },
   });
@@ -910,6 +930,13 @@ function InquiryForm({
             </FormHelperText>
           )}
         </ShakingTextField>
+        {captchaRequired && !siblingReview && (
+          <TurnstileChallenge
+            siteKey={context.captchaSiteKey}
+            resetKey={captchaReset}
+            onTokenChange={setCaptchaToken}
+          />
+        )}
         {requestError && (
           <StudentFeedback notificationKey="STU-0682" presentation="persistent" severity="error">
             {requestError}
@@ -946,7 +973,7 @@ function InquiryForm({
             startIcon={<Iconify icon={GlobalIcons.submit} />}
             size="small"
             variant="contained"
-            disabled={readingPhoto || formik.isSubmitting}
+            disabled={readingPhoto || formik.isSubmitting || (captchaRequired && !captchaToken)}
           >
             Submit
           </LoadingButton>

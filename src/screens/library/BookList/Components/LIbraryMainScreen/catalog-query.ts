@@ -2,7 +2,7 @@ export type CatalogView = 'list' | 'cover' | 'summary';
 
 const positiveInteger = (value: string | null, fallback: number) => {
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 2147483647 ? parsed : fallback;
 };
 
 export function readCatalogQuery(params: URLSearchParams, academicYearId?: string) {

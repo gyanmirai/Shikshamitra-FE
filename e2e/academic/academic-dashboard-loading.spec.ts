@@ -16,7 +16,7 @@ import { login, prepare, fixtureApi, expectHealthy } from './academic-module-set
     let release!: () => void;
     let pending = new Promise<void>((resolve) => { release = resolve; });
     let requests = 0;
-    await page.route('**/api/academic/dashboard/insights*', async (route) => {
+    await page.route('**/api/academic/dashboard/insights?*', async (route) => {
       requests += 1;
       await pending;
       await route.continue();
@@ -48,7 +48,7 @@ import { login, prepare, fixtureApi, expectHealthy } from './academic-module-set
     await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
     expect(requests).toBe(2);
 
-    await page.getByRole('link', { name: 'Timetable management', exact: true }).click();
+    await page.getByRole('link', { name: /View timetable|Timetable management/i }).first().click();
     await expect(page).toHaveURL(/\/academic\/newTimetable/);
     await page.goBack();
     await expect(overview).toBeVisible();

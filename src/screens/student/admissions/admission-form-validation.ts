@@ -1,5 +1,5 @@
-import * as Yup from 'yup';
 import dayjs from 'dayjs';
+import * as Yup from 'yup';
 
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { getAdmissionPhotoError } from './admission-profile-photo';
@@ -75,6 +75,25 @@ function isEmpty(value: unknown) {
   );
 }
 
+const ADDRESS_ANSWER_KEYS = ['addressLine1', 'addressLine2', 'city', 'state', 'country', 'postalCode'];
+
+function isEmptyFieldAnswer(field: AdmissionFormValidationField, value: unknown) {
+  if (isEmpty(value)) return true;
+  if (field.fieldType !== 7 && field.fieldType !== 11) return false;
+  try {
+    const decoded = typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+    if (field.fieldType === 7 && Array.isArray(decoded))
+      return decoded.every((item) => item == null || (typeof item === 'string' && !item.trim()));
+    if (field.fieldType === 11 && decoded && typeof decoded === 'object' && !Array.isArray(decoded)) {
+      const address = decoded as Record<string, unknown>;
+      return !ADDRESS_ANSWER_KEYS.some((key) => typeof address[key] === 'string' && address[key].trim());
+    }
+  } catch {
+    // Malformed non-empty values are not cleared answers.
+  }
+  return false;
+}
+
 function fieldError(
   field: AdmissionFormValidationField,
   config: ValidationConfiguration,
@@ -89,7 +108,8 @@ function createFieldSchema(
   requireComplete: boolean,
   sectionRule?: string | null,
   stepRule?: string | null,
-  registrationAge?: RegistrationAgeContext
+  registrationAge?: RegistrationAgeContext,
+  isRuleVisible = isAdmissionRuleVisible
 ) {
   return Yup.mixed().test('admission-field-validation', function validate(value) {
     const parent = (this.parent ?? {}) as DynamicValues;
@@ -97,19 +117,19 @@ function createFieldSchema(
       Object.entries(parent).map(([key, current]) => [key, asText(current)])
     );
     if (
-      !isAdmissionRuleVisible(stepRule, values) ||
-      !isAdmissionRuleVisible(sectionRule, values) ||
-      !isAdmissionRuleVisible(field.visibilityRuleJson, values)
+      !isRuleVisible(stepRule, values) ||
+      !isRuleVisible(sectionRule, values) ||
+      !isRuleVisible(field.visibilityRuleJson, values)
     )
       return true;
 
     const config = parseConfiguration(field.validationJson);
-    if (isEmpty(value)) {
+    if (isEmptyFieldAnswer(field, value)) {
       if (
         requireComplete &&
         !isOptionalStudentNamePart(field) &&
         (field.required ||
-          (field.requiredRuleJson && isAdmissionRuleVisible(field.requiredRuleJson, values)))
+          (field.requiredRuleJson && isRuleVisible(field.requiredRuleJson, values)))
       ) {
         return this.createError({ message: fieldError(field, config, 'message', 'is required.') });
       }
@@ -255,7 +275,8 @@ function createRepeatableFieldSchema(
   minimumEntries: number,
   maximumEntries: number,
   sectionRule?: string | null,
-  stepRule?: string | null
+  stepRule?: string | null,
+  isRuleVisible = isAdmissionRuleVisible
 ) {
   return Yup.mixed().test('admission-repeatable-field-validation', function validate(value) {
     const values = Object.fromEntries(
@@ -264,7 +285,7 @@ function createRepeatableFieldSchema(
         asText(current),
       ])
     );
-    if (!isAdmissionRuleVisible(stepRule, values) || !isAdmissionRuleVisible(sectionRule, values))
+    if (!isRuleVisible(stepRule, values) || !isRuleVisible(sectionRule, values))
       return true;
     if (!requireComplete && isEmpty(value)) return true;
     let entries: unknown[] = [];
@@ -282,7 +303,7 @@ function createRepeatableFieldSchema(
       requireComplete &&
       !isOptionalStudentNamePart(field) &&
       field.required &&
-      entries.some(isEmpty)
+      entries.some((entry) => isEmptyFieldAnswer(field, entry))
     )
       return this.createError({ message: `${field.label} is required in every entry.` });
     return true;
@@ -303,7 +324,8 @@ function isLocationValue(value: string) {
 export function buildDynamicAdmissionYupSchema(
   form: AdmissionFormValidationDefinition,
   registrationAge?: RegistrationAgeContext,
-  mode: AdmissionValidationMode = 'complete'
+  mode: AdmissionValidationMode = 'complete',
+  isRuleVisible = isAdmissionRuleVisible
 ) {
   const requireComplete = mode === 'complete';
   const shape = form.sections
@@ -322,14 +344,16 @@ export function buildDynamicAdmissionYupSchema(
               section.minEntries ?? 0,
               section.maxEntries ?? 1,
               section.visibilityRuleJson,
-              section.stepVisibilityRuleJson
+              section.stepVisibilityRuleJson,
+              isRuleVisible
             )
           : createFieldSchema(
               field,
               requireComplete,
               section.visibilityRuleJson,
               section.stepVisibilityRuleJson,
-              registrationAge
+              registrationAge,
+              isRuleVisible
             ),
       }),
       {}
@@ -341,10 +365,11 @@ export function getDynamicAdmissionValidationErrors(
   form: AdmissionFormValidationDefinition,
   values: DynamicValues,
   registrationAge?: RegistrationAgeContext,
-  mode: AdmissionValidationMode = 'complete'
+  mode: AdmissionValidationMode = 'complete',
+  isRuleVisible = isAdmissionRuleVisible
 ) {
   try {
-    buildDynamicAdmissionYupSchema(form, registrationAge, mode).validateSync(values, {
+    buildDynamicAdmissionYupSchema(form, registrationAge, mode, isRuleVisible).validateSync(values, {
       abortEarly: false,
     });
     return {};

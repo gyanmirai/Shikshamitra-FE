@@ -1,4 +1,5 @@
 import { it, expect, describe } from 'vitest';
+import { normalizeEducationBoardDate } from 'src/utils/education-board-date';
 
 import { paymentTermValidationSchema } from './PaymentTermValidationSchema';
 
@@ -46,6 +47,89 @@ it.each(['Apr 2026', 'Quarter 1', 'Half-Yearly 1', 'Annual Payment', 'Installmen
 );
 
 describe('paymentTermValidationSchema invoice creation', () => {
+  it.each(['OnInstallmentStartDate', 'SpecificDate'])(
+    'allows one installment with no due date using %s',
+    async (demandGenerationRule) => {
+      const value = {
+        ...validPaymentTerm,
+        demandGenerationRule,
+        installments: [{ ...validPaymentTerm.installments[0], dueDate: null }],
+      };
+      await expect(paymentTermValidationSchema([board]).validate(value)).resolves.toMatchObject(value);
+    }
+  );
+
+  it('requires a date on every installment when multiple installments exist', async () => {
+    const first = validPaymentTerm.installments[0];
+    const value = {
+      ...validPaymentTerm,
+      demandGenerationRule: 'OnInstallmentStartDate',
+      installments: [
+        { ...first, dueDate: null, endDate: '2026-09-30', allocationPercentage: 50 },
+        { ...first, sequence: 2, installmentName: 'Installment 2', startDate: '2026-10-01',
+          dueDate: null, allocationPercentage: 50 },
+      ],
+    };
+    await expect(paymentTermValidationSchema([board]).validate(value, { abortEarly: false })).rejects.toMatchObject({
+      inner: expect.arrayContaining([
+        expect.objectContaining({ path: 'installments[0].dueDate', message: 'Due date is required' }),
+        expect.objectContaining({ path: 'installments[1].dueDate', message: 'Due date is required' }),
+      ]),
+    });
+  });
+
+  it.each(['OnDueDate', 'XDaysBeforeDue'])(
+    'requires an explicit date when selecting the %s invoice rule',
+    async (demandGenerationRule) => {
+      const value = {
+        ...validPaymentTerm,
+        demandGenerationRule,
+        demandOffsetDays: 1,
+        installments: [{ ...validPaymentTerm.installments[0], dueDate: null }],
+      };
+      await expect(paymentTermValidationSchema([board]).validate(value)).rejects.toThrow(
+        'Select an invoice date rule that does not require a due date, or enter a due date'
+      );
+    }
+  );
+
+  it('still validates the board period without a payment due date', async () => {
+    const value = {
+      ...validPaymentTerm,
+      installments: [{ ...validPaymentTerm.installments[0], dueDate: null, demandDate: '2027-04-01' }],
+    };
+    await expect(paymentTermValidationSchema([board]).validate(value)).rejects.toThrow(
+      'Invoice date must be within the selected board period'
+    );
+  });
+
+  it('rejects a supplied invalid due date even for one installment', async () => {
+    const value = {
+      ...validPaymentTerm,
+      installments: [{ ...validPaymentTerm.installments[0], dueDate: 'not-a-date' }],
+    };
+    await expect(paymentTermValidationSchema([board]).validate(value)).rejects.toThrow('Enter a valid due date');
+  });
+
+  it('accepts the inclusive dates of a legacy board and rejects dates outside that period', async () => {
+    const legacyBoard = {
+      id: board.id,
+      startDate: normalizeEducationBoardDate('2029-05-31T18:30:00Z'),
+      endDate: normalizeEducationBoardDate('2030-05-28T18:30:00Z'),
+    };
+    const schema = paymentTermValidationSchema([legacyBoard]);
+    const installment = {
+      ...validPaymentTerm.installments[0],
+      startDate: '2029-06-01',
+      endDate: '2030-05-29',
+      demandDate: '2029-06-01',
+      dueDate: '2030-05-29',
+    };
+    await expect(schema.validate({ ...validPaymentTerm, installments: [installment] })).resolves.toBeDefined();
+    await expect(schema.validate({ ...validPaymentTerm, installments: [{ ...installment, dueDate: '2030-05-30' }] })).rejects.toThrow('within the selected board period');
+    await expect(schema.validate({ ...validPaymentTerm, installments: [{ ...installment, startDate: '2029-05-31' }] })).rejects.toThrow('within the selected board period');
+  });
+
   it('requires an invoice date when schedule-wide invoice creation is enabled', async () => {
     const value = {
       ...validPaymentTerm,

@@ -8,10 +8,8 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import {
   usePayrollRegisterQuery,
-  usePayrollRegisterRowsQuery,
   usePayrollPreviewLookupQuery,
   usePayrollPreviewStatusQuery,
-  usePayrollRegisterQueryState,
   useStartPayrollPreviewMutation,
   usePayrollPreviewEmployeesQuery,
 } from 'src/redux/runPayroll/payroll-preview-run-api';
@@ -78,16 +76,15 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       mounted.current = false;
     };
   }, []);
-  const registerArgs = { month, academicYearId, page, pageSize, search, ...registerCriteria };
+  const registerArgs = {
+    month, academicYearId, page, pageSize, search, ...registerCriteria, includePreview: !urlRunId,
+  };
   const canReadRegister = Boolean(useRegister && month && academicYearId);
-  const cachedRegister = usePayrollRegisterQueryState(registerArgs, { skip: !canReadRegister });
-  const openWithRows = canReadRegister && page === 0 && !cachedRegister.currentData;
-  const openingRows = usePayrollRegisterRowsQuery(
-    { ...registerArgs, pageSize: Math.min(pageSize, 25) },
-    { skip: !openWithRows }
-  );
-  const waitingForOpeningRows =
-    openWithRows && !openingRows.currentData && !openingRows.isError && !cachedRegister.isError;
+  const registerQuery = usePayrollRegisterQuery(registerArgs, {
+    skip: !canReadRegister,
+    refetchOnFocus: true,
+    refetchOnMountOrArgChange: true,
+  });
   const [display, setDisplay] = useState<{ key: string; data: PayrollPreviewPage } | null>(null);
   const [failure, setFailure] = useState<(PreviewFailure & { key: string }) | null>(null);
   const [request, setRequest] = useState<PreviewRequest | null>(null);
@@ -104,27 +101,36 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   const lookupQuery = usePayrollPreviewLookupQuery(
     { month, academicYearId },
     {
-      skip: !month || !academicYearId || Boolean(urlRunId) || waitingForOpeningRows,
+      skip: useRegister || !month || !academicYearId || Boolean(urlRunId),
       refetchOnFocus: true,
       refetchOnMountOrArgChange: true,
     }
   );
-  const lookupFailed = !urlRunId && Boolean(lookupQuery.isError);
-  const discoveredRun = lookupFailed ? null : lookupQuery.currentData?.currentRun;
+  // The register and its lookup come from the same authorized month and staff scope.
+  const lookup = useRegister ? registerQuery.currentData?.previewLookup : lookupQuery.currentData;
+  const lookupRead = useRegister ? registerQuery : lookupQuery;
+  const lookupFailed = !urlRunId && Boolean(lookupRead.isError);
+  const discoveredRun = lookupFailed || urlRunId ? null : lookup?.currentRun;
   const requestedRunId =
     (activeRequest?.awaitingUrl && activeRequest.id) || urlRunId || discoveredRun?.id || '';
   const isLookingUp = Boolean(
-    month && academicYearId && !requestedRunId && lookupQuery.isFetching && !lookupFailed
+    month && academicYearId && !requestedRunId && lookupRead.isFetching && !lookupFailed
+  );
+  const useEmbeddedStatus = Boolean(
+    useRegister &&
+    discoveredRun?.id === requestedRunId &&
+    discoveredRun.status !== 'QUEUED' &&
+    discoveredRun.status !== 'RUNNING'
   );
   const statusQuery = usePayrollPreviewStatusQuery(requestedRunId, {
-    skip: !requestedRunId || !academicYearId || waitingForOpeningRows,
+    skip: !requestedRunId || !academicYearId || useEmbeddedStatus,
     pollingInterval,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
   const status =
-    statusQuery.currentData ||
+    (!useEmbeddedStatus && statusQuery.currentData) ||
     (discoveredRun?.id === requestedRunId ? (discoveredRun ?? undefined) : undefined);
   const matches = status?.month === month && status.academicYearId === academicYearId;
   const obsoleteUrlRun = Boolean(
@@ -150,11 +156,6 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     ? requestedRunId
     : matchingStatus?.lastCompletedRunId || previousPage?.previewRunId || '';
   const registerKey = JSON.stringify(registerArgs);
-  const registerQuery = usePayrollRegisterQuery(registerArgs, {
-    skip: !canReadRegister,
-    refetchOnFocus: true,
-    refetchOnMountOrArgChange: true,
-  });
   const employeesQuery = usePayrollPreviewEmployeesQuery(
     { id: completedId, page, pageSize, search },
     { skip: useRegister || !completedId, refetchOnFocus: true, refetchOnMountOrArgChange: true }
@@ -194,7 +195,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     currentPage,
     previousPage,
     lookupFailed,
-    lookupQuery,
+    lookupQuery: lookupRead,
     statusQuery,
     pageQuery,
   });
@@ -213,10 +214,10 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     });
   const hasError = Boolean(error);
   const canRequestPreview =
-    !waitingForOpeningRows &&
+    (!useRegister || Boolean(registerQuery.currentData && !registerQuery.isError && !registerQuery.isFetching)) &&
     !lookupFailed &&
     !statusQuery.isError &&
-    (matches || (!requestedRunId && !isLookingUp && lookupQuery.currentData?.currentRun === null));
+    (matches || (!requestedRunId && !isLookingUp && lookup?.currentRun === null));
 
   const loadPreview = useCallback(
     async (refresh = false): Promise<PayrollPreviewStatus | null> => {
@@ -311,14 +312,18 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     setRefreshingContext(requestedContext);
     setFailure(null);
     try {
+      if (useEmbeddedStatus) {
+        const rows = await registerQuery.refetch();
+        if (!mounted.current || context.current !== requestedContext || rows.error) return false;
+        const latest = rows.data?.previewLookup?.currentRun;
+        return Boolean(
+          latest?.id === requestedRunId && latest?.isCurrent && latest.status === 'SUCCEEDED' &&
+          rows.data?.previewRunId === requestedRunId && rows.data.isCurrent
+        );
+      }
       if (!requestedRunId) {
-        const lookup = await lookupQuery.refetch();
-        if (!mounted.current || context.current !== requestedContext || lookup.error) return false;
-        if (useRegister) {
-          const rows = await pageQuery.refetch();
-          return mounted.current && context.current === requestedContext && !rows.error;
-        }
-        return true;
+        const result = await lookupRead.refetch();
+        return mounted.current && context.current === requestedContext && !result.error;
       }
       const result = await statusQuery.refetch();
       if (!mounted.current || context.current !== requestedContext) return false;
@@ -350,9 +355,6 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
 
   return {
     data,
-    openingRows:
-      !data && !queryError && openWithRows ? openingRows.currentData?.registerRows : undefined,
-    waitingForOpeningRows,
     tableProps: useRegister ? { isFilter: false, serverSideSort: true } : pageQuery.tableProps,
     registerCriteria,
     runId: completedId,
@@ -363,7 +365,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     lookupFailed,
     readFailed: Boolean(queryError) && !isStarting,
     canRequestPreview,
-    fetching: waitingForOpeningRows || pageQuery.isFetching,
+    fetching: pageQuery.isFetching,
     error,
     status,
     isPreparing,

@@ -82,9 +82,18 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/custom-upload', () => ({ default: () => null }));
 vi.mock('src/hooks/use-formik-error-focus', () => ({ useFormikErrorFocus: vi.fn() }));
 vi.mock('src/components/paginated-search-select', () => ({
-  PaginatedSearchSelect: ({ fetchOptions }: any) => {
+  PaginatedSearchSelect: ({ fetchOptions, onChange }: any) => {
     mocks.fetchStaff = fetchOptions;
-    return null;
+    return (
+      <>
+        <button type="button" onClick={() => onChange(null, { id: 'employee-2', label: 'Riya' })}>
+          Choose another person
+        </button>
+        <button type="button" onClick={() => onChange(null, { id: 'employee-1', label: 'Me' })}>
+          Choose myself
+        </button>
+      </>
+    );
   },
 }));
 vi.mock('src/screens/hr/recovery/hr-setup-controls', () => ({
@@ -285,6 +294,30 @@ describe('Leave request policy-aware validation', () => {
     expect(mocks.create.mock.calls[0][0].body.get('reason')).toBe('Family appointment');
   });
 
+  it('asks before unpaid leave removes pay for a worked day and forgets the answer when dates change', async () => {
+    mocks.create.mockResolvedValue({
+      error: {
+        status: 409,
+        data: { errorCode: 'HR:Leave:WorkedDaysConfirmationRequired', data: { workedDates: ['2026-11-09'] } },
+      },
+    });
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09', '2026-11-09', 'Unpaid');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText(/already shows work on 09-11-2026/)).toBeVisible();
+    expect(mocks.create.mock.calls[0][0].body.has('confirmedWorkedDates')).toBe(false);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit anyway' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+    expect(mocks.create.mock.calls[1][0].body.getAll('confirmedWorkedDates')).toEqual(['2026-11-09']);
+
+    await fillRequest('2026-11-10', '2026-11-10', 'Unpaid');
+    expect(screen.queryByText(/already shows work/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(3));
+    expect(mocks.create.mock.calls[2][0].body.has('confirmedWorkedDates')).toBe(false);
+  });
+
   it('clears the shift selection when changing a request to full-day leave', async () => {
     render(<AddLeaveRequest mode="self" />);
     await fillRequest('2026-11-09');
@@ -330,6 +363,29 @@ describe('Leave request policy-aware validation', () => {
     expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-min-date', '');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+  });
+
+  it('lets HR enter past leave for another person but not for themselves', async () => {
+    render(<AddLeaveRequest mode="hr" />);
+    expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-disable-past', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another person' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-disable-past', 'false')
+    );
+    await fillRequest('2026-11-02', '2026-11-03');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose myself' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(
+      await screen.findByText('Choose today or a later date for your own leave.')
+    ).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another person' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0].body.get('startDate')).toBe('2026-11-02');
   });
 
   it('selects a future zero-notice policy even when today requires five days', async () => {

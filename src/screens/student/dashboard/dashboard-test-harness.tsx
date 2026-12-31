@@ -6,6 +6,7 @@ import { SessionProvider } from 'next-auth/react';
 import { vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
+import { resetSessionRecovery } from 'src/redux/auth/session-recovery';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 
 import StudentDashboard from './index';
@@ -25,7 +26,8 @@ let store: ReturnType<typeof createDashboardStore>;
 export const getDashboardStore = () => store;
 export const requests: string[] = [];
 const session = {
-  profile: { sub: 'teacher-1' },
+  accessToken: 'dashboard-test-token',
+  profile: { sub: 'teacher-1', tenantid: 'school-test' },
   user: { name: 'Test teacher' },
   expires: '2099-01-01T00:00:00Z',
 };
@@ -33,6 +35,7 @@ const session = {
 beforeEach(() => {
   requests.length = 0;
   clearCachedAuthSession();
+  resetSessionRecovery();
   store = createDashboardStore();
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(session)),
@@ -70,6 +73,7 @@ afterEach(async () => {
   await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
   store.dispatch(api.util.resetApiState());
   clearCachedAuthSession();
+  resetSessionRecovery();
 });
 
 export function mount(permissions = dashboardPermissions) {

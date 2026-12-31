@@ -2,16 +2,18 @@ import type { ReactNode } from 'react';
 import type { Theme } from '@mui/material/styles';
 import type { SeatPositionType, SeatLayoutDefinition } from 'src/redux/transport/seat-layout-api';
 
+import { useState, useEffect } from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { FormBusyRegion } from 'src/components/form-busy-region';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import SeatLayoutVehicleFrame from './seat-layout-vehicle-frame';
-import { seatLayoutRows, seatLayoutCapacity } from './seat-layout-model';
+import { geometryError, seatLayoutRows, seatLayoutCapacity } from './seat-layout-model';
 
 type Props = {
   definition: SeatLayoutDefinition;
@@ -26,7 +28,23 @@ type Props = {
   };
   embedded?: boolean;
   registeredCapacity?: number;
+  stabilizeWhileEditing?: boolean;
 };
+
+const previewHeight = 384;
+const geometryUpdateDelay = 180;
+
+function sameGeometry(left: SeatLayoutDefinition, right: SeatLayoutDefinition) {
+  return (
+    left.rows === right.rows &&
+    left.leftSeats === right.leftSeats &&
+    left.rightSeats === right.rightSeats &&
+    left.lastRowSeats === right.lastRowSeats &&
+    left.numbering === right.numbering &&
+    left.driverPosition === right.driverPosition &&
+    left.doorPosition === right.doorPosition
+  );
+}
 
 const palette = {
   Passenger: {
@@ -57,13 +75,54 @@ const currentStyle = {
 };
 const selectedStyle = { bgcolor: 'info.darker', borderColor: 'info.main', color: 'info.lighter' };
 
-export default function SeatLayoutPreview({
+export default function SeatLayoutPreview(props: Props) {
+  const { stabilizeWhileEditing } = props;
+  return stabilizeWhileEditing ? (
+    <EditableSeatLayoutPreview {...props} />
+  ) : (
+    <SeatLayoutPreviewContent {...props} />
+  );
+}
+
+function EditableSeatLayoutPreview(props: Props) {
+  const { definition: draft } = props;
+  const [lastValid, setLastValid] = useState(draft);
+  const invalidGeometry = Boolean(geometryError(draft));
+  const geometryChanged = !sameGeometry(lastValid, draft);
+
+  // Keep the last valid bus mounted during transient number edits. Seat-type changes
+  // remain immediate and rapid geometry changes share a single pending render.
+  useEffect(() => {
+    if (invalidGeometry || lastValid === draft) return undefined;
+    if (!geometryChanged) {
+      setLastValid(draft);
+      return undefined;
+    }
+    const timeout = setTimeout(() => setLastValid(draft), geometryUpdateDelay);
+    return () => clearTimeout(timeout);
+  }, [draft, geometryChanged, invalidGeometry, lastValid]);
+
+  return (
+    <SeatLayoutPreviewContent
+      {...props}
+      definition={geometryChanged || invalidGeometry ? lastValid : draft}
+      invalidDraft={invalidGeometry}
+      updating={geometryChanged && !invalidGeometry}
+    />
+  );
+}
+
+function SeatLayoutPreviewContent({
   definition,
   onSeatClick,
   seating,
   embedded,
   registeredCapacity,
-}: Props) {
+  stabilizeWhileEditing,
+  updating = false,
+  invalidDraft = false,
+}: Props & { updating?: boolean; invalidDraft?: boolean }) {
+  const previewReady = !updating && !invalidDraft;
   const rows = seatLayoutRows(definition);
   const capacity = seatLayoutCapacity(definition);
   const seatSize = seating?.seatSize ?? 32;
@@ -111,8 +170,10 @@ export default function SeatLayoutPreview({
           type={onSeatClick ? 'button' : undefined}
           aria-label={`Seat ${seat.label}, ${state}`}
           aria-pressed={seating && selectable ? Boolean(selected) : undefined}
-          onClick={onSeatClick ? () => onSeatClick(seat.row, seat.position) : undefined}
-          disabled={!onSeatClick || !selectable}
+          onClick={
+            onSeatClick && previewReady ? () => onSeatClick(seat.row, seat.position) : undefined
+          }
+          disabled={!onSeatClick || !selectable || !previewReady}
           sx={{
             flexShrink: 0,
             minWidth: seatSize,
@@ -216,19 +277,41 @@ export default function SeatLayoutPreview({
             Registered capacity: <strong>{registeredCapacity}</strong>
           </Typography>
           <Typography variant="body2">
-            Layout capacity: <strong>{capacity.physical}</strong>
+            Layout capacity: <strong>{previewReady ? capacity.physical : '—'}</strong>
           </Typography>
-          <Label color={registeredCapacity === capacity.physical ? 'success' : 'warning'}>
-            {registeredCapacity === capacity.physical ? 'Capacity matched' : 'Capacity mismatch'}
+          <Label
+            color={previewReady && registeredCapacity === capacity.physical ? 'success' : 'warning'}
+          >
+            {updating
+              ? 'Updating preview'
+              : invalidDraft
+                ? 'Preview paused'
+                : registeredCapacity === capacity.physical
+                  ? 'Capacity matched'
+                  : 'Capacity mismatch'}
           </Label>
         </Stack>
       )}
       {!rows.length ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
-          Enter valid seating dimensions to preview the layout.
-        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            placeItems: 'center',
+            minHeight: stabilizeWhileEditing ? previewHeight : undefined,
+            py: 5,
+            textAlign: 'center',
+          }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            Enter valid seating dimensions to preview the layout.
+          </Typography>
+        </Box>
       ) : (
-        <SeatLayoutVehicleFrame definition={definition} width={vehicleWidth}>
+        <SeatLayoutVehicleFrame
+          definition={definition}
+          width={vehicleWidth}
+          viewportHeight={stabilizeWhileEditing ? previewHeight : undefined}
+        >
           {rows.map((row, index) => (
             <Stack key={index} direction="row" gap="3px" justifyContent="center">
               {index === rows.length - 1 && definition.lastRowSeats !== null ? (
@@ -257,6 +340,15 @@ export default function SeatLayoutPreview({
             </Stack>
           ))}
         </SeatLayoutVehicleFrame>
+      )}
+      {stabilizeWhileEditing && (
+        <Box sx={{ minHeight: 36, textAlign: 'center' }}>
+          {invalidDraft && rows.length > 0 && (
+            <Typography variant="caption" color="text.secondary" role="status">
+              Enter valid seating dimensions to update the preview. Showing the last valid layout.
+            </Typography>
+          )}
+        </Box>
       )}
       <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
         {seating
@@ -317,15 +409,22 @@ export default function SeatLayoutPreview({
       )}
     </>
   );
-  return embedded ? (
+  const preview = stabilizeWhileEditing ? (
+    <FormBusyRegion busy={updating} label="Updating layout preview…">
+      {content}
+    </FormBusyRegion>
+  ) : (
     content
+  );
+  return embedded ? (
+    preview
   ) : (
     <FormSectionCard
       title={registeredCapacity === undefined ? 'Layout Preview' : 'Seat Layout Preview'}
       icon="mdi:bus"
       descriptionTooltip="Preview the actual seat positions. Select a seat to apply its configured type."
     >
-      {content}
+      {preview}
     </FormSectionCard>
   );
 }

@@ -321,7 +321,10 @@ for (const width of [390, 768, 1440]) {
     await expect(page.locator('tbody tr').nth(1)).toContainText('PF rule 020');
     await page.getByRole('button', { name: 'Sort by Wage ceiling', exact: true }).click();
     await expect(page.locator('tbody tr').first()).toContainText('No ceiling');
-    await page.getByRole('button', { name: 'Filter Wage ceiling', exact: true }).click();
+    const wageFilter = page.getByRole('button', { name: 'Filter Wage ceiling', exact: true });
+    // A redraw can replace the SVG path between pointer down and pointer up.
+    await expect(wageFilter.locator('.column-filter-icon')).toHaveCSS('pointer-events', 'none');
+    await wageFilter.click();
     await page.getByRole('combobox', { name: 'Filter Type *', exact: true }).click();
     await page.getByRole('option', { name: 'Greater Than', exact: true }).click();
     await page.getByRole('spinbutton', { name: 'Wage ceiling *', exact: true }).fill('8');

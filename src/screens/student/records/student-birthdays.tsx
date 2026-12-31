@@ -24,11 +24,6 @@ import { useBirthdaySchoolDay } from './use-birthday-school-day';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
 import StudentDirectoryAcademicFilters from './student-directory-academic-filters';
 import {
-  validDashboardFilters,
-  dashboardFiltersFromUrl,
-  dashboardDisplayFilters,
-} from '../dashboard/admin-dashboard-scope';
-import {
   parseBirthdayDate,
   readBirthdayPeriod,
   birthdayPresetDates,
@@ -97,21 +92,12 @@ export default function StudentBirthdays() {
     { skip: !canView || !academicYearId, refetchOnFocus: true, refetchOnMountOrArgChange: true }
   );
   const visibleOptions = options.isError ? undefined : options.currentData;
-  const normalScope = directoryScope(
+  const scope = directoryScope(
     new URLSearchParams(resetForYear ? '' : currentQuery),
-    visibleOptions
+    visibleOptions,
+    false,
+    fromDashboard
   );
-  const filters = dashboardFiltersFromUrl(params, academicYearId);
-  const display = visibleOptions && dashboardDisplayFilters(filters, visibleOptions);
-  const scope = fromDashboard
-    ? {
-        board: display?.board || '',
-        medium: display?.medium || '',
-        classes: display?.class ? [display.class] : [],
-        divisions: display?.division ? [display.division] : [],
-        ready: Boolean(visibleOptions && validDashboardFilters(filters, visibleOptions)),
-      }
-    : normalScope;
   const ready =
     canView && Boolean(academicYearId) && scope.ready && !resetForYear && !needsCustomRange;
   const query = useGetStudentBirthdaysQuery(

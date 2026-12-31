@@ -1,15 +1,14 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { settingPath, securityPath } from 'src/routes/paths';
+import { isHrWorkspace } from 'src/constants/hr-menus';
 
 import GlobalAcademicSearch from './index';
+import { hidesAcademicContext } from './visibility';
 
 export default function RouteAwareAcademicSearch() {
   const pathname = usePathname();
-  const hidesAcademicContext = [settingPath, securityPath].some(
-    (path) => pathname === path || pathname?.startsWith(`${path}/`)
+  return hidesAcademicContext(pathname) ? null : (
+    <GlobalAcademicSearch inHeader key={isHrWorkspace(pathname) ? 'hr' : 'other'} />
   );
-
-  return hidesAcademicContext ? null : <GlobalAcademicSearch />;
 }

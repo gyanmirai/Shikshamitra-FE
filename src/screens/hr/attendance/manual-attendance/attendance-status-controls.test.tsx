@@ -4,8 +4,12 @@ import { createTheme } from 'src/theme/create-theme';
 import { render, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
-import { MANUAL_ATTENDANCE_UI_STATUS as status } from './status-mapper';
+import { AttendanceTimeCell } from './attendance-time-cell';
 import { AttendanceStatusHeader, AttendanceStatusButtons } from './attendance-status-controls';
+import {
+  MANUAL_CORRECTION_BLOCKED_REASON,
+  MANUAL_ATTENDANCE_UI_STATUS as status,
+} from './status-mapper';
 
 const theme = createTheme(defaultSettings);
 const row = { id: 'e1', employeeCode: 'EMP1', status: status.Present, savedStatus: status.Present };
@@ -45,6 +49,32 @@ describe('Manual attendance status controls', () => {
     fireEvent.click(view.getByRole('button', { name: 'Mark EMP1 Pending' }));
     fireEvent.click(view.getByRole('button', { name: 'Mark EMP1 Absent' }));
     expect(onMark.mock.calls).toEqual([[row.id, status.Absent]]);
+    view.unmount();
+  });
+  it('explains why a protected mark and its times cannot be changed', async () => {
+    const onMark = vi.fn();
+    const blocked = { ...row, manualCorrectionBlocked: true, captureMode: 'integrated' as const };
+    const view = render(
+      <ThemeProvider theme={theme}>
+        <AttendanceStatusButtons row={blocked} value={row.status} onMark={onMark} />
+        <AttendanceTimeCell
+          value="09:00"
+          row={blocked}
+          field="timeIn"
+          editingCell={null}
+          setEditingCell={vi.fn()}
+          canMutateCurrentDay
+          statusReadOnly={false}
+          updateRow={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+    const absent = view.getByRole('button', { name: 'Mark EMP1 Absent' });
+    fireEvent.click(absent);
+    expect(onMark).not.toHaveBeenCalled();
+    fireEvent.mouseOver(absent);
+    expect(await view.findByRole('tooltip')).toHaveTextContent(MANUAL_CORRECTION_BLOCKED_REASON);
+    expect(view.queryByRole('button', { name: 'Edit In-Time for EMP1' })).toBeNull();
     view.unmount();
   });
 });

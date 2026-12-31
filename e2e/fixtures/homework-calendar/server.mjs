@@ -62,19 +62,6 @@ http
       send(200, { tasks, writes });
       return;
     }
-    if (url.pathname === '/api/permission-management/permissions') {
-      send(200, {
-        groups: [
-          {
-            permissions: [
-              ...insightsPermissions(),
-              'Academics.HomeworkAndAssignment.LearningTasks.Add',
-            ].map((name) => ({ name, isGranted: true })),
-          },
-        ],
-      });
-      return;
-    }
     if (url.pathname.match(/\/curriculum\/[^/]+\/subject-assignments$/)) {
       send(200, {
         data: {
@@ -200,7 +187,14 @@ http
       headers: { ...req.headers, host: '127.0.0.1:4499' },
       ...(!['GET', 'HEAD'].includes(req.method) ? { body: raw } : {}),
     });
-    send(upstream.status, await upstream.json());
+    const result = await upstream.json();
+    if (url.pathname === '/api/host/session-context' && upstream.ok && result.accountMode === 'tenant') {
+      result.permissions = [
+        ...insightsPermissions(),
+        'Academics.HomeworkAndAssignment.LearningTasks.Add',
+      ].map((name) => ({ name, isGranted: true }));
+    }
+    send(upstream.status, result);
   })
   .listen(4497, '127.0.0.1', () =>
     process.stdout.write('Homework calendar fixture ready on4497\n')

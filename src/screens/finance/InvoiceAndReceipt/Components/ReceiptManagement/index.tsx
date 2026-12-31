@@ -11,13 +11,15 @@ import { Alert, Box, Button } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { formatNumber } from 'src/utils/formate_number';
 import CustomSelect from 'src/components/custom-select';
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { lazy, Suspense, useMemo, useState, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
+import { FinanceDocumentSkeleton } from 'src/screens/finance/components/FinanceContentSkeletons';
 import {
   FeeReceiptKind,
   FEE_RECEIPT_KIND_LABELS,
@@ -26,7 +28,7 @@ import {
   FEE_RECEIPT_VERIFICATION_LABELS,
 } from 'src/redux/invoiceAndReceipt/feeReceiptApi';
 
-import ReceiptPreviewDialog from './Components/ReceiptPreviewDialog';
+const ReceiptPreviewDialog = lazy(() => import('./Components/ReceiptPreviewDialog'));
 
 const RECEIPT_KIND_OPTIONS = [
   { label: 'All', value: 'All' },
@@ -143,7 +145,7 @@ const ReceiptManagement = () => {
           ? (Number(selectedKind) as FeeReceiptKind)
           : undefined,
       search: search || undefined,
-      filters: serializeFinanceTableFilters(filters),
+      filters: serializeFinanceTableFilters(filters, { studentName: 'studentNameOnly' }),
       skipCount,
       maxResultCount,
     };
@@ -159,11 +161,17 @@ const ReceiptManagement = () => {
     type: 'query',
     currentQueryAndMutation: useGetFeeReceiptListQuery,
     params: queryParams,
-    options: { skip: queryParams === null },
+    options: { skip: queryParams === null, refetchOnMountOrArgChange: 15 },
     popupConfig: { error: false },
   });
 
-  const tableData: FeeReceiptListItem[] = currentData?.items ?? [];
+  const tableData = useMemo<FeeReceiptListItem[]>(
+    () => (currentData?.items ?? []).map((item: FeeReceiptListItem) => ({
+      ...item,
+      grNumber: item.grNumber ?? (item.grNo == null ? undefined : String(item.grNo)),
+    })),
+    [currentData?.items]
+  );
   const totalCount: number = currentData?.totalCount ?? 0;
   const receiptKinds = new Map<string, number>();
   for (const receipt of tableData) {
@@ -176,6 +184,41 @@ const ReceiptManagement = () => {
   const columns: IColumn[] = useMemo(
     () => [
       {
+        id: 'rollNo',
+        isFilter: true,
+        filterType: 'string',
+        label: 'Roll No.',
+        align: 'left',
+        width: 96,
+        minWidth: 100,
+        maxWidth: 120,
+        render: (value) => value ?? '—',
+        sticky: true,
+        stickyPosition: 'left',
+        stickyOnMobile: false,
+      },
+      {
+        stickyPosition: 'left',
+        id: 'studentName',
+        isFilter: true,
+        filterType: 'string',
+        label: 'Student Name',
+        align: 'left',
+        width: 150,
+        minWidth: 150,
+        maxWidth: 200,
+        sticky: true,
+        stickyOnMobile: false,
+      },
+      {
+        id: 'grNumber',
+        label: 'GR No.',
+        filterType: 'string',
+        minWidth: 130,
+        isFilter: true,
+        isSort: false,
+      },
+      {
         stickyPosition: 'left',
         id: 'receiptNumber',
         isFilter: true,
@@ -186,23 +229,6 @@ const ReceiptManagement = () => {
         minWidth: 120,
         maxWidth: 160,
         sticky: true,
-      },
-      {
-        stickyPosition: 'left',
-        id: 'studentName',
-        isFilter: true,
-        filterType: 'string',
-        label: 'Name(Gr No.)',
-        align: 'left',
-        width: 150,
-        minWidth: 150,
-        maxWidth: 200,
-        sticky: true,
-        stickyOnMobile: false,
-        render: (value, row) => {
-          const gr = row.grNumber ?? row.grNo;
-          return gr ? `${value} (${gr})` : value;
-        },
       },
       {
         id: 'receiptKind',
@@ -235,17 +261,6 @@ const ReceiptManagement = () => {
         render: (value, row) => row.linkedFinalReceiptNumber
           ? `Final receipt: ${row.linkedFinalReceiptNumber}`
           : FEE_RECEIPT_VERIFICATION_LABELS[value as FeeReceiptVerificationStatus] || 'Not required',
-      },
-      {
-        id: 'rollNo',
-        isFilter: true,
-        filterType: 'string',
-        label: 'Roll No.',
-        align: 'left',
-        width: 96,
-        minWidth: 100,
-        maxWidth: 120,
-        render: (value) => value ?? '—',
       },
       {
         id: 'receiptDate',
@@ -373,7 +388,11 @@ const ReceiptManagement = () => {
         tableTitle="Receipts"
         columns={columns}
         data={tableData}
-        isLoading={isReceiptListLoading || (isReceiptListFetching && !currentData)}
+        isLoading={
+          (!isReady && academicOptionsLoading) ||
+          isReceiptListLoading ||
+          (isReceiptListFetching && !currentData)
+        }
         error={currentData ? undefined : receiptListError}
         onRetry={() => refetchReceipts()}
         serverSidePagination
@@ -410,11 +429,27 @@ const ReceiptManagement = () => {
 
       {/* ── Preview dialog ────────────────────────────────────────────────────── */}
       {previewReceiptId && (
-        <ReceiptPreviewDialog
-          receiptId={previewReceiptId}
-          onClose={() => setPreviewReceiptId(null)}
-          onSelectReceipt={setPreviewReceiptId}
-        />
+        <Suspense
+          fallback={
+            <CustomDialog
+              open
+              title="Receipt Preview"
+              handleClose={() => setPreviewReceiptId(null)}
+              hasForm={false}
+              guardUnsavedChanges={false}
+            >
+              <DialogScrollContent>
+                <FinanceDocumentSkeleton label="Loading receipt preview" />
+              </DialogScrollContent>
+            </CustomDialog>
+          }
+        >
+          <ReceiptPreviewDialog
+            receiptId={previewReceiptId}
+            onClose={() => setPreviewReceiptId(null)}
+            onSelectReceipt={setPreviewReceiptId}
+          />
+        </Suspense>
       )}
     </Box>
   );

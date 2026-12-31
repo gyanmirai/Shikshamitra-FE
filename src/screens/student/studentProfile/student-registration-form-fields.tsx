@@ -4,13 +4,13 @@ import type { RecordRegistrationSource } from 'src/redux/student/records/student
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Box, Stack, Button, Divider, TextField, Typography } from '@mui/material';
-import { isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 import { parseFieldConfiguration } from 'src/screens/student/admissions/form-dialog/form-field-presets';
 import {
   FormSectionCard,
   FormFieldSpacing,
   FormSectionHeader,
 } from 'src/components/form-section-card';
+import { isRetainedRegistrationRuleVisible as isAdmissionRuleVisible } from 'src/screens/student/admissions/admission-visibility-rules';
 
 import { useFamilyEmailControls } from './student-family-email-section';
 import { StudentCustomRuntimeField } from './student-custom-runtime-field';

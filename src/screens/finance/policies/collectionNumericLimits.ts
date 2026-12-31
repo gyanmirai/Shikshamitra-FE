@@ -1,5 +1,7 @@
 export const COLLECTION_MAX_AMOUNT = 999999;
 export const COLLECTION_MAX_DAYS = 365;
+export const COLLECTION_MAX_SLABS = 10;
+export const COLLECTION_SLAB_LIMIT_MESSAGE = `You can add up to ${COLLECTION_MAX_SLABS} escalation slabs.`;
 export type CollectionNumericKind = 'days' | 'amount' | 'percentage';
 
 export const numericMaximum = (kind: CollectionNumericKind) =>

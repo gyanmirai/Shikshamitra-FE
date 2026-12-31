@@ -1,6 +1,14 @@
 import type { Board } from 'src/types/school';
 
-import { boardType, organizationType, academicCalendarType } from 'src/redux/tagTypes';
+import {
+  allTagTypes,
+  boardType,
+  classType,
+  mediumType,
+  divisionType,
+  organizationType,
+  academicCalendarType,
+} from 'src/redux/tagTypes';
 
 import { api } from '../service';
 
@@ -26,7 +34,14 @@ export const boardApi = api.injectEndpoints({
     }),
     getBoards: builder.query({
       query: () => ({ url: '/app/education-board', redirect: 'follow' }),
-      providesTags: [boardType.board],
+      providesTags: [
+        boardType.board,
+        mediumType.medium,
+        organizationType.organization,
+        classType.class,
+        divisionType.division,
+        allTagTypes.userScope,
+      ],
     }),
     getBoardById: builder.query({
       query: (id) => ({ url: `/app/education-board/${id}` }),

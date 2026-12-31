@@ -48,6 +48,7 @@ const snapshot: HrSetupReview = {
   details: ['Synthetic school calendar'],
   notices: [],
 };
+const schoolReviewName = 'Review School Policies Check defaults and optionally record your review.';
 const navigation = [
   'HR.Policies.Calendars',
   'HR.Policies.Attendance',
@@ -70,10 +71,14 @@ const mount = (permissions = grants, academicYearId: string | undefined = 'year-
   return { ...result, setYear: (year: string) => result.rerender(ui(year)) };
 };
 const openSchoolReview = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Review School Policies' }));
+  fireEvent.click(screen.getByRole('button', { name: schoolReviewName }));
 const openPolicyReview = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const openSample = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Staff Policy Check' }));
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Staff Policy Check See which policies apply to one staff member on a date.',
+    })
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -225,7 +230,7 @@ describe('optional HR policy evidence', () => {
   it('loads school evidence and the staff sample only after their own first expansion', () => {
     mount();
     expect(mocks.query).not.toHaveBeenCalled();
-    const schoolReview = screen.getByRole('button', { name: 'Review School Policies' });
+    const schoolReview = screen.getByRole('button', { name: schoolReviewName });
     expect(schoolReview).toHaveAttribute('aria-expanded', 'false');
     expect(schoolReview).toHaveAttribute('aria-controls');
 
@@ -258,7 +263,7 @@ describe('optional HR policy evidence', () => {
     openPolicyReview('Work Calendars');
     fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));
     setYear('year-2');
-    expect(screen.getByRole('button', { name: 'Review School Policies' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: schoolReviewName })).toHaveAttribute(
       'aria-expanded',
       'false'
     );
@@ -352,7 +357,7 @@ describe('optional HR policy evidence', () => {
         }),
     });
     mount();
-    const schoolReview = screen.getByRole('button', { name: 'Review School Policies' });
+    const schoolReview = screen.getByRole('button', { name: schoolReviewName });
     openSchoolReview();
     openPolicyReview('Work Calendars');
     fireEvent.click(screen.getByRole('button', { name: 'Record review for Work Calendars' }));

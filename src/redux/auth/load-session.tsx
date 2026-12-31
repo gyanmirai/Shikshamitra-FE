@@ -1,25 +1,26 @@
 'use client';
 
 import { useRef, useEffect } from 'react';
-import { hrPaths } from 'src/constants/hr-menus';
 import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
+import { hrPaths, isHrWorkspace } from 'src/constants/hr-menus';
+import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
 import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
-import { discardSessionDraftForOtherOwner, SESSION_EXPIRY_EVENT } from '../session-draft-recovery';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
 import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
-import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
-import type { RecoveryAcademicContext } from './session-recovery';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
+import { SESSION_EXPIRY_EVENT, discardSessionDraftForOtherOwner } from '../session-draft-recovery';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
 
 import type { RootState, AppDispatch } from '../store';
+import type { RecoveryAcademicContext } from './session-recovery';
 
 type ApplicationSession = {
   profile?: { sub?: string; tenantid?: string; role?: unknown };
@@ -40,8 +41,17 @@ export default function LoadSession() {
   const sessionRef = useRef(session);
   const segments = useSelectedLayoutSegments();
   const isPublicRoute = segments.includes('(public-route)');
-  const isPayrollEntry =
-    `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}` === hrPaths.payroll.runPayroll;
+  const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`;
+  // InitialWorkspaceReads gives approval settings the first request on direct entry.
+  const isHrAcademicEntry =
+    isHrWorkspace(pathname) && pathname !== hrPaths.payroll.settings.approvalWorkflow;
+  const isPolicyEntry = isFinancePolicyWorkspace(pathname);
+  const isFullFinanceEntry =
+    pathname === financePaths.invoiceReceipt ||
+    pathname === financePaths.fees.adjustments ||
+    pathname === financePaths.concession;
+  const isFeeWorklistEntry = pathname === financePaths.feeRefund || pathname === financePaths.feeCollection;
+  const isAcademicEntry = isHrAcademicEntry || isPolicyEntry || isFullFinanceEntry || isFeeWorklistEntry;
   const initializationVersion = useSelector((state: RootState) => state.auth.initializationVersion);
   const academicContext = useSelector((state: RootState) => state.globalState as RecoveryAcademicContext);
   const previousAcademicContext = useRef(academicContext);
@@ -179,7 +189,7 @@ export default function LoadSession() {
 
   useEffect(() => {
     if (
-      !isPayrollEntry ||
+      !isAcademicEntry ||
       isPublicRoute ||
       status !== 'authenticated' ||
       !userId ||
@@ -190,17 +200,21 @@ export default function LoadSession() {
 
     // Begin the same academic context reads as the header while session permissions initialize.
     const years = dispatch(yearApi.endpoints.getYear.initiate(undefined));
-    const boards = dispatch(boardApi.endpoints.getBoards.initiate(undefined));
+    const boards = isFullFinanceEntry ? dispatch(boardApi.endpoints.getBoards.initiate(undefined)) : undefined;
     const scope = dispatch(
-      userScopeApi.endpoints.getUserScopeHierarchy.initiate({ userId, cacheTenantId: tenantId })
+      userScopeApi.endpoints.getUserScopeHierarchy.initiate({
+        userId,
+        cacheTenantId: tenantId,
+        ...(!isFullFinanceEntry && { yearsOnly: true }),
+      })
     );
     return () => {
       years.unsubscribe();
-      boards.unsubscribe();
+      boards?.unsubscribe();
       scope.unsubscribe();
     };
   }, [
-    dispatch, isPayrollEntry, isPublicRoute, status, userId, tenantId, accessToken,
+    dispatch, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, userId, tenantId, accessToken,
     sessionError, initializationVersion,
   ]);
   return null;

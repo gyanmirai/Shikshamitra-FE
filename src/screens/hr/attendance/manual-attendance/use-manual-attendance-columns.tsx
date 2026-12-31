@@ -9,6 +9,7 @@ import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, TextField, Typography } from '@mui/material';
 import {
+  needsHolidayWorkReason,
   canEditManualAttendanceRow,
   MANUAL_ATTENDANCE_UI_STATUS as STATUS,
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
@@ -38,7 +39,6 @@ export function useManualAttendanceColumns({
   date,
   isLocked,
   isHoliday,
-  holidayReason,
   isFutureDate,
   isOutsideAcademicYear,
   canMutateCurrentDay,
@@ -117,7 +117,25 @@ export function useManualAttendanceColumns({
           },
         },
         render: attendanceCell((val: string, row) =>
-          row.status === STATUS.Absent || row.hasSavedAttendance ? (
+          row.isHoliday && row.status !== STATUS.OnLeave ? (
+            row.status === STATUS.Pending ? (
+              <Typography variant="body2" color="text.secondary">
+                {row.holidayReason || 'Holiday'}. Mark only if they worked.
+              </Typography>
+            ) : (
+              <TextField
+                size="small"
+                fullWidth
+                required
+                label="Holiday work reason"
+                disabled={statusReadOnly || !canEditManualAttendanceRow(row)}
+                value={row.holidayWorkReason}
+                error={needsHolidayWorkReason(row)}
+                onChange={(event) => updateRow(row.id, { holidayWorkReason: event.target.value })}
+                slotProps={{ htmlInput: { maxLength: 256 } }}
+              />
+            )
+          ) : row.status === STATUS.Absent || row.hasSavedAttendance ? (
             <TextField
               size="small"
               fullWidth
@@ -207,11 +225,17 @@ export function useManualAttendanceColumns({
               isSort: false,
               isFilter: false,
               render: attendanceCell((value: string, row) => {
-                if (row.isHoliday) {
+                if (row.isHoliday && value !== STATUS.OnLeave) {
+                  const worked = Boolean(row.savedHolidayWorkReason);
                   return (
-                    <CustomTooltip title={row.holidayReason || holidayReason || 'Holiday'} arrow>
+                    <CustomTooltip
+                      title={row.savedHolidayWorkReason || row.holidayReason || 'Holiday'}
+                      arrow
+                    >
                       <span>
-                        <Label color="default">Holiday</Label>
+                        <Label color={worked ? 'info' : 'default'}>
+                          {worked ? 'Worked on holiday' : 'Holiday'}
+                        </Label>
                       </span>
                     </CustomTooltip>
                   );
@@ -289,8 +313,6 @@ export function useManualAttendanceColumns({
       date,
       isLocked,
       isHoliday,
-      holidayReason,
-
       isFutureDate,
       isOutsideAcademicYear,
       statusReadOnly,

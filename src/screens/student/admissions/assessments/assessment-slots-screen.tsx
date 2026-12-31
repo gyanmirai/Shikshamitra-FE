@@ -14,7 +14,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { StudentSetupManagerHeader } from 'src/screens/student/setup/embedding';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 import {
   useGetAssessmentSlotsQuery,
@@ -143,9 +143,11 @@ export default function AdmissionAssessmentSlotsScreen() {
         gap: 1,
       }}
     >
-      <CustomBreadcrumbs
+      <StudentSetupManagerHeader
         heading="Assessment Slots"
         description="Manage reusable assessment times for future bookings."
+        editorOpen={Boolean(dialog)}
+        busy={isRefreshingAfterCreate}
         links={[
           { name: 'Student', href: studentPaths.dashboard },
           { name: 'Admissions', href: studentPaths.enrollment.root },

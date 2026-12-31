@@ -53,6 +53,7 @@ export interface AttendanceStudent {
   divisionName?: string;
   status: AttendanceStatus;
   remarks?: string | null;
+  guardianAbsenceReason?: string | null;
   late: boolean;
   halfDay: boolean;
   isExpected: boolean;

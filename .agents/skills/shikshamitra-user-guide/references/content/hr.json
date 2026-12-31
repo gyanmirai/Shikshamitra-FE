@@ -46,7 +46,7 @@
     {
       "id": "notification",
       "title": "Notification",
-      "description": "Check which HR notification settings are available."
+      "description": "Choose alerts for staff and approvers, review invitations and check attendance email history."
     },
     {
       "id": "self-service",
@@ -71,17 +71,18 @@
           "location": "HR › Dashboard",
           "access": "You need HR Dashboard view access. Your scope determines which summaries appear.",
           "steps": [
-            "Review the scope and last updated time above Workforce, Pending leave, Onboarding and Appraisals.",
-            "Change Attendance date to see that date’s breakdown and the seven-day Present trend. The other summaries continue to show current work.",
-            "Review saved payroll progress for the displayed month. Use Refresh if you need a current reading."
+              "Start with Needs Your Attention. Check Today first, then Soon and Open. The total counts tasks, and the same person can appear in several tasks. Choose a linked task to handle it. On a phone, use the button below the first six tasks to show the rest.",
+            "Check Attendance Today for the attendance rate. Select an earlier day in the seven-day strip to see its breakdown.",
+            "Review payroll progress for the month, Who’s Away for the next seven days, and People for staff, onboarding and appraisals. Use Refresh if you need a current reading."
           ],
-          "result": "The dashboard gives you a read-only snapshot. Take action in Staff Directory, Leave Center, Staff Onboarding or Run Payroll as appropriate.",
+          "result": "You know what to handle first. The dashboard itself changes no records.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/hr-dashboard/",
+            "src/screens/hr/components/dashboard/",
             "docs/hr/workflows.md"
           ],
-          "help": "If a section shows Unavailable or stale data, check its explanation. Use Refresh after a failed read. A zero count means the system returned an empty result for that scope."
+          "help": "If a section shows Unavailable or stale data, check its explanation. Use Refresh after a failed read. If the list says it could not check an area, open that module to confirm. Items appear without a link when you do not have access to the related screen."
         },
         {
           "id": "check-school-hr-setup",
@@ -138,11 +139,12 @@
           "id": "invite-candidate",
           "title": "Invite a candidate to submit an application",
           "location": "HR › Staff › Staff Onboarding",
-          "access": "HR staff with onboarding invitation access can create a link. Confirm the recipient before sending or sharing it.",
+          "access": "You need school-wide access and permission for the onboarding action. Confirm the recipient before sending or sharing a link.",
           "steps": [
             "Select Create invite and enter Email. Add identifying details such as the candidate’s name and Position when available.",
             "Choose Organization / work assignment. If you choose Specific organization(s), confirm the academic year and select the intended Board–Medium–Stage entries.",
-            "Select Create link and read the delivery result. If needed, open the invitation and use Copy link to share it privately with the verified candidate."
+            "Select Create link and read the delivery result. If needed, use Copy link to share the complete invitation privately with the verified candidate.",
+            "Ask the candidate to open the complete link, including the part after #. If the form reports too many attempts, keep the page open and wait a minute before trying again."
           ],
           "result": "The application appears as Invitation sent. The candidate can complete the form through the invitation link.",
           "sources": [
@@ -208,13 +210,14 @@
           "id": "review-application",
           "title": "Track and update an onboarding application",
           "location": "HR › Staff › Staff Onboarding",
-          "access": "Viewing, changing status and finalizing an application require their respective HR permissions.",
+          "access": "You need school-wide access and Staff Onboarding View. Staff Directory access is separate. Edit lets you change status, while Delete and Finalize each require their own permission.",
           "steps": [
             "Find the candidate in Staff Onboarding and open the application.",
             "Review application details, attachments, the current status and the work assignment.",
             "Use the status selector to record the next available stage when the school has made its decision. Use Finalize for the separate staff-creation workflow."
           ],
           "result": "The application list shows the saved status. Finalized, Rejected and Withdrawn applications are terminal.",
+          "help": "If a status filter returns no matches, select Clear filters. If the application fails to load, select Retry or return to Staff Onboarding.",
           "sources": [
             "src/screens/hr/employee-onboarding/index.tsx",
             "src/screens/hr/employee-onboarding/status.ts",
@@ -404,7 +407,7 @@
           "steps": [
             "Open the staff row’s Change Status action. Check the current status and select the intended status.",
             "Enter the required remarks. For Left or Retired, check the Library clearance information if it appears and coordinate returns with Library staff.",
-            "Check the effective date before confirming. Left and Retired disable sign-in immediately and cannot be reversed in Staff Status. Reopen the row to verify the saved status."
+            "Check the effective date before confirming. For Left or Retired, read the list of attendance, leave and locked pay after that day. Leave after it is cancelled or shortened. Both statuses disable sign-in immediately and cannot be reversed in Staff Status. Check the last working day and follow up on the Clearance checklist in Service Book."
           ],
           "result": "The saved employment status is visible in the directory and can affect attendance and payroll eligibility.",
           "sources": [
@@ -415,6 +418,42 @@
             "docs/hr/workflows.md"
           ],
           "help": "If the status change is blocked, read the readiness and validation message. Ask the owning HR, payroll or Library operator to resolve any prerequisite."
+        },
+        {
+          "id": "rehire-staff",
+          "title": "Rehire a returning staff member",
+          "location": "HR › Staff › Staff Directory › staff row",
+          "access": "You need Staff Directory View, Add and Edit for this staff member.",
+          "steps": [
+            "Find the latest employment period marked Left or Retired. After the last working day, open More actions and choose Rehire Staff.",
+            "Complete the blank form with the same PAN, Aadhaar and date of birth. Enter a joining date after the previous exit and no later than today.",
+            "Choose Rehire Staff. Finish the new profile and payroll setup and check permissions before approving sign-in through Change Status."
+          ],
+          "result": "The new employment period starts inactive. The previous period stays closed with read-only personal details and account email. The new period’s birth date, joining date, PAN and Aadhaar stay fixed.",
+          "sources": [
+            "src/screens/hr/employee/employee.tsx",
+            "src/screens/hr/employee/employee-form.tsx",
+            "src/screens/hr/employee/use-directory-columns.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Returning staff details",
+            "entries": [
+              {
+                "label": "Date of joining",
+                "purpose": "Starts the new period.",
+                "requirement": "Required",
+                "details": "Choose a date after the previous last working day and no later than today in India."
+              },
+              {
+                "label": "PAN, Aadhaar and date of birth",
+                "purpose": "Confirm the staff member’s identity.",
+                "requirement": "Required",
+                "details": "Verify these details against school records before saving. They are fixed after creation."
+              }
+            ]
+          },
+          "help": "If a later period already exists, open that record. Check the exit date and identity details before retrying."
         },
         {
           "id": "maintain-work-schedule",
@@ -440,17 +479,40 @@
           "location": "HR › Staff › Staff Directory › Staff Profile › Service Book",
           "access": "Use the Service Book actions available to authorized staff for that profile.",
           "steps": [
-            "Open Service Book and review the chronology. Choose the action for the school’s appointment, probation, posting, terms, exit, handover or issued-document milestone.",
+            "Open Service Book and review the chronology. Use Open Staff Status for a permanent exit. Choose Record milestone for other entries.",
+            "After exit, refresh the Clearance checklist and coordinate returns with Library staff. Use Record handover review or Record settlement review after completing each check. These entries do not issue payments or record returns. To pay unused leave, notice or other dues, or recover an amount, use Prepare settlement under Final settlement. It is added to the payroll month shown there.",
             "Enter the applicable dates and details. If a signed scan is needed, upload it in Staff Documents first and select its record and version in the milestone.",
             "For confidential material held elsewhere or a missing scan, enter an appropriate paper reference. Review and save the milestone.",
-            "If the latest entry needs a correction, use Correct and provide the reason."
+            "If the latest entry needs a correction, use Correct and provide the reason. For a wrong last working day or an exit entered by mistake, use Correct exit date or Undo exit with a reason. A different person with payroll lock permission must approve it here. After an undone exit, a user administrator selects Turn on sign-in and assigns access again."
           ],
           "result": "The milestone appears in the chronology. A correction preserves the previous entry. Keep the signed paper service book as the school’s official record.",
           "sources": [
             "src/screens/hr/employee/staff-service-book.tsx",
+            "src/screens/hr/employee/staff-exit-checklist.tsx",
+            "src/screens/hr/employee/staff-exit-corrections.tsx",
             "src/screens/hr/employee/staff-service-milestone-dialog.tsx",
             "docs/hr/workflows.md"
           ],
+          "statusGuide": {
+            "title": "Clearance checklist after an exit",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The review is outstanding or Library returns remain.",
+                "next": "Coordinate returns with Library staff. Record each completed review with a document or paper reference."
+              },
+              {
+                "label": "Reviewed",
+                "meaning": "An HR review was recorded.",
+                "next": "Keep the evidence with the school. Verify any payment separately with payroll."
+              },
+              {
+                "label": "Limited, Restricted or Unavailable",
+                "meaning": "The school-wide result cannot be confirmed here.",
+                "next": "Refresh the checklist and ask an authorized operator to verify outstanding items."
+              }
+            ]
+          },
           "help": "Use Probation decisions from Staff Directory to review recorded due dates in your scope."
         }
       ]
@@ -538,16 +600,17 @@
           "id": "choose-payroll-workspace",
           "title": "Review progress for a payroll month",
           "location": "HR › Payroll Management › Overview",
-          "access": "You need Payroll Overview access. Opening other payroll screens or actions depends on your grants.",
+          "access": "You need Payroll Overview access. Progress needs Run Payroll or Payroll Dashboard access, and amounts need Run Payroll or Payslip access.",
           "steps": [
             "Confirm the academic year and select the payroll month.",
-            "Review the saved progress and readiness messages for the month. Use the available link to Run Payroll for calculations and review, or to the payroll documents for issued records.",
-            "Return to Overview or refresh it after work in another payroll screen."
+            "Read Payroll Progress to see how many payslips are issued and which step the rest are in. In What’s Blocking Payslips, use the button beside a cause to fix it, or choose an issue to open the affected staff in Run Payroll.",
+            "Check Net Pay for Paid, Under review and Left to pay. Keep disputed transfers on hold until Finance checks them in Salary payments. Refresh after work in another payroll screen.",
+            "Use Net Pay by Month to compare the last six months."
           ],
           "result": "You can see the saved status and choose the next workspace for the selected month.",
           "sources": [
             "src/constants/hr-menus.ts",
-            "src/screens/hr/payroll/dashboard/",
+            "src/screens/hr/payroll/payroll-home/",
             "docs/hr/workflows.md"
           ]
         }
@@ -562,12 +625,15 @@
           "id": "calculate-and-review-payroll",
           "title": "Generate payroll and review staff rows",
           "location": "HR › Payroll Management › Run Payroll",
-          "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist.",
+          "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist. If you have Payroll Overview access, select Payroll Management in the header to return to the same month.",
           "steps": [
-            "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers.",
+            "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers. In View registrations, filter Pension member by Needs answer to find staff whose pension membership still has to be recorded.",
             "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
-            "Review payable days, earnings, deductions, net pay and Issues for each staff member you intend to process.",
-            "Resolve blocking issues and recalculate. Select all checks eligible rows on this page. You can select up to 500 pending staff across pages. Check the count and choose Mark Reviewed, or use Clear selection to start again. Lock, approval and Unmark use the current page only."
+            "Wait for the updated register. Choose Show blockers for all blocking issues, or open Payroll checks and choose Show staff beside a specific issue. These shortcuts replace your search and filters. Clear selection first if you have selected staff.",
+            "In Payroll checks, use All staff this month to see the counts before search and filters. Choose a nonzero count to open the matching staff. Blocked means an issue prevents finalization. Ready to review means the staff still need review and have no blocking issues.",
+            "If Reviews to repeat appears, open it to check the staff whose earlier reviews need repeating. Choose Show all staff to return to the whole register.",
+            "Choose View on a staff row to check payable days, earnings, deductions, net pay and Issues. If the breakdown cannot load, use Retry. If the details no longer match the register, choose Reload register and open the updated row.",
+            "Resolve blocking issues and recalculate. Select all checks eligible rows on this page. You can select up to 500 pending staff across pages. Check the count and choose Mark Reviewed, or use Clear selection to start again. Lock and Unmark use the current page only. For Section Review + Principal Approval, you can select up to 1,000 reviewed staff across pages of the same preview."
           ],
           "result": "The register shows the saved review markers for those rows. Reviewed rows can move to the configured approval or locking procedure.",
           "sources": [
@@ -578,6 +644,21 @@
           "statusGuide": {
             "title": "Register status and next steps",
             "entries": [
+              {
+                "label": "Payroll queued",
+                "meaning": "The server accepted the request and is waiting to calculate payroll.",
+                "next": "Wait for calculation to begin."
+              },
+              {
+                "label": "Calculating payroll",
+                "meaning": "Staff calculations are in progress. The count shows how many calculations the server has reported.",
+                "next": "Wait for the results to be saved."
+              },
+              {
+                "label": "Saving payroll results",
+                "meaning": "All staff calculations have been counted. The results are still being prepared for the register.",
+                "next": "Wait for the updated register before reviewing staff."
+              },
               {
                 "label": "Needs review",
                 "meaning": "The row needs a review of its current calculation.",
@@ -591,7 +672,7 @@
               {
                 "label": "Awaiting section review",
                 "meaning": "The row is in a section review batch.",
-                "next": "Review the decision under Section review batches."
+                "next": "Review the decision under Section review batches or Approval progress, depending on the school workflow."
               },
               {
                 "label": "Pending finalization",
@@ -610,12 +691,12 @@
               }
             ]
           },
-          "help": "An Attendance missing issue blocks review. Record the required attendance and recalculate. If a review saved but the reload failed, use Reload rows before trying to mark the same rows again.",
+          "help": "Record missing attendance before review. If an ESIC policy is missing for the month, assign an effective policy for that staff member. Recalculate payroll after either change. If a review saved but the reload failed, use Reload rows before trying again.",
           "example": {
             "title": "Resolve missing attendance before review",
             "scenario": "A fictional staff member named Sample Staff has Attendance missing for the selected payroll month.",
             "steps": [
-              "Open Payroll checks and verify the affected month and staff row.",
+              "Open Payroll checks, verify the month and choose Show staff beside Attendance missing.",
               "Have an authorized attendance operator complete the missing date in Mark Attendance.",
               "Return to the same month, use Recalculate payroll, inspect the updated row and choose Mark Reviewed when it is eligible."
             ],
@@ -628,9 +709,17 @@
           "location": "HR › Payroll Management › Run Payroll",
           "access": "HR needs the action grants to submit or lock payroll. Only eligible reviewers or approvers can decide assigned batches.",
           "steps": [
-            "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately. Run Payroll does not calculate TDS.",
+            "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately.",
+            "Open any staff row marked TDS review required or Manual TDS review required. Check the April to March tax year and any deductions already taken. A recurring deduction alone may leave a review open.",
+            "With adjustment access, use Salary TDS for supported cases on reviewed rows from April 2026 to March 2027. For other cases, choose Manual salary TDS and enter the verified amount and reason. Check recurring deductions first to avoid deducting the same amount twice.",
+            "If no further TDS is due, enter a reason and select Record no TDS due. Check the recalculated row before locking.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
+            "For Section Review + Principal Approval, select the reviewed staff and choose Send for section review. Choose one section for any staff with several matches, then choose Confirm and send.",
+            "Open Approval progress to see which sections still need review. With only Review section access, open an assigned section directly and check attendance, leave and payable days. Choose Mark section reviewed or Return to HR.",
+            "To return part of a combined batch, select Staff to return and enter the reason. The principal can choose Add section to return and adjust the selected staff. HR checks the flagged staff, corrects their records and sends them for section review again.",
+            "Resubmit corrections from one batch at a time. Send new staff separately. If payroll has changed since submission, return the whole affected batch to HR for a fresh review.",
+            "Once all required sections have reviewed payroll, the principal receives the batch automatically. Check the staff and amounts, then choose Approve and finalize and Confirm finalization to issue payslips. This does not record payment.",
             "Wait for any batch refresh to finish. If the figures, approval settings or available actions change, close the confirmation and check the latest batch before deciding.",
             "Where HR locking applies, select eligible reviewed rows and use Lock Reviewed. Read each blocker before confirming. If you have authority to override an outstanding or returned section review, enter the required reason.",
             "Check the finalized staff count and investigate any rows still pending. Open Monthly Payslips to confirm the issued documents for successful rows."
@@ -639,6 +728,7 @@
           "sources": [
             "src/screens/hr/payroll/run-payroll/runPayroll.tsx",
             "src/screens/hr/payroll/run-payroll/payroll-approval-panel.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-progress.tsx",
             "src/screens/hr/payroll/run-payroll/payroll-approval-confirmations.tsx",
             "src/screens/hr/payroll/run-payroll/payroll-approval-guards.ts",
             "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
@@ -656,6 +746,21 @@
                 "label": "Awaiting section review",
                 "meaning": "The assigned section still has a review decision to make.",
                 "next": "Open the batch and record the decision when authorized."
+              },
+              {
+                "label": "Waiting for sections",
+                "meaning": "One or more required section reviews are outstanding.",
+                "next": "Open Approval progress and check which section needs to act."
+              },
+              {
+                "label": "Corrections needed",
+                "meaning": "The combined submission has staff returned to HR.",
+                "next": "Check the remarks, correct the flagged staff and send them for review again."
+              },
+              {
+                "label": "Awaiting principal approval",
+                "meaning": "All required reviews are complete.",
+                "next": "The assigned approver checks the consolidated batch and either finalizes it or returns staff to HR."
               },
               {
                 "label": "Returned",
@@ -707,7 +812,7 @@
           "access": "You need staff salary access and authorization to manage compensation. PF and ESIC actions have additional grants.",
           "steps": [
             "Find the staff member and open the salary editor. In Salary Details, choose the professional tax state or union territory and review the template, salary basis, monthly amount and effective month.",
-            "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details.",
+            "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details. When PF applies, answer Pension scheme member (EPS) from the person’s PF record and leave it blank if you are not sure.",
             "In Review & Save, choose Preview salary. Review estimated monthly earnings, staff deductions, employer contributions and net salary, along with any blockers.",
             "After any change, preview again. When the current preview passes, select Save salary and check the saved revision and its effective period."
           ],
@@ -825,7 +930,7 @@
             "entries": [
               {
                 "label": "Queued",
-                "meaning": "The send request is waiting to run.",
+                "meaning": "The request is waiting to run. If the mail server could not be reached, the system retries after one minute and then five minutes.",
                 "next": "Check history for the outcome before requesting another send."
               },
               {
@@ -841,7 +946,7 @@
               {
                 "label": "Failed",
                 "meaning": "The send attempt failed.",
-                "next": "Review the recorded issue and verify the address before an authorized resend."
+                "next": "Review the recorded issue. If connection retries ran out, check the mail server and verify the address before an authorized resend."
               },
               {
                 "label": "Send outcome unknown",
@@ -857,12 +962,78 @@
           }
         },
         {
+          "id": "pay-monthly-salaries",
+          "title": "Prepare the salary bank sheet and record payments",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
+          "access": "You need permission to issue payslips. The bank sheet shows full account numbers, so it also needs salary structure Add and Staff Edit access.",
+          "steps": [
+            "Open Salary payments and choose the pay period. The tab counts and total cover the entire month. Use Export for a masked report of all matching rows.",
+            "Select up to 1,000 staff to pay. Select all includes matches on every page. Earlier selections stay selected across filters, so use Clear selection to start over.",
+            "Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
+            "Choose Download bank sheet and check the total. Verify changed or unconfirmed accounts with the named staff members and tick the confirmation before downloading. If asked, use Refresh list and review the accounts again.",
+            "Keep the downloaded file private. Read the Check before paying sheet before sending any payment.",
+            "Pay through your bank. ShikshaMitra does not send money.",
+            "After the bank completes the payments, select the same staff and choose Record payments. Enter the payment date and the bank reference, then submit.",
+            "If some payments are not recorded, read the reason shown for each person and handle them separately."
+          ],
+          "result": "Each recorded payslip shows as paid with the same date and a masked reference. The issued PDF does not change.",
+          "sources": [
+            "src/screens/hr/payroll/salary-payments/index.tsx",
+            "src/screens/hr/payroll/salary-payments/bank-sheet-dialog.tsx",
+            "src/screens/hr/payroll/salary-payments/record-payments-dialog.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "A recorded payment cannot be removed, so check the bank result first. If the outcome is uncertain, choose Report issue before trying another transfer. Another person must record your own salary payment. Staff paid by cash or cheque can be recorded without bank details."
+        },
+        {
+          "id": "review-salary-payment",
+          "title": "Review a returned, incorrect or uncertain salary transfer",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
+          "access": "Payslip operators with Add access can report issues. Resolution requires payslip viewing access and both View and Add access to Finance reconciliation. The reviewer must be independent of the recipient, original recorder and reporter.",
+          "steps": [
+            "Check the pay period and staff member. Choose Report issue on the Unpaid or Paid tab. Only uncertain transfers can be reported for an unpaid payslip.",
+            "For a paid row, choose the payment issue. Explain the problem and select Report issue. Leave account numbers and personal details out of notes and references.",
+            "Open Under review to find the held payment. Do not repeat an uncertain transfer.",
+            "An independent reviewer checks the bank evidence, chooses Resolve and enters a reference and resolution note.",
+            "If payment was completed, enter the actual date and time of the verified transfer or replacement and choose Confirm payment.",
+            "For an originally unpaid row with evidence that no payment occurred, choose No payment made and Confirm unpaid."
+          ],
+          "result": "The staff member returns to the appropriate payment list. Review keeps the original payment history and does not move money.",
+          "help": "If the result is unclear, check the current month again before retrying with the same evidence. If another person is reviewing the transfer, wait for their decision.",
+          "statusGuide": {
+            "title": "Follow a payment review",
+            "entries": [
+              {
+                "label": "Under review",
+                "meaning": "The payment is on hold.",
+                "next": "Ask an independent reviewer to verify the transfer before recording a payment, changing the payslip or including it in a bank sheet."
+              },
+              {
+                "label": "Payment confirmed",
+                "meaning": "A reviewer verified a completed payment.",
+                "next": "Check the Paid tab and avoid making another payment."
+              },
+              {
+                "label": "Confirmed unpaid",
+                "meaning": "The reviewer found no completed transfer for the originally unpaid row.",
+                "next": "Check the Unpaid tab and verify the amount and account before paying."
+              }
+            ]
+          },
+          "sources": [
+            "src/screens/hr/payroll/salary-payments/",
+            "src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate.tsx",
+            "docs/hr/workflows.md"
+          ]
+        },
+        {
           "id": "correct-issued-payroll",
           "title": "Correct payroll after a payslip has been issued",
           "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips",
           "access": "You need access to the current payslip and the applicable payroll correction, review or lock permissions.",
           "steps": [
             "Open the current document and choose Correct payroll. Enter the reason and review the recorded attendance and times.",
+            "For an unpaid payslip, choose Manual salary TDS in One-off amounts to enter a verified amount and reason. For a paid payslip, adjust TDS in the next open payroll.",
             "Make the permitted correction and use Recalculate to compare issued and proposed amounts. Review the result again after any further edit.",
             "For unpaid payroll, use the permitted review and Reissue payslip actions when the calculation is ready.",
             "For paid payroll, select a later unlocked settlement month and calculate its payroll. Apply the reviewed settlement where permitted, then recalculate, review and lock the target payroll."
@@ -870,6 +1041,7 @@
           "result": "An unpaid reissue creates a new revision and retains prior evidence. A paid correction preserves the original document and applies eligible differences through the later payroll.",
           "sources": [
             "src/screens/hr/payroll/salarySlip-generate/payslip-correction-dialog.tsx",
+            "src/screens/hr/payroll/salarySlip-generate/payslip-correction-line-fields.tsx",
             "src/screens/hr/payroll/salarySlip-generate/payslip-settlement-controls.tsx",
             "docs/hr/workflows.md"
           ],
@@ -1101,15 +1273,21 @@
           "location": "HR › Payroll Management › Settings › Approval Workflow",
           "access": "You need Run Payroll view and Manage Workflow grants with school-wide scope.",
           "steps": [
-            "Open Approval Workflow and review the school’s current workflow and availability.",
-            "For final approval, choose the school’s designated approver using the eligible list. For section review, choose an eligible review role for each applicable school section and check the reviewer list.",
-            "Save or apply the available workflow action. Review pending batches and any pause or resume guidance before changing a workflow in use."
+            "Choose Direct Finalization if HR should issue payroll directly, or Section Review if HR should issue payroll after optional section checks.",
+            "Choose Principal Approval for a final approver, or Section Review + Principal Approval to require section reviews before automatic handoff to the final approver. Check the Workflow preview.",
+            "Choose Add section for each new route. School section lists matches for the selected academic year first. Search by name or year to find other sections. Keep any existing routes you still need for other years.",
+            "Choose the Review role for each section and check the eligible reviewers. Give reviewers only Review section access if they should see attendance and leave without salary amounts.",
+            "In the combined workflow, reviewer counts exclude the selected final approver. If a section reviewer takes over as final approver, someone else must review the affected staff.",
+            "For principal approval, select a Final approver. Select a different Alternate approver for submissions the principal cannot approve, including the principal’s own salary.",
+            "Resolve or withdraw pending batches before switching workflows. Enter a Reason for change and choose Save workflow. For a paused workflow, use Resume workflow before switching."
           ],
           "result": "Run Payroll uses the saved school workflow to show the appropriate review, approval and lock actions.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
             "src/screens/hr/payroll/setting/payroll-section-review-settings.tsx",
+            "src/screens/hr/payroll/setting/payroll-workflow-choice.tsx",
+            "src/screens/hr/payroll/setting/payroll-final-approvers.tsx",
             "docs/hr/workflows.md"
           ]
         }
@@ -1154,8 +1332,8 @@
           "access": "You need Attendance Dashboard view access. Staff names and register links require the appropriate scope and permissions.",
           "steps": [
             "Choose Attendance date and review the totals for the day.",
-            "Read Needs Review. If staff names are visible, open the relevant person or choose Open register.",
-            "Read the flagged record in Attendance Register before changing attendance or policy."
+            "In Follow Up, check staff who need review, are not marked or are absent. If names are visible, open the relevant person or choose Open register.",
+            "Use By Department to find where most staff are absent or unmarked. Read the flagged record in Attendance Register before changing attendance or policy."
           ],
           "result": "You can see which recorded dates and staff need follow-up in the attendance workspace.",
           "sources": [
@@ -1203,8 +1381,9 @@
           "access": "You need Mark Attendance access. Saving, locking or unlocking require the applicable actions, and staff scope still applies.",
           "steps": [
             "Select Date. If needed, choose Staff group or enter Department contains, then select Apply filters.",
-            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them.",
-            "If the displayed page has the same verified status for several eligible staff, use a Mark this page action, then check each exception before saving.",
+            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them. If the policy does not allow manual correction, saved marks cannot be changed by hand and staff on device attendance are marked only by the device. On a staff member's holiday, choose Present or Half Day only if they worked and enter the reason. This records the work and adds no pay.",
+            "Use Mark this page for a shared status and check exceptions. Bulk actions skip your own record.",
+            "Ask another operator to mark your attendance. School administrators can edit their own row individually by entering a reason for the audit history.",
             "Select Save. Check the result before moving dates. Use Reset to return unsaved rows to their last loaded values.",
             "If your school locks attendance after review, use the available Lock action only after checking the saved date and records."
           ],
@@ -1414,25 +1593,28 @@
                 "label": "Payroll Locked",
                 "meaning": "Payroll protects attendance for the affected period.",
                 "next": "Ask payroll to review the affected month and use the applicable correction workflow."
-              },
-              {
-                "label": "Available",
-                "meaning": "Excel / CSV Import is available for attendance files.",
-                "next": "Use the sample file to prepare and review the import."
-              },
-              {
-                "label": "Coming soon",
-                "meaning": "Biometric Device Sync or RFID / Device API Sync appears as a planned integration.",
-                "next": "Use Excel / CSV Import for current attendance uploads."
-              },
-              {
-                "label": "Requirement pending",
-                "meaning": "The vendor-specific connector is awaiting requirements.",
-                "next": "Ask the school’s device administrator about the planned integration. Use Excel / CSV Import in the meantime."
               }
             ]
           },
-          "help": "Use Excel / CSV Import for a confirmed file workflow. The device connector tiles provide availability information. Check for a Preview batch after an interrupted upload before sending the file again."
+          "help": "Check for a Preview batch after an interrupted upload before sending the file again."
+        },
+        {
+          "id": "review-device-events",
+          "title": "Review device punches and retry a failed event",
+          "location": "HR › Attendance Management › Device Integration",
+          "access": "You need school-wide device viewing access. Retrying also requires permission to add attendance imports.",
+          "steps": [
+            "Choose Review device events. This shows all dates regardless of the selected import month.",
+            "Check the range and total for the selected status. Use Refresh to check for new punches.",
+            "Check the staff code, attendance date, provider reference and punch times. Pending events wait for a matching punch or a retry after an interruption.",
+            "Choose Failed and resolve the reason shown. Review conflicting punches or existing marks in Attendance Register.",
+            "When Retry event is offered, check the staff member and date, then confirm Retry. If interrupted, refresh the list before trying again."
+          ],
+          "result": "Applied means the matching punches recorded attendance on a previously unmarked day.",
+          "sources": [
+            "src/screens/hr/biometricAttendance/device-events-drawer.tsx",
+            "docs/hr/workflows.md"
+          ]
         }
       ]
     },
@@ -1605,6 +1787,24 @@
           ]
         },
         {
+          "id": "check-team-availability",
+          "title": "See who is away before deciding leave",
+          "location": "HR › Leave Management › Leave Center › Team",
+          "access": "The Team tab requires leave review access. It includes staff in your scope.",
+          "steps": [
+            "Open Leave Center. Team is the first tab for leave reviewers.",
+            "Check Requests to Decide. Requests that start soonest appear first.",
+            "Compare the dates with Team Availability, which shows approved leave for the next 14 days. Choose View daily counts to read the numbers for each day.",
+            "Choose a staff name to open that request in Approvals."
+          ],
+          "result": "You can see which days are short of staff before you approve more leave.",
+          "sources": [
+            "src/screens/hr/leave-request/leave-center.tsx",
+            "src/screens/hr/leave-request/leave-team-overview.tsx",
+            "docs/hr/workflows.md"
+          ]
+        },
+        {
           "id": "approve-or-reject-leave",
           "title": "Approve or reject a staff leave request",
           "location": "HR › Leave Management › Leave Center › Approvals",
@@ -1620,7 +1820,7 @@
             "src/screens/hr/leave-request/leave-approvals.tsx",
             "docs/hr/workflows.md"
           ],
-          "help": "If payroll is locked for the dates, contact payroll staff before changing the leave decision. If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance."
+          "help": "If payroll is locked for the dates, contact payroll staff before changing the leave decision. If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance. If the person returned early, use End leave early on the approved request and enter the first day back and a reason. Days in a locked payroll month show as Credit pending until a different person approves them in Review balance credit."
         }
       ]
     },
@@ -1747,10 +1947,11 @@
             "Adapt the criteria and guidance to the role. Use Add criterion for another area of work. Check that the weights total 100%.",
             "To reuse criteria, open School rubric library before adding criteria, pick a Saved rubric and choose Use rubric. To share the current criteria with managers, enter a New rubric name and choose Save rubric. Archive removes a saved rubric from the library without changing existing cycles.",
             "Choose Approval levels. Arrange a different manager for each level, including the final publisher. Keep these managers outside the review pair and contributors.",
-            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people once each.",
+            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people per batch, once each per cycle.",
             "For a group, select a reviewer and choose Assign in bulk. Review the names on each page before adding staff. You can remove individual assignments before launch.",
             "For optional feedback, expand 360° feedback on an assignment, choose a Relationship and select Add contributor. Invite up to eight colleagues with review access, excluding the staff member and reviewer.",
-            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle."
+            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle.",
+            "To add more staff, open a review in the cycle where you are an independent manager. Choose Add staff to cycle, select eligible staff and reviewers, then choose Add staff and confirm. Existing reviews stay unchanged."
           ],
           "result": "Each assigned staff member has a separate appraisal and can start a reflection.",
           "fieldGuide": {
@@ -1776,12 +1977,13 @@
               }
             ]
           },
-          "help": "If a name is missing, check the selected year and search again. Ask your administrator to confirm the active staff record, linked account and access.",
+          "help": "People already assigned to this cycle do not appear in the staff search for another batch. If another manager assigned someone first, remove the duplicate from your batch and try again. For other missing names, check the selected year, active staff record, linked account and access.",
           "location": "HR › Performance Management › Staff Appraisals",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/professional-management/appraisals/workspace.tsx",
             "src/screens/hr/professional-management/appraisals/cycle-dialog.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
             "src/screens/hr/professional-management/appraisals/assignments.tsx",
             "src/screens/hr/professional-management/appraisals/school-rubrics.tsx",
             "src/redux/hr/appraisals-api.ts"
@@ -1803,7 +2005,7 @@
             "For a published improvement plan, the reviewer or eligible manager can enter a Progress note and future Next check-in date or mark the plan complete. Choose Record follow-up. Resolve any open dispute first."
           ],
           "result": "The staff member can review the published outcome and respond.",
-          "help": "If the record has changed, reopen it and check the latest stage before trying again.",
+          "help": "If the record has changed, reopen it and check the latest stage before trying again. Eligible managers can open a read-only review for someone who has left or retired. You cannot change that review.",
           "location": "HR › Performance Management › Staff Appraisals",
           "sources": [
             "src/constants/hr-menus.ts",
@@ -2173,6 +2375,7 @@
             "src/screens/hr/reports/workspace/ReportRunResult.tsx",
             "docs/hr/workflows.md"
           ],
+          "help": "For PF contributions, ESI contributions and Professional tax, choose one month and lock its payroll first. Check before filing lists missing numbers, unanswered pension membership and other details to confirm. An amount shown as a dash, or left blank in Excel and PDF, is not known and is left out of the totals, so correct the staff record and check it before filing.",
           "statusGuide": {
             "title": "Report progress and recovery",
             "entries": [
@@ -2273,17 +2476,58 @@
       "actions": [
         {
           "id": "check-notification-availability",
-          "title": "Check whether HR notification settings are available",
+          "title": "Manage attendance emails and check delivery history",
           "location": "HR › Notification",
-          "access": "You need HR Notification menu access.",
+          "access": "You need school-wide notification viewing access. Enabling and disabling require separate permissions.",
           "steps": [
-            "Open Notification and choose Staff or Attendance Management.",
-            "Read the connection status shown for that tab."
+            "Open Notification and choose Attendance.",
+            "Choose Enable for a status and confirm to start emails across the school. Only the marked employee receives email through their active school login.",
+            "To stop new messages for a status, choose Disable and confirm. Messages already being sent cannot be recalled.",
+            "Check Delivery History for the attendance date, queue time and latest outcome. Choose Pending under Delivery status to see the longest waits first.",
+            "Choose Refresh to update the estimated waits. If the page is now empty, choose First page or Clear filter.",
+            "Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again."
           ],
-          "result": "Both tabs currently show that notification templates are not connected. For payslip email, use Payslip & statement settings or the current document’s delivery actions if authorized.",
+          "result": "Future attendance changes can trigger one email per employee, date and enabled status. Provider acceptance does not confirm receipt.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/app/(auth-route)/hr/hr-notification/page.tsx",
+            "src/screens/hr/hrNotification/",
+            "docs/hr/workflows.md"
+          ]
+        },
+        {
+            "id": "check-hr-delivery",
+            "title": "Check HR delivery and test your email",
+            "location": "HR › Notification › Delivery History",
+            "access": "You need school-wide notification viewing access. Retry and test email also require permission to add notifications.",
+            "steps": [
+              "Choose a school total to see matching HR events and attendance emails. Pending lists the oldest items first.",
+              "Filter by Delivery status, Source or Channel. Read the guidance beside the result.",
+              "For Failed, correct the cause before choosing Retry if offered. For Uncertain, ask your mail administrator to check the provider record first.",
+              "To check your own mailbox, open HR Events. Choose Send test email, then Send to me."
+            ],
+            "result": "Refresh to check progress. Accepted by provider means the mail service accepted the message. Check your inbox separately.",
+            "sources": [
+              "src/screens/hr/hrNotification/",
+              "docs/hr/workflows.md"
+            ]
+          },
+          {
+            "id": "choose-hr-event-notifications",
+          "title": "Choose which HR events notify people",
+          "location": "HR › Notification",
+          "access": "You need school-wide notification viewing access. Changing a setting also requires permission to add notifications.",
+          "steps": [
+            "Open Notification. HR Events shows the school’s settings.",
+            "Search for an event or recipient group. Use Preview to see an example without sending anything.",
+            "Open Channels to check email setup. WhatsApp and SMS are planned and cannot send HR alerts.",
+            "Turn on In app before adding Email. Turning off In app also stops email for that event.",
+            "Use a group action to change the matching events in a section. The number on each action shows how many settings will change.",
+            "Choose Review changes to check all edits, even those hidden by filters. Choose Save changes to apply them together or Keep editing to return.",
+            "If someone else saved first, compare the latest settings and choose Use saved or Keep draft for each conflict."
+          ],
+          "result": "The school’s saved choices apply to new events. Payslip delivery handles its own email. If delivery is paused, contact the platform administrator.",
+          "sources": [
             "src/screens/hr/hrNotification/",
             "docs/hr/workflows.md"
           ]
@@ -2454,8 +2698,8 @@
         },
         {
           "id": "inactive-templates",
-          "question": "Why does HR Notification show a connection message?",
-          "answer": "The active Notification screen exposes Staff and Attendance Management tabs, and both say their templates are not connected. Payslip email has separate settings and delivery actions.",
+          "question": "Where do I check attendance email and staff invitations?",
+          "answer": "In Notification, use Attendance Management for attendance emails and Staff for pending invitations. Payslip email has separate settings and delivery actions.",
           "related": [
             "hr-notifications--check-notification-availability",
             "payroll-document-settings--update-document-identity"

@@ -24,6 +24,9 @@ import {
   buildLeaveAttachmentDownloadUrl,
   formatLeaveCalendarDateForDisplay,
 } from 'src/screens/hr/leave-request/leave-request.utils';
+
+import { formatLeaveDays } from './leave-early-return-form';
+
 import type { LeaveSelection } from './leave-request-row';
 
 type LeaveRequestFormProps = {
@@ -304,6 +307,36 @@ export const LeaveRequestForm = ({
           )}
         </Stack>
       </Box>
+
+      {detail.earlyReturn && (
+        <>
+          <Divider />
+          <Box sx={{ px: 3, py: 2.5 }}>
+            <SectionHeader icon="mdi:calendar-arrow-left" label="Leave Ended Early" />
+            <Stack spacing={1.5}>
+              <InfoRow
+                label="Returned on"
+                value={formatLeaveCalendarDateForDisplay(detail.earlyReturn.returnDate)}
+              />
+              <InfoRow
+                label="Original end date"
+                value={formatLeaveCalendarDateForDisplay(detail.earlyReturn.previousEndDate)}
+              />
+              <InfoRow
+                label="Returned to balance"
+                value={formatLeaveDays(detail.earlyReturn.restoredUnits)}
+              />
+              {detail.earlyReturn.creditStatus !== 'NotRequired' && (
+                <InfoRow
+                  label="Locked month credit"
+                  value={`${formatLeaveDays(detail.earlyReturn.creditUnits)} (${detail.earlyReturn.creditStatus.toLowerCase()})`}
+                />
+              )}
+              <InfoRow label="Reason" value={detail.earlyReturn.reason} />
+            </Stack>
+          </Box>
+        </>
+      )}
 
       {detail.description && (
         <>

@@ -16,6 +16,7 @@ import {
   useCancelReportingRunMutation,
 } from 'src/redux/hr/hrReportingWorkspaceApi';
 
+import { ReportLoading } from './ReportHeader';
 import { ReportResultTable } from './ReportResultTable';
 import { useReportTableState } from '../hooks/useReportTableState';
 import {
@@ -57,8 +58,12 @@ export function ReportRunResult({ id }: { id: string }) {
     if (run)
       setPoll(isReportPending(run) || run.excelStatus === 'Queued' || run.pdfStatus === 'Queued');
   }, [run]);
-  if (loadError) return <Alert severity="error">{reportError(loadError)}</Alert>;
-  if (isLoading || !run) return <LinearProgress aria-label="Loading generated report" />;
+  const accessError =
+    rowsError && 'status' in rowsError && [401, 403, 404].includes(Number(rowsError.status))
+      ? rowsError
+      : loadError;
+  if (accessError) return <Alert severity="error">{reportError(accessError)}</Alert>;
+  if (isLoading || !run) return <ReportLoading view="result" />;
   return (
     <Stack spacing={2} sx={{ height: 1, minHeight: 0 }}>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
@@ -76,11 +81,13 @@ export function ReportRunResult({ id }: { id: string }) {
         {run.parameters.departments.join(', ') || 'All authorized'}.
       </Typography>
       {(error || run.errorMessage) && <Alert severity="error">{error || run.errorMessage}</Alert>}
-      {run.warnings.map((warning) => (
-        <Alert key={warning} severity="warning">
-          {warning}
+      {!!run.warnings.length && (
+        <Alert severity="warning">
+          {run.warnings.map((warning) => (
+            <Box key={warning}>{warning}</Box>
+          ))}
         </Alert>
-      ))}
+      )}
       {run.isExpired && (
         <HrNotice severity="info">
           This captured result has expired. Generate again to capture current data for the required
@@ -163,7 +170,7 @@ export function ReportRunResult({ id }: { id: string }) {
         </Stack>
       )}
       {run.status === 'Completed' && !run.isExpired && (
-        <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Box sx={{ flex: '1 0 auto', height: 0, minHeight: 360, overflow: 'hidden' }}>
           {rowsError ? (
             <Alert
               severity="error"

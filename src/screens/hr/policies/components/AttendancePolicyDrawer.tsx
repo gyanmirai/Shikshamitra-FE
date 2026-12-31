@@ -251,7 +251,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
             </DrawerField>
             <DrawerField
               label="Half day threshold"
-              help="Minimum worked time percentage required to count the day as a half day."
+              help="Minimum worked time percentage required to count the day as a half day. Less than this counts as absent."
             >
               <TextField {...getAttendanceNumericFieldProps('halfDayThresholdPercentage')} />
             </DrawerField>
@@ -288,7 +288,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
           <DrawerSwitchField
             compact
             label="Manual correction"
-            help="Allows HR users to correct attendance records manually when punch data is wrong or incomplete."
+            help="Allows HR users to change saved attendance by hand. When off, saved marks stay as recorded, and staff on device attendance are marked only by the device. Remarks can still be edited."
             checked={attendanceForm.manualCorrectionAllowed}
             onChange={(checked) =>
               setAttendanceForm((current) => ({ ...current, manualCorrectionAllowed: checked }))

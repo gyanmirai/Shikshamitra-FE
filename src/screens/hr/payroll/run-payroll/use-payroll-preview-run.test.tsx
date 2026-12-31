@@ -10,11 +10,10 @@ const mocks = vi.hoisted(() => ({
   lookup: {} as any,
   status: {} as any,
   page: {} as any,
-  opening: {} as any,
+  lookupHook: vi.fn(),
   statusHook: vi.fn(),
   pageHook: vi.fn(),
   registerHook: vi.fn(),
-  openingHook: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace }),
@@ -22,15 +21,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.params,
 }));
 vi.mock('src/redux/runPayroll/payroll-preview-run-api', () => ({
-  usePayrollPreviewLookupQuery: () => mocks.lookup,
+  usePayrollPreviewLookupQuery: (input: unknown, options: unknown) => {
+    mocks.lookupHook(input, options);
+    return mocks.lookup;
+  },
   usePayrollRegisterQuery: (input: unknown, options: unknown) => {
     mocks.registerHook(input, options);
     return mocks.page;
-  },
-  usePayrollRegisterQueryState: () => mocks.page,
-  usePayrollRegisterRowsQuery: (input: unknown, options: unknown) => {
-    mocks.openingHook(input, options);
-    return mocks.opening;
   },
   useStartPayrollPreviewMutation: () => [mocks.start, { isLoading: false }],
   usePayrollPreviewStatusQuery: (id: string, options: unknown) => {
@@ -49,7 +46,6 @@ beforeEach(() => {
   mocks.lookup = { currentData: { currentRun: null }, refetch: vi.fn() };
   mocks.status = { refetch: vi.fn() };
   mocks.page = { refetch: vi.fn() };
-  mocks.opening = { currentData: {} };
   mocks.start.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'run-1' }) });
 });
 afterEach(() => {
@@ -75,51 +71,65 @@ function completedPreview(id = 'run-1') {
 }
 
 describe('background payroll preview', () => {
-  it('fetches both register views together and shows saved rows until details arrive', () => {
-    mocks.opening = {};
+  it('requests one register with discovery and blocks generation until the response arrives', () => {
+    mocks.page.isFetching = true;
     const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
-    expect(mocks.openingHook).toHaveBeenLastCalledWith(
-      expect.objectContaining({ month: '2026-08', academicYearId: 'year-1', page: 0, pageSize: 25 }),
-      { skip: false }
+    expect(mocks.registerHook).toHaveBeenLastCalledWith(
+      expect.objectContaining({ month: '2026-08', academicYearId: 'year-1', includePreview: true }),
+      expect.objectContaining({ skip: false })
     );
-    expect(mocks.registerHook.mock.lastCall?.[1]).toMatchObject({ skip: false });
+    expect(mocks.lookupHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(result.current.canRequestPreview).toBe(false);
     expect(result.current.fetching).toBe(true);
-
-    const registerRows = [{ employeeId: '1', employeeName: 'Asha Rao' }];
-    mocks.opening = { currentData: { registerRows } };
+    mocks.page.isFetching = false;
+    mocks.page.currentData = { previewLookup: { currentRun: null }, items: [] };
     rerender();
-    expect(result.current.openingRows).toEqual(registerRows);
-    expect(result.current.data).toBeUndefined();
-    expect(result.current.isCurrent).toBe(false);
-
-    completedPreview();
-    rerender();
-    expect(result.current.openingRows).toBeUndefined();
-    expect(result.current.isCurrent).toBe(true);
-    expect(mocks.openingHook.mock.lastCall?.[1]).toEqual({ skip: true });
+    expect(result.current.canRequestPreview).toBe(true);
   });
 
-  it('falls back to the full register when the opening read fails', () => {
-    mocks.opening = { isError: true, error: { status: 503 } };
-    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
-    expect(mocks.registerHook.mock.lastCall?.[1]).toMatchObject({ skip: false });
-    expect(result.current.openingRows).toBeUndefined();
-    expect(result.current.error).toBeNull();
-  });
-
-  it('does not fetch the same register again when lookup finds its already loaded preview', () => {
+  it('uses the embedded saved status and polls a replacement without trusting stale rows', () => {
     completedPreview();
     mocks.params.delete('previewRunId');
-    const status = mocks.status.currentData;
+    const currentRun = mocks.status.currentData;
     delete mocks.status.currentData;
+    mocks.page.currentData.previewLookup = { currentRun };
     const { result, rerender } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
-    const initialRegisterArgs = mocks.registerHook.mock.calls[0][0];
-    mocks.lookup.currentData = { currentRun: status };
-    rerender();
-    expect(mocks.registerHook.mock.calls.at(-1)?.[0]).toEqual(initialRegisterArgs);
-    expect(initialRegisterArgs).not.toHaveProperty('completedId');
-    expect(mocks.page.refetch).not.toHaveBeenCalled();
     expect(result.current.isCurrent).toBe(true);
+    expect(mocks.statusHook.mock.lastCall?.[1]).toMatchObject({ skip: true });
+    expect(mocks.page.refetch).not.toHaveBeenCalled();
+    mocks.page.currentData.previewLookup = {
+      currentRun: { ...currentRun, id: 'run-2', status: 'RUNNING', lastCompletedRunId: 'run-1' },
+    };
+    rerender();
+    expect(mocks.statusHook).toHaveBeenLastCalledWith('run-2', expect.objectContaining({ skip: false }));
+    expect(result.current.isCurrent).toBe(false);
+    expect(result.current.isPreparing).toBe(true);
+  });
+
+  it('rechecks the saved run and refreshed page together before confirming a review', async () => {
+    completedPreview();
+    mocks.params.delete('previewRunId');
+    mocks.page.currentData.previewLookup = { currentRun: mocks.status.currentData };
+    delete mocks.status.currentData;
+    mocks.page.refetch.mockResolvedValue({ data: mocks.page.currentData });
+    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(true); });
+    expect(mocks.status.refetch).not.toHaveBeenCalled();
+    expect(mocks.page.refetch).toHaveBeenCalledOnce();
+    mocks.page.refetch.mockResolvedValue({ data: { ...mocks.page.currentData, isCurrent: false } });
+    await act(async () => { expect(await result.current.refreshStatus()).toBe(false); });
+  });
+
+  it('retries a failed combined read without starting a calculation', async () => {
+    mocks.page.isError = true;
+    mocks.page.error = { status: 503 };
+    mocks.page.refetch.mockResolvedValue({ data: {} });
+    const { result } = renderHook(() => usePayrollPreviewRun('2026-08', 'year-1', true));
+    expect(result.current.canRequestPreview).toBe(false);
+    await act(async () => { await result.current.refreshStatus(); });
+    expect(mocks.page.refetch).toHaveBeenCalledOnce();
+    expect(mocks.lookup.refetch).not.toHaveBeenCalled();
+    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it('reconciles a stale register once after a newer run completes', () => {

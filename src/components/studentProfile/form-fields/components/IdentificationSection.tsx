@@ -6,7 +6,7 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { toNumericWithMax, toLettersTitleCase } from 'src/utils/input-format';
 import { EmployeeCastType, EmployeeCastTypeArray } from 'src/enums/employee-cast';
 import { Box, Chip, Grid, TextField, FormLabel, FormHelperText } from '@mui/material';
-import { OTPInput, REGEXP_ONLY_DIGITS, REGEXP_ONLY_DIGITS_AND_CHARS } from 'input-otp';
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp';
 import {
   SectionCard,
   CardActions,
@@ -208,25 +208,21 @@ const IdentificationSection: React.FC<SectionProps> = ({
       <ShakingTextField
         error={(formik.touched as any).panNo && Boolean((formik.errors as any).panNo)}
       >
-        <OtpInputField
+        <TextField
           label="PAN No."
-          maxLength={10}
-          pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
-          groupBy={5}
+          name="panNo"
+          fullWidth
           value={String((formik.values as any).panNo ?? '').toUpperCase()}
-          onChange={(val) => {
-            formik.setFieldValue('panNo', val.toUpperCase());
+          onFocus={(e) => {
+            if (String((formik.values as any).panNo ?? '').startsWith('********')) e.target.select();
+          }}
+          onChange={(e) => {
+            formik.setFieldValue('panNo', e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10));
           }}
           onBlur={() => formik.setFieldTouched('panNo', true, true)}
           error={(formik.touched as any).panNo && Boolean((formik.errors as any).panNo)}
           helperText={(formik.touched as any).panNo && (formik.errors as any).panNo}
           disabled={!isEdit.value}
-          pasteTransformer={(s) =>
-            s
-              .replace(/[^A-Za-z0-9]/g, '')
-              .toUpperCase()
-              .slice(0, 10)
-          }
         />
       </ShakingTextField>
     </Grid>

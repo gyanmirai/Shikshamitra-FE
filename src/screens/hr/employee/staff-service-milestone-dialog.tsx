@@ -33,7 +33,20 @@ import {
 type Props = {
   employeeId: string;
   original?: ServiceMilestone;
+  reviewType?: 11 | 12;
+  exited: boolean;
+  lastWorkingDay: string | null;
+  today: string;
   onClose: () => void;
+};
+
+const serviceMessages: Record<string, string> = {
+  'HR:ServiceBook:010003': 'This review or decision is already recorded. Check the service book before correcting it.',
+  'HR:ServiceBook:010005': 'Enter a signed paper reference or select a staff document.',
+  'HR:ServiceBook:010017': 'Record a permanent exit in Staff Status. The last working day cannot be changed here.',
+  'HR:ServiceBook:010018': 'Complete the permanent exit in Staff Status before recording a clearance review.',
+  'HR:ServiceBook:010019': 'Choose a review date from the last working day through today.',
+  'HR:ServiceBook:010020': 'This employment period has ended. Check the last working day.',
 };
 
 const fieldGrid = {
@@ -43,15 +56,18 @@ const fieldGrid = {
   gap: 2,
 };
 
-export default function StaffServiceMilestoneDialog({ employeeId, original, onClose }: Props) {
+export default function StaffServiceMilestoneDialog({
+  employeeId, original, onClose, reviewType, exited, lastWorkingDay, today,
+}: Props) {
+  const defaultType: ServiceMilestoneType = exited ? 9 : 1;
   const initialDraft = {
-    type: original?.type ?? (1 as ServiceMilestoneType),
+    type: original?.type ?? reviewType ?? defaultType,
     historical: original?.historical ?? false,
     joiningDate: original?.joiningDate ?? '',
     employmentBasis: original?.employmentBasis ?? '',
     roleOrPosting: original?.roleOrPosting ?? '',
     noticeDays: original?.noticeDays?.toString() ?? '',
-    effectiveDate: original?.effectiveDate ?? '',
+    effectiveDate: original?.effectiveDate ?? (reviewType ? today : ''),
     decisionDate: original?.decisionDate ?? '',
     probationEndDate: original?.probationEndDate ?? '',
     historicalPeriodStart: original?.historicalPeriodStart ?? '',
@@ -84,6 +100,15 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
   const showProbationDate = draft.type === 1 || draft.type === 3;
   const showTerms = draft.type === 1 || draft.type === 6;
   const showPosting = draft.type === 1 || draft.type === 5;
+  const isReview = draft.type === 11 || draft.type === 12;
+  const isLiveExit = draft.type === 8 && !draft.historical;
+  const needsEvidence = (isReview || draft.type === 10) && !draft.documentId && !draft.documentVersionId;
+  const allowed = (type: number) => {
+    if (original || reviewType) return type === draft.type;
+    if (type === 8) return draft.historical;
+    if (type >= 11) return false;
+    return draft.historical || !exited || type === 9 || type === 10;
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -110,9 +135,8 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
       await recordMilestone({ employeeId, milestone }).unwrap();
       onClose();
     } catch (failure) {
-      setError(
-        parseApiProblemDetail(failure).detail || 'Could not record the milestone. Try again.'
-      );
+      const problem = parseApiProblemDetail(failure);
+      setError(serviceMessages[problem.errorCode ?? ''] || problem.detail || 'Could not record the milestone. Try again.');
     }
   };
 
@@ -121,7 +145,7 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
       open
       hasForm={false}
       maxWidth="md"
-      title={original ? 'Correct service milestone' : 'Record service milestone'}
+      title={original ? 'Correct service milestone' : reviewType ? 'Record clearance review' : 'Record service milestone'}
       titleInfo="Record what the school decided and where the signed evidence is kept."
       handleClose={close}
       disableClose={save.isLoading}
@@ -131,6 +155,17 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
         <DialogScrollContent>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
+            {isReview && (
+              <Alert severity="info">
+                Record the completed review with a document or paper reference. Leave out financial
+                details and account numbers. This does not process a payment or return.
+              </Alert>
+            )}
+            {!original && !reviewType && !exited && !draft.historical && (
+              <Alert severity="info">
+                Use Staff Status to record a permanent exit. An exit notice does not disable sign-in.
+              </Alert>
+            )}
             <FormSectionCard
               icon="mdi:clipboard-list-outline"
               title="Milestone Details"
@@ -142,12 +177,12 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
                   select
                   label="Milestone"
                   value={draft.type}
-                  disabled={!!original || save.isLoading}
+                  disabled={!!original || !!reviewType || save.isLoading}
                   onChange={(event) =>
                     change('type', Number(event.target.value) as ServiceMilestoneType)
                   }
                 >
-                  {Object.entries(serviceMilestoneLabels).map(([value, label]) => (
+                  {Object.entries(serviceMilestoneLabels).filter(([value]) => allowed(Number(value))).map(([value, label]) => (
                     <MenuItem key={value} value={Number(value)}>
                       {label}
                     </MenuItem>
@@ -158,8 +193,12 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
                   control={
                     <Checkbox
                       checked={draft.historical}
-                      disabled={!!original || save.isLoading}
-                      onChange={(_, checked) => change('historical', checked)}
+                      disabled={!!original || isReview || save.isLoading}
+                      onChange={(_, checked) => setDraft({
+                        ...draft,
+                        historical: checked,
+                        type: !checked && (draft.type === 8 || (exited && draft.type < 9)) ? defaultType : draft.type,
+                      })}
                     />
                   }
                 />
@@ -180,8 +219,14 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
                   type="date"
                   value={draft.effectiveDate}
                   required={!draft.historical}
-                  disabled={save.isLoading}
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  disabled={save.isLoading || isLiveExit}
+                  helperText={isLiveExit ? 'The exit date is fixed by Staff Status.' : undefined}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: isReview
+                      ? { min: lastWorkingDay ?? undefined, max: today }
+                      : exited && !draft.historical && draft.type < 8 ? { max: lastWorkingDay ?? undefined } : {},
+                  }}
                   onChange={(event) => change('effectiveDate', event.target.value)}
                 />
                 {draft.type === 1 && (
@@ -281,6 +326,7 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
                   size="small"
                   label="Paper reference"
                   value={draft.paperReference}
+                  required={needsEvidence}
                   disabled={save.isLoading}
                   slotProps={{ htmlInput: { maxLength: 240 } }}
                   onChange={(event) => change('paperReference', event.target.value)}
@@ -303,7 +349,7 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
                   helperText={
                     !draft.documentId && draft.documentVersionId
                       ? 'The originally linked version will be retained.'
-                      : 'Optional. Use an approved Staff Documents scan.'
+                      : needsEvidence ? 'Use a signed scan or enter a paper reference.' : 'Optional. Use an approved Staff Documents scan.'
                   }
                   onChange={(event) =>
                     setDraft({ ...draft, documentId: event.target.value, documentVersionId: '' })
@@ -376,7 +422,7 @@ export default function StaffServiceMilestoneDialog({ employeeId, original, onCl
             loading={save.isLoading}
             disabled={!!draft.documentId && (versions.isFetching || versions.isError)}
           >
-            {original ? 'Record correction' : 'Record milestone'}
+            {original ? 'Record correction' : reviewType ? 'Record review' : 'Record milestone'}
           </Button>
         </DialogActions>
       </Stack>

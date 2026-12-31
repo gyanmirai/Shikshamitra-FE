@@ -151,7 +151,7 @@ export default function FinanceSetupWorkspace({
   const next = (defer = false) => {
     if (disabled) return;
     if (position.stage === 'review') {
-      progress.persist(position, progress.deferred, true);
+      progress.persist(position, progress.deferred, true, returnTo);
       return;
     }
     const currentIndex = stageSettings.findIndex((item) => item.key === position.setting);
@@ -190,7 +190,7 @@ export default function FinanceSetupWorkspace({
   const saveExit = () => {
     if (!disabled) progress.persist(position, progress.deferred, false, returnTo);
   };
-  const isGuidance = position.stage === 'assignment' || position.stage === 'operations';
+  const isGuidance = position.stage === 'operations';
   const tableStage = !isGuidance && position.stage !== 'review';
 
   return (
@@ -366,11 +366,7 @@ export default function FinanceSetupWorkspace({
             onOpen={move}
           />
         ) : isGuidance ? (
-          <FinanceSetupGuidance
-            assignment={position.stage === 'assignment'}
-            permissions={permissions}
-            disabled={disabled}
-          />
+          <FinanceSetupGuidance permissions={permissions} disabled={disabled} />
         ) : (
           <Box
             inert={progress.saving || progress.conflict || reloading}

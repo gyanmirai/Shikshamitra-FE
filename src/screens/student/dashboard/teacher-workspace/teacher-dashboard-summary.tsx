@@ -5,7 +5,7 @@ import { fNumber } from 'src/utils/format-number';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Card, Grid, Stack, Skeleton, Typography, IconButton } from '@mui/material';
 
-import { DashboardAnimatedCount } from '../admin-workspace/admin-dashboard-overview';
+import { DashboardCount } from '../admin-workspace/admin-dashboard-overview';
 import { DashboardActionLink, DashboardMetricIcon } from '../admin-workspace/admin-dashboard-panel';
 
 export function TeacherDashboardSummary({
@@ -87,7 +87,7 @@ export function TeacherDashboardSummary({
               {!data ? (
                 <Skeleton width={48} height={31} aria-label={`Loading ${card.label}`} />
               ) : card.value != null ? (
-                <DashboardAnimatedCount key={card.value} value={card.value} />
+                <DashboardCount value={card.value} />
               ) : (
                 <Typography variant="body2" color="text.secondary" aria-label="Unavailable">
                   —

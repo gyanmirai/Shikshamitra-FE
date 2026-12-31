@@ -98,6 +98,9 @@ export const hrPaths = {
   notification: '/hr/hr-notification',
 };
 
+// Use the same cache key while verifying a direct entry and when the HR header mounts.
+export const isHrWorkspace = (pathname: string) => pathname === '/hr' || pathname.startsWith('/hr/');
+
 export const hrAppraisalPermissions = {
   manage: 'HR.PerformanceManagement.Appraisal.Manage',
   self: 'HR.PerformanceManagement.Appraisal.Self',
@@ -156,6 +159,7 @@ export const hrPermissions = {
     dashboard: `${defaultHrPermissionName}PayrollManagement.Dashboard`,
     dashboardView: `${defaultHrPermissionName}PayrollManagement.Dashboard.View`,
     runPayroll: `${defaultHrPermissionName}PayrollManagement.RunPayroll`,
+    runPayrollReviewSection: `${defaultHrPermissionName}PayrollManagement.RunPayroll.ReviewSection`,
     runPayrollLock: `${defaultHrPermissionName}PayrollManagement.RunPayroll.Lock`,
     runPayrollSubmit: `${defaultHrPermissionName}PayrollManagement.RunPayroll.Submit`,
     runPayrollManageWorkflow: `${defaultHrPermissionName}PayrollManagement.RunPayroll.ManageWorkflow`,
@@ -250,6 +254,7 @@ export const hrPermissions = {
   notificationActions: {
     view: `${defaultHrPermissionName}Notification.View`,
     add: `${defaultHrPermissionName}Notification.Add`,
+    delete: `${defaultHrPermissionName}Notification.Delete`,
   },
 };
 
@@ -260,6 +265,10 @@ export const payrollDocumentPages = {
 } as const;
 
 export const payslipViewPermission = `${hrPermissions.payroll.generateSalarySlip}.View`;
+export const runPayrollEntryPermissions = [
+  `${hrPermissions.payroll.runPayroll}.View`,
+  hrPermissions.payroll.runPayrollReviewSection,
+];
 
 const payrollSettingsMenuItems = [
   {
@@ -411,7 +420,7 @@ const hrModule = () => ({
               _action: 'run-payroll',
               shortcutKey: 'Alt+H+P+2',
               shortcutKeyName: 'Alt+H+P+2',
-              permissionName: hrPermissions.payroll.runPayroll,
+              permissionName: runPayrollEntryPermissions,
               icon: menuIconView('mdi:play-circle-outline'),
             },
             {

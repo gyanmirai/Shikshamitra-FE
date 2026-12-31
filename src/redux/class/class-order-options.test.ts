@@ -12,7 +12,6 @@ import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { financeFeeStructureApi } from 'src/redux/finance/financeFeeStructure';
 import { studentRecordsApi } from 'src/redux/student/records/student-records-api';
 import { studentOnboardingApi } from 'src/redux/student/onboarding/student-onboarding-api';
-import { studentRecordTransitionsApi } from 'src/redux/student/records/student-record-transitions-api';
 
 import { classApi } from './classApi';
 
@@ -52,7 +51,6 @@ describe('academic option cache refresh', () => {
         '/student/onboarding/filter-options',
         '/student/onboarding/case/placement-options',
         '/students/records/directory/options',
-        '/students/records/transitions/options',
         '/app/user-scope/user-scope-hierarchy',
         '/fee-structures-metadata',
       ];
@@ -74,9 +72,6 @@ describe('academic option cache refresh', () => {
           studentOnboardingApi.endpoints.getStudentOnboardingPlacementOptions.initiate('case')
         ),
         store.dispatch(studentRecordsApi.endpoints.getStudentRecordsDirectoryOptions.initiate({})),
-        store.dispatch(
-          studentRecordTransitionsApi.endpoints.getStudentRecordTransitionOptions.initiate({})
-        ),
         store.dispatch(userScopeApi.endpoints.getUserScopeHierarchy.initiate({ userId: 'user' })),
         store.dispatch(financeFeeStructureApi.endpoints.getFeeStructures.initiate({})),
       ];

@@ -7,11 +7,13 @@ import type {
 
 import { normalizeHrFailure } from '../recovery/hr-failure';
 
+const issuedMonthlySources = ['payroll_register', 'payroll_pf', 'payroll_esi', 'payroll_pt'];
+
 export const isMonthlyRegister = (design: ReportDesign) =>
-  design.layout === 'attendanceMatrix' || design.dataSource === 'payroll_register';
+  design.layout === 'attendanceMatrix' || issuedMonthlySources.includes(design.dataSource);
 
 export const isIssuedSalaryDocument = (design: Pick<ReportDesign, 'dataSource'>) =>
-  design.dataSource === 'payroll_statement' || design.dataSource === 'payroll_register';
+  design.dataSource === 'payroll_statement' || issuedMonthlySources.includes(design.dataSource);
 
 export const defaultReportParameters = (period = 'thisMonth'): ReportParameters => ({
   period,

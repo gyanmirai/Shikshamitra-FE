@@ -40,4 +40,11 @@ describe('admission form visual visibility rules', () => {
       })
     ).toBe('{"field":"HAS_SIBLING","operator":"Equals","value":true}');
   });
+
+  it('retains exact choice codes for a list condition, including commas in legacy codes', () => {
+    const rule = { field: 'TRANSPORT', operator: 'In', value: ['BUS_SERVICE', 'Parent, guardian'] };
+    expect(
+      parseEditableAdmissionVisibilityRule(serializeEditableAdmissionVisibilityRule(rule))
+    ).toEqual({ rule });
+  });
 });

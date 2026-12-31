@@ -13,7 +13,7 @@ Open http://127.0.0.1:4189/student/setup in the Codex in-app browser. Query flag
 `stage`, `setting`, `guideYear` parameters. Flags persist as progress changes the URL.
 
 Guide progress and visit markers exist only in browser memory. Native manager lookup/list reads
-return synthetic empty results, with starter Records policy and empty numbering settings. Native
+return synthetic empty results, with empty I-Card and certificate template catalogues and numbering settings. Native
 domain writes deliberately fail with safe feedback, retaining entered drafts. This verifies layout,
 permission states, guide navigation, progress, context selection and open-editor locks. It does not
 verify backend permissions, database persistence, saved domain mutations, live workflow-builder

@@ -163,6 +163,7 @@ export default function SeatLayoutEditor({
         <Grid size={{ xs: 12, md: 6 }}>
           <SeatLayoutPreview
             definition={definition}
+            stabilizeWhileEditing
             onSeatClick={(row, position) =>
               form.setFieldValue('definition', changeSeatType(definition, row, position, seatType))
             }

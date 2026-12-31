@@ -31,18 +31,20 @@ export async function refreshAccessToken(
   fetchToken: typeof fetch = fetch
 ): Promise<AuthToken> {
   const { refreshToken } = token;
-  if (!refreshToken) {
+  const clientSecret = process.env.CLIENT_SECRET;
+  if (!refreshToken || !clientSecret) {
     return failedRefresh(token);
   }
 
   return runAuthRequestOnce(`refresh:${refreshToken}`, () =>
-    requestRefreshedAccessToken(token, refreshToken, fetchToken)
+    requestRefreshedAccessToken(token, refreshToken, clientSecret, fetchToken)
   );
 }
 
 async function requestRefreshedAccessToken(
   token: AuthToken,
   refreshToken: string,
+  clientSecret: string,
   fetchToken: typeof fetch
 ): Promise<AuthToken> {
   try {
@@ -50,7 +52,7 @@ async function requestRefreshedAccessToken(
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
       client_id: process.env.NEXT_PUBLIC_CLIENT_ID!,
-      client_secret: process.env.NEXT_PUBLIC_CLIENT_SECRET!,
+      client_secret: clientSecret,
     });
 
     const response = await fetchToken(`${process.env.NEXT_PUBLIC_API_URL}/connect/token`, {

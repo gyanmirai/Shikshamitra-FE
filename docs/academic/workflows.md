@@ -24,12 +24,19 @@ When leaving a changed chapter form, Keep editing preserves the entries and Disc
 ## Use the Insights dashboard
 
 Select the academic year, board and medium with the shared global selector, then open Academic Dashboard.
-The service returns sections for the user's actual scope; the screen prioritizes those sections for the resolved role.
+The service returns sections for the user's actual scope.
 Administrator, leadership, coordinator, teacher, examination and timetable roles share the existing permission boundaries.
+Staff can select **All Classes** or a permitted class. Division is disabled while All Classes is selected. Select a class to choose All Divisions or one of its permitted divisions. Changing the class clears the division, and changing the academic context or account clears incompatible choices.
+The selected filters apply to **Overview**, **Analytics** and **Checklist** and persist through tab navigation.
+
+- **Overview** presents numeric summary cards, academic module totals, teaching, attention, class assignment, timetable, homework, examination, calendar and operations summaries.
+- **Analytics** presents authorized class and division comparisons, recorded syllabus progress, planned lessons versus taught periods, enrollment, teacher mapping, timetable, learning tasks, submissions without recorded review, lesson plans and exam and marks-review measures.
+- **Checklist** presents daily checks, academic readiness, class-level outstanding items, marks awaiting review, overdue plans, operational reviews and the nine academic settings.
+
 Student and parent dashboards use verified personal context and a linked-student selector when needed.
 The absence of a child selection never defaults to a school-wide view.
 
-**Needs attention** shows today's uncovered periods and missing lesson logs for the selected academic scope when you have access to those checks. Open an issue to review the same date in the daily timetable or the Lesson Log Heatmap. **Marks awaiting review** shows the scoped total of submitted marks and marks under verification, with a preview of up to five exam, subject, and division entries. Open an exam in the preview to review its marks in Grade Entry. If the counts fail to load, select **Retry** in the section.
+**Needs attention** shows today's uncovered periods and missing lesson logs for the selected academic scope when you have access to those checks. Open an issue from Checklist to review the same date in the daily timetable or Lesson Log Heatmap. **Marks awaiting review** shows the scoped number of submitted or under-verification subject and division batches, with a preview of up to five exam, subject, and division entries. Open an exam in the preview to review its marks in Grade Entry. If the counts fail to load, select **Retry** in the section.
 
 Under **Overdue lesson plans**, select a class to open its drafts and plans needing changes in **Lesson Plans**. The link keeps the dashboard's academic context and any selected division. Remove the **Overdue lesson plans** filter to return to the regular list.
 
@@ -46,13 +53,12 @@ The Rules workspace shows saved configuration separately from event and channel 
 The shared header stays visible during loading and failures.
 Each insight uses the shared outlined `FormSectionCard`, a neutral semantic icon, a `subtitle1`/600 heading and an adjacent accessible information tooltip.
 Section gaps and content spacing follow the shared 16 px rhythm.
-The approved-image dashboard is a separate presentation; the previous dashboard implementation remains preserved in code.
-It uses compact outlined summary cards, two section columns on wide screens, a single column on narrow screens, compact real-data lesson tables, horizontal task charts, a donut beside its numeric legend, date-led calendar entries, audit/template tables and a full-width settings section.
+The Balanced staff dashboard uses compact outlined summary cards, two section columns on wide screens, a single column on narrow screens, and chart-free Overview and Checklist tabs. All charts are in Analytics.
 The calendar preview shows at most five upcoming entries and hides recurring weekend holidays. Real events and other holidays remain visible even when their dates fall on a weekend; an empty preview displays a short message.
-Administrator pairs follow the approved image: assignments/syllabus, timetable/lessons, tasks/evaluation, Student360/examination, calendar/reports, templates/audits, then settings. Its summary shows full-scope mapped/total divisions, recorded progress, saved timetables and actual weekly entries; missing source totals remain unavailable.
-Other roles retain their existing permitted priorities and metric selection; personal dashboards keep their own titles and never acquire staff workflow links.
+The summary shows mapped/total divisions, recorded progress, saved timetables and actual weekly entries for the current scope; unavailable source totals display as unavailable. A submission without a recorded review does not establish that an evaluation is required or pending.
+Each permitted card has an information tooltip adjacent to its title, and workflow navigation actions have right-arrow icons. Personal dashboards keep their titles and verified student selection.
 The syllabus headline uses only the supplied recorded-progress aggregate, without calculating an average from preview points or inventing chapter counts.
-Staff timetable summaries distinguish saved timetables from actual weekly entries beside a compact weekday chart; returned counts retain real zeros and omit missing days. Personal timetables retain their numbered-period matrix.
+Staff timetable summaries distinguish saved timetables from actual weekly entries; the Analytics charts retain real zeros and omit missing samples. Personal timetables retain their numbered-period matrix.
 Settings groups follow Curriculum, Timetable, Homework & Assignment, and Examination; Lecture Slots precedes Weekly Lectures.
 Chart values retain a screen-reader alternative without adding a visible data toggle to every section.
 Missing context, loading, empty data, section failures and request retry have separate states.
@@ -191,6 +197,10 @@ Choose delivery channels and optionally choose a **Preferred template**. Review 
 Open **Academics → Timetable → Timetable Management** and select **By Class** or **By Teacher**. Choose the date and, if needed, a class. The desktop grid keeps the time headings and first column visible while you scroll. On smaller screens, each class or teacher has a chronological list of periods.
 
 Open **Unpublished timetables** above the schedule to see which of the loaded divisions have no published timetable. Open **Calendar notices** when available for division-level calendar details. Use **Load more divisions** to check the rest of the selection when more pages are available.
+
+A period shows as uncovered when its teacher has approved leave at that time and no substitute is confirmed.
+**Cover needs review** means the assigned substitute now has approved leave, so choose another teacher.
+Leave types and reasons are not shown.
 
 ## Log a teaching period
 

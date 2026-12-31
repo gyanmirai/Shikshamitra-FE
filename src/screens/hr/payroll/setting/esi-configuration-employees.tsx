@@ -25,8 +25,8 @@ export function EsiConfigurationEmployees({
   return (
     <EsiStatutoryEmployees
       query={{ ...query, month }}
-      preview={state.data}
-      isLoading={state.isLoading}
+      preview={state.currentData}
+      isLoading={state.isFetching}
       isError={state.isError}
       error={state.error}
       canManageEnrollment={canManageEnrollment}

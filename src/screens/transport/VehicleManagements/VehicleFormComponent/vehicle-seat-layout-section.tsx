@@ -229,6 +229,7 @@ export default function VehicleSeatLayoutSection({
               <Grid size={{ xs: 12, md: customizing && compatible ? 6 : 12 }}>
                 <SeatLayoutPreview
                   definition={seatLayout.definition}
+                  stabilizeWhileEditing={customizing && compatible}
                   onSeatClick={
                     customizing && compatible
                       ? (row, position) =>

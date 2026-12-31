@@ -1,43 +1,65 @@
-import type { TransportDashboardOverview } from 'src/redux/transport/vehicle-management/dashboard-report-api';
+import type {
+  TransportDashboardTasksData,
+  TransportDashboardPhase2Data,
+} from 'src/redux/transport/dashboard-phase2-api';
 
 import { Provider } from 'react-redux';
-import { useChart } from 'src/components/chart';
 import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { STUDENT_EMPTY_STATE_SRC } from 'src/assets/illustrations/student-character-asset';
-import { useGetTransportDashboardOverviewQuery } from 'src/redux/transport/vehicle-management/dashboard-report-api';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import {
   transportPaths,
   transportPermissions,
+  transportRequestPermissions,
   transportAttendancePermissions,
   transportSchoolLocationPermissions,
 } from 'src/constants/transport-menu';
+import {
+  useGetTransportDashboardTodayQuery,
+  useGetTransportDashboardTasksQuery,
+  useGetTransportDashboardAnalyticsQuery,
+  useGetTransportDashboardTaskRecordsQuery,
+} from 'src/redux/transport/dashboard-phase2-api';
 
 import TransportAdminDashboard from '.';
+import { dashboardAccess, targetDestination } from './dashboard-phase2-model';
 
-vi.mock('src/redux/transport/vehicle-management/dashboard-report-api', () => ({
-  useGetTransportDashboardOverviewQuery: vi.fn(),
+const { invalidateTags } = vi.hoisted(() => ({
+  invalidateTags: vi.fn(() => ({ type: 'dashboard/refresh' })),
 }));
-
-vi.mock('src/components/iconify', () => ({
-  Iconify: () => <span aria-hidden />,
+vi.mock('src/redux/transport/dashboard-phase2-api', () => ({
+  useGetTransportDashboardTodayQuery: vi.fn(),
+  useGetTransportDashboardAnalyticsQuery: vi.fn(),
+  useGetTransportDashboardTasksQuery: vi.fn(),
+  useGetTransportDashboardTaskRecordsQuery: vi.fn(),
+  transportDashboardPhase2Api: { util: { invalidateTags } },
 }));
-
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => '/transport/dashboard',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}));
+vi.mock('src/screens/student/records/use-birthday-school-day', () => ({
+  useBirthdaySchoolDay: () => '2026-12-17',
+}));
+vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
 vi.mock('src/components/chart', () => ({
-  Chart: ({ series }: { series: { name?: string }[] }) => (
-    <div>{series.map((item) => item?.name && <span key={item.name}>{item.name}</span>)}</div>
-  ),
+  Chart: () => <div />,
   useChart: vi.fn((options: unknown) => options),
 }));
 
-const mockedOverviewQuery = vi.mocked(useGetTransportDashboardOverviewQuery);
-const theme = createTheme(defaultSettings);
 const refetch = vi.fn();
-const overview: TransportDashboardOverview = {
+const theme = createTheme(defaultSettings);
+const todayQuery = vi.mocked(useGetTransportDashboardTodayQuery);
+const analyticsQuery = vi.mocked(useGetTransportDashboardAnalyticsQuery);
+const tasksQuery = vi.mocked(useGetTransportDashboardTasksQuery);
+const recordsQuery = vi.mocked(useGetTransportDashboardTaskRecordsQuery);
+const overview: TransportDashboardPhase2Data = {
   asOf: '2026-12-17T08:15:00+05:30',
   serviceDate: '2026-12-17',
   attendanceAvailable: true,
@@ -67,294 +89,328 @@ const overview: TransportDashboardOverview = {
       driver: 'Driver One',
       status: 'InProgress',
       unmarkedStudentCount: 2,
-      flaggedRiderCount: 1,
       hasAssignmentGap: true,
     },
   ],
   attention: {
-    flaggedRiders: 1,
     unmarkedStudents: 2,
     assignmentGaps: 1,
     pendingRequests: 6,
-    expiringDocuments: 1,
+    expiringDocuments: 0,
     farePending: 0,
   },
-  routeCapacity: [
+  routeCapacity: [],
+  attendance: { daily: [], weekly: [], monthly: [] },
+  mostUsedStops: [],
+  zoneDemand: { pickup: [], drop: [], both: [] },
+  reminders: [],
+  routeOptions: [{ id: 'route-1', name: 'North Route' }],
+  recentActivity: [],
+  seatAllocation: { required: 30, assigned: 22, unassigned: 8 },
+  vehicleAvailability: [],
+  membershipGrowth: [],
+  snapshotDate: '2026-12-17',
+};
+const tasks: TransportDashboardTasksData = {
+  asOf: overview.asOf,
+  serviceDate: overview.serviceDate,
+  queues: [
     {
-      routeId: 'route-1',
-      routeName: 'North Route',
-      occupiedSeats: 20,
-      capacity: 40,
-      usagePercent: 50,
-      pickupUsagePercent: 50,
-      dropUsagePercent: null,
-      pickupOccupiedSeats: 20,
-      dropOccupiedSeats: null,
+      id: 'unmarked-attendance',
+      label: 'Unmarked student attendance',
+      category: 'attendance',
+      priority: 'dueToday',
+      count: 2,
     },
-  ],
-  attendance: {
-    daily: [{ label: '17 Dec', completed: 2, started: 3 }],
-    weekly: [{ label: '12 Dec – 18 Dec', completed: 0, started: 0 }],
-    monthly: [],
-  },
-  mostUsedStops: [{ stopId: 'stop-1', stopName: 'Dindoli', studentCount: 12 }],
-  zoneDemand: {
-    pickup: [{ zoneName: 'South', studentCount: 12 }],
-    drop: [],
-    both: [{ zoneName: 'South', studentCount: 12 }],
-  },
-  reminders: [
     {
-      id: 'reminder-1',
-      type: 'ServiceDue',
-      entityId: 'bus-1',
-      entityName: 'Bus 1',
-      dueDate: '2026-12-20',
-      description: 'Service due',
+      id: 'pending-requests',
+      label: 'Pending transport requests',
+      category: 'requests',
+      priority: 'pending',
+      count: 1,
     },
   ],
 };
+const readyResult = <T,>(data: T) => ({
+  data,
+  currentData: data,
+  isFetching: false,
+  isLoading: false,
+  isError: false,
+  refetch,
+});
+const grants = (names: string[]) => names.map((name) => ({ name, isGranted: true }));
 
-function renderDashboard(permissions: string[] = [], yearId = 'year-1', hasDashboardAccess = true) {
-  const grants = hasDashboardAccess
-    ? [transportPermissions.dashboard, ...permissions]
-    : permissions;
+function renderDashboard(permissions: string[] = [], yearId = 'year-1', dashboard = true) {
   const store = configureStore({
     reducer: {
-      globalState: () => ({ currentYear: { id: yearId } }),
-      auth: () => ({ permissions: grants.map((name) => ({ name, isGranted: true })) }),
+      globalState: () => ({
+        currentYear: { id: yearId, startDate: '2026-06-01', endDate: '2027-03-31' },
+      }),
+      auth: () => ({
+        user: { sub: 'admin-1', tenantid: 'tenant-1' },
+        permissions: grants(
+          dashboard ? [transportPermissions.dashboard, ...permissions] : permissions
+        ),
+      }),
+      confirmPopup: () => ({ isChanges: false }),
     },
   });
   return render(
     <Provider store={store}>
       <ThemeProvider theme={theme}>
-        <TransportAdminDashboard />
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <TransportAdminDashboard />
+        </LocalizationProvider>
       </ThemeProvider>
     </Provider>
   );
 }
 
-function mockOverview(result: Record<string, unknown>) {
-  mockedOverviewQuery.mockReturnValue({ refetch, ...result } as ReturnType<
-    typeof useGetTransportDashboardOverviewQuery
-  >);
-}
-
-describe('TransportAdminDashboard', () => {
+describe('Transport Dashboard Phase 2 workspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockOverview({
-      currentData: overview,
-      data: overview,
-      isLoading: false,
-      isFetching: false,
-      isError: false,
-    });
-  });
-
-  it('shows the setup guide link only to permitted users', () => {
-    renderDashboard([transportSchoolLocationPermissions.view]);
-    expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
-      'href',
-      transportPaths.setup
+    window.history.replaceState(null, '', '/transport/dashboard');
+    todayQuery.mockReturnValue(readyResult(overview) as ReturnType<typeof todayQuery>);
+    analyticsQuery.mockReturnValue(readyResult(overview) as ReturnType<typeof analyticsQuery>);
+    tasksQuery.mockReturnValue(readyResult(tasks) as ReturnType<typeof tasksQuery>);
+    recordsQuery.mockReturnValue(
+      readyResult({
+        queue: tasks.queues[1],
+        totalCount: 1,
+        items: [
+          {
+            id: 'request-1',
+            name: 'Aarav Patel',
+            detail: 'New transport',
+            date: '2026-12-17',
+            status: 'Pending',
+            target: { kind: 'request', id: 'request-1' },
+          },
+        ],
+      }) as ReturnType<typeof recordsQuery>
     );
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
   });
 
-  it('allows setup-only users to open the guide without fetching or displaying dashboard metrics', () => {
-    renderDashboard([transportSchoolLocationPermissions.view], 'year-1', false);
-    expect(mockedOverviewQuery).toHaveBeenCalledWith(
-      { academicYearId: 'year-1' },
+  it('uses the current school date and independently loads Today and task counts, not Analytics', () => {
+    renderDashboard([transportSchoolLocationPermissions.view, transportAttendancePermissions.view]);
+    expect(todayQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        academicYearId: 'year-1',
+        date: '2026-12-17',
+        direction: 'Both',
+        identityKey: expect.stringContaining('admin-1:tenant-1'),
+      }),
+      expect.objectContaining({ skip: false, pollingInterval: 60000 })
+    );
+    expect(tasksQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ date: '2026-12-17' }),
+      expect.objectContaining({ skip: false })
+    );
+    expect(analyticsQuery).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ skip: true })
     );
+    expect(screen.getByText('Total Members')).toBeVisible();
+    expect(screen.queryByText('Recorded Attendance')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
       'href',
       transportPaths.setup
     );
-    expect(screen.queryByText('Total Members')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
-  });
-
-  it('renders the four metrics, operations, and attendance chart labels from the current scope', () => {
-    renderDashboard();
-    expect(screen.queryByRole('link', { name: 'Setup guide' })).not.toBeInTheDocument();
-    expect(mockedOverviewQuery).toHaveBeenCalledWith(
-      { academicYearId: 'year-1' },
-      {
-        skip: false,
-        pollingInterval: 60000,
-        skipPollingIfUnfocused: true,
-        refetchOnFocus: true,
-        refetchOnMountOrArgChange: true,
-      }
-    );
-    [
-      'Total Members',
-      'Total Staff',
-      'Total Vehicles',
-      'Total Routes',
-      'Recorded Attendance',
-      'Most Used Stops',
-      'Zone-wise Transport Demand',
-    ].forEach((label) => {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    });
-    expect(screen.getAllByText('North Route').length).toBeGreaterThan(0);
-    expect(screen.getByText('GJ01AB1234')).toBeInTheDocument();
-    expect(screen.getByText('Driver One')).toBeInTheDocument();
-    expect(screen.getAllByText('Completed').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Started').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Attendance Completed')).not.toBeInTheDocument();
-    expect(screen.queryByText('Attendance Started')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pending Dues')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Review attendance/ })).not.toBeInTheDocument();
-  });
-
-  it('links authorized attention actions to the affected service and pending requests', () => {
-    renderDashboard([
-      transportAttendancePermissions.view,
-      transportPermissions.applicationManagement,
-    ]);
-    const attendance = screen.getByRole('link', { name: /Review attendance: 2 students/ });
-    const url = new URL(attendance.getAttribute('href')!, 'http://localhost');
-    expect(url.pathname).toBe('/transport/attendance');
-    expect(url.searchParams.get('tripId')).toBe('trip-1');
-    expect(url.searchParams.get('direction')).toBe('Pickup');
-    expect(url.searchParams.get('date')).toBe('2026-12-17');
-    expect(url.searchParams.get('attention')).toBe('unmarked');
-    expect(screen.getByRole('link', { name: /Review requests/ })).toHaveAttribute(
+    expect(
+      screen.getByRole('link', { name: 'Open North Route Pickup attendance' })
+    ).toHaveAttribute(
       'href',
-      '/transport/application-management?status=Pending'
+      '/transport/attendance?tripId=trip-1&direction=Pickup&date=2026-12-17'
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Unmarked student attendance, 2 tasks' }));
+    expect(new URLSearchParams(window.location.search).get('queue')).toBe('unmarked-attendance');
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('tasks');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(invalidateTags).toHaveBeenCalledOnce();
   });
 
-  it('shows compact operations with 12-hour timings and count-based utilization', () => {
-    renderDashboard([transportAttendancePermissions.view]);
-    const operations = screen.getByRole('region', { name: "Today's Operations" });
-    expect(operations).toHaveTextContent('07:00 AM – 08:00 AM');
-    expect(operations).toHaveTextContent('Driver One');
-    expect(operations).not.toHaveTextContent('Service');
-    const utilization = screen.getByRole('region', { name: 'Pickup / Drop Utilization' });
-    expect(utilization).toHaveTextContent('pickup 20 members');
-    expect(utilization).not.toHaveTextContent('50%');
-  });
-
-  it('groups five stop tiles into two rows and retains the actual student counts', () => {
-    const mostUsedStops = [58, 47, 36, 33, 1].map((studentCount, index) => ({
-      stopId: `${index + 1}`,
-      stopName: `Stop ${index + 1}`,
-      studentCount,
-    }));
-    const data = { ...overview, mostUsedStops };
-    mockOverview({ currentData: data, data, isLoading: false, isFetching: false, isError: false });
+  it('loads only Analytics and preserves the URL date range, route and direction', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/transport/dashboard?tab=analytics&period=custom&from=2026-12-01&to=2026-12-10&route=route-1&direction=Drop'
+    );
     renderDashboard();
-    const fixedAxis = expect.objectContaining({ min: 0, max: 100, visible: false });
-    expect(vi.mocked(useChart)).toHaveBeenCalledWith(
+    expect(todayQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
+    expect(tasksQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
+    expect(analyticsQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        highcharts: expect.objectContaining({
-          xAxis: fixedAxis,
-          yAxis: fixedAxis,
-          series: [
-            expect.objectContaining({
-              type: 'treemap',
-              data: expect.arrayContaining(
-                mostUsedStops.map((stop, index) =>
-                  expect.objectContaining({
-                    name: stop.stopName,
-                    value: stop.studentCount,
-                    parent: index < 2 ? 'stop-row-0' : 'stop-row-1',
-                  })
-                )
-              ),
-            }),
-          ],
-          plotOptions: expect.objectContaining({
-            treemap: expect.objectContaining({
-              layoutStartingDirection: 'horizontal',
-              levels: expect.arrayContaining([
-                expect.objectContaining({ level: 2, layoutStartingDirection: 'vertical' }),
-              ]),
-              dataLabels: expect.objectContaining({
-                enabled: true,
-                format: '{point.name}<br/><b>{point.custom.countLabel}</b>',
-              }),
-            }),
-          }),
-        }),
-      })
+        from: '2026-12-01',
+        to: '2026-12-10',
+        routeId: 'route-1',
+        direction: 'Drop',
+      }),
+      expect.objectContaining({ skip: false })
     );
-    expect(screen.getByRole('region', { name: 'Most Used Stops' })).toHaveTextContent(
-      'Stop 5, 1 student'
-    );
+    expect(screen.getByRole('tab', { name: 'Analytics' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Seat Allocation')).toBeVisible();
+    expect(screen.queryByText('Total Members')).not.toBeInTheDocument();
   });
 
-  it('links the member metric to approved requests only when permitted', () => {
-    renderDashboard([transportPermissions.applicationManagement]);
-    expect(screen.getByRole('link', { name: 'View approved transport requests' })).toHaveAttribute(
+  it('opens a scoped read-only summary preview on the member metric', () => {
+    const queue = {
+      id: 'snapshot-members',
+      label: 'Total Members',
+      category: 'requests',
+      priority: 'pending',
+      count: 30,
+    };
+    recordsQuery.mockReturnValue(
+      readyResult({
+        queue,
+        totalCount: 30,
+        items: [
+          {
+            id: 'member-1',
+            name: 'Aarav Patel',
+            detail: 'Student',
+            routeName: 'North Route',
+            status: 'Active',
+            target: { kind: 'member', id: 'member-1' },
+          },
+        ],
+      }) as ReturnType<typeof recordsQuery>
+    );
+    renderDashboard([transportRequestPermissions.view]);
+    fireEvent.click(screen.getByRole('button', { name: /^View transport members, 30/ }));
+    expect(screen.getByRole('dialog', { name: 'Total Members' })).toBeVisible();
+    expect(screen.getByText('30 matching records')).toBeVisible();
+    expect(screen.getByText('Aarav Patel')).toBeVisible();
+    expect(recordsQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queue: 'snapshot-members', date: '2026-12-17', direction: 'Both' }),
+      expect.anything()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close Total Members' }));
+    expect(screen.queryByRole('dialog', { name: 'Total Members' })).not.toBeInTheDocument();
+  });
+
+  it('loads the selected Tasks queue and links the exact application to its permitted review workflow', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/transport/dashboard?tab=tasks&queue=pending-requests&category=requests'
+    );
+    renderDashboard([
+      transportPermissions.applicationManagement,
+      transportRequestPermissions.write,
+    ]);
+    expect(todayQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
+    expect(analyticsQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
+    expect(recordsQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queue: 'pending-requests', skipCount: 0, maxResultCount: 10 }),
+      expect.anything()
+    );
+    expect(screen.getByText('Aarav Patel')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Review request for Aarav Patel' })).toHaveAttribute(
       'href',
-      '/transport/application-management?status=Approve'
+      '/transport/application-management?requestId=request-1&action=review'
     );
-    expect(screen.getByText('25 students · 5 staff riders')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Unmarked student attendance, 2 due today' })
+    ).not.toBeInTheDocument();
   });
 
-  it('uses the server-provided combined zone count when Both is selected', () => {
-    renderDashboard();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Zone demand direction' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Both' }));
-    const demand = screen.getByRole('region', { name: 'Zone-wise Transport Demand' });
-    expect(demand).toHaveTextContent('Student-zone count');
-    expect(demand).toHaveTextContent('12 students');
-    expect(refetch).not.toHaveBeenCalled();
-  });
-
-  it('does not display old-scope metrics while the selected academic year loads', () => {
-    mockOverview({ data: overview, currentData: undefined, isFetching: true, isError: false });
-    renderDashboard([], 'year-2');
+  it('does not display stale metric data or query without scope or dashboard access', () => {
+    todayQuery.mockReturnValue({
+      ...readyResult(overview),
+      currentData: undefined,
+      isFetching: true,
+    } as ReturnType<typeof todayQuery>);
+    const view = renderDashboard([], 'year-2');
     expect(screen.queryByText('GJ01AB1234')).not.toBeInTheDocument();
-    expect(screen.getByText('Transport Dashboard')).toBeInTheDocument();
-  });
-
-  it('switches the recorded attendance period without another dashboard request', () => {
-    renderDashboard();
-    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-    expect(screen.getByText('Last 4 weeks')).toBeInTheDocument();
-    expect(screen.getByText('No attendance records for this period.')).toBeInTheDocument();
-    const attendancePanel = screen.getByRole('region', { name: 'Recorded Attendance' });
-    expect(attendancePanel.querySelector('svg image')).toHaveAttribute(
-      'href',
-      STUDENT_EMPTY_STATE_SRC
+    view.unmount();
+    const setup = renderDashboard([transportSchoolLocationPermissions.view], 'year-1', false);
+    expect(todayQuery).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
-    expect(screen.getByText('Last 7 days')).toBeInTheDocument();
-    expect(screen.getAllByText('Started').length).toBeGreaterThan(0);
-    expect(refetch).not.toHaveBeenCalled();
-    expect(attendancePanel.querySelector('svg image')).not.toBeInTheDocument();
-  });
-
-  it('does not query without the academic scope', () => {
+    expect(screen.queryByText('Total Members')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
+      'href',
+      transportPaths.setup
+    );
+    setup.unmount();
     renderDashboard([], '');
-    expect(mockedOverviewQuery).toHaveBeenCalledWith(
+    expect(todayQuery).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ skip: true })
     );
     expect(
       screen.getByText('Select an academic year to view transport dashboard data.')
-    ).toBeInTheDocument();
+    ).toBeVisible();
   });
 
-  it('suppresses stale dashboard data on access denial', () => {
-    mockOverview({
-      currentData: overview,
+  it('suppresses data on access denial and does not expose unauthorized mutation actions', () => {
+    todayQuery.mockReturnValue({
+      ...readyResult(overview),
       isError: true,
-      isFetching: false,
       error: { status: 403 },
-    });
-    renderDashboard([transportPermissions.dashboard]);
+    } as ReturnType<typeof todayQuery>);
+    renderDashboard();
     expect(
       screen.getByText('You do not have access to the selected transport dashboard.')
-    ).toBeInTheDocument();
+    ).toBeVisible();
     expect(screen.queryByText('GJ01AB1234')).not.toBeInTheDocument();
+    const request = { kind: 'request' as const, id: 'request-1' };
+    expect(targetDestination(request, dashboardAccess([]), 'pending-requests')).toBeUndefined();
+    expect(
+      targetDestination(
+        request,
+        dashboardAccess(grants([transportPermissions.applicationManagement])),
+        'pending-requests'
+      )?.label
+    ).toBe('View request');
+  });
+
+  it('preserves record-specific seating and vehicle targets', () => {
+    const access = dashboardAccess(
+      grants([
+        transportPermissions.vehicleManagement,
+        transportPermissions.applicationManagement,
+        transportRequestPermissions.write,
+      ])
+    );
+    expect(
+      targetDestination(
+        {
+          kind: 'seating',
+          id: 'route',
+          routeId: 'route',
+          assignmentId: 'assignment',
+          scheduledTripId: 'trip',
+          direction: 'Drop',
+          date: '2026-12-17',
+        },
+        access,
+        'unassigned-seats'
+      )?.href
+    ).toBe(
+      '/transport/seating-arrangement?routeId=route&tripId=trip&direction=Drop&date=2026-12-17&assignmentId=assignment'
+    );
+    expect(
+      targetDestination(
+        { kind: 'vehicle', id: 'vehicle', section: 'documents' },
+        access,
+        'missing-documents'
+      )?.href
+    ).toBe('/transport/vehicle-management?vehicleId=vehicle&section=documents&action=edit');
   });
 });

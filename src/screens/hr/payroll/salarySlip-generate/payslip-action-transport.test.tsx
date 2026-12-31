@@ -5,8 +5,11 @@ import { Provider } from 'react-redux';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { payslipApi } from 'src/redux/hr/payslip-api';
 import { it, vi, expect, afterAll, afterEach } from 'vitest';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import PayslipCorrectionDialog from './payslip-correction-dialog';
@@ -33,7 +36,7 @@ const origin = 'http://payslip-transport.test/api';
 const connectionMessage = 'The request could not be confirmed. Check your connection and try again.';
 const responseMessage = 'The server response could not be read. Try again.';
 const document = { id: 'issued-document', revision: 1, paymentStatus: 'Finalized' } as PayslipDocument;
-const correction = { id: 'paid-correction', sourceMonth: '2026-10', concurrencyStamp: 'version-1', status: 'REVIEWED' } as PayslipCorrection;
+const correction = { id: 'paid-correction', sourceMonth: '2026-10', concurrencyStamp: 'version-1', status: 'REVIEWED', adjustments: [] as PayslipCorrection['adjustments'] } as PayslipCorrection;
 const stores: ReturnType<typeof makeStore>[] = [];
 function makeStore() {
   return configureStore({
@@ -48,7 +51,7 @@ function makeStore() {
 function renderWithStore(view: ReactElement) {
   const store = makeStore();
   stores.push(store);
-  return render(<Provider store={store}>{view}</Provider>);
+  return render(<Provider store={store}><ThemeProvider theme={createTheme(defaultSettings)}>{view}</ThemeProvider></Provider>);
 }
 afterEach(async () => {
   cleanup();

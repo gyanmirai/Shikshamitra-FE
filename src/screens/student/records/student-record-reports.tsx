@@ -217,7 +217,8 @@ export default function StudentRecordReports() {
       label: 'Actions',
       isSort: false,
       isFilter: false,
-      align: 'right',
+      align: 'left',
+      headerAlign: 'left',
       sticky: true,
       stickyPosition: 'right',
       excludeFromExport: true,
@@ -228,9 +229,9 @@ export default function StudentRecordReports() {
         if (job.status === 'Completed' && job.canDownload) {
           actions.push({
             id: 'download',
-            label: 'Download report',
+            label: studentReportJobFormat(job) === 'pdf' ? 'Download PDF' : 'Download Excel',
             ariaLabel: `Download ${title} report`,
-            icon: GlobalIcons.download,
+            icon: studentReportJobFormat(job) === 'pdf' ? GlobalIcons.pdf : GlobalIcons.excel,
             disabled: downloadState.isLoading,
             onClick: () => downloadFile(job),
           });
@@ -256,7 +257,7 @@ export default function StudentRecordReports() {
           });
         }
         return (
-          <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${title}`} />
+          <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${title}`} sx={{ justifyContent: 'flex-start' }} />
         );
       },
     },

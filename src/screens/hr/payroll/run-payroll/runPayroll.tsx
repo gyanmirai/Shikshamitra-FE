@@ -6,13 +6,14 @@ import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
+import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 
 import { PayrollActivity } from './payroll-activity';
+import { usePayrollPeriod } from './use-payroll-period';
 import { PayrollStaffDrawer } from './payroll-staff-drawer';
 import { PayrollChecksDrawer } from './payroll-checks-drawer';
 import { usePayrollWorkbench } from './use-payroll-workbench';
@@ -30,8 +31,81 @@ const RunPayroll = () => {
       auth.sessionContext?.tenantId,
     ]);
   });
-  return <PayrollWorkbench key={scope} />;
+  const reviewOnly = useSelector(
+    ({ auth }: RootState) =>
+      hasGrantedPermission(auth.permissions, hrPermissions.payroll.runPayrollReviewSection) &&
+      !hasGrantedPermission(auth.permissions, `${hrPermissions.payroll.runPayroll}.View`)
+  );
+  return reviewOnly ? <SectionReviewInbox key={scope} /> : <PayrollWorkbench key={scope} />;
 };
+
+function RunPayrollBreadcrumbs({
+  selectedMonthKey,
+  description,
+}: {
+  selectedMonthKey: string;
+  description: string;
+}) {
+  const canOpenOverview = useSelector(({ auth }: RootState) =>
+    hasNavigationPermission(auth.permissions, hrPermissions.payroll.overview)
+  );
+  return (
+    <CustomBreadcrumbs
+      heading="Run Payroll"
+      hideRedundantLink
+      links={[
+        ...(canOpenOverview
+          ? [{ name: 'Payroll Management', href: `${hrPaths.payroll.root}?month=${selectedMonthKey}` }]
+          : []),
+        { name: 'Run Payroll' },
+      ]}
+      description={description}
+    />
+  );
+}
+
+// Reviewers without salary access must never mount register, export or preview queries.
+function SectionReviewInbox() {
+  const period = usePayrollPeriod();
+  return (
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <RunPayrollBreadcrumbs
+        selectedMonthKey={period.selectedMonthKey}
+        description="Review attendance, leave and payable days for your assigned sections."
+      />
+      <DatePicker
+        label="Payroll month"
+        views={['year', 'month']}
+        openTo="month"
+        format="MMMM YYYY"
+        closeOnSelect
+        value={period.month}
+        onChange={period.setMonth}
+        minDate={period.academicYearStart ?? undefined}
+        maxDate={period.academicYearEnd ?? undefined}
+        disabled={!period.academicYearId}
+        slotProps={{ textField: { size: 'small' } }}
+        sx={{ width: { xs: '100%', sm: 260 } }}
+      />
+      {period.canInspectPayroll ? (
+        <PayrollApprovalPanel
+          key={`${period.academicYearId}:${period.selectedMonthKey}`}
+          period={{ month: period.selectedMonthKey, academicYearId: period.academicYearId }}
+          canSubmit={false}
+          canSelfFinalize={false}
+          canExport={false}
+          selection={null}
+        />
+      ) : (
+        <Typography>
+          {period.waitingForYear
+            ? 'Loading academic year…'
+            : 'Select an academic year and payroll month to review your sections.'}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
 
 function PayrollWorkbench() {
   const workbench = usePayrollWorkbench();
@@ -74,20 +148,17 @@ function PayrollWorkbench() {
         '& > *': { flexShrink: 0 },
       }}
     >
-      <CustomBreadcrumbs
-        heading="Run Payroll"
-        links={[
-          { name: 'Payroll Management', href: `${hrPaths.payroll.root}?month=${selectedMonthKey}` },
-          { name: 'Run Payroll' },
-        ]}
+      <RunPayrollBreadcrumbs
+        selectedMonthKey={selectedMonthKey}
         description={
-          workbench.sectionReview
-            ? 'Generate payroll, send ready rows for section review, and lock payroll.'
-            : usesApproval
-              ? 'Generate payroll, review staff, then send ready rows for finalization.'
-              : 'Generate, review, and lock monthly payroll from one workbench.'
+          approvalSettings?.mode === 'Combined'
+            ? 'Send reviewed staff for section review. Once all required reviews are complete, the principal receives payroll for final approval.'
+            : workbench.sectionReview
+              ? 'Generate payroll, send ready rows for section review, and lock payroll.'
+              : usesApproval
+                ? 'Generate payroll, review staff, then send ready rows for finalization.'
+                : 'Generate, review, and lock monthly payroll from one workbench.'
         }
-        sx={{ flexWrap: 'wrap', mb: 1 }}
       />
 
       <Stack
@@ -123,8 +194,15 @@ function PayrollWorkbench() {
           }}
           sx={{ width: { xs: '100%', sm: 220, md: 260 }, minWidth: { sm: 220 } }}
         />
-        <Typography variant="body2" color="text.secondary">
-          Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          aria-live="polite"
+          aria-atomic="true"
+          sx={{ fontVariantNumeric: 'tabular-nums' }}
+        >
+          {workbench.table.calculationProgress?.label ??
+            'Use Salary TDS for eligible resident salary-only cases. Review exceptions and months without rules manually.'}
         </Typography>
         <Stack
           direction="row"
@@ -139,7 +217,11 @@ function PayrollWorkbench() {
         >
           {!canInspectPayroll ? (
             <Typography variant="caption" color="text.secondary" id="payroll-inspection-guidance">
-              {academicYearId ? 'Select a payroll month.' : 'Select an academic year.'}
+              {workbench.waitingForYear
+                ? 'Loading academic year…'
+                : academicYearId
+                  ? 'Select a payroll month.'
+                  : 'Select an academic year.'}
             </Typography>
           ) : null}
           <Button
@@ -268,8 +350,12 @@ function PayrollWorkbench() {
               isCurrent={preview.isCurrent}
               selectedCount={workbench.selectedRows.length}
               otherPendingCount={workbench.otherPendingCount}
+              otherReviewedCount={workbench.otherReviewedCount}
               clearSelection={workbench.clearSelection}
-              hasSelection={workbench.selectedRows.length > 0 || workbench.otherPendingCount > 0}
+              hasSelection={workbench.hasSelection}
+              onShowStaff={workbench.onShowStaff}
+              registerView={workbench.registerView}
+              filteredCount={preview.data?.totalCount}
               canReviewPayroll={canReviewPayroll}
               selectedPendingIds={workbench.selectedPendingIds}
               unmarkableIds={unmarkBlocked ? [] : workbench.reviewRemovalRows.map((row) => row.id)}
@@ -287,15 +373,25 @@ function PayrollWorkbench() {
                   canSelfFinalize={canSubmitPayroll && canReviewPayroll && canLockPayroll}
                   canExport={workbench.canExportReviewSheet}
                   approvalSettingsHref={
-                    workbench.canManagePayrollWorkflow
+                    workbench.canManagePayrollWorkflow && approvalSettings.canManage !== false
                       ? `${hrPaths.payroll.settings.approvalWorkflow}?returnMonth=${selectedMonthKey}`
                       : undefined
                   }
                   selection={
-                    preview.isCurrent && !payrollActionBusy && preview.runId && sendableRows.length
+                    preview.isCurrent &&
+                    !workbench.registerBusy &&
+                    !payrollActionBusy &&
+                    preview.runId &&
+                    sendableRows.length
                       ? {
                           previewRunId: preview.runId,
                           employeeIds: sendableRows.map((row) => row.id),
+                          staffNames: Object.fromEntries(
+                            sendableRows.map((row) => [
+                              row.id,
+                              `${row.employeeName} (${row.employeeIdentifier})`,
+                            ])
+                          ),
                           netPay: sendableRows.reduce((total, row) => total + row.netSalary, 0),
                         }
                       : null
@@ -355,14 +451,16 @@ function PayrollWorkbench() {
             checks={checks}
             isPreparing={preview.isPreparing}
             previousPreview={preview.isPreparing || preview.isStale || Boolean(previewError)}
+            hasSelection={workbench.hasSelection}
+            onShowStaff={workbench.onShowStaff}
           />
           <PayrollStaffDrawer
-            activeRow={workbench.activeRow}
-            activeRowIsCurrent={workbench.activeRowIsCurrent}
-            onClose={() => workbench.setActiveRow(null)}
+            details={workbench.staffDetails}
+            onClose={() => workbench.staffDetails.setActiveRow(null)}
             month={month}
             canAdjustPayroll={workbench.canAdjustPayroll}
             adjustments={workbench.adjustments}
+            tdsDecision={workbench.tdsDecision}
           />
 
           <PayrollLockDialog lock={lock} monthLabel={month.format('MMMM YYYY')} />

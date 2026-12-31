@@ -17,6 +17,15 @@ export type AttendanceReportType =
   | 'MonthlyStrengthSummary'
   | 'MonthlyStrengthSummaryDateRange';
 export type AttendanceReportGender = 'Male' | 'Female' | 'Other' | 'NotRecorded';
+export type AttendanceReportCriteria = {
+  boardIds: string[];
+  mediumIds: string[];
+  classIds: string[];
+  divisionIds: string[];
+  genders: string[];
+  attendanceStatuses: string[];
+  recordingStatuses: string[];
+};
 export type AttendanceReportStatus =
   'Queued' | 'Generating' | 'Completed' | 'Failed' | 'Expired' | 'Cancelled';
 export type AttendanceReportRequest = Omit<
@@ -25,6 +34,7 @@ export type AttendanceReportRequest = Omit<
 > & {
   reportType?: AttendanceReportType;
   gender?: AttendanceReportGender | null;
+  criteria?: AttendanceReportCriteria;
   format: AttendanceReportFormat;
 };
 export type AttendanceReportJob = {
@@ -45,7 +55,7 @@ export type AttendanceReportJob = {
 type Owned = { owner: string };
 type JobRef = Owned & { id: string };
 type History = { items: AttendanceReportJob[]; totalCount: number };
-type Preview = { columns: string[]; rows: Record<string, string | null>[]; totalCount: number };
+type Preview = { columns: string[]; rows: Record<string, string | null>[]; totalCount: number; summary?: Record<string, string> };
 type PreviewQuery = Owned & {
   request: AttendanceReportRequest & { skipCount: number; maxResultCount: number };
 };

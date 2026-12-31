@@ -272,6 +272,11 @@ export const buildAttendanceColumns = ({
               {row.remarks}
             </Typography>
           ) : null}
+          {row.guardianAbsenceReason && (
+            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+              <strong>Parent reason:</strong> {row.guardianAbsenceReason}
+            </Typography>
+          )}
           <Stack direction="row" spacing={0.5} flexWrap="wrap">
             {row.approvedLeaveId && <Label color="info">Approved leave</Label>}
             {row.late && <Label color="warning">Late</Label>}

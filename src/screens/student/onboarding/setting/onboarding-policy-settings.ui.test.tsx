@@ -10,7 +10,7 @@ import { OnboardingSettingsProvider } from '../onboarding-settings-context';
 import { GrNumberSettingsScreen, RollNumberSettingsScreen } from './onboarding-number-settings';
 
 const auth = vi.hoisted(() => ({ canConfigure: true }));
-const alerts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const alerts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: alerts,
 }));
@@ -24,6 +24,12 @@ vi.mock('react-redux', () => ({
     { name: 'Students.Onboarding.View', isGranted: true },
     { name: 'Students.Onboarding.Add', isGranted: auth.canConfigure },
   ] } }),
+}));
+vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
+  useGetStudentGrNumberPreviewsQuery: () => ({ currentData: undefined, isFetching: false }),
+}));
+vi.mock('src/hooks/use-unsaved-navigation', () => ({
+  useUnsavedNavigation: () => ({ requestNavigation: (run: () => void) => run() }),
 }));
 
 
@@ -209,6 +215,10 @@ const selectAcademicPath = () => {
   choose('Medium', 'English');
   choose('Class', 'Grade 6', true);
 };
+const selectGrBoardScope = () => {
+  choose('Board', 'CBSE');
+  fireEvent.click(screen.getByRole('radio', { name: 'All sections in this board' }));
+};
 const confirmPublish = () => fireEvent.click(
   within(screen.getByRole('dialog', { name: /^Publish/ })).getByRole('button', { name: 'Publish' })
 );
@@ -247,7 +257,7 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist, initial);
     fireEvent.click(screen.getByRole('button', { name: mode === 'create' ? 'Add series' : 'Edit Default GR series' }));
     if (mode === 'create') fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'No upper limit' } });
-    selectAcademicPath();
+    selectGrBoardScope();
     const maximum = screen.getByRole('spinbutton', { name: 'Maximum number' });
     expect(maximum).not.toBeRequired();
     fireEvent.change(maximum, { target: { value: '500' } });
@@ -267,7 +277,7 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Retry maximum' } });
-    selectAcademicPath();
+    selectGrBoardScope();
     const maximum = screen.getByRole('spinbutton', { name: 'Maximum number' });
     fireEvent.change(maximum, { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
@@ -283,7 +293,7 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Invalid maximum' } });
-    selectAcademicPath();
+    selectGrBoardScope();
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Starting number' }), { target: { value: '10' } });
     const maximumInput = screen.getByRole('spinbutton', { name: 'Maximum number' });
     fireEvent.change(maximumInput, { target: { value: maximum } });
@@ -388,12 +398,12 @@ describe('Onboarding numbering settings', () => {
     expect(table.queryByRole('columnheader', { name: 'Sequence scope' })).not.toBeInTheDocument();
   });
 
-  it('shows only board, medium and class for CBSE GR, and saves a draft', async () => {
+  it('uses board-wide scope for CBSE GR and saves a draft', async () => {
     const persist = vi.fn().mockResolvedValue(undefined);
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'CBSE Class 6' } });
-    selectAcademicPath();
+    selectGrBoardScope();
     ['School levels', 'Divisions', 'Sequence scope', 'Reset policy', 'Format pattern', 'Effective from'].forEach((name) =>
       expect(screen.queryByLabelText(name, { exact: false })).not.toBeInTheDocument());
     const drawer = within(screen.getByRole('dialog'));
@@ -403,7 +413,7 @@ describe('Onboarding numbering settings', () => {
     fireEvent.click(drawer.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     const saved = persist.mock.calls[0][1].grNumber.configurations.at(-1);
-    expect(saved).toMatchObject({ status: 'draft', version: 1, isActive: false, stageMode: 'all', divisionMode: 'all', requireManualApproval: false, manualEntryAllowed: true });
+    expect(saved).toMatchObject({ status: 'draft', version: 1, isActive: false, grUniquenessScope: 'board', boardIds: ['board-cbse'], stageMode: 'all', divisionMode: 'all', requireManualApproval: false, manualEntryAllowed: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 10000 });
     fireEvent.click(await screen.findByRole('button', { name: 'Publish CBSE Class 6' }));
     confirmPublish();
@@ -411,12 +421,14 @@ describe('Onboarding numbering settings', () => {
     expect(persist.mock.calls[1][1].grNumber.configurations.at(-1)).toMatchObject({ status: 'published', isActive: true });
   });
 
-  it('keeps school levels for GSEB GR and removes them for every Roll rule', () => {
+  it('offers section scope for GSEB GR without requiring a medium or class', () => {
     renderSettings(<GrNumberSettingsScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
-    choose('Board', 'GSEB'); choose('Medium', 'Gujarati');
-    choose('School levels', 'Primary', true); choose('Class', 'Standard 4', true);
-    expect(screen.getByRole('combobox', { name: 'School levels' })).toBeInTheDocument();
+    choose('Board', 'GSEB');
+    fireEvent.click(screen.getByRole('radio', { name: 'Selected section only' }));
+    choose('Section', 'Primary');
+    expect(screen.getByRole('combobox', { name: 'Section' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Medium' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Divisions' })).not.toBeInTheDocument();
   });
 
@@ -446,7 +458,7 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist, publishedSettings);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Default GR series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Updated series' } });
-    selectAcademicPath();
+    selectGrBoardScope();
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
     const confirmation = await screen.findByRole('dialog', { name: 'Update GR Number Series?' });
     expect(persist).not.toHaveBeenCalled();
@@ -485,7 +497,7 @@ describe('Onboarding numbering settings', () => {
     renderSettings(<GrNumberSettingsScreen />, persist);
     fireEvent.click(screen.getByRole('button', { name: 'Add series' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Series name/ }), { target: { value: 'Retry series' } });
-    selectAcademicPath(); fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
+    selectGrBoardScope(); fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(alerts.error).toHaveBeenCalledExactlyOnceWith({
       message: 'Could not save the draft. Try again.',
     }));

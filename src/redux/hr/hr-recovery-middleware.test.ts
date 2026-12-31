@@ -45,9 +45,11 @@ describe('HR mutation recovery observer', () => {
     expect(receive).toHaveBeenCalledTimes(global ? 1 : 0);
   });
 
-  it.each([409, 500, 401, 403])('keeps invitation errors inline except for access failures (%i)', (status) => {
+  it.each(['saveInvitationIntroduction', 'changeAttendanceEmail', 'retryAttendanceDeviceEvent'].flatMap(
+    (endpoint) => [409, 500, 401, 403].map((status) => ({ endpoint, status }))
+  ))('keeps $endpoint errors inline except for access failures ($status)', ({ endpoint, status }) => {
     const pending = action('pending');
-    pending.meta.arg.endpointName = 'saveInvitationIntroduction';
+    pending.meta.arg.endpointName = endpoint;
     dispatch(pending);
     dispatch({ ...pending, type: 'api/executeMutation/rejected', payload: { status } });
     expect(receive).toHaveBeenCalledTimes([401, 403].includes(status) ? 1 : 0);

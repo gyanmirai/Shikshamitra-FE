@@ -43,6 +43,18 @@ async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports
       };
     else if (url.pathname.endsWith('/host/session-context'))
       body = {
+        permissions: [
+          'ShikshaMitra.Module.HR',
+          'ShikshaMitra.Module.HR.Payroll',
+          'ShikshaMitra.Module.HR.Payroll.Settings',
+          'HR.PayrollManagement.Overview.View',
+          ...(tds ? ['HR.PayrollManagement.Settings.Tds'] : []),
+          'HR.PayrollManagement.GenerateSalarySlip.View',
+          'ShikshaMitra.Module.InstituteSetup',
+          'InstituteSetup.SchoolIdentity.View',
+          ...(canEdit ? ['HR.PayrollManagement.GenerateSalarySlip.Add'] : []),
+          ...(canViewReports ? ['HR.Reports.View'] : []),
+        ].map((name) => ({ name, isGranted: true })),
         accountMode: 'tenant',
         tenantId: year.id,
         setupCompleted: true,
@@ -51,26 +63,6 @@ async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports
         canCreateTenants: false,
         canUpdateTenants: false,
         canManageTenantStatus: false,
-      };
-    else if (url.pathname.includes('permission-management'))
-      body = {
-        groups: [
-          {
-            name: 'Payslip & statement settings test',
-            permissions: [
-              'ShikshaMitra.Module.HR',
-              'ShikshaMitra.Module.HR.Payroll',
-              'ShikshaMitra.Module.HR.Payroll.Settings',
-              'HR.PayrollManagement.Overview.View',
-              ...(tds ? ['HR.PayrollManagement.Settings.Tds'] : []),
-              'HR.PayrollManagement.GenerateSalarySlip.View',
-              'ShikshaMitra.Module.InstituteSetup',
-              'InstituteSetup.SchoolIdentity.View',
-              ...(canEdit ? ['HR.PayrollManagement.GenerateSalarySlip.Add'] : []),
-              ...(canViewReports ? ['HR.Reports.View'] : []),
-            ].map((name) => ({ name, isGranted: true })),
-          },
-        ],
       };
     else if (url.pathname.includes('academic-year')) body = { items: [year], totalCount: 1 };
     else if (url.pathname.includes('user-scope-hierarchy'))

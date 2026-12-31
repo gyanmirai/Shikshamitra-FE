@@ -100,14 +100,14 @@ beforeEach(() => {
 });
 
 describe('Student Reports active catalog and history', () => {
-  it('groups the report type filter and both generation actions above history', () => {
+  it('groups the report type filter and only the standard generation action above history', () => {
     render(<StudentReportsScreen />);
 
     const controls = within(screen.getByRole('region', { name: 'Report history controls' }));
     expect(controls.getByRole('combobox', { name: 'Report type' })).toHaveTextContent(
-      'All report types'
+      'All'
     );
-    expect(controls.getByRole('button', { name: 'Generate with AI' })).toBeInTheDocument();
+    expect(controls.queryByRole('button', { name: 'Generate with AI' })).not.toBeInTheDocument();
     expect(controls.getByRole('button', { name: 'Generate report' })).toBeInTheDocument();
   });
 

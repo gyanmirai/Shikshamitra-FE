@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Label } from 'src/components/label';
-import { Stack, Button } from '@mui/material';
+import { Stack, Button, Typography } from '@mui/material';
 import {
   type ITimetableSummaryCard,
   TimetableSettingsSummaryCards,
@@ -64,6 +64,7 @@ export function dedupeEvaluationRows(rows: any[] = []) {
 export function getEvaluationSummary(rows: any[] = [], apiSummary?: Summary): Required<Summary> {
   const fallback = rows.reduce(
     (acc, row) => {
+      if (row?.isLateJoiner) return acc;
       const status = Number(row?.status);
       acc.totalStudents += 1;
       if ([1, 2, 4, 6].includes(status)) acc.submitted += 1;
@@ -119,6 +120,7 @@ export function getEvaluationSummary(rows: any[] = [], apiSummary?: Summary): Re
 }
 
 export function filterEvaluationRows(rows: any[], filter: string) {
+  if (filter !== 'all') rows = rows.filter((row) => !row.isLateJoiner);
   if (filter === 'submitted')
     return rows.filter((row) => [1, 2, 4, 6].includes(Number(row.status)));
   if (filter === 'needsReview') return rows.filter((row) => [1, 2, 6].includes(Number(row.status)));
@@ -219,6 +221,7 @@ export function EvaluationFilterBar({
 }
 
 export function EvaluationStatusChip({ row }: { row: any }) {
+  if (row?.isLateJoiner) return <Label color="info">Not Applicable</Label>;
   const status = STATUS_META[Number(row?.status)] ?? {
     label: row?.submissionStatusLabel ?? '-',
     color: 'default',
@@ -234,6 +237,7 @@ export function EvaluationStatusChip({ row }: { row: any }) {
 }
 
 export function getFeedbackStatusLabel(row: any): string {
+  if (row?.isLateJoiner) return 'Not Applicable';
   const isReviewed = Number(row?.status) === 4;
   const isNeedsReview = Number(row?.status) === 6;
   const hasFeedback = Boolean(row?.feedback);
@@ -246,6 +250,16 @@ export function getFeedbackStatusLabel(row: any): string {
 }
 
 export function FeedbackStatusChip({ row }: { row: any }) {
+  if (row?.isLateJoiner) {
+    return (
+      <Stack spacing={0.5} alignItems="flex-start">
+        <Label color="info">Not Applicable</Label>
+        <Typography variant="caption" color="text.secondary">
+          {row.eligibilityReason || 'Joined after this task was assigned'}
+        </Typography>
+      </Stack>
+    );
+  }
   const statusLabel = getFeedbackStatusLabel(row);
 
   return (
@@ -272,6 +286,7 @@ export function isRowEvaluationDisabled(
   row: any,
   taskSubmissionType?: number | string | null
 ): boolean {
+  if (row?.isLateJoiner) return true;
   const rowSubmissionType = row?.submissionType || taskSubmissionType;
   const normalizedSubmissionType = String(rowSubmissionType || '').toLowerCase();
   const isInPerson =

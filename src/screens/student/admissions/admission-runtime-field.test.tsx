@@ -1,20 +1,56 @@
-import { useState } from 'react';
 import dayjs from 'dayjs';
+import { useState } from 'react';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import AdmissionRuntimeField from './admission-runtime-field';
+import { getDynamicAdmissionValidationErrors } from './admission-form-validation';
 
 const siblingQuery = vi.hoisted(() => vi.fn());
 vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
   useLazyGetAdmissionFormOptionsQuery: () => [siblingQuery],
 }));
+
+it('returns required validation when actual multi-select and address controls are cleared', async () => {
+  const fields = [
+    { code: 'ACTIVITIES', label: 'Activities', fieldType: 7, required: true, readOnly: false, optionsJson: '[{"value":"sports","label":"Sports"}]' },
+    { code: 'ADDRESS', label: 'Address', fieldType: 11, required: true, readOnly: false },
+  ];
+  function RuntimeQuestions() {
+    const [values, setValues] = useState<Record<string, string>>({});
+    const errors = getDynamicAdmissionValidationErrors({ sections: [{ fields }] }, values);
+    return <>{fields.map((field) => (
+      <AdmissionRuntimeField
+        key={field.code}
+        field={field}
+        value={values[field.code] ?? ''}
+        disabled={false}
+        error={errors[field.code]}
+        onChange={(value) => setValues((current) => ({ ...current, [field.code]: value }))}
+      />
+    ))}</>;
+  }
+  const user = userEvent.setup();
+  render(<RuntimeQuestions />);
+  expect(screen.getByText('Activities is required.')).toBeVisible();
+  await user.click(screen.getByRole('combobox', { name: /Activities/ }));
+  await user.click(screen.getByRole('option', { name: 'Sports' }));
+  expect(screen.queryByText('Activities is required.')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('option', { name: 'Sports' }));
+  await user.keyboard('{Escape}');
+  expect(screen.getByText('Activities is required.')).toBeVisible();
+  const line = screen.getByRole('textbox', { name: 'Address line 1' });
+  await user.type(line, 'Example road');
+  expect(screen.queryByText('Address is required.')).not.toBeInTheDocument();
+  await user.clear(line);
+  expect(screen.getByText('Address is required.')).toBeVisible();
+});
 
 it.each([
   { bindingKey: 'Applicant.DateOfBirth' },

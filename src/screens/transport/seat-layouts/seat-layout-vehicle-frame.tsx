@@ -9,13 +9,19 @@ import { Scrollbar } from 'src/components/scrollbar';
 type Props = {
   definition: SeatLayoutDefinition;
   width: number;
+  viewportHeight?: number;
   children: ReactNode;
 };
 
 /** Decorative vehicle shell around the configured, interactive student seats. */
-export default function SeatLayoutVehicleFrame({ definition, width, children }: Props) {
+export default function SeatLayoutVehicleFrame({
+  definition,
+  width,
+  viewportHeight,
+  children,
+}: Props) {
   return (
-    <Scrollbar sx={{ maxWidth: 1 }}>
+    <Scrollbar sx={{ maxWidth: 1, height: viewportHeight }}>
       <Box sx={{ minWidth: '100%', width: 'max-content', px: 2, py: 1 }}>
         <Stack
           role="group"

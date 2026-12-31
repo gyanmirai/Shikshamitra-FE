@@ -10,7 +10,7 @@ import { transportPaths, transportPermissions } from 'src/constants/transport-me
 import { securityGuardPaths, securityGuardPermissions } from 'src/constants/security-gaurd-menu';
 
 import { DASHBOARD_ZONE_KEYS } from './dashboard-types';
-import { toSafeDashboardHref } from './dashboard-navigation';
+import { resolveWidgetMetadata } from './dashboard-widget-metadata';
 
 import type {
   DashboardWidget,
@@ -337,12 +337,7 @@ const enrichWidgetsFromRegistry = <T extends DashboardWidget>(
       return widget;
     }
 
-    return {
-      ...widget,
-      owner: inferDrilldowns ? registryEntry.owner : widget.owner ?? registryEntry.owner,
-      drilldownUrl: inferDrilldowns ? toSafeDashboardHref(registryEntry.drilldownUrl) : toSafeDashboardHref(widget.drilldownUrl),
-      requiredPermissions: inferDrilldowns ? registryEntry.requiredPermissions : widget.requiredPermissions ?? registryEntry.requiredPermissions,
-    };
+    return resolveWidgetMetadata(widget, registryEntry, inferDrilldowns);
   });
 
 export function enrichDashboardDataFromRegistry(

@@ -46,7 +46,6 @@ export type AttendanceRider = {
   boardedAt: string | null;
   droppedAt: string | null;
   didNotRideReason: string | null;
-  flagReason: string | null;
   lastMarkedAt: string | null;
 };
 
@@ -58,14 +57,7 @@ export type AttendanceDetail = {
 };
 
 export type AttendanceMark =
-  | 'Board'
-  | 'DropOff'
-  | 'UndoBoarding'
-  | 'UndoDropOff'
-  | 'DidNotRide'
-  | 'UndoDidNotRide'
-  | 'Flag'
-  | 'ClearFlag';
+  'Board' | 'DropOff' | 'UndoBoarding' | 'UndoDropOff' | 'DidNotRide' | 'UndoDidNotRide';
 type TripScope = AttendanceScope & { tripId: string };
 type Command =
   | { kind: 'start' }

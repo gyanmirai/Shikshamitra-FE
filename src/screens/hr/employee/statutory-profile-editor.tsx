@@ -93,7 +93,7 @@ export function StatutoryProfileEditor({
     enableReinitialize: false,
     validationSchema: statutoryProfileSchema.pick([
       ...(data?.canViewPf
-        ? (['applyPf', 'pfNumber', 'uanNumber', 'pfDisabledReason'] as const)
+        ? (['applyPf', 'pfNumber', 'uanNumber', 'pfDisabledReason', 'pensionMember'] as const)
         : []),
       ...(data?.canViewEsic
         ? (['applyEsic', 'esicInsuranceNumber', 'esicDisabledReason'] as const)

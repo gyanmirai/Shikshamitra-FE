@@ -5,15 +5,13 @@ import type { AttendanceReportJob } from 'src/redux/student/attendance-managemen
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { RouterLink } from 'src/routes/components';
 import CommonReport from 'src/components/common-report';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { Box, Stack, Button, Typography, CircularProgress } from '@mui/material';
+import { Box, Stack, Typography, CircularProgress } from '@mui/material';
+import StudentReportGenerateButton from '../../components/student-report-generate-button';
 
 import { recordsQueryUrl } from '../../records/records-url-state';
 import { useAttendanceReportQueue } from './use-attendance-report-queue';
@@ -147,16 +145,10 @@ function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pick
           recentJob={recentJob}
           onHistoryLoaded={() => setRecentJob(null)}
           actions={
-            <Button
-              component={RouterLink}
+            <StudentReportGenerateButton
+              canGenerate={canGenerate}
               href={attendancePickerHref(undefined, params)}
-              scroll={false}
-              size="small"
-              variant="contained"
-              startIcon={<Iconify icon={canGenerate ? GlobalIcons.addIcon : 'mdi:eye-outline'} />}
-            >
-              {canGenerate ? 'Generate report' : 'Preview report'}
-            </Button>
+            />
           }
         />
       )}

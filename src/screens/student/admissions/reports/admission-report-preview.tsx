@@ -1,6 +1,10 @@
-import type { AdmissionReportRequest } from 'src/redux/student/admissions/admission-reports-api';
+import type {
+  AdmissionDecisionQueue,
+  AdmissionReportRequest,
+} from 'src/redux/student/admissions/admission-reports-api';
 
 import { useState, useEffect } from 'react';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Button, Typography } from '@mui/material';
@@ -13,13 +17,18 @@ import {
   ReportPreviewPagination,
 } from 'src/components/report-preview-drawer';
 
+import type { AdmissionApplicationStatus } from 'src/redux/student/admissions/admission-applications-api';
 import {
   canQueueReport,
   reportDefinitions,
   reportExportInput,
   isReportAccessError,
   isCurrentQueueTotal,
+  decisionQueueLabels,
 } from './admission-report-model';
+import StudentReportPreviewTotals from '../../components/student-report-preview-totals';
+import { studentReportPreviewColumn } from '../../components/student-report-preview-columns';
+import { ADMISSION_APPLICATION_STATUS_LABELS, getAdmissionApplicationStatusColor } from '../application-status';
 
 const summaryLabels: Record<string, string> = {
   verifiedCases: 'Verified cases',
@@ -31,6 +40,46 @@ const summaryLabels: Record<string, string> = {
   waived: 'Waived',
 };
 
+const decisionColors = {
+  Pending: 'warning',
+  Approved: 'success',
+  Waitlisted: 'info',
+  Rejected: 'error',
+  Withdrawn: 'default',
+} as const;
+
+const verificationColors = {
+  'Missing Required': 'error',
+  'Missing Optional': 'default',
+  'Pending Review': 'warning',
+  'Replacement Requested': 'info',
+  Accepted: 'success',
+  Waived: 'default',
+} as const;
+
+const inquiryStatusColors = { interested: 'success', 'not interested': 'default', pending: 'warning' } as const;
+const followUpColors = { overdue: 'error', due: 'warning', scheduled: 'info', completed: 'success' } as const;
+
+function admissionPreviewStatusColor(type: AdmissionReportRequest['reportType'], column: string, value: string) {
+  if (column === 'Decision' && Object.hasOwn(decisionColors, value)) return decisionColors[value as keyof typeof decisionColors];
+  if (column === 'Verification Status' && Object.hasOwn(verificationColors, value)) return verificationColors[value as keyof typeof verificationColors];
+  if (type === 'Inquiry' && column.toLowerCase() === 'follow-up status') return followUpColors[value.toLowerCase() as keyof typeof followUpColors];
+  if (column === 'Status' && type === 'Inquiry') return inquiryStatusColors[value.toLowerCase() as keyof typeof inquiryStatusColors];
+  if (column === 'Status' && type === 'Applications') {
+    const status = Object.entries(ADMISSION_APPLICATION_STATUS_LABELS).find(([, label]) => label.toLowerCase() === value.toLowerCase());
+    if (status) return getAdmissionApplicationStatusColor(Number(status[0]) as AdmissionApplicationStatus);
+  }
+  return undefined;
+}
+
+const overviewQueueLabels: Record<string, string> = {
+  'Currently awaiting decision': 'Decision',
+  'Currently awaiting finalization': 'Finalization',
+  'Currently awaiting activation': 'Activation',
+};
+
+const overviewPeriodColumns = { day: 'Date', week: 'Week Starting', month: 'Month' } as const;
+
 export default function AdmissionReportPreview({
   owner,
   request,
@@ -39,6 +88,8 @@ export default function AdmissionReportPreview({
   onDownload,
   isDownloading,
   onClose,
+  scopeText,
+  allowDecisionQueueSelection = false,
 }: {
   owner: string;
   request: AdmissionReportRequest;
@@ -47,12 +98,30 @@ export default function AdmissionReportPreview({
   onDownload?: () => Promise<void>;
   isDownloading?: boolean;
   onClose: () => void;
+  scopeText?: string;
+  allowDecisionQueueSelection?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(reportPreviewPageSizes[0]);
-  const [sorting, setSorting] = useState(request.sorting);
+  const isOverview = Boolean(request.overviewFilters);
+  const overviewPeriod =
+    overviewPeriodColumns[(request.groupBy ?? 'week') as keyof typeof overviewPeriodColumns];
+  const [sorting, setSorting] = useState(
+    request.sorting ?? (isOverview && overviewPeriod ? `${overviewPeriod} asc` : undefined)
+  );
+  const [decisionQueue, setDecisionQueue] = useState(request.decisionFilters?.queue ?? null);
 
-  const input = { ...request, skipCount: page * pageSize, maxResultCount: pageSize, sorting };
+  const effectiveSort =
+    sorting ?? (decisionQueue && allowDecisionQueueSelection ? 'Days Waiting desc' : undefined);
+  const input = {
+    ...request,
+    ...(request.decisionFilters && {
+      decisionFilters: { ...request.decisionFilters, queue: decisionQueue },
+    }),
+    skipCount: page * pageSize,
+    maxResultCount: pageSize,
+    sorting: effectiveSort,
+  };
   const preview = usePreviewAdmissionReportQuery(
     { owner, request: input },
     { refetchOnMountOrArgChange: true }
@@ -64,18 +133,23 @@ export default function AdmissionReportPreview({
   const isLoading = preview.isFetching && !data && !preview.error;
   const title = reportDefinitions[request.reportType].name;
   const columns = (data?.columns ?? []).map((label) => ({
-    id: label,
-    label,
+    ...studentReportPreviewColumn(label),
     sortable: label.toLowerCase() !== 'next action',
   }));
   const sortedColumn = columns.find(
-    ({ id }) => sorting === `${id} asc` || sorting === `${id} desc`
+    ({ id }) => effectiveSort === `${id} asc` || effectiveSort === `${id} desc`
   );
-  const sortDirection = sorting?.endsWith(' desc') ? 'desc' : 'asc';
-  const summary = Object.entries(data?.summary ?? {});
+  const sortDirection = effectiveSort?.endsWith(' desc') ? 'desc' : 'asc';
+  const isDocuments = Boolean(request.documentFilters);
+  const summary = isDocuments ? [] : Object.entries(data?.summary ?? {});
   const queueTotals = summary.filter(([key]) => isCurrentQueueTotal(key));
   const eventTotals = summary.filter(([key]) => !isCurrentQueueTotal(key));
   const hasExportData = canQueueReport(request.reportType, data);
+  const decisionQueues = data?.decisionQueues ?? preview.data?.decisionQueues;
+  const selectDecisionQueue = (queue: AdmissionDecisionQueue | null) => {
+    setDecisionQueue(queue);
+    setPage(0);
+  };
 
   useEffect(() => {
     if (data && page > maxPage) setPage(maxPage);
@@ -85,9 +159,10 @@ export default function AdmissionReportPreview({
     <ReportPreviewDrawer
       open
       title={title}
+      scopeText={scopeText}
       totalCount={totalCount}
       isLoading={isLoading}
-      closeDisabled={isQueueing}
+      closeDisabled={isQueueing || isDownloading}
       onClose={onClose}
       footer={
         !accessDenied &&
@@ -99,7 +174,7 @@ export default function AdmissionReportPreview({
                 variant="contained"
                 loading={isQueueing}
                 disabled={preview.isFetching || !hasExportData}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
                 onClick={() => onQueue(reportExportInput(input))}
               >
                 Queue export
@@ -109,7 +184,7 @@ export default function AdmissionReportPreview({
                 size="small"
                 variant="contained"
                 loading={isDownloading}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon={request.format === 'pdf' ? GlobalIcons.pdf : GlobalIcons.excel} />}
                 onClick={onDownload}
               >
                 {request.format === 'pdf' ? 'Open PDF' : 'Download Excel'}
@@ -138,6 +213,80 @@ export default function AdmissionReportPreview({
         </Stack>
       ) : (
         <>
+          {isDocuments && data?.summary && (
+            <StudentReportPreviewTotals ariaLabel="Pending document totals" totals={[
+              ['Students With Pending Documents', data.summary['Students With Pending Documents'] ?? 0],
+              ['Pending Documents', data.summary['Pending Documents'] ?? 0],
+            ]} />
+          )}
+          {isOverview && queueTotals.length > 0 && (
+            <StudentReportPreviewTotals title="Current Pending Work" totals={queueTotals.map(([key, count]) => [overviewQueueLabels[key] ?? key, count])} />
+          )}
+          {decisionQueues && allowDecisionQueueSelection && (
+            <Stack
+              direction="row"
+              useFlexGap
+              flexWrap="wrap"
+              spacing={1}
+              role="group"
+              aria-label="Decision Queue"
+              sx={{ px: { xs: 1.5, sm: 2 }, py: 1.5, flexShrink: 0 }}
+            >
+              <Button
+                size="small"
+                variant={decisionQueue === null ? 'soft' : 'outlined'}
+                color={decisionQueue === null ? 'primary' : 'inherit'}
+                aria-pressed={decisionQueue === null}
+                disabled={isQueueing}
+                onClick={() => selectDecisionQueue(null)}
+              >
+                All
+              </Button>
+              {(Object.entries(decisionQueueLabels) as [AdmissionDecisionQueue, string][]).map(
+                ([key, label]) => (
+                  <Button
+                    key={key}
+                    size="small"
+                    variant={decisionQueue === key ? 'soft' : 'outlined'}
+                    color={decisionQueue === key ? 'primary' : 'inherit'}
+                    aria-pressed={decisionQueue === key}
+                    disabled={isQueueing}
+                    onClick={() => selectDecisionQueue(key)}
+                  >
+                    {label}
+                    <Box
+                      component="span"
+                      sx={{
+                        ml: 0.75,
+                        px: 0.75,
+                        borderRadius: 1,
+                        bgcolor: 'action.selected',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {decisionQueues[key].toLocaleString()}
+                    </Box>
+                  </Button>
+                )
+              )}
+            </Stack>
+          )}
+          {isOverview && (
+            <Typography
+              variant="subtitle2"
+              component="h3"
+              sx={{ px: { xs: 1.5, sm: 2 }, py: 1, flexShrink: 0 }}
+            >
+              Activity in Selected Dates
+            </Typography>
+          )}
+          {eventTotals.length > 0 && (
+            <StudentReportPreviewTotals title={request.reportType === 'Overview' ? 'Activity totals' : undefined}
+              totals={eventTotals.map(([key, count]) => [summaryLabels[key] ?? key.replace(/^Currently /, ''), count])} />
+          )}
+          {!isOverview && queueTotals.length > 0 && (
+            <StudentReportPreviewTotals title="Current queue" totals={queueTotals.map(([key, count]) => [summaryLabels[key] ?? key.replace(/^Currently /, ''), count])} />
+          )}
           <CurriculumReportPreviewTable
             label={`${title} preview`}
             columns={columns}
@@ -145,6 +294,10 @@ export default function AdmissionReportPreview({
             isLoading={isLoading}
             isRefreshing={preview.isFetching && Boolean(data)}
             rowsPerPage={pageSize}
+            renderCell={(columnId, value) => {
+              const color = admissionPreviewStatusColor(request.reportType, columnId, value);
+              return color ? <Label color={color}>{value}</Label> : value;
+            }}
             emptyText={
               hasExportData
                 ? 'No activity matches the selected dates.'
@@ -156,25 +309,16 @@ export default function AdmissionReportPreview({
               onSort: (columnId) => {
                 if (isQueueing) return;
                 const next =
-                  columnId !== sortedColumn?.id ? 'asc' : sortDirection === 'asc' ? 'desc' : null;
+                  columnId !== sortedColumn?.id || !sorting
+                    ? 'asc'
+                    : sortDirection === 'asc'
+                      ? 'desc'
+                      : null;
                 setSorting(next ? `${columnId} ${next}` : undefined);
                 setPage(0);
               },
             }}
           />
-          {(eventTotals.length > 0 || queueTotals.length > 0) && (
-            <Stack spacing={0.5} sx={{ px: 2, py: 1, flexShrink: 0 }}>
-              {eventTotals.length > 0 && (
-                <ReportTotals
-                  title={request.reportType === 'Overview' ? 'Activity totals' : undefined}
-                  totals={eventTotals}
-                />
-              )}
-              {queueTotals.length > 0 && (
-                <ReportTotals title="Current queue" totals={queueTotals} />
-              )}
-            </Stack>
-          )}
           {totalCount > 0 && (
             <ReportPreviewPagination
               count={totalCount}
@@ -191,31 +335,5 @@ export default function AdmissionReportPreview({
         </>
       )}
     </ReportPreviewDrawer>
-  );
-}
-
-function ReportTotals({ title, totals }: { title?: string; totals: [string, number][] }) {
-  return (
-    <Stack
-      direction="row"
-      flexWrap="wrap"
-      gap={1}
-      role="group"
-      aria-label={title ?? 'Report totals'}
-    >
-      {title && (
-        <Typography variant="caption" fontWeight={600}>
-          {title}
-        </Typography>
-      )}
-      {totals.map(([key, count]) => (
-        <Typography key={key} variant="caption" color="text.secondary">
-          {summaryLabels[key] ?? key.replace(/^Currently /, '')}{' '}
-          <Box component="strong" sx={{ color: 'text.primary' }}>
-            {count.toLocaleString()}
-          </Box>
-        </Typography>
-      ))}
-    </Stack>
   );
 }

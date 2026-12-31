@@ -7,11 +7,13 @@ import {
   MANUAL_ATTENDANCE_UI_STATUS,
   mapTakeAttendanceStatusToUi,
   restoreManualAttendanceRows,
+  reapplyManualAttendanceDraft,
   getDirtyManualAttendanceRows,
   canMutateManualAttendanceDay,
   applyManualAttendanceRowStatus,
   mapManualAttendanceStatusToWire,
   applyManualAttendanceBulkStatus,
+  MANUAL_CORRECTION_BLOCKED_REASON,
   getTimeBasedAttendanceTimeIssues,
   buildManualAttendanceSaveEntries,
   normalizeManualAttendanceRowsForSave,
@@ -22,6 +24,55 @@ import {
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
 describe('manual attendance status mapper', () => {
+  it('keeps own marks out of bulk actions and requires explicit administrator access', () => {
+    const [own, admin] = mapManualAttendanceDayResponseToRows({
+      isDayLocked: false,
+      captureMode: 'manual_status',
+      items: [false, true].map((canEditOwnAttendance, index) => ({
+        employeeId: String(index), fullName: 'Operator', employeeCode: 'OP',
+        isOwnAttendance: true, canEditOwnAttendance, status: TAKE_ATTENDANCE_STATUS.Present,
+      })),
+    });
+    const absent = MANUAL_ATTENDANCE_UI_STATUS.Absent;
+    expect(applyManualAttendanceBulkStatus([own, admin], absent)).toEqual([own, admin]);
+    expect(applyManualAttendanceRowStatus(own, absent)).toEqual(own);
+    expect(applyManualAttendanceRowStatus(admin, absent).status).toBe(absent);
+    expect(buildManualAttendanceSaveEntries([{ ...own, status: absent }])).toEqual([]);
+  });
+
+  it('keeps staff on holiday out of bulk marks and withdraws a mistaken holiday mark', () => {
+    const [working, away, saved] = mapManualAttendanceDayResponseToRows({
+      isHoliday: true,
+      holidayName: 'Local festival',
+      captureMode: 'manual_status',
+      items: [
+        { employeeId: 'working', status: TAKE_ATTENDANCE_STATUS.NotMarked },
+        { employeeId: 'away', status: TAKE_ATTENDANCE_STATUS.NotMarked, isHoliday: true },
+        {
+          employeeId: 'saved',
+          status: TAKE_ATTENDANCE_STATUS.Present,
+          isHoliday: true,
+          hasSavedAttendance: true,
+          requiresExplicitPunchEdit: true,
+          holidayWorkReason: 'Exam duty',
+        },
+      ],
+    });
+    const { Present, Absent } = MANUAL_ATTENDANCE_UI_STATUS;
+    expect(working.isHoliday).toBe(false);
+    expect(
+      applyManualAttendanceBulkStatus([working, away, saved], Absent).map((row) => row.status)
+    ).toEqual([Absent, away.status, Present]);
+    expect(applyManualAttendanceRowStatus(away, Absent)).toEqual(away);
+    expect(
+      buildManualAttendanceSaveEntries([applyManualAttendanceRowStatus(saved, Absent)])[0]
+    ).toMatchObject({ statusWire: 'ABSENT', holidayWorkReason: 'Exam duty' });
+    // A mark saved before the day became a holiday sends its status with the first reason.
+    const earlier = { ...saved, savedHolidayWorkReason: '' };
+    expect(buildManualAttendanceSaveEntries([earlier])[0]).toHaveProperty('statusWire', 'PRESENT');
+    expect(buildManualAttendanceSaveEntries([saved])[0]).not.toHaveProperty('statusWire');
+  });
+
   it.each([
     { hasCurrentData: true, isFetching: false, allowed: true },
     { hasCurrentData: false, isFetching: true, allowed: false },
@@ -881,6 +932,36 @@ describe('manual attendance status mapper', () => {
       { label: 'Absent', value: MANUAL_ATTENDANCE_UI_STATUS.Absent },
       { label: 'On Leave', value: MANUAL_ATTENDANCE_UI_STATUS.OnLeave },
       { label: 'Pending', value: MANUAL_ATTENDANCE_UI_STATUS.Pending },
+    ]);
+  });
+
+  it('keeps a mark the policy protects, except its remarks', () => {
+    const [saved] = mapManualAttendanceDayResponseToRows({
+      items: [
+        { employeeId: 'e1', status: 1, hasSavedAttendance: true, manualCorrectionBlocked: true },
+      ],
+    });
+    const absent = MANUAL_ATTENDANCE_UI_STATUS.Absent;
+    expect(getManualAttendanceStatusDisabledReason(saved, absent)).toBe(
+      MANUAL_CORRECTION_BLOCKED_REASON
+    );
+    expect(applyManualAttendanceBulkStatus([saved], absent)).toEqual([saved]);
+    expect(isManualAttendanceBulkStatusDisabled([saved], absent, {})).toBe(true);
+    // Another person saved the mark while this draft was open.
+    const open = { ...saved, status: MANUAL_ATTENDANCE_UI_STATUS.Pending };
+    const [kept] = reapplyManualAttendanceDraft(
+      [saved],
+      [{ ...open, status: absent, remarks: 'Side gate' }],
+      [open]
+    );
+    expect(kept).toMatchObject({ status: saved.status, remarks: 'Side gate' });
+    expect(buildManualAttendanceSaveEntries([kept])).toEqual([
+      {
+        employeeId: 'e1',
+        inPunchEdit: { operation: 'keep' },
+        outPunchEdit: { operation: 'keep' },
+        remarks: 'Side gate',
+      },
     ]);
   });
 });
