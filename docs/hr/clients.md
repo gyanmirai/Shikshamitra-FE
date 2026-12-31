@@ -370,6 +370,9 @@ Use currentData and the active month/academic-year selection to prevent cached o
 Invalidate payslip and payroll tags after an acknowledged settlement, then require the ordinary payroll regeneration/review workflow.
 
 The payslip settings form adopts a completed successful settings read only when the draft is clean.
+The form prepares the PDF renderer and one worker in parallel with settings retrieval.
+Only the first sample viewer can claim the worker, and closing the page releases any unused worker.
+The preview still uses the current presentation and only renders the PDF returned by the server.
 An acknowledged save excludes the read that was already in flight, including a response arriving after a second consecutive save.
 Pending or failed refreshes cannot replace the saved baseline with retained cache data.
 Background refresh failure has its own Retry state and does not report an acknowledged write as failed.

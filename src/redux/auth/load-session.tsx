@@ -14,8 +14,8 @@ import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
-import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
+import { primeTenantSession, takeInitialSession, clearCachedAuthSession } from '../session-cache';
 import { SESSION_EXPIRY_EVENT, discardSessionDraftForOtherOwner } from '../session-draft-recovery';
 import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
 
@@ -81,7 +81,8 @@ export default function LoadSession() {
 
   useEffect(() => {
     const currentSession = sessionRef.current;
-    const freshProviderSession = awaitingInitialSession.current;
+    const freshProviderSession =
+      (currentSession && takeInitialSession(currentSession)) || awaitingInitialSession.current;
     if (status !== 'loading') awaitingInitialSession.current = false;
     const identity = userId ? `${userId}:${tenantId ?? 'host'}` : null;
     const usable = status === 'authenticated' && Boolean(userId && accessToken) && !sessionError;
