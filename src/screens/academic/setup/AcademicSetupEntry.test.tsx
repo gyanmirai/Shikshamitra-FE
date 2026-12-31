@@ -59,6 +59,7 @@ const visited = (value: boolean, canAccessSetup = true): AcademicSetupVisitStatu
 });
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   pathname = '/academic/dashboard';
   search = '';
   auth = {
@@ -82,9 +83,34 @@ it('hides ordinary content until visit status is known and scopes its cache to i
   expect(screen.queryByText('Academic manager')).not.toBeInTheDocument();
   expect(query).toHaveBeenCalledWith(
     'school-1:user-1',
-    expect.objectContaining({ skip: false, refetchOnMountOrArgChange: true })
+    expect.objectContaining({ skip: false, refetchOnMountOrArgChange: 60 })
   );
   expect(replace).not.toHaveBeenCalled();
+});
+
+it('reuses a confirmed visit during a hard reload and still rechecks it for the same identity', () => {
+  const cacheKey = 'academic-setup-visited:school-1:user-1';
+  status.currentData = visited(true);
+  const firstEntry = render(entry());
+  expect(window.sessionStorage.getItem(cacheKey)).toBe('true');
+  firstEntry.unmount();
+  status.currentData = undefined;
+  const { rerender } = render(entry());
+  expect(screen.getByText('Academic manager')).toBeInTheDocument();
+  expect(query).toHaveBeenCalledWith('school-1:user-1', expect.objectContaining({ skip: false }));
+  auth = { ...auth, user: { sub: 'user-2' } };
+  rerender(entry());
+  expect(screen.getByText('Checking setup')).toBeInTheDocument();
+});
+
+it('removes a confirmed visit marker and redirects when the server reports an unvisited tenant', () => {
+  const cacheKey = 'academic-setup-visited:school-1:user-1';
+  window.sessionStorage.setItem(cacheKey, 'true');
+  status.currentData = visited(false);
+  render(entry());
+  expect(window.sessionStorage.getItem(cacheKey)).toBeNull();
+  expect(replace).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Academic manager')).not.toBeInTheDocument();
 });
 
 it('redirects an unvisited school once in StrictMode and retains the safe query string', () => {

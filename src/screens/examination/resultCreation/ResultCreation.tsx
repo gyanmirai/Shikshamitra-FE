@@ -353,6 +353,7 @@ const ResultCreation = (_props: TabComponentType) => {
     params: user?.profile?.tenantid,
     options: {
       skip: !user?.profile?.tenantid,
+      refetchOnMountOrArgChange: false,
     },
   });
   const schoolName = tenantData?.extraProperties?.InstituteName || 'Shiksha Mitra Public School';

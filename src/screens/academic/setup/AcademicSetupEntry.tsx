@@ -5,8 +5,8 @@ import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { Alert, Button } from '@mui/material';
+import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { SplashScreen } from 'src/components/loading-screen';
@@ -34,9 +34,11 @@ export default function AcademicSetupEntry({ children }: { children: ReactNode }
     Boolean(user?.sub) &&
     hasGrantedPermission(permissions, academicSetupViewPermissions);
   const ordinaryRoute = eligible && !settingKey && !setupRoute;
+  const visitCacheKey = `academic-setup-visited:${identity}`;
+  const [confirmedVisitKey, setConfirmedVisitKey] = useState<string | null>(null);
   const visitStatus = useAcademicSetupVisitStatusQuery(identity, {
     skip: !ordinaryRoute,
-    refetchOnMountOrArgChange: true,
+    refetchOnMountOrArgChange: 60,
   });
   const [recordVisit, { isLoading: recordingVisit }] = useRecordAcademicSetupVisitMutation();
   const lastVisit = useRef<string | null>(null);
@@ -52,6 +54,29 @@ export default function AcademicSetupEntry({ children }: { children: ReactNode }
     visitStatus.currentData.hasVisitedConfiguration === false;
   const returnTo = safeAcademicReturnTo(`${pathname}${search ? `?${search}` : ''}`);
   const redirectKey = `${identity}:${returnTo}`;
+
+  useEffect(() => {
+    if (!ordinaryRoute) return;
+    try {
+      if (window.sessionStorage.getItem(visitCacheKey) === 'true') {
+        setConfirmedVisitKey(visitCacheKey);
+      }
+    } catch {
+      // Storage may be unavailable; the server check still runs.
+    }
+  }, [ordinaryRoute, visitCacheKey]);
+
+  useEffect(() => {
+    if (!ordinaryRoute || !visitStatus.currentData) return;
+    const confirmed = visitStatus.currentData.hasVisitedConfiguration;
+    setConfirmedVisitKey(confirmed ? visitCacheKey : null);
+    try {
+      if (confirmed) window.sessionStorage.setItem(visitCacheKey, 'true');
+      else window.sessionStorage.removeItem(visitCacheKey);
+    } catch {
+      // The in-memory result remains available for this entry.
+    }
+  }, [ordinaryRoute, visitCacheKey, visitStatus.currentData]);
 
   useEffect(() => {
     if (!eligible || !settingKey) {
@@ -91,7 +116,9 @@ export default function AcademicSetupEntry({ children }: { children: ReactNode }
     } else visitStatus.refetch();
   };
 
-  if (ordinaryRoute && !readFailure && (!visitStatus.currentData || shouldRedirect)) {
+  if (ordinaryRoute && !readFailure && (
+    (!visitStatus.currentData && confirmedVisitKey !== visitCacheKey) || shouldRedirect
+  )) {
     return <SplashScreen />;
   }
   return (

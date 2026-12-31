@@ -5,10 +5,9 @@ import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useMemo, useState, useEffect } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { resolveAcademicCalendarId } from 'src/utils/academic-calendar-selection';
 import {
-  useGetCalendarsQuery,
   useGetCalendarDaysQuery,
+  useGetResolvedCalendarDaysQuery,
 } from 'src/redux/academicAPI/AcademicCalendarApi/academic-calendar-api';
 
 import {
@@ -51,10 +50,23 @@ export function useAcademicDatePickerRules({
     }
   }, [anchorDateKey]);
 
-  const { data: calendarsData } = useQueryAndMutation({
+  const explicitDays = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetCalendarsQuery,
-    params: { academicMediumId: resolvedAcademicMediumId },
+    currentQueryAndMutation: useGetCalendarDaysQuery,
+    params: calendarId
+      ? {
+          calendarId,
+          month: visibleMonth.month() + 1,
+          year: visibleMonth.year(),
+        }
+      : null,
+    options: { skip: !calendarId, refetchOnFocus: false, refetchOnMountOrArgChange: false },
+    popupConfig: { error: false },
+  });
+  const resolvedDays = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetResolvedCalendarDaysQuery,
+    params: { academicMediumId: resolvedAcademicMediumId, date: toDateKey(visibleMonth) },
     options: {
       skip: Boolean(calendarId) || !resolvedAcademicMediumId,
       refetchOnFocus: false,
@@ -62,30 +74,7 @@ export function useAcademicDatePickerRules({
     },
     popupConfig: { error: false },
   });
-
-  /**
-   * Memoization Justification:
-   * Resolves the default calendar from API data once per calendar list change.
-   * Prevents recalculating published/default fallback on every picker render.
-   */
-  const resolvedCalendarId = useMemo(() => {
-    if (calendarId) return calendarId;
-    return resolveAcademicCalendarId(calendarsData?.items || [], toDateKey(visibleMonth));
-  }, [calendarId, calendarsData?.items, visibleMonth]);
-
-  const { data: calendarDaysData, isFetching } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetCalendarDaysQuery,
-    params: resolvedCalendarId
-      ? {
-          calendarId: resolvedCalendarId,
-          month: visibleMonth.month() + 1,
-          year: visibleMonth.year(),
-        }
-      : null,
-    options: { skip: !resolvedCalendarId, refetchOnFocus: false, refetchOnMountOrArgChange: false },
-    popupConfig: { error: false },
-  });
+  const { currentData: calendarDaysData, isFetching } = calendarId ? explicitDays : resolvedDays;
 
   /**
    * Memoization Justification:
