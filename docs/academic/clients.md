@@ -90,7 +90,7 @@ The [backend API reference](../../../Shikshamitra-BE/docs/modules/academic/api.m
 
 | Hook | Request | Frontend responsibility |
 | --- | --- | --- |
-| `useAcademicSetupVisitStatusQuery` | `GET /academics/setup/visit-status` | Read whether configuration was visited and setup is accessible; scope the cache key to the tenant and authenticated user. |
+| `useAcademicSetupVisitStatusQuery` | `GET /academics/setup/visit-status` | Read whether configuration was visited and setup is accessible. Reuse a confirmed visit for the same tenant and user within the browser tab while rechecking the server. An unknown visit waits for the server decision. |
 | `useRecordAcademicSetupVisitMutation` | `POST /academics/setup/visit` | Record the guide or an included settings visit; invalidate visit status. |
 | `useAcademicSetupStateQuery` | `GET /academics/setup/{academicYearId}` | Read cursor, deferred keys, concurrency, and actual configuration states for the selected medium/class scope. |
 | `useSaveAcademicSetupProgressMutation` | `PUT /academics/setup/{academicYearId}/progress` | Save guide cursor/deferred state with the current concurrency stamp and update the matching query cache. |
@@ -153,6 +153,8 @@ Real numeric zeros remain valid for their existing consumers.
 `AcademicHealthScoreCard` also renders an unavailable state for a non-finite score, without showing misleading factors or a numeric progress bar.
 
 ## Operational read clients
+
+Academic date pickers use `useGetResolvedCalendarDaysQuery` for medium-and-date selection, with calendar and day cache invalidation on updates. Pickers with an explicit calendar ID use the existing calendar-days query.
 
 Dated room list, timeline, suggestion and booking requests include the currently selected `academicMediumId` through `useRoomCalendarMedium`.
 Room list and timeline cache entries subscribe to `AcademicCalendar` and `AcademicCalendarDay`, so calendar mutations refresh mounted reads and invalidate inactive cached results.

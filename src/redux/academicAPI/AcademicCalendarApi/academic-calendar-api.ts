@@ -70,6 +70,15 @@ export const academicCalendarApi = academicApi.injectEndpoints({
 
     // ─── Calendar Days ──────────────────────────────────────────────────────
 
+    getResolvedCalendarDays: builder.query({
+      query: (params: { academicMediumId: string; date: string }) => ({
+        url: '/academic/calendars/resolved-days',
+        method: 'GET',
+        params,
+      }),
+      providesTags: [academicCalendarType.calendar, academicCalendarType.calendarDay],
+    }),
+
     getCalendarDays: builder.query({
       query: ({
         calendarId,
@@ -411,6 +420,7 @@ export const {
   useArchiveCalendarMutation,
 
   useGetCalendarDaysQuery,
+  useGetResolvedCalendarDaysQuery,
   useCreateCalendarDayMutation,
   useCreateCalendarDaysBulkMutation,
   useUpdateCalendarDayMutation,
