@@ -367,16 +367,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
                   FormHelperTextProps={{ sx: { textAlign: 'right', mr: 0 } }}
                 />
               </Grid>
-            </Grid>
-          </FormSectionCard>
 
-          {/* Section: Payment Info */}
-          <FormSectionCard
-            descriptionTooltip="Add the routing codes used to identify this bank account for payments."
-            icon="solar:card-bold-duotone"
-            title="Payment information"
-          >
-            <Grid container spacing={1.5}>
               {/* IFSC Code */}
               <Grid size={{ xs: 12, sm: 6 }}>
                 <ShakingTextField

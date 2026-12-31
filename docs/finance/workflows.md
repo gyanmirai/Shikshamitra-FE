@@ -94,7 +94,7 @@ on Submit.
 
 ## Review a bank account's activity
 
-When adding or editing a bank account, enter Payment information immediately after Account Purpose. The optional **Documents** section accepts one PDF, DOCX, PNG or JPG/JPEG file up to 5 MB. Select a new file to replace the existing document, or remove it before submitting the update. In the bank account view drawer, the Documents section shows the saved filename and download action.
+When adding or editing a bank account, enter the required IFSC Code and optional UPI ID in **Account details**, immediately after Account Purpose. The optional **Documents** section accepts one PDF, DOCX, PNG or JPG/JPEG file up to 5 MB. Select a new file to replace the existing document, or remove it before submitting the update. In the bank account view drawer, the Documents section shows the saved filename and download action.
 
 In Bank Accounts, open an active account's action menu and choose **Set as default**. After confirmation, the account displays a **Default** badge. Archiving the current default removes its Default badge. Staff can set another active bank account as the default.
 
