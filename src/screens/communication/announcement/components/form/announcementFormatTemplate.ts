@@ -126,7 +126,7 @@ export function samplePersonalization(recipient: string): Partial<Record<FormatF
 }
 
 export function defaultFormatBody(channel: string) {
-  if (channel === 'Email') return 'Hello {{recipient_name}},\n\n{{message}}\n\n{{document_link}}';
+  if (channel === 'Email') return 'Dear {{recipient_name}},\n\n{{message}}\n\n{{document_link}}';
   if (channel === 'SMS') return '{{title}}\n{{message}}\n{{action_link}}';
   return channel === 'In-App' ? '{{message}}\n{{document_link}}' : '{{message}}\n{{action_link}}';
 }
@@ -162,7 +162,8 @@ export function previewFormatTime(instant: string | null) {
 export function renderSampleFormat(
   subject: string | undefined,
   body: string,
-  values: Partial<Record<FormatField, string>>
+  values: Partial<Record<FormatField, string>>,
+  email = false
 ) {
   const errors = new Set<string>();
   const substitute = (template: string) => {
@@ -177,7 +178,14 @@ export function renderSampleFormat(
   };
 
   const renderedSubject = subject === undefined ? undefined : substitute(subject).trim();
-  const renderedBody = substitute(body)
+  const greeting = email ? `Dear ${values.recipient_name || 'Recipient'},\n\n` : '';
+  const regarding = email && values.guardian_name && values.student_name
+    ? `Regarding: ${values.student_name}${values.student_class ? `, ${values.student_class}${values.student_division ? `-${values.student_division}` : ''}` : ''}\n\n`
+    : '';
+  const messageBody = email
+    ? body.trimStart().replace(/^(?:Hello|Dear)\s+\{\{\s*(?:recipient_name|guardian_name)\s*\}\}\s*[,!]?[ \t]*\n*/i, '')
+    : body;
+  const renderedBody = (greeting + regarding + substitute(messageBody))
     .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n')
     .trim();
   return { subject: renderedSubject, body: renderedBody, errors: [...errors] };

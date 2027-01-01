@@ -20,6 +20,11 @@ export interface AppointmentRow {
 export interface AppointmentCriteria extends CommunicationAcademicScope {
   status: AppointmentStatus;
   search?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  startFrom?: string;
+  startTo?: string;
+  includeItems?: boolean;
   skipCount: number;
   maxResultCount: number;
 }

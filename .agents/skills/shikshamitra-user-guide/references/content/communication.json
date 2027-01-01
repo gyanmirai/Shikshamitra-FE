@@ -4,6 +4,11 @@
   "description": "Configure announcements, meetings, events, delivery channels and audience groups.",
   "areas": [
     {
+      "id": "dashboard",
+      "title": "Dashboard",
+      "description": "Review daily communication activity, delivery charts and pending work."
+    },
+    {
       "id": "announcements",
       "title": "Announcements",
       "description": "Track announcement delivery and retry failed channel deliveries."
@@ -12,6 +17,11 @@
       "id": "appointments",
       "title": "Appointments",
       "description": "Review appointment requests submitted from the family mobile app."
+    },
+    {
+      "id": "feedback",
+      "title": "Feedback",
+      "description": "Review suggestions from school families and respond to eligible submissions."
     },
     {
       "id": "meetings-events",
@@ -25,6 +35,37 @@
     }
   ],
   "submodules": [
+    {
+      "id": "dashboard",
+      "area": "dashboard",
+      "title": "Communication Dashboard",
+      "actions": [
+        {
+          "id": "review-communication-dashboard",
+          "title": "Review communication activity and pending work",
+          "location": "Communication › Dashboard",
+          "access": "Communication Dashboard View access is required. Each area of the dashboard follows its own permissions and available records. Delivery performance requires access to the entire selected academic year.",
+          "steps": [
+            "Select the academic year in the school header, then open Communication Dashboard.",
+            "Use Activity date range above the tabs to select up to 93 days of dated communication activity. The selected range follows you between Overview, Analysis and Checklist. Select Reset dates to return to the last seven days.",
+            "Open Overview to review today's published announcements, meetings and events, pending appointment requests and suggestions awaiting feedback. Review the agenda and recent notices, then use View to open the relevant worklist.",
+            "Open Analysis to see the delivery outcome and channel charts, announcement publication and engagement charts, meeting and event charts, appointment decisions, suggestion feedback and group membership. The date range appears on each chart. Audience group membership uses the selected academic year, and people may belong to multiple groups.",
+            "Open Checklist to review delivery exceptions, pending requests by requested time, scheduled announcements, drafts, unanswered suggestions, setup checks and recent managed schedule notification exceptions. Use View or Review to act in the source workflow.",
+            "Select Refresh to reload available information. Open Announcements from Quick Actions to create an announcement if you have permission."
+          ],
+          "result": "The dashboard shows available communication activity, charts and worklists in one place. Today's agenda, appointment and suggestion pending counts, and setup reflect current operational status. Chart values and dated delivery and announcement activity reflect the selected dates and scope shown on each card.",
+          "help": "If a section could not load, select Retry. Check the academic year and your access if a section is unavailable. A delivery exception represents an attempt with an exception outcome; use Delivery History to inspect the record before taking action.",
+          "sources": [
+            "src/app/(auth-route)/communication/dashboard/",
+            "src/screens/communication/dashboard/",
+            "src/redux/communication/dashboard/communicationDashboardApi.ts",
+            "src/redux/communication/appointmentApi.ts",
+            "src/redux/communication/feedbackApi.ts",
+            "src/redux/communication/schoolScheduleApi.ts"
+          ]
+        }
+      ]
+    },
     {
       "id": "announcements",
       "area": "announcements",
@@ -105,6 +146,31 @@
             "src/app/(auth-route)/communication/appointments/",
             "src/screens/communication/appointments/",
             "src/redux/communication/appointmentApi.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "area": "feedback",
+      "title": "Feedback",
+      "actions": [
+        {
+          "id": "filter-suggestions-by-feedback",
+          "title": "Find suggestions that need feedback",
+          "location": "Communication › Feedback",
+          "access": "Feedback View access is required to review submissions. Feedback Add access is required to send feedback.",
+          "steps": [
+            "Open Feedback. Use the academic filters and Scope if you need to narrow the list.",
+            "Select Awaiting feedback in Feedback status to find submissions without a response. Select Feedback sent to find submissions with a response, or All statuses to review the full permitted list.",
+            "For an unanswered submission, use Send feedback if available. Review private suggestions using their anonymous staff view."
+          ],
+          "result": "The feedback worklist displays submissions matching the selected status. Private sender identity remains hidden in the staff view.",
+          "help": "Clear filters to return to the full permitted worklist. If the list cannot be loaded, select Retry.",
+          "sources": [
+            "src/app/(auth-route)/communication/feedback/",
+            "src/screens/communication/feedback/suggestionFeedback.tsx",
+            "src/redux/communication/feedbackApi.ts"
           ]
         }
       ]

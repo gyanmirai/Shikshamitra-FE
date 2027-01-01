@@ -19,6 +19,10 @@ export interface FeedbackRow {
 export interface FeedbackCriteria extends CommunicationAcademicScope {
   scope?: FeedbackRow['scope'];
   search?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  hasFeedback?: boolean;
+  includeItems?: boolean;
   skipCount: number;
   maxResultCount: number;
 }

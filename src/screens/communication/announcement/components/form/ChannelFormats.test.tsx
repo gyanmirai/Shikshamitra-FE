@@ -138,7 +138,7 @@ describe('inline announcement formats', () => {
     const body = await screen.findByRole('textbox', { name: 'Message body' });
     expect(within(body).getByText('Document')).toBeVisible();
     const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
-    expect(preview.getByText(/Open attachment links:/)).toBeVisible();
+    expect(preview.getByText(/Attachments/)).toBeVisible();
     expect(preview.getByText('Circular.pdf')).toBeVisible();
   });
 
@@ -173,7 +173,7 @@ describe('inline announcement formats', () => {
     expect(await preview.findByText(/Bring your water bottle\.\s+Aarav Shah/)).toBeVisible();
     fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
     expect(await screen.findByRole('textbox', { name: 'Email subject' })).toBeVisible();
-    expect(body()).toHaveTextContent(/Hello Recipient name/);
+    expect(body()).toHaveTextContent(/Dear Recipient name/);
     fireEvent.click(screen.getByRole('tab', { name: 'In-App' }));
     expect(await screen.findByRole('textbox', { name: 'Notification title' })).toBeVisible();
     expect(body()).toHaveTextContent('Recipient name');
@@ -200,7 +200,12 @@ describe('inline announcement formats', () => {
     renderFormats(['Email']);
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /Sample recipient/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Diya Patel · Student' }));
-    expect(screen.getByText(/Hello Diya Patel/)).toBeVisible();
+    expect(screen.getByText(/Dear Diya Patel/)).toBeVisible();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Sample recipient/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Raj Shah/ }));
+    const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
+    expect(preview.getByText(/Dear Raj Shah,\s+Regarding: Aarav Shah, Class 8-A/)).toBeVisible();
+    expect(preview.queryByText(/Father of/)).not.toBeInTheDocument();
   });
 
   it('explains the approved WhatsApp layout', () => {

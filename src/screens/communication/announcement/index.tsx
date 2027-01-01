@@ -3,26 +3,26 @@
 import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 import type {
-  AnnouncementDeliverySelection,
   AnnouncementWorklistQuery,
+  AnnouncementDeliverySelection,
 } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
 import { useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { skipToken } from '@reduxjs/toolkit/query';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { communicationPaths, communicationPermissions } from 'src/constants/comminication-menu';
 import { AnnouncementStatusOptions } from 'src/enums/communication_announcement_status_type';
+import { communicationPaths, communicationPermissions } from 'src/constants/comminication-menu';
 import { useGetAnnouncementByIdQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import AnnouncementForm from './components/AnnouncementForm';
-import AnnouncementDeliveryDialog from './components/AnnouncementDeliveryDialog';
 import AnnouncementTable from './components/announcementTable';
 import { useAnnouncementLogic } from './hooks/useAnnouncementLogic';
 import AnnouncementBreadcrumbs from './components/AnnouncementBreadcrumbs';
 import AnnouncementActionDialogs from './components/AnnouncementActionDialogs';
+import AnnouncementDeliveryDialog from './components/AnnouncementDeliveryDialog';
 import SchoolManagementViewDetails from './components/SchoolWiseDetails/SchoolManagementViewDetails';
 
 const AnnouncementWorkspace = ({
@@ -38,8 +38,11 @@ const AnnouncementWorkspace = ({
   const canAdd = hasGrantedPermission(permissions, communicationPermissions.announcementAdd);
   const canPublish = hasGrantedPermission(permissions, communicationPermissions.announcementSend);
   const canDelete = hasGrantedPermission(permissions, communicationPermissions.announcementDelete);
+  const requestedStatus = searchParams.get('status');
   const [criteria, setCriteria] = useState<Omit<AnnouncementWorklistQuery, 'academicYearId'>>({
-    status: canAdd ? 'Draft' : 'Delivered',
+    status:
+      AnnouncementStatusOptions.find(({ label }) => label === requestedStatus)?.label ??
+      (canAdd ? 'Draft' : 'Delivered'),
     scope: {},
     skipCount: 0,
     maxResultCount: 10,

@@ -21,7 +21,7 @@ vi.mock('src/redux/communication/announcement/schoolWiseAnnouncement', () => ({
       totalCount: search ? 0 : 2,
       retryableCount: 1,
       items: search ? [] : [
-        { id: 'failed', recipientName: 'Recipient A', channel: 'Email', canRetry: true },
+        { id: 'failed', recipientName: 'Recipient A', studentName: 'Example Student', channel: 'Email', canRetry: true },
         { id: 'uncertain', recipientName: 'Recipient B', channel: 'Email', canRetry: false },
       ],
     },
@@ -90,6 +90,7 @@ beforeEach(() => {
 
 it('retries an eligible individual delivery and disables uncertain delivery retries', async () => {
   render(<AnnouncementDeliveryDialog {...props} />);
+  expect(screen.getByText('Example Student')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Retry delivery to Recipient B via Email' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Retry delivery to Recipient A via Email' }));
   await waitFor(() => expect(mocks.retry).toHaveBeenCalledWith({

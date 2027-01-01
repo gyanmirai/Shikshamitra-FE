@@ -54,7 +54,7 @@ export const communicationApi = api.injectEndpoints({
     }),
     getCommunicationDeliveryPerformance: builder.query<
       CommunicationDeliveryPerformance,
-      { academicYearId: string }
+      { academicYearId: string; fromDate?: string; toDate?: string }
     >({
       query: (params) => ({
         url: '/communication/dashboard/delivery-performance',
