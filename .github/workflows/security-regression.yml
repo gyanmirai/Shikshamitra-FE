@@ -90,7 +90,11 @@ jobs:
       - name: Check report access and download revocation
         run: node scripts/qa/security-suite.mjs src/screens/setting/reports src/redux/InstituteSetup/instituteReportsApi.test.ts --maxWorkers=1 --testTimeout=30000
       - name: Check authenticator enrollment
-        run: node scripts/qa/security-suite.mjs src/components/auth-route-layout/index.test.tsx src/redux/auth/load-session.test.tsx src/redux/auth/load-session-recovery.test.tsx src/redux/auth/session-resume.test.tsx src/app/parent-registration-providers.test.tsx src/app/school-session-provider.test.tsx src/redux/auth/authSlice.test.ts src/layouts/components/authenticator-dialog.test.tsx src/layouts/components/account-menu.test.tsx src/layouts/components/account-drawer.test.tsx src/layouts/components/change-password-dialog.test.tsx src/layouts/components/sign-out-button.test.tsx --maxWorkers=1 --testTimeout=30000
+        run: node scripts/qa/security-suite.mjs src/components/auth-route-layout/index.test.tsx src/components/normal-route-layout/index.test.tsx src/redux/auth/load-session.test.tsx src/redux/auth/load-session-recovery.test.tsx src/redux/auth/session-resume.test.tsx src/app/parent-registration-providers.test.tsx src/app/school-session-provider.test.tsx src/redux/auth/authSlice.test.ts src/layouts/components/authenticator-dialog.test.tsx src/layouts/components/account-menu.test.tsx src/layouts/components/account-drawer.test.tsx src/layouts/components/change-password-dialog.test.tsx src/layouts/components/sign-out-button.test.tsx --maxWorkers=1 --testTimeout=30000
+      - name: Check authenticated workspace prefetch boundaries
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.test
+        run: node scripts/qa/security-suite.mjs src/components/auth-route-layout/academic-workspace-reads.test.tsx src/components/auth-route-layout/initial-workspace-reads.test.tsx --maxWorkers=1 --testTimeout=30000
       - name: Check password-policy feedback
         run: node scripts/qa/security-suite.mjs src/utils/api-problem-details.test.ts src/screens/login/hooks/use-reset-password-form.test.tsx src/screens/host-tenants/services/tenant-password.test.ts --maxWorkers=1 --testTimeout=30000
       - name: Check platform account recovery and workspace boundaries
