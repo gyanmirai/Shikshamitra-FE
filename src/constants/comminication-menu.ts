@@ -98,7 +98,7 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
           shortcutKey: 'Alt+C+1',
           shortcutKeyName: 'Alt+C+1',
           permissionName: communicationPermissions.dashboard,
-          icon: menuIconView('mdi:bell-outline'),
+          icon: menuIconView('mdi:view-dashboard-outline'),
         },
         {
           title: 'Announcements',

@@ -200,7 +200,6 @@ export function ChannelFormatPanel({
     supportsDocuments &&
     Array.from(body.matchAll(fieldPattern)).some(([, field]) => field === 'document_link');
   const actionLink = previewActionLink(link) || (schedule && isInApp ? '/school-schedule' : '');
-  const documentText = isEmail && documentNames.length > 0 ? 'Open attachment links:' : '';
   const message = useMemo(() => plainAnnouncementMessage(description), [description]);
   const displayTime = (instant: string | null) =>
     schedule && instant ? dayjs(instant).format('DD/MM/YYYY HH:mm') : previewFormatTime(instant);
@@ -212,8 +211,8 @@ export function ChannelFormatPanel({
     publish_at: displayTime(startDate),
     due_at: displayTime(endDate),
     action_link: actionLink,
-    document_link: isInApp || supportsDocuments ? documentText : undefined,
-  });
+    document_link: supportsDocuments ? '' : undefined,
+  }, isEmail);
   const formatErrors = Array.from(
     new Set<string>([...(status?.[`channelFormats.${channel}`] ?? []), ...result.errors])
   );
@@ -233,11 +232,8 @@ export function ChannelFormatPanel({
   );
   const subjectFields = availableFields.filter((field) => field !== 'document_link');
   const visibleParts = isInApp ? previewParts[previewSurface] : defaultPreviewParts.opened;
-  const previewBody = isEmail && documentText && !showsDocumentLink
-    ? `${result.body}\n\n${documentText}`
-    : result.body;
   const previewMessage = result.body ? (
-    <PreviewBody body={previewBody} actionLink={actionLink} />
+    <PreviewBody body={result.body} actionLink={actionLink} />
   ) : message ? (
     'This format produces an empty message.'
   ) : schedule ? (

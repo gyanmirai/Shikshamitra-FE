@@ -16,8 +16,23 @@ const base = {
 const rows = [
   {
     ...base,
+    id: 'sending-1',
+    recipientName: 'Pending Parent',
+    studentName: 'Pending Student',
+    recipientType: 'ParentGuardian',
+    className: 'Std 8',
+    divisionName: '8-A',
+    status: 'Sending',
+    canRetry: false,
+  },
+  {
+    ...base,
     id: 'sent-1',
-    recipientName: 'QA Sent Recipient',
+    recipientName: 'Example Parent',
+    studentName: 'Example Student',
+    recipientType: 'ParentGuardian',
+    className: 'Std 8',
+    divisionName: '8-A',
     status: 'Sent',
     sentAt: base.lastAttemptAt,
     canRetry: false,
@@ -26,6 +41,10 @@ const rows = [
     ...base,
     id: `failed-${name.toLowerCase()}`,
     recipientName: `QA Retry ${name}`,
+    studentName: `Example Student ${name}`,
+    recipientType: 'ParentGuardian',
+    className: 'Std 8',
+    divisionName: '8-A',
     status: 'Failed',
     failureReason: 'Synthetic transient failure',
     canRetry: true,
@@ -91,6 +110,12 @@ export default defineConfig({
           const url = new URL(req.url, 'http://127.0.0.1:4330');
           const basePath = '/api/communication/schedules';
           if (!url.pathname.startsWith('/api/')) return next();
+          if (req.method === 'GET' && url.pathname === '/api/communication/documents') {
+            const name = { 'sample.pdf': 'Sports Schedule.pdf', 'consent.pdf': 'Consent & Details.pdf' }[url.searchParams.get('file')];
+            if (!name) return send(res, 404, { detail: 'Unknown synthetic file.' });
+            res.writeHead(200, { 'Content-Type': 'text/plain' });
+            return res.end(`Synthetic document: ${name}`);
+          }
           if (req.method === 'GET' && url.pathname === basePath) {
             return send(res, 200, {
               items: [schedule()],
@@ -98,17 +123,18 @@ export default defineConfig({
               counts: { Completed: 1, All: 1 },
             });
           }
-          if (req.method === 'GET' && url.pathname === `${basePath}/${scheduleId}/deliveries`) {
+          const announcementDelivery = url.pathname === '/api/announcements/qa-announcement/deliveries';
+          if (req.method === 'GET' && (url.pathname === `${basePath}/${scheduleId}/deliveries` || announcementDelivery)) {
             if (
               url.searchParams.get('academicYearId') !== 'qa-year' ||
-              url.searchParams.get('occurrenceKey') !== occurrenceKey
+              (!announcementDelivery && url.searchParams.get('occurrenceKey') !== occurrenceKey)
             ) {
               return send(res, 400, { detail: 'Incorrect occurrence context.' });
             }
             const status = url.searchParams.get('status');
             const search = (url.searchParams.get('search') || '').toLowerCase();
             const matching = rows.filter(
-              (row) => row.status === status && row.recipientName.toLowerCase().includes(search)
+              (row) => row.status === status && (row.recipientName.toLowerCase().includes(search) || row.studentName?.toLowerCase().includes(search))
             );
             const first = Number(url.searchParams.get('skipCount') || 0);
             const pageSize = Number(url.searchParams.get('maxResultCount') || 10);

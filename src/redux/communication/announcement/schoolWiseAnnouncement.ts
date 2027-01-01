@@ -39,6 +39,7 @@ export type AnnouncementDeliveryStatus = 'Sending' | 'Sent' | 'Failed';
 export interface AnnouncementDeliveryRow {
   id: string;
   recipientName: string;
+  studentName?: string | null;
   recipientType: string;
   grNumber?: string | null;
   className?: string | null;

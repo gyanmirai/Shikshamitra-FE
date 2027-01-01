@@ -6,9 +6,10 @@ import type { FeedbackRow, FeedbackCriteria } from 'src/redux/communication/feed
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
-import { useMemo, useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Box, Typography } from '@mui/material';
+import { useSearchParams } from 'next/navigation';
+import { useMemo, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -35,7 +36,12 @@ export default function SuggestionFeedbackScreen() {
   const year = useSelector((state: RootState) => state.globalState.currentYear);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canSend = hasGrantedPermission(permissions, communicationPermissions.feedbackAdd);
-  const [criteria, setCriteria] = useState(initialCriteria);
+  const requestedFeedback = useSearchParams().get('hasFeedback');
+  const [criteria, setCriteria] = useState<FeedbackCriteria>({
+    ...initialCriteria,
+    hasFeedback:
+      requestedFeedback === 'true' ? true : requestedFeedback === 'false' ? false : undefined,
+  });
   const [selected, setSelected] = useState<FeedbackRow | null>(null);
   const query = useGetFeedbackQueueQuery(criteria, { refetchOnMountOrArgChange: true });
   const data = query.currentData;
@@ -173,6 +179,25 @@ export default function SuggestionFeedbackScreen() {
             }))
           }
         />
+        <CustomSelect
+          label="Feedback status"
+          multiple={false}
+          size="small"
+          formControlProps={{ sx: { width: { xs: '100%', sm: 180 } } }}
+          value={criteria.hasFeedback === undefined ? 'all' : String(criteria.hasFeedback)}
+          options={[
+            { value: 'all', label: 'All statuses' },
+            { value: 'false', label: 'Awaiting feedback' },
+            { value: 'true', label: 'Feedback sent' },
+          ]}
+          onChange={(value) =>
+            setCriteria((current) => ({
+              ...current,
+              hasFeedback: value === 'all' ? undefined : value === 'true',
+              skipCount: 0,
+            }))
+          }
+        />
       </CommunicationListFilters>
       <CustomizableTable
         tableId="communication-feedback"
@@ -191,7 +216,14 @@ export default function SuggestionFeedbackScreen() {
         error={query.isFetching ? undefined : query.error}
         onRetry={query.refetch}
         noDataText="No feedback submissions"
-        externalFiltersActive={Boolean(boardId || mediumId || classId || divisionId || scope)}
+        externalFiltersActive={Boolean(
+          boardId ||
+          mediumId ||
+          classId ||
+          divisionId ||
+          scope ||
+          criteria.hasFeedback !== undefined
+        )}
         onClearCriteria={() =>
           setCriteria({ ...initialCriteria, maxResultCount: criteria.maxResultCount })
         }

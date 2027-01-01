@@ -108,6 +108,7 @@ export interface ScheduleListItem {
 export interface ScheduleDeliveryRow {
   id: string;
   recipientName: string;
+  studentName?: string | null;
   recipientType: string;
   grNumber?: string | null;
   className?: string | null;

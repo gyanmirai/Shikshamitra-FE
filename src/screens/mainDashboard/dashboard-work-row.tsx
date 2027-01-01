@@ -9,10 +9,19 @@ import { safeDashboardHref, dashboardDisplayValue } from './dashboard-widget-pre
 
 import type { DashboardWidget } from './dashboard-types';
 
-export function DashboardWorkRow({ widget, icon }: { widget: DashboardWidget; icon?: string }) {
+export function DashboardWorkRow({
+  widget,
+  icon,
+  ariaLabel,
+}: {
+  widget: DashboardWidget;
+  icon?: string;
+  ariaLabel?: string;
+}) {
   const href = safeDashboardHref(widget.drilldownUrl);
   const value = dashboardDisplayValue(widget);
   const { priority } = widget;
+  const priorityLabel = priority === 'critical' ? 'Critical priority' : 'High priority';
   const content = (
     <Stack spacing={0.75} sx={{ minWidth: 0, width: 1, py: 1.25, overflowWrap: 'anywhere' }}>
       {(!icon || widget.owner || widget.dueLabel) && (
@@ -49,7 +58,7 @@ export function DashboardWorkRow({ widget, icon }: { widget: DashboardWidget; ic
           color={priority === 'critical' ? 'error' : 'warning'}
           sx={{ alignSelf: 'flex-start' }}
         >
-          {priority === 'critical' ? 'Critical priority' : 'High priority'}
+          {priorityLabel}
         </Label>
       )}
     </Stack>
@@ -97,7 +106,21 @@ export function DashboardWorkRow({ widget, icon }: { widget: DashboardWidget; ic
         <ListItemButton
           component={NextLink}
           href={href}
-          aria-label={icon ? undefined : `${widget.actionLabel || 'View details'}: ${widget.title}`}
+          aria-label={
+            ariaLabel ??
+            (icon ? undefined : `${widget.actionLabel || 'View details'}: ${widget.title}`)
+          }
+          aria-description={
+            ariaLabel
+              ? [
+                  value,
+                  widget.subtitle,
+                  priority === 'critical' || priority === 'high' ? priorityLabel : undefined,
+                ]
+                  .filter(Boolean)
+                  .join('. ')
+              : undefined
+          }
           sx={{
             px: 0.5,
             minHeight: icon ? 48 : undefined,

@@ -87,6 +87,7 @@ export default function ScheduleDeliveryDialog({
       sticky: true,
       stickyPosition: 'left',
     },
+    { id: 'studentName', label: 'Student name', minWidth: 160, render: (value) => value || '—' },
     { id: 'grNumber', label: 'GR number', minWidth: 100, render: (value) => value || '—' },
     {
       id: 'recipientType',

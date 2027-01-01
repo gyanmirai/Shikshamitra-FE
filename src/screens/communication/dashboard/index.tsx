@@ -1,171 +1,109 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-import type { CommunicationDeliveryPerformance } from 'src/redux/communication/communicationTypes';
+import type { DateRange } from 'src/components/custom-date-range-picker';
 
+import dayjs from 'dayjs';
 import Link from 'next/link';
-import { useSelector } from 'react-redux';
+import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { skipToken } from '@reduxjs/toolkit/query';
-import { hasGrantedPermission } from 'src/utils/permissions';
+import { Scrollbar } from 'src/components/scrollbar';
+import { CustomTabs } from 'src/components/custom-tabs';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { communicationPaths } from 'src/constants/comminication-menu';
-import { Box, Card, Grid, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
-import { useGetCommunicationDeliveryPerformanceQuery } from 'src/redux/communication/communicationApi';
+import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
+import { Box, Tab, Paper, Alert, Stack, Button, Typography } from '@mui/material';
 
-import { formatDeliveryPeriod } from './delivery-performance-utils';
-import { DeliveryPerformanceContent } from './components/DeliveryPerformanceContent';
+import { useCommunicationDashboard } from './use-communication-dashboard';
+import { CommunicationAnalysis } from './components/CommunicationAnalysis';
+import { CommunicationOverview } from './components/CommunicationOverview';
+import { CommunicationChecklist } from './components/CommunicationChecklist';
+import {
+  communicationActivityMaxDays,
+  isCommunicationActivityRange,
+} from './delivery-performance-utils';
 
-function DashboardLoading() {
-  return (
-    <Stack spacing={1} role="status" aria-label="Loading delivery performance" aria-busy="true">
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        justifyContent="space-between"
-        spacing={0.5}
-        sx={{ px: 1 }}
-      >
-        <Skeleton width="min(100%, 380px)" />
-        <Skeleton width={140} />
-      </Stack>
-      <Grid container spacing={1}>
-        {Array.from({ length: 4 }, (_, index) => (
-          <Grid key={index} size={{ xs: 6, sm: 3 }}>
-            <Card
-              variant="outlined"
-              sx={{ boxShadow: 'none', p: 1.5, minHeight: { xs: 124, lg: 104 } }}
-            >
-              <Skeleton width="75%" />
-              <Skeleton width="50%" height={40} />
-              <Skeleton width="65%" />
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-      <Card variant="outlined" sx={{ p: 2, minHeight: { xs: 300, sm: 220 } }}>
-        <Skeleton width={140} />
-        <Skeleton width={105} />
-        <Grid container spacing={2} alignItems="center">
-          <Grid size={{ xs: 12, sm: 4, md: 3 }}>
-            <Skeleton width="65%" />
-            <Skeleton width={95} height={38} />
-            <Skeleton width="90%" />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 8, md: 9 }}>
-            <Skeleton variant="rounded" height={20} />
-            <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-              {[0, 1, 2].map((index) => (
-                <Skeleton key={index} width="30%" />
-              ))}
-            </Stack>
-          </Grid>
-        </Grid>
-        <Skeleton width="90%" sx={{ mt: 1 }} />
-      </Card>
-      <Grid container spacing={1}>
-        <Grid size={{ xs: 12, lg: 7 }}>
-          <Card variant="outlined" sx={{ p: 2, minHeight: 400 }}>
-            <Skeleton width={140} />
-            <Skeleton width={180} />
-            <Skeleton variant="rounded" height={230} sx={{ my: 1 }} />
-            <Skeleton width="50%" />
-            <Skeleton width="40%" height={38} />
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, lg: 5 }}>
-          <Card variant="outlined" sx={{ p: 2, height: 1 }}>
-            <Skeleton width={140} />
-            <Skeleton width={170} />
-            <Stack spacing={1.5} sx={{ mt: 1 }}>
-              {Array.from({ length: 5 }, (_, index) => (
-                <Stack key={index} direction="row" spacing={1} alignItems="center">
-                  <Skeleton width="25%" />
-                  <Skeleton variant="rounded" height={8} sx={{ flex: 1 }} />
-                  <Skeleton width={32} height={38} />
-                </Stack>
-              ))}
-              <Skeleton width="100%" />
-            </Stack>
-          </Card>
-        </Grid>
-      </Grid>
-      <Card variant="outlined" sx={{ p: 2 }}>
-        <Skeleton width={160} />
-        <Skeleton width={140} />
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} height={32} />
-        ))}
-      </Card>
-    </Stack>
-  );
-}
+import type { CommunicationDashboardTab } from './use-communication-dashboard';
 
-function SnapshotContext({
-  data,
-  yearName,
-  refreshing,
-}: {
-  data: CommunicationDeliveryPerformance;
-  yearName?: string;
-  refreshing: boolean;
-}) {
-  const generatedAt = new Intl.DateTimeFormat('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: data.timeZone,
-  }).format(new Date(data.generatedAt));
-
-  return (
-    <Stack
-      direction={{ xs: 'column', md: 'row' }}
-      justifyContent="space-between"
-      alignItems={{ xs: 'flex-start', md: 'center' }}
-      spacing={0.5}
-      sx={{ px: 1 }}
-    >
-      <Stack direction="row" alignItems="baseline" spacing={1} useFlexGap flexWrap="wrap">
-        <Typography variant="subtitle2" component="p">
-          Delivery Performance
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {yearName ? `Academic year ${yearName} · ` : ''}
-          {formatDeliveryPeriod(data)} · {data.timeZone}
-        </Typography>
-      </Stack>
-      <Typography variant="caption" color="text.secondary" role="status">
-        {refreshing ? 'Refreshing delivery performance…' : `Updated ${generatedAt}`}
-      </Typography>
-    </Stack>
-  );
-}
+const tabs = [
+  { value: 'overview', label: 'Overview', icon: 'mdi:view-dashboard-outline' },
+  { value: 'analysis', label: 'Analysis', icon: 'mdi:chart-box-outline' },
+  { value: 'checklist', label: 'Checklist', icon: 'mdi:clipboard-list-outline' },
+] as const;
 
 export default function CommunicationDashboard() {
-  const year = useSelector((state: RootState) => state.globalState.currentYear);
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const canViewDashboard = hasGrantedPermission(permissions, 'Communication.Dashboard.View');
-  const canViewHistory = hasGrantedPermission(permissions, 'Communication.History.View');
-  const canCreate =
-    hasGrantedPermission(permissions, 'Communication.Announcements.Add') &&
-    hasGrantedPermission(permissions, 'Communication.Announcements.View');
-  const canViewReports = hasGrantedPermission(permissions, 'ShikshaMitra.Module.Communication');
-  const { currentData, isFetching, isError, error, refetch } =
-    useGetCommunicationDeliveryPerformanceQuery(
-      year?.id && canViewDashboard ? { academicYearId: year.id } : skipToken,
-      {
-        refetchOnMountOrArgChange: true,
-      }
-    );
-  const forbidden = error && 'status' in error && error.status === 403;
-  const data = forbidden || !canViewDashboard ? undefined : currentData;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [pickerVersion, setPickerVersion] = useState(0);
+  const tab = tabs.find(({ value }) => value === searchParams.get('tab'))?.value ?? 'overview';
+  const requestedRange = {
+    fromDate: searchParams.get('fromDate') ?? '',
+    toDate: searchParams.get('toDate') ?? '',
+  };
+  const selectedRange = isCommunicationActivityRange(requestedRange) ? requestedRange : undefined;
+  const hasRangeParams = searchParams.has('fromDate') || searchParams.has('toDate');
+  const invalidRange = hasRangeParams && !selectedRange;
+  const dateError =
+    rangeError ??
+    (invalidRange
+      ? `Select a valid date range of up to ${communicationActivityMaxDays} days.`
+      : null);
+  const tabHref = (value: CommunicationDashboardTab) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === 'overview') params.delete('tab');
+    else params.set('tab', value);
+    return `${communicationPaths.dashboard}${params.size ? `?${params}` : ''}`;
+  };
+  const dashboard = useCommunicationDashboard(tab, selectedRange);
+  const updateRange = (range?: { fromDate: string; toDate: string }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (range) {
+      params.set('fromDate', range.fromDate);
+      params.set('toDate', range.toDate);
+    } else {
+      params.delete('fromDate');
+      params.delete('toDate');
+      setPickerVersion((version) => version + 1);
+    }
+    setRangeError(null);
+    router.replace(`${communicationPaths.dashboard}${params.size ? `?${params}` : ''}`);
+  };
+  const selectRange = ([start, end]: DateRange) => {
+    if (!start && !end) {
+      updateRange();
+      return;
+    }
+    const range = {
+      fromDate: start?.format('YYYY-MM-DD') ?? '',
+      toDate: end?.format('YYYY-MM-DD') ?? '',
+    };
+    if (!isCommunicationActivityRange(range)) {
+      setRangeError(`Select a valid date range of up to ${communicationActivityMaxDays} days.`);
+      return;
+    }
+    updateRange(range);
+  };
+  const latestSnapshot = dashboard.delivery?.data ?? dashboard.announcements?.data;
+  const updatedAt =
+    latestSnapshot &&
+    new Intl.DateTimeFormat('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: latestSnapshot.timeZone,
+    }).format(new Date(latestSnapshot.generatedAt));
 
   return (
-    <Stack spacing={1} sx={{ minWidth: 0, pb: 2 }}>
+    <Stack spacing={1.5} sx={{ minWidth: 0, pb: 2, height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
         heading="Communication Dashboard"
         headingComponent="h1"
-        description="Review delivery outcomes, channel usage and communication reliability."
-        links={[{ name: 'Communication' }, { name: 'Dashboard' }]}
+        description="Review school communication activity, delivery performance and pending work."
+        links={[
+          { name: 'Communication', href: communicationPaths.dashboard },
+          { name: 'Dashboard' },
+        ]}
         action={
           <Stack
             direction="row"
@@ -175,73 +113,152 @@ export default function CommunicationDashboard() {
             alignItems="center"
             justifyContent="flex-end"
           >
+            <Typography variant="caption" color="text.secondary" role="status">
+              {dashboard.refreshing
+                ? 'Refreshing dashboard…'
+                : updatedAt
+                  ? `Updated ${updatedAt}`
+                  : ''}
+            </Typography>
             <Button
               size="small"
               variant="outlined"
               color="inherit"
               startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
-              disabled={!year?.id || !canViewDashboard || forbidden || isFetching}
-              onClick={() => refetch()}
+              disabled={!dashboard.canRefresh || dashboard.refreshing}
+              onClick={dashboard.refresh}
             >
               Refresh
             </Button>
-            {canCreate && year?.id && (
-              <Button
-                component={Link}
-                href={`${communicationPaths.announcements}?create=1`}
-                variant="contained"
-                color="inherit"
-                size="small"
-                startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
-              >
-                Add announcement
-              </Button>
-            )}
           </Stack>
         }
         slotProps={{ action: { alignSelf: { xs: 'flex-end', md: 'center' } } }}
-        sx={{ px: 1 }}
       />
-      {!canViewDashboard ? (
+      {!dashboard.canViewDashboard ? (
         <Alert severity="warning">
           Delivery performance requires Communication Dashboard view permission.
         </Alert>
-      ) : !year?.id ? (
+      ) : !dashboard.year?.id ? (
         <Alert severity="info">
-          Select an academic year in the school header to view delivery performance.
+          Select an academic year in the school header to view your communication dashboard.
         </Alert>
       ) : (
         <>
-          {data && <SnapshotContext data={data} yearName={year.name} refreshing={isFetching} />}
-          {isError && (
-            <Alert
-              severity={forbidden || data ? 'warning' : 'error'}
-              action={
-                forbidden ? undefined : (
-                  <Button color="inherit" size="small" onClick={() => refetch()}>
-                    Retry
-                  </Button>
-                )
-              }
+          <Paper variant="outlined" sx={{ borderRadius: 2, minWidth: 0, p: 1.5, flexShrink: 0 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1.5}
+              alignItems={{ xs: 'stretch', sm: 'center' }}
+              useFlexGap
+              flexWrap="wrap"
             >
-              {forbidden
-                ? 'Delivery performance requires Dashboard access and permission to view the entire selected academic year.'
-                : data
-                  ? 'The dashboard could not refresh. Showing the last successful result.'
-                  : 'Delivery performance could not be loaded.'}
+              <Box sx={{ width: { xs: 1, sm: 300 }, minWidth: 0 }}>
+                <CustomDateRangePicker
+                  key={pickerVersion}
+                  label="Activity date range"
+                  title="Select activity date range"
+                  value={[
+                    dayjs(dashboard.activityRange.fromDate),
+                    dayjs(dashboard.activityRange.toDate),
+                  ]}
+                  onChange={selectRange}
+                  dateFormat="DD MMM YYYY"
+                  calendarIconPosition="start"
+                  showShortcuts={false}
+                  allowManualInput
+                  error={Boolean(dateError)}
+                  helperText={dateError ?? undefined}
+                />
+              </Box>
+              <Button
+                color="inherit"
+                variant="outlined"
+                size="small"
+                disabled={!hasRangeParams && !rangeError}
+                onClick={() => updateRange()}
+              >
+                Reset dates
+              </Button>
+              <Typography variant="caption" color="text.secondary" sx={{ flex: '1 1 240px' }}>
+                Filters dated activity and charts. Today&apos;s agenda, pending worklists and setup
+                use current status.
+              </Typography>
+            </Stack>
+          </Paper>
+          <Paper
+            variant="outlined"
+            sx={{
+              borderRadius: 2,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              flexShrink: 0,
+            }}
+          >
+            <CustomTabs
+              value={tab}
+              guardUnsavedChanges={false}
+              density="compact"
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+              aria-label="Communication dashboard views"
+              sx={{
+                flex: '1 1 300px',
+                minWidth: 0,
+                borderRadius: 'inherit',
+                '& .MuiTabs-indicator': { display: 'none' },
+              }}
+              slotProps={{
+                flexContainer: { gap: 1 },
+                tab: { gap: 0.75, minWidth: 'auto', borderRadius: 1, color: 'text.secondary' },
+                selected: { color: 'text.primary', bgcolor: 'action.selected' },
+              }}
+            >
+              {tabs.map(({ value, label, icon }) => (
+                <Tab
+                  key={value}
+                  component={Link}
+                  href={tabHref(value)}
+                  prefetch={false}
+                  value={value}
+                  label={label}
+                  icon={<Iconify icon={icon} width={20} aria-hidden />}
+                  iconPosition="start"
+                  id={`communication-dashboard-tab-${value}`}
+                  aria-controls={`communication-dashboard-panel-${value}`}
+                />
+              ))}
+            </CustomTabs>
+            <Typography variant="caption" color="text.secondary" sx={{ p: 1, ml: 'auto' }}>
+              {dashboard.year.name ? `Academic year ${dashboard.year.name} · ` : ''}
+              {dashboard.zone}
+            </Typography>
+          </Paper>
+          {dashboard.delivery?.forbidden && (
+            <Alert severity="warning">
+              Delivery performance requires Dashboard access and permission to view the entire
+              selected academic year.
             </Alert>
           )}
-          {data ? (
-            <Box aria-busy={isFetching}>
-              <DeliveryPerformanceContent
-                performance={data}
-                canViewHistory={canViewHistory}
-                canViewReports={canViewReports}
-              />
+          <Scrollbar
+            ariaLabel="Communication dashboard content"
+            sx={{ flex: '1 1 0', minHeight: 0 }}
+          >
+            <Box
+              role="tabpanel"
+              id={`communication-dashboard-panel-${tab}`}
+              aria-labelledby={`communication-dashboard-tab-${tab}`}
+              sx={{ minWidth: 0, pb: 2 }}
+            >
+              {tab === 'overview' && (
+                <CommunicationOverview dashboard={dashboard} checklistHref={tabHref('checklist')} />
+              )}
+              {tab === 'analysis' && <CommunicationAnalysis {...dashboard.analysisProps} />}
+              {tab === 'checklist' && <CommunicationChecklist dashboard={dashboard} />}
             </Box>
-          ) : (
-            !isError && <DashboardLoading />
-          )}
+          </Scrollbar>
         </>
       )}
     </Stack>

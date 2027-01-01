@@ -16,6 +16,31 @@ export function formatDeliveryPeriod({
   return `${from.format(from.year() === to.year() ? 'D MMM' : 'D MMM YYYY')} – ${to.format('D MMM YYYY')}`;
 }
 
+export const communicationActivityMaxDays = 93;
+
+export type CommunicationActivityRange = Pick<
+  CommunicationDeliveryPerformance,
+  'fromDate' | 'toDate'
+>;
+
+export function isCommunicationActivityRange(range: CommunicationActivityRange): boolean {
+  const { fromDate, toDate } = range;
+  const from = dayjs.utc(fromDate);
+  const to = dayjs.utc(toDate);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(fromDate) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(toDate) &&
+    from.isValid() &&
+    to.isValid() &&
+    from.format('YYYY-MM-DD') === fromDate &&
+    to.format('YYYY-MM-DD') === toDate &&
+    fromDate !== '0001-01-01' &&
+    toDate !== '9999-12-31' &&
+    to.diff(from, 'day') >= 0 &&
+    to.diff(from, 'day') < communicationActivityMaxDays
+  );
+}
+
 export function deliveryShare(count: number, total: number): number | null {
   return total > 0 ? (count / total) * 100 : null;
 }
