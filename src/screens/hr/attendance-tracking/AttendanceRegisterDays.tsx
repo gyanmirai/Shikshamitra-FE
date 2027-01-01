@@ -22,6 +22,8 @@ import {
 } from './attendance-register-model';
 
 const REGISTER_DAY_TABLE_MIN_WIDTH = 1120;
+// The mobile footer wraps onto a separate line. Keep the first editable day above it.
+const REGISTER_DAY_TABLE_HEIGHT = { xs: 420, sm: 340, md: 380, lg: 420, xl: 460 };
 
 const timingMessages: Partial<Record<string, string>> = {
   approvedFullDayLeave: 'Approved full-day leave',
@@ -86,6 +88,7 @@ export function AttendanceRegisterDays({
       minWidth: 120,
       align: 'left',
       sticky: true,
+      stickyOnMobile: false,
       filterType: 'date',
       isSort: true,
       isFilter: true,
@@ -107,6 +110,7 @@ export function AttendanceRegisterDays({
       minWidth: 130,
       sticky: true,
       stickyPosition: 'right' as const,
+      stickyOnMobile: false,
       align: 'left',
       isSort: true,
       isFilter: true,
@@ -312,6 +316,8 @@ export function AttendanceRegisterDays({
     {
       excludeFromExport: true,
       id: 'actions',
+      sticky: true,
+      stickyPosition: 'right',
       label: 'Actions',
       width: 120,
       minWidth: 120,
@@ -351,10 +357,13 @@ export function AttendanceRegisterDays({
   return (
     <Box
       sx={{
-        height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-        minHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+        height: REGISTER_DAY_TABLE_HEIGHT,
+        minHeight: REGISTER_DAY_TABLE_HEIGHT,
         ml: 0,
-        width: '100%',
+        position: 'sticky',
+        // Allow for the expanded cell padding and the shared table detail margins.
+        left: 12,
+        width: 'calc(100cqi - 24px)',
         maxWidth: '100%',
         bgcolor: 'background.paper',
         overflow: 'hidden',
@@ -383,8 +392,8 @@ export function AttendanceRegisterDays({
         isFilter={false}
         tableContainerProps={{
           sx: {
-            height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-            maxHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+            height: REGISTER_DAY_TABLE_HEIGHT,
+            maxHeight: REGISTER_DAY_TABLE_HEIGHT,
             overflowY: 'visible',
             overflowX: 'auto',
             '& .simplebar-content-wrapper': {
