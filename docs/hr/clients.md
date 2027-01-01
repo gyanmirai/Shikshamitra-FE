@@ -263,9 +263,15 @@ Approval Workflow keeps its existing deferred header to prioritize the settings 
 On other direct HR entries the school year list and the signed-in user's scope with `yearsOnly=true` begin alongside session verification.
 The header uses the same tenant and user cache key and leaves board and medium loading to screens that need them.
 A year-only response cannot grant access to a board.
-On direct entry to the Attendance Register or Staff Directory, the guarded page mounts before the navigation list and school branding.
-The Directory retains its year picker during this render.
+On direct HR entry, the guarded page subscribes before the navigation list, branding and notifications mount.
+The header resumes in a React transition after the first commit, even when the page is denied or has no year.
+Approval Workflow retains its separate release and deadline, with navigation available throughout.
+In-app navigation keeps the mounted header and menu.
+The year picker stays live on ordinary HR entries.
 The register can use the live verified year and scope already in the store while its picker mounts.
+The school-wide earning, deduction and PF rule lists use their pagination and search criteria as query keys.
+Changing the academic year does not change these lists.
+PF choices in the salary editor still depend on the effective payroll month.
 Expanding a staff row constructs its day details, and opening Profile loads the employee card.
 Neither action is required for the first page of staff.
 The HR access check renders no private content while the session is verified.

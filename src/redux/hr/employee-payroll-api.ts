@@ -39,10 +39,10 @@ export const employeePayrollApi = employeeApi.injectEndpoints({
           providesTags: [tag],
         }),
         list: builder.query({
-          query: ({ page = 1, pageSize = 20, academicYearId, search }) => ({
+          query: ({ page = 1, pageSize = 20, search }) => ({
             url,
             method: 'GET',
-            params: { page, pageSize, academicYearId, search },
+            params: { page, pageSize, search },
           }),
           providesTags: [tag],
         }),
