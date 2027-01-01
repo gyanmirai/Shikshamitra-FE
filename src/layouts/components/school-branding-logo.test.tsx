@@ -78,10 +78,45 @@ it('loads the logo in one authenticated request and releases its object URL on u
   );
   expect(fetchMock).toHaveBeenCalledOnce();
   const request = fetchMock.mock.calls[0][0] as Request;
-  expect(request.url).toBe(`${base}/branding/logo`);
+  expect(request.url).toBe(`${base}/branding/logo?navigation=true`);
   expect(request.headers.get('Authorization')).toBe('Bearer tenant-a-token');
   rendered.unmount();
   expect(revokeObjectURL).toHaveBeenCalledWith('blob:school-logo-1');
+});
+
+it('shares the navigation request across headers but keeps the print original separate', async () => {
+  render(view('tenant-a'));
+  render(view('tenant-a'));
+  await waitFor(() => expect(screen.getAllByRole('img', { name: 'School logo' })).toHaveLength(2));
+  expect(fetchMock).toHaveBeenCalledOnce();
+  const original = store.dispatch(
+    schoolIdentityApi.endpoints.getSchoolBrandingImage.initiate({
+      tenantId: 'tenant-a',
+      kind: 'logo',
+    })
+  );
+  await original.unwrap();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect((fetchMock.mock.calls[1][0] as Request).url).toBe(`${base}/branding/logo`);
+  original.unsubscribe();
+});
+
+it('hides an invalidated logo during revalidation and after a 204', async () => {
+  render(view('tenant-a'));
+  await screen.findByRole('img', { name: 'School logo' });
+  let finish!: (response: Response) => void;
+  fetchMock.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      })
+  );
+  store.dispatch(api.util.invalidateTags([instituteSetupType.schoolIdentity]));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByRole('img')).not.toBeInTheDocument());
+  finish(new Response(null, { status: 204 }));
+  await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:school-logo-1'));
+  expect(screen.getByTestId('default-logo')).toBeVisible();
 });
 
 it('does not request school branding for the host or a missing tenant', async () => {
@@ -98,6 +133,7 @@ it('uses the default logo for a 204 response without allocating an object URL', 
       schoolIdentityApi.endpoints.getSchoolBrandingImage.select({
         tenantId: 'tenant-a',
         kind: 'logo',
+        navigation: true,
       })(store.getState()).isSuccess
     ).toBe(true)
   );
@@ -114,6 +150,7 @@ it('falls back when the request fails', async () => {
       schoolIdentityApi.endpoints.getSchoolBrandingImage.select({
         tenantId: 'tenant-a',
         kind: 'logo',
+        navigation: true,
       })(store.getState()).isError
     ).toBe(true)
   );
@@ -203,6 +240,7 @@ it('ignores a previous tenant response that finishes after the new tenant logo l
       schoolIdentityApi.endpoints.getSchoolBrandingImage.select({
         tenantId: 'tenant-a',
         kind: 'logo',
+        navigation: true,
       })(store.getState()).isLoading
     ).toBe(false)
   );

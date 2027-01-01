@@ -2,6 +2,7 @@ import { hrPath } from 'src/routes/paths';
 
 import menuIconView from './icon-view';
 import { defaultModulePermissionName } from './student-menu';
+import { approvalWorkflowPath, attendanceTrackingPath } from './hr-workspace';
 import { hrLeavePolicyPermissions, hrPolicyActionPermissions } from './hr-policy-permissions';
 
 const defaultHrPermissionName = 'HR.';
@@ -51,7 +52,7 @@ export const hrPaths = {
       esiPolicies: '/hr/payroll/setting/statutory-schemes?view=policies',
       salaryTemplates: '/hr/payroll/setting/salary-templates',
       payrollDocuments: '/hr/payroll/setting/payslip-statement-settings',
-      approvalWorkflow: '/hr/payroll/setting/approval-workflow',
+      approvalWorkflow: approvalWorkflowPath,
       salaryTemplateCreate: '/hr/payroll/setting/salary-templates/new',
       salaryTemplateEditor: (templateId: string) =>
         `/hr/payroll/setting/salary-templates/${templateId}`,
@@ -63,7 +64,7 @@ export const hrPaths = {
     markAttendance: '/hr/manual-attendance',
     biometricAttendance: '/hr/biometric-attendance',
     leaveManagement: '/hr/leave-requests',
-    attendanceTracking: '/hr/attendance-tracking',
+    attendanceTracking: attendanceTrackingPath,
     setting: {
       root: '/hr/attendance-setting',
       shiftManagement: '/hr/attendance-setting/shiftManagement',

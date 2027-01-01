@@ -1,3 +1,6 @@
+// The router waits for the global error boundary before it can hydrate any
+// provider. Include the tiny boundary in the entry instead of a late request.
+import './app/global-error';
 import { isHrWorkspace } from './constants/hr-workspace';
 import { startHrSession, discardHrSession } from './app/initial-hr-session';
 

@@ -2,13 +2,15 @@ import { getSession } from 'next-auth/react';
 
 const MAX_HANDOFF_MS = 30_000;
 
-type Lookup = {
+type SessionRead = {
   path: string;
   started: number;
   channel: BroadcastChannel;
   response: ReturnType<typeof getSession>;
-  timeout: number;
+  controller?: AbortController;
 };
+
+type Lookup = SessionRead & { timeout: number };
 
 let pending: Lookup | undefined;
 
@@ -34,24 +36,39 @@ function detach() {
 }
 
 export function discardHrSession() {
-  detach()?.channel.close();
+  const entry = detach();
+  entry?.channel.close();
+  entry?.controller?.abort();
 }
 
 export function startHrSession() {
   if (pending) return;
-  const channel = openSessionChannel();
+  const script = document.getElementById('hr-session-start') as
+    | (HTMLScriptElement & { takeSession?: () => SessionRead })
+    | null;
+  const read = script?.takeSession?.();
+  const path = window.location.pathname;
+  const started = read?.started ?? Date.now();
+  const remaining = MAX_HANDOFF_MS - (Date.now() - started);
+  if (read && (path !== read.path || remaining <= 0)) {
+    read.channel.close();
+    read.controller?.abort();
+    return;
+  }
+  const channel = read?.channel ?? openSessionChannel();
   if (!channel) return;
 
   // Listen before sending the request, including while the layout downloads.
   channel.onmessage = discardHrSession;
   window.addEventListener('pagehide', discardHrSession);
-  const response = getSession({ broadcast: false });
+  const response = read?.response ?? getSession({ broadcast: false });
   pending = {
-    path: window.location.pathname,
-    started: Date.now(),
+    path,
+    started,
     channel,
     response,
-    timeout: window.setTimeout(discardHrSession, MAX_HANDOFF_MS),
+    controller: read?.controller,
+    timeout: window.setTimeout(discardHrSession, remaining),
   };
   response.catch(() => {
     if (pending?.response === response) discardHrSession();
@@ -64,6 +81,7 @@ export function takeHrSession() {
   if (!entry) return undefined;
   if (entry.path !== window.location.pathname || Date.now() - entry.started >= MAX_HANDOFF_MS) {
     entry.channel.close();
+    entry.controller?.abort();
     return undefined;
   }
   return entry;

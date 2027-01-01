@@ -135,7 +135,7 @@ async function installPermissionRoutes(page: Page) {
   await page.route('**/api/communication/notifications/me/unread-count**', (route) =>
     fulfillJson(route, { unreadCount: 0 })
   );
-  await page.route('**/api/institute-setup/school-identity/branding/logo', (route) =>
+  await page.route('**/api/institute-setup/school-identity/branding/logo?navigation=true', (route) =>
     route.fulfill({ status: 404 })
   );
   await page.route('**/api/multi-tenancy/tenants/paid-unpaid-school-e2e', (route) =>

@@ -3,7 +3,7 @@ module: institute-setup
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-11-04
+updated_on: 2027-01-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -118,12 +118,15 @@ TL;DR: `schoolIdentityApi.ts` injects typed endpoints into the existing authenti
 | History | Latest 100 changes for the selected profile, including the administrator's username |
 | Copy | Explicit source and target contexts and target concurrency stamp |
 | Branding metadata | Typed schoolName/addressLines and logo/banner metadata response, keyed by tenant; print headers reuse this read without fetching Initial Setup management data |
-| Branding image | Authenticated `/branding/logo` or `/branding/banner` Blob; 204 becomes null; query cache is keyed by tenant and kind |
+| Branding image | Authenticated `/branding/logo` or `/branding/banner` Blob, with 204 mapped to null and separate entries by tenant, kind and navigation variant |
 
 Modes are numeric: 0 inherited, 1 custom, 2 omitted. Effective responses identify each asset's source. The SchoolIdentity cache tag invalidates configuration, history and header branding after writes. Binary asset entries have no unused-cache retention; session changes use the existing base API cache reset.
 
 The default header logo is in `src/layouts/components/school-branding-logo.tsx`.
-It requests the logo directly without waiting for branding metadata, uses the application logo for missing or failed images, and revokes browser object URLs when the image changes or unmounts.
+It requests `/branding/logo?navigation=true` directly without waiting for branding metadata.
+Navigation components share this request and print views continue to request the original.
+The application logo covers revalidation, missing or failed images.
+Object URLs are revoked when the image changes or unmounts.
 Tenant changes immediately hide the previous image and select a separate query entry.
 Browser HTTP caching revalidates configured images through private ETags; the backend owns the cache and authorization contract.
 Public admission inquiry image URLs come from the validated public inquiry response and are fetched through its token-bound image endpoints.
