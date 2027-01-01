@@ -45,6 +45,7 @@ vi.hoisted(() => {
 });
 
 const details: StudentRecordDetails = {
+  studentEmail: 'student@example.test',
   studentId: profileStudentId,
   recordsAccess: 'Full',
   structuredSections: [
@@ -139,6 +140,29 @@ it('shows the saved father as the only parent contact and uses his own mailbox',
   );
 });
 
+it.each(['missing', 'masked', 'parent fallback'] as const)('hides Student Email when the saved student email is %s', async (mode) => {
+  const profileDetails = {
+    ...details,
+    studentEmail: mode === 'masked' ? details.studentEmail : null,
+    structuredSections: details.structuredSections.map((section) =>
+      section.section === 'general'
+        ? { ...section, isMasked: mode === 'masked', data: { ...section.data, email: mode === 'missing' ? '' : mode === 'parent fallback' ? 'father@example.test' : section.data?.email } }
+        : mode === 'parent fallback' && section.section === 'family'
+          ? { ...section, data: { ...section.data, mainContactRelationship: 'father' } }
+          : section
+    ),
+  };
+  mswServer.use(
+    http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),
+    http.get(profileDetailsPath, () => HttpResponse.json({ data: profileDetails }))
+  );
+  renderStudentProfile();
+  expect(await screen.findByText(mode === 'parent fallback' ? 'father@example.test' : 'guardian@example.test')).toBeVisible();
+  expect(screen.getByText(mode === 'parent fallback' ? 'Parent Email' : 'Guardian Email')).toBeVisible();
+  expect(screen.queryByText('Student Email')).not.toBeInTheDocument();
+  expect(screen.queryByText('student@example.test')).not.toBeInTheDocument();
+});
+
 it.each(['masked sections', 'summary access'])('does not reveal saved values under %s', (mode) => {
   const restricted: StudentRecordDetails = {
     ...details,
@@ -183,7 +207,7 @@ it('renders the approved overview with actual saved contacts and retains detail/
   expect(summary).not.toHaveTextContent('Approved historical entry');
   expect(within(summary).getByText('Main school contact')).toBeVisible();
   expect(within(summary).getByText('Other guardian')).toBeVisible();
-  expect(within(summary).getByText('Email').nextElementSibling).toHaveTextContent(
+  expect(within(summary).getByText('Guardian Email').nextElementSibling).toHaveTextContent(
     'guardian@example.test'
   );
   expect(screen.getByText('Date of birth').nextElementSibling).toHaveTextContent('01/04/2016');
@@ -192,7 +216,7 @@ it('renders the approved overview with actual saved contacts and retains detail/
   expect(screen.getByRole('region', { name: 'Recent Changes' })).toBeVisible();
   expect(within(summary).getByText('Meera Patel')).toBeVisible();
   expect(within(summary).queryByText('Father name')).not.toBeInTheDocument();
-  expect(screen.queryByText('student@example.test')).not.toBeInTheDocument();
+  expect(within(summary).getByText('Student Email').nextElementSibling).toHaveTextContent('student@example.test');
   expect(
     screen.getByText('12 School Road, West Colony, Ahmedabad, Gujarat, 380015, India')
   ).toBeVisible();

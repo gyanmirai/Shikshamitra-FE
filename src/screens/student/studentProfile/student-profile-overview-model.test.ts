@@ -3,7 +3,7 @@ import type { StudentRecordDetails } from 'src/redux/student/records/student-rec
 import { it, expect, describe } from 'vitest';
 
 import { mainContactRelationship } from './student-parents-contact-model';
-import { profileOverviewContacts } from './student-profile-overview-model';
+import { profileOverviewContacts, profileOverviewStudentEmail } from './student-profile-overview-model';
 
 const family = {
   fatherDetails: {
@@ -29,6 +29,21 @@ const details = (data: Record<string, unknown>): StudentRecordDetails => ({
 });
 
 describe('parents and main school contact', () => {
+  it('returns only the saved student mailbox and hides absent or restricted student email', () => {
+    const profile = details(family);
+    expect(profileOverviewStudentEmail(profile)).toBeUndefined();
+    profile.structuredSections.push({ section: 'general', hasData: true, isMasked: false, canEdit: true, data: { email: ' student@example.test ' } });
+    expect(profileOverviewStudentEmail(profile)).toBeUndefined();
+    profile.studentEmail = ' student@example.test ';
+    expect(profileOverviewStudentEmail(profile)).toBe('student@example.test');
+    expect(profileOverviewStudentEmail({ ...profile, recordsAccess: 'Summary' })).toBeUndefined();
+    profile.structuredSections[1].isMasked = true;
+    expect(profileOverviewStudentEmail(profile)).toBeUndefined();
+    profile.structuredSections[1].isMasked = false;
+    profile.studentEmail = null;
+    profile.structuredSections[1].data = { email: 'father@example.test' };
+    expect(profileOverviewStudentEmail(profile)).toBeUndefined();
+  });
   it('shows the explicitly selected guardian with its own mailbox even when both parents exist', () => {
     expect(profileOverviewContacts(details(family))).toEqual(
       expect.arrayContaining([
