@@ -30,16 +30,6 @@ export function DocumentRequirementActions({
             : 'Upload Document'}
         </Button>
       )}
-      {requirement.canRecordOriginal && permissions.original && (
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={disabled}
-          onClick={() => onAction('original')}
-        >
-          Record Original
-        </Button>
-      )}
       {(requirement.canAccept ?? requirement.canReview) && permissions.review && (
         <Button
           size="small"

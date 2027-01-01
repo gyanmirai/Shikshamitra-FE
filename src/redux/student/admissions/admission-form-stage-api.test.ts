@@ -64,17 +64,6 @@ it('uses scoped Form stage routes and excludes identifiers from command bodies',
   expect(summary.formStageEnabled).toBe(true);
   await store
     .dispatch(
-      endpoints.verifyAdmissionFormSection.initiate({
-        ...input,
-        sectionId: 'section-1',
-        concurrencyStamp: 'stamp-1',
-        verified: false,
-        reason: 'Guardian details changed',
-      })
-    )
-    .unwrap();
-  await store
-    .dispatch(
       endpoints.requestAdmissionFormCorrection.initiate({
         ...input,
         concurrencyStamp: 'stamp-2',
@@ -84,14 +73,6 @@ it('uses scoped Form stage routes and excludes identifiers from command bodies',
     .unwrap();
 
   expect(requests).toEqual([
-    {
-      path: 'sections/section-1/verification',
-      body: {
-        concurrencyStamp: 'stamp-1',
-        verified: false,
-        reason: 'Guardian details changed',
-      },
-    },
     {
       path: 'correction',
       body: { concurrencyStamp: 'stamp-2', reason: 'Correct the address' },

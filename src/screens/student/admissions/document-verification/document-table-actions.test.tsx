@@ -135,24 +135,20 @@ describe('DocumentTableActions', () => {
     ]);
   });
 
-  it('shows original collection directly and keeps waiver in overflow', async () => {
+  it('ignores retired original and waiver capabilities while retaining upload', async () => {
     const onAction = vi.fn();
     renderDocumentUi(
       <DocumentTableActions
         requirement={{ ...documentSummary.requirements[0], canRecordOriginal: true }}
         permissions={permissions}
-        allowWaivers
         onAction={onAction}
         onView={vi.fn()}
       />
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' })
-    );
-    expect(screen.getByRole('menuitem', { name: 'Waive Requirement' })).toBeEnabled();
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: 'Record Physical Original' }));
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('original');
+    expect(screen.queryByRole('button', { name: 'Waive Requirement' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record Physical Original' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Upload document for Birth certificate' }));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('upload');
   });
 
   it('keeps viewing an uploaded file available while upload is temporarily locked', async () => {
@@ -203,7 +199,6 @@ describe('DocumentTableActions', () => {
           canRecordOriginal: false,
         }}
         permissions={permissions}
-        allowWaivers={false}
         onAction={vi.fn()}
         onView={vi.fn()}
       />

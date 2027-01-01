@@ -58,32 +58,6 @@ export const admissionFormStageApi = api.injectEndpoints({
         { type: studentAdmissionsCrmType.admissionApplication, id: input.applicationId },
       ],
     }),
-    verifyAdmissionFormSection: builder.mutation<
-      AdmissionFormStage,
-      {
-        applicationId: string;
-        stageId: string;
-        sectionId: string;
-        concurrencyStamp: string;
-        verified: boolean;
-        reason?: string;
-      }
-    >({
-      query: ({ applicationId, stageId, sectionId, ...body }) => ({
-        url: `/student/enrollment/admissions/applications/${applicationId}/form-stages/${stageId}/sections/${sectionId}/verification`,
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (response: Result<AdmissionFormStage> | AdmissionFormStage) =>
-        unwrap(response),
-      invalidatesTags: (_result, _error, input) => [
-        {
-          type: studentAdmissionsCrmType.admissionApplication,
-          id: tag(input.applicationId, input.stageId),
-        },
-        { type: studentAdmissionsCrmType.admissionApplication, id: input.applicationId },
-      ],
-    }),
     requestAdmissionFormCorrection: builder.mutation<
       AdmissionFormStage,
       { applicationId: string; stageId: string; concurrencyStamp: string; reason: string }
@@ -108,6 +82,5 @@ export const admissionFormStageApi = api.injectEndpoints({
 
 export const {
   useGetAdmissionFormStageQuery,
-  useVerifyAdmissionFormSectionMutation,
   useRequestAdmissionFormCorrectionMutation,
 } = admissionFormStageApi;

@@ -168,17 +168,10 @@ it('renames an inquiry link with its concurrency stamp and refreshes the list', 
   await waitFor(() => expect(result.current.data?.[0].name).toBe('Renamed link'));
 });
 
-it('restores with a concurrency stamp and refreshes the archived setup list', async () => {
-  let restored = false;
-  let body: unknown;
+it('reads archived historical intake setups without offering a restore command', async () => {
   const path = '*/api/student/enrollment/admissions/intake-setups';
   mswServer.use(
-    http.get(path, () => HttpResponse.json({ data: [{ id: 'setup-1', isArchived: !restored }] })),
-    http.post(`${path}/setup-1/restore`, async ({ request }) => {
-      body = await request.json();
-      restored = true;
-      return HttpResponse.json({ data: { id: 'setup-1', isArchived: false } });
-    })
+    http.get(path, () => HttpResponse.json({ data: [{ id: 'setup-1', isArchived: true }] }))
   );
   const { result } = renderHook(
     () =>
@@ -188,16 +181,5 @@ it('restores with a concurrency stamp and refreshes the archived setup list', as
     { wrapper }
   );
   await waitFor(() => expect(result.current.data?.[0].isArchived).toBe(true));
-  await act(async () => {
-    await store
-      .dispatch(
-        admissionIntakeProfilesApi.endpoints.restoreAdmissionIntakeSetup.initiate({
-          id: 'setup-1',
-          concurrencyStamp: 'latest-stamp',
-        })
-      )
-      .unwrap();
-  });
-  expect(body).toEqual({ concurrencyStamp: 'latest-stamp' });
-  await waitFor(() => expect(result.current.data?.[0].isArchived).toBe(false));
+  expect(admissionIntakeProfilesApi.endpoints).not.toHaveProperty('restoreAdmissionIntakeSetup');
 });

@@ -44,8 +44,7 @@ export function DocumentReviewDialog({
   const actions = getDocumentReviewActions(
     current,
     permissions,
-    readOnly,
-    snapshot.summary.policy?.allowWaivers === true
+    readOnly
   );
   const showApprove = actions.includes('accept');
   const showReject = actions.includes('reject');
@@ -77,7 +76,6 @@ export function DocumentReviewDialog({
     !showApprove;
   const canPreview = Boolean(file?.canDownload && permissions.view && permissions.download);
   const showUpload = !file && actions.includes('upload');
-  const showOriginal = !file && actions.includes('original');
   const locked = disabled || formik.isSubmitting || Boolean(action);
   const chooseAction = (next: Exclude<DocumentAction, 'accept'>) => {
     if (!locked && actions.includes(next)) setAction(next);
@@ -169,20 +167,14 @@ export function DocumentReviewDialog({
                           ? 'This requirement has a recorded waiver.'
                           : current.status === 'notRequired'
                             ? 'This document is not required for this student.'
-                            : current.collectionMode === 'original'
-                              ? 'Record the physical original to complete this requirement.'
-                              : current.collectionMode === 'both'
-                                ? 'Upload a copy and record the physical original.'
-                                : current.collectionMode === 'upload'
-                                  ? 'Upload a copy of this document to submit it for review.'
-                                  : 'Upload a document or record the required original.'
+                            : 'Upload a copy of this document to submit it for review.'
                   }
                 />
               )}
             </Box>
           </DialogScrollContent>
         </Box>
-        {(showReject || showApprove || independentReviewRequired || showUpload || showOriginal) && (
+        {(showReject || showApprove || independentReviewRequired || showUpload) && (
           <DialogActions disableSpacing sx={{ px: 2, py: 1, gap: 1, flexWrap: 'wrap' }}>
             {showUpload && (
               <Button
@@ -194,18 +186,6 @@ export function DocumentReviewDialog({
                 onClick={() => chooseAction('upload')}
               >
                 Upload Document
-              </Button>
-            )}
-            {showOriginal && (
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                disabled={locked}
-                startIcon={<Iconify icon={documentReviewActionIcons.original} />}
-                onClick={() => chooseAction('original')}
-              >
-                Record Physical Original
               </Button>
             )}
             {independentReviewRequired && (

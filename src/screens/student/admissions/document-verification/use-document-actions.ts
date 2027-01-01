@@ -4,10 +4,8 @@ import type {
 } from 'src/redux/student/admissions/admission-document-types';
 
 import {
-  useWaiveAdmissionDocumentMutation,
   useReviewAdmissionDocumentMutation,
   useUploadAdmissionDocumentMutation,
-  useRecordAdmissionDocumentOriginalMutation,
 } from 'src/redux/student/admissions/admission-document-verification-api';
 
 import type { DocumentAction, DocumentActionValues } from './document-action-model';
@@ -24,9 +22,7 @@ export function useDocumentActions(
   requirement: AdmissionDocumentRequirement
 ) {
   const [upload] = useUploadAdmissionDocumentMutation();
-  const [original] = useRecordAdmissionDocumentOriginalMutation();
   const [review] = useReviewAdmissionDocumentMutation();
-  const [waive] = useWaiveAdmissionDocumentMutation();
   return async (action: DocumentAction, values: DocumentActionValues) => {
     const key = {
       applicationId: summary.applicationId,
@@ -37,8 +33,6 @@ export function useDocumentActions(
     const notes = values.notes.trim();
     if (action === 'upload' && values.file)
       return upload({ ...key, file: values.file, notes }).unwrap();
-    if (action === 'original') return original({ ...key, notes }).unwrap();
-    if (action === 'waive') return waive({ ...key, reason: notes }).unwrap();
     const latest = requirement.evidence.at(-1);
     if ((action === 'accept' || action === 'reject') && latest)
       return review({

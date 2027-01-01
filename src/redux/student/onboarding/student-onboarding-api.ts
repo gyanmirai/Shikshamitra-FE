@@ -184,20 +184,6 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
-    recordStudentOnboardingWorkflowOriginal: builder.mutation<
-      ApplicationDocumentVerification,
-      { id: string; stageId: string; code: string; concurrencyStamp: string; notes: string }
-    >({
-      query: ({ id, stageId, code, ...body }) => ({
-        url: `/student/onboarding/${id}/workflow-documents/${stageId}/${encodeURIComponent(code)}/original`,
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (
-        response: Result<ApplicationDocumentVerification> | ApplicationDocumentVerification
-      ) => unwrap(response),
-      invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
-    }),
     recordStudentOnboardingWorkflowPhysicalReceipt: builder.mutation<
       ApplicationDocumentVerification,
       { id: string; stageId: string; code: string; concurrencyStamp: string }
@@ -506,29 +492,6 @@ export const studentOnboardingApi = api.injectEndpoints({
         unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
-    overrideStudentOnboardingDocuments: builder.mutation<
-      StudentOnboardingDocuments,
-      {
-        caseId: string;
-        documentTypeIds: string[];
-        overrideAll: boolean;
-        reason: string;
-        concurrencyStamp?: string | null;
-      }
-    >({
-      query: ({ caseId, ...body }) => ({
-        url: `/student/onboarding/${caseId}/documents/override`,
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (
-        response: Result<StudentOnboardingDocuments> | StudentOnboardingDocuments
-      ) => unwrap(response),
-      invalidatesTags: (_result, _error, { caseId }) => [
-        ...caseTags(caseId, _error),
-        { type: studentOnboardingType.onboardingDocuments, id: caseId },
-      ],
-    }),
     getStudentPortalAccounts: builder.query<StudentPortalAccount[], string>({
       query: (id) => `/student/onboarding/${id}/portal-accounts`,
       transformResponse: (response: Result<StudentPortalAccount[]> | StudentPortalAccount[]) =>
@@ -667,19 +630,6 @@ export const studentOnboardingApi = api.injectEndpoints({
           // A failed readiness command preserves the last confirmed case.
         }
       },
-      invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
-    }),
-    assignStudentOnboardingOwner: builder.mutation<
-      StudentOnboardingCase,
-      { id: string; concurrencyStamp?: string | null; userId?: string | null }
-    >({
-      query: ({ id, ...body }) => ({
-        url: `/student/onboarding/${id}/owner`,
-        method: 'PUT',
-        body,
-      }),
-      transformResponse: (response: Result<StudentOnboardingCase> | StudentOnboardingCase) =>
-        unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
     setStudentOnboardingRoute: builder.mutation<
@@ -1099,7 +1049,6 @@ export const {
   useReviewStudentOnboardingRequirementsMutation,
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useUploadStudentOnboardingWorkflowDocumentMutation,
-  useRecordStudentOnboardingWorkflowOriginalMutation,
   useRecordStudentOnboardingWorkflowPhysicalReceiptMutation,
   useCheckStudentOnboardingPhysicalOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
@@ -1115,7 +1064,6 @@ export const {
   useUpdateStudentCredentialsEmailMutation,
   useConfirmStudentPortalEmailMutation,
   useSendStudentCredentialEmailMutation,
-  useOverrideStudentOnboardingDocumentsMutation,
   useGetStudentPortalAccountsQuery,
   useProvisionStudentPortalAccountMutation,
   useGetStudentOnboardingCasesQuery,
@@ -1128,7 +1076,6 @@ export const {
   useGetAvailableStudentIdentifierSeriesQuery,
   useLazyGetAvailableStudentIdentifierSeriesQuery,
   useRefreshStudentOnboardingReadinessMutation,
-  useAssignStudentOnboardingOwnerMutation,
   useSetStudentOnboardingRouteMutation,
   useUpdateStudentOnboardingStepMutation,
   useSetStudentOnboardingPlacementMutation,

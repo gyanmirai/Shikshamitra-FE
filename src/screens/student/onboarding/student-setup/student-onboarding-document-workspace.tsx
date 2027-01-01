@@ -59,7 +59,11 @@ export function StudentOnboardingDocumentWorkspace({
   const locked =
     readOnly ||
     !summary.requirements.some(
-      (item) => getDocumentReviewActions(item, permissions, false, false).length > 0
+      (item) =>
+        getDocumentReviewActions(item, permissions, false).length > 0 ||
+        (permissions.original &&
+          ((Boolean(onRecordPhysicalReceipt) && item.canRecordPhysicalReceipt) ||
+            (Boolean(onCheckOriginal) && item.canCheckPhysicalOriginal)))
     );
   const visibleRowBlockers = new Set(visible.flatMap((item) => item.blockers));
   const blockers = summary.blockers.filter(

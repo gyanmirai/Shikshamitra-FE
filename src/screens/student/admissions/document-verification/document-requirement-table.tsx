@@ -301,7 +301,6 @@ export function DocumentRequirementTable({
               disabled={disabled || enrollment?.checkOriginalDisabled}
               uploadRefreshing={row.requirement.code === refreshingUploadCode}
               readOnly={readOnly}
-              allowWaivers={!enrollment && policy?.allowWaivers === true}
               onView={onView ? () => onView(row.requirement) : undefined}
               onAction={onAction ? (action) => onAction(action, row.requirement) : undefined}
               onRecordPhysicalReceipt={
@@ -321,7 +320,6 @@ export function DocumentRequirementTable({
     onRecordPhysicalReceipt,
     disabled,
     readOnly,
-    policy?.allowWaivers,
     compact,
     refreshingUploadCode,
     enrollment,

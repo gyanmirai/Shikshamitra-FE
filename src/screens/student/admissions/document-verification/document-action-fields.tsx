@@ -27,7 +27,6 @@ export function DocumentActionFields({
   extensions: string[];
   maxFileSizeMb: number;
 }) {
-  const original = action === 'original';
   const fileId = useId();
   const fileHelpId = `${fileId}-help`;
   const fileError = formik.touched.file ? formik.errors.file : undefined;
@@ -52,9 +51,6 @@ export function DocumentActionFields({
           {requirement.evidence.length > 0 && (
             <StudentFeedback notificationKey="STU-0307" presentation="inline" severity="info">
               This creates a new version for review. Previous versions remain in the history.
-              {requirement.evidence.at(-1)?.originalSeen
-                ? ' Record the Original Again After Replacing the File.'
-                : ''}
             </StudentFeedback>
           )}
           <Stack spacing={2}>
@@ -110,17 +106,6 @@ export function DocumentActionFields({
           </Stack>
         </>
       )}
-      {original && (
-        <StudentFeedback notificationKey="STU-0308" presentation="inline" severity="info">
-          Confirm that you personally checked the physical original. This records your attestation
-          and sends the evidence for review.
-        </StudentFeedback>
-      )}
-      {action === 'waive' && (
-        <StudentFeedback notificationKey="STU-0311" presentation="inline" severity="warning">
-          This records an exception for this applicant. Explain why the requirement can be waived.
-        </StudentFeedback>
-      )}
       {action !== 'accept' && (
         <ShakingTextField error={Boolean(formik.touched.notes && formik.errors.notes)}>
           <TextField
@@ -129,16 +114,8 @@ export function DocumentActionFields({
             minRows={3}
             size="small"
             name="notes"
-            label={
-              original
-                ? 'Original Verification Notes'
-                : action === 'reject'
-                  ? 'Rejection Reason'
-                  : action === 'waive'
-                    ? 'Reason'
-                    : 'Notes'
-            }
-            required={['original', 'reject', 'waive'].includes(action)}
+            label={action === 'reject' ? 'Rejection Reason' : 'Notes'}
+            required={action === 'reject'}
             disabled={formik.isSubmitting}
             value={formik.values.notes}
             onChange={formik.handleChange}

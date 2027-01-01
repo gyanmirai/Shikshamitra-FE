@@ -37,18 +37,6 @@ export const admissionDocumentVerificationApi = api.injectEndpoints({
       transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
       invalidatesTags: documentTags,
     }),
-    recordAdmissionDocumentOriginal: builder.mutation<
-      ApplicationDocumentVerification,
-      DocumentRequirementAction & { notes: string }
-    >({
-      query: ({ notes, ...key }) => ({
-        url: `${requirementUrl(key)}/original`,
-        method: 'POST',
-        body: { concurrencyStamp: key.concurrencyStamp, notes },
-      }),
-      transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
-      invalidatesTags: documentTags,
-    }),
     recordAdmissionDocumentPhysicalReceipt: builder.mutation<
       ApplicationDocumentVerification,
       DocumentRequirementAction
@@ -60,18 +48,6 @@ export const admissionDocumentVerificationApi = api.injectEndpoints({
       }),
       transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
       invalidatesTags: (result) => (result ? documentTags : []),
-    }),
-    waiveAdmissionDocument: builder.mutation<
-      ApplicationDocumentVerification,
-      DocumentRequirementAction & { reason: string }
-    >({
-      query: ({ reason, ...key }) => ({
-        url: `${requirementUrl(key)}/waive`,
-        method: 'POST',
-        body: { concurrencyStamp: key.concurrencyStamp, reason },
-      }),
-      transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
-      invalidatesTags: documentTags,
     }),
     reviewAdmissionDocument: builder.mutation<
       ApplicationDocumentVerification,
@@ -95,8 +71,6 @@ export const admissionDocumentVerificationApi = api.injectEndpoints({
 export const {
   useGetApplicationDocumentsQuery,
   useUploadAdmissionDocumentMutation,
-  useRecordAdmissionDocumentOriginalMutation,
   useRecordAdmissionDocumentPhysicalReceiptMutation,
-  useWaiveAdmissionDocumentMutation,
   useReviewAdmissionDocumentMutation,
 } = admissionDocumentVerificationApi;

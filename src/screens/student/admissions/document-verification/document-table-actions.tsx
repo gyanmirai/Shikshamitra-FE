@@ -10,11 +10,6 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { useDocumentDownload } from './use-document-download';
 import { getDocumentTableFile } from './document-table-model';
 import { DocumentEvidenceHistory } from './document-evidence-history';
-import {
-  getDocumentReviewActions,
-  documentReviewActionIcons,
-  documentReviewActionLabels,
-} from './document-review-model';
 
 import type { DocumentAction } from './document-action-model';
 import type { useDocumentPermissions } from './use-document-permissions';
@@ -28,7 +23,6 @@ export function DocumentTableActions({
   disabled = false,
   uploadRefreshing = false,
   readOnly = false,
-  allowWaivers = false,
 }: {
   requirement: AdmissionDocumentRequirement;
   permissions: ReturnType<typeof useDocumentPermissions>;
@@ -38,7 +32,6 @@ export function DocumentTableActions({
   disabled?: boolean;
   uploadRefreshing?: boolean;
   readOnly?: boolean;
-  allowWaivers?: boolean;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const { downloading, run: download } = useDocumentDownload();
@@ -58,11 +51,6 @@ export function DocumentTableActions({
   const uploadLabel = requirement.evidence.some((item) => item.fileName)
     ? 'Upload replacement'
     : 'Upload document';
-  const collectionActions = canCollect
-    ? getDocumentReviewActions(requirement, permissions, readOnly, allowWaivers).filter(
-        (action) => action === 'original' || action === 'waive'
-      )
-    : [];
   return (
     <>
       <AdaptiveThreeDotsActions
@@ -133,13 +121,6 @@ export function DocumentTableActions({
                 },
               ]
             : []),
-          ...collectionActions.map((action) => ({
-            id: action,
-            label: documentReviewActionLabels[action],
-            icon: documentReviewActionIcons[action],
-            disabled: disabled || !onAction,
-            onClick: () => onAction?.(action),
-          })),
         ]}
       />
       {historyOpen && canReadHistory && (
