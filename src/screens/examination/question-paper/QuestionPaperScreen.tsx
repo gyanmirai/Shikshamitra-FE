@@ -11,8 +11,8 @@ import { useReactToPrint } from 'react-to-print';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
-import React, { useRef, useMemo, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import LinearProgress from '@mui/material/LinearProgress';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { academicPaths } from 'src/constants/academic-menu';
 import { EmptyContent } from 'src/components/empty-content';
@@ -20,6 +20,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import React, { lazy, useRef, useMemo, useState, Suspense } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
@@ -47,7 +48,6 @@ import {
   useSaveQuestionPaperSettingsMutation,
 } from 'src/redux/academicAPI/ExaminationApi/QuestionPaperApi/question-paper-api';
 
-import CreatePaperWizard from './components/CreatePaperWizard';
 import { type RowAction, buildRowActions } from './paper-row-actions';
 import { STATUS_LABEL, STATUS_COLOR, CREATION_MODE_OPTIONS } from './constants';
 import QuestionPaperPreviewDrawer from './components/QuestionPaperPreviewDrawer';
@@ -56,6 +56,7 @@ import { useQuestionPaperPermissions } from './hooks/useQuestionPaperPermissions
 import type { WizardMode , QuestionItem, SectionPattern, QuestionPaperMetadata } from './types';
 
 const ALL_FILTER_VALUE = '__all__';
+const CreatePaperWizard = lazy(() => import('./components/CreatePaperWizard'));
 
 /** Status-based row actions (UX spec §5). */
 type StatColor = 'primary' | 'success' | 'info' | 'warning' | 'error';
@@ -143,6 +144,7 @@ export default function QuestionPaperScreen() {
 
   // ── Wizard state ─────────────────────────────────────────────────────
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardRequested, setWizardRequested] = useState(false);
   const [wizardMode, setWizardMode] = useState<WizardMode>('create');
   const [wizardPaper, setWizardPaper] = useState<QuestionPaperMetadata | null>(null);
   const [wizardInitialStep, setWizardInitialStep] = useState(0);
@@ -298,6 +300,7 @@ export default function QuestionPaperScreen() {
     setWizardMode(mode);
     setWizardPaper(paper);
     setWizardInitialStep(initialStep);
+    setWizardRequested(true);
     setWizardOpen(true);
   };
 
@@ -783,21 +786,40 @@ export default function QuestionPaperScreen() {
       )}
 
       {/* ── Guided creation / edit / review wizard ─────────────────── */}
-      <CreatePaperWizard
-        open={wizardOpen}
-        mode={wizardMode}
-        paper={wizardPaper}
-        initialStep={wizardInitialStep}
-        onClose={() => {
-          setWizardOpen(false);
-          setWizardPaper(null);
-        }}
-        onPaperCreated={(created) => {
-          // Continue the same wizard session against the newly created paper.
-          setWizardPaper(created);
-          setWizardMode('edit');
-        }}
-      />
+      {wizardRequested && (
+        <Suspense fallback={wizardOpen ? (
+          <CustomDialog
+            open
+            title="Question Paper"
+            hasForm={false}
+            guardUnsavedChanges={false}
+            handleClose={() => {
+              setWizardOpen(false);
+              setWizardPaper(null);
+            }}
+          >
+            <DialogScrollContent>
+              <LinearProgress aria-label="Loading question paper wizard" />
+            </DialogScrollContent>
+          </CustomDialog>
+        ) : null}>
+          <CreatePaperWizard
+            open={wizardOpen}
+            mode={wizardMode}
+            paper={wizardPaper}
+            initialStep={wizardInitialStep}
+            onClose={() => {
+              setWizardOpen(false);
+              setWizardPaper(null);
+            }}
+            onPaperCreated={(created) => {
+              // Continue the same wizard session against the newly created paper.
+              setWizardPaper(created);
+              setWizardMode('edit');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* ── Preview / print dialog ─────────────────────────────────── */}
       <QuestionPaperPreviewDrawer

@@ -39,7 +39,9 @@ export function useAcademicDatePickerRules({
   blockedDayTypes = DEFAULT_BLOCKED_DAY_TYPES,
 }: Params) {
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
-  const [visibleMonth, setVisibleMonth] = useState<Dayjs>(anchorDate || dayjs());
+  const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
+    anchorDate?.isValid() ? anchorDate : dayjs()
+  );
   const resolvedAcademicMediumId = academicMediumId || medium?.id;
   const anchorDateKey = anchorDate?.isValid() ? toDateKey(anchorDate) : undefined;
 

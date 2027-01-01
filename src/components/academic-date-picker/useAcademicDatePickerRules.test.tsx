@@ -44,6 +44,28 @@ describe('academic picker holiday synchronization', () => {
     await waitFor(() => expect(requested).toEqual(['english:2026-10-29', 'english:2026-11-01']));
   });
 
+  it('does not send an invalid initial anchor to the calendar API', async () => {
+    const dates: (string | null)[] = [];
+    mswServer.use(
+      http.get('*/api/auth/session', () => HttpResponse.json(null)),
+      http.get('*/api/academic/calendars/resolved-days', ({ request }) => {
+        dates.push(new URL(request.url).searchParams.get('date'));
+        return HttpResponse.json([]);
+      })
+    );
+    const store = configureStore({
+      reducer: { globalState, [api.reducerPath]: api.reducer },
+      middleware: (defaults) => defaults().concat(api.middleware),
+    });
+    const wrapper = ({ children }: PropsWithChildren) => <Provider store={store}>{children}</Provider>;
+    const { result } = renderHook(() => useAcademicDatePickerRules({
+      academicMediumId: 'english', anchorDate: dayjs(''),
+    }), { wrapper });
+    await waitFor(() => expect(dates).toHaveLength(1));
+    expect(result.current.visibleMonth.isValid()).toBe(true);
+    expect(dates).toEqual([result.current.visibleMonth.format('YYYY-MM-DD')]);
+  });
+
   it('uses the school date, ignores cancelled holidays and unblocks after deletion', async () => {
     const timestamp = '2026-09-14T00:00:00Z';
     const calendarDate = dayjs('2026-09-14');

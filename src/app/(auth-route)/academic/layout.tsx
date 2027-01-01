@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { View403 } from 'src/sections/error';
 import { usePathname } from 'next/navigation';
@@ -20,7 +21,10 @@ const AcademicLayout: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const pathname = usePathname();
-  const hasPermission = canAccessAcademicRoute(pathname, permissions);
+  const hasPermission = useMemo(
+    () => canAccessAcademicRoute(pathname, permissions),
+    [pathname, permissions]
+  );
 
   if (loading || !permissionsInitialized) return <SplashScreen />;
   return hasPermission ? (

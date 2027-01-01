@@ -53,7 +53,7 @@ export function DashboardLayout({ sx, children, data }: DashboardLayoutProps) {
 
   const layoutQuery: Breakpoint = 'lg';
 
-  const navData: NavSectionProps['data'] = isHost
+  const navData = useMemo<NavSectionProps['data']>(() => isHost
     ? [
         {
           subheader: 'Management',
@@ -70,7 +70,7 @@ export function DashboardLayout({ sx, children, data }: DashboardLayoutProps) {
     : filterAcademicMainNavigation(
         data?.nav ?? dashboardNavData(mainModuleVisibility),
         !loading && permissionsInitialized ? permissions : []
-      );
+      ), [isHost, data?.nav, mainModuleVisibility, loading, permissionsInitialized, permissions]);
 
   const isNavMini = !isHost && settings.navLayout === 'mini';
 

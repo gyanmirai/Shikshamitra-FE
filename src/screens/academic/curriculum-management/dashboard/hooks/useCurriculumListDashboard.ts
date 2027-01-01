@@ -2,7 +2,7 @@
 
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useGetClassQuery } from 'src/redux/class/classApi';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { PublishUnpublishStatusType } from 'src/enums/publishUnpublish-status';
@@ -14,7 +14,8 @@ import {
 export const useCurriculumListDashboard = () => {
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
 
   const [classId, setClassId] = useState('');
@@ -111,7 +112,7 @@ export const useCurriculumListDashboard = () => {
   useEffect(() => {
     if (!classId && classData?.items?.length > 0) {
       const firstClass = classData.items[0];
-      setClasses(firstClass?.name ?? '');
+      setClasses(firstClass?.id ?? '');
       setClassId(firstClass?.id ?? '');
     }
   }, [classData?.items, classId]);

@@ -33,7 +33,9 @@ const priorityPaths = new Set([
 // existing header mounted on client navigation, retries and background refreshes.
 export function InitialWorkspaceReads({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/+$/, '');
-  const [initialPath, setInitialPath] = useState(() => (priorityPaths.has(path) ? path : null));
+  const [initialPath, setInitialPath] = useState(() => (
+    priorityPaths.has(path) || path.startsWith('/academic/') ? path : null
+  ));
   const pending = initialPath === path;
   const approvalEntry = pending && path === hrPaths.payroll.settings.approvalWorkflow;
   // The verified register already starts its summary before the workspace renders.

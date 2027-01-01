@@ -6,8 +6,8 @@ import { useTheme } from '@mui/material/styles';
 import { SvgColor } from 'src/components/svg-color';
 import { varAlpha, bgGradient } from 'src/theme/styles';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
 import { Box, Grid, Card, Typography } from '@mui/material';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 
 const StudentPerformance = () => {
@@ -17,7 +17,8 @@ const StudentPerformance = () => {
 
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
 
   const classOptions = React.useMemo(() => {

@@ -8,9 +8,9 @@ import { usePathname } from 'next/navigation';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { navSubData } from 'src/layouts/config-nav-dashboard';
-import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Box, Drawer, Tooltip, IconButton, Typography } from '@mui/material';
 import { filterAcademicNavigation } from 'src/utils/academic-navigation-access';
+import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import { Iconify } from '../iconify';
 import { Scrollbar } from '../scrollbar';
@@ -30,18 +30,19 @@ const SubLayout = ({ children }: any) => {
     ? 'Academic navigation'
     : currentModule === 'hr' ? 'HR navigation'
       : currentModule === 'transport' ? 'Transport navigation' : 'Student navigation';
-  const moduleData: Array<any> = navSubData()?.[
-    `/${currentModule}` as keyof ReturnType<typeof navSubData>
-  ];
-  const currentData = currentModule === 'academic'
-    ? moduleData?.map((group) => ({
+  const currentData = useMemo(() => {
+    const moduleData: Array<any> = navSubData()?.[
+      `/${currentModule}` as keyof ReturnType<typeof navSubData>
+    ];
+    return currentModule === 'academic' ? moduleData?.map((group) => ({
         ...group,
         items: filterAcademicNavigation(
           group.items,
           !loading && permissionsInitialized ? permissions : []
         ),
       })).filter((group) => group.items.length > 0)
-    : moduleData;
+      : moduleData;
+  }, [currentModule, loading, permissions, permissionsInitialized]);
 
   const [isPinned, setIsPinned] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
