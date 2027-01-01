@@ -12,6 +12,12 @@ const savedObject = (value: unknown): Record<string, unknown> | undefined =>
 
 const locationName = (value: unknown) => savedText(value) ?? savedText(savedObject(value)?.name);
 
+export function profileOverviewStudentEmail(details?: StudentRecordDetails) {
+  if (details?.recordsAccess !== 'Full') return undefined;
+  const general = details.structuredSections.find((section) => section.section === 'general');
+  return general && !general.isMasked ? savedText(details.studentEmail) : undefined;
+}
+
 export function profileOverviewContacts(details?: StudentRecordDetails) {
   const restricted = details?.recordsAccess === 'Summary';
   const general = details?.structuredSections.find((section) => section.section === 'general');

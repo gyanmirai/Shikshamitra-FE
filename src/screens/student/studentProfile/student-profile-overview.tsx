@@ -30,9 +30,9 @@ import {
 
 import { StudentProfileAddress } from './student-profile-address';
 import { StudentProfileAppAccess } from './student-profile-app-access';
-import { profileOverviewContacts } from './student-profile-overview-model';
 import { StudentProfileSummaryTable } from './student-profile-summary-table';
 import AdmissionApplicationDetailScreen from '../admissions/admission-application-detail';
+import { profileOverviewContacts, profileOverviewStudentEmail } from './student-profile-overview-model';
 import { loadApplicationDecisionCard } from '../admissions/application-detail/application-workspace-panels';
 
 export function ProfileValues({
@@ -286,6 +286,8 @@ export function StudentProfileOverview({
     (academicYear?.id === student.academicYearId || !student.academicYearId
       ? academicYear?.name
       : undefined);
+  const studentEmail = profileOverviewStudentEmail(details);
+  const personalFieldsMinWidth = studentEmail ? 880 : 680;
   const personalFields = [
     {
       label: 'Date of birth',
@@ -297,6 +299,7 @@ export function StudentProfileOverview({
     },
     { label: 'Gender', value: student.gender != null ? GenderType[student.gender] : null },
     { label: 'Academic year', value: yearName },
+    ...(studentEmail ? [{ label: 'Student Email', value: studentEmail }] : []),
   ];
   const contacts = new Map(
     profileOverviewContacts(details).map(({ label, value }) => [label, value])
@@ -312,7 +315,11 @@ export function StudentProfileOverview({
       secondary: relationship === mainContact ? undefined : relationship,
     },
     { label: 'Phone', icon: 'mdi:phone-outline', value: contacts.get('Phone') },
-    { label: 'Email', icon: GlobalIcons.email, value: contacts.get('Email') },
+    {
+      label: relationship === 'Father' || relationship === 'Mother' ? 'Parent Email' : 'Guardian Email',
+      icon: GlobalIcons.email,
+      value: contacts.get('Email'),
+    },
     {
       label: 'Address',
       icon: 'mdi:map-marker-outline',
@@ -334,13 +341,13 @@ export function StudentProfileOverview({
         sx={{ minWidth: 0, containerType: 'inline-size' }}
       >
         <Box sx={{ py: 1.25, px: 1.5, borderRadius: 1, bgcolor: 'background.neutral' }}>
-          <DetailGrid desktopColumns={4} desktopMinWidth={680}>
+          <DetailGrid desktopColumns={personalFields.length} desktopMinWidth={personalFieldsMinWidth}>
             {personalFields.map(({ label, value }) => (
               <Box
                 key={label}
                 sx={{
                   minWidth: 0,
-                  '@container (min-width: 680px)': {
+                  [`@container (min-width: ${personalFieldsMinWidth}px)`]: {
                     '& + &': {
                       pl: 1.5,
                       borderInlineStart: '1px solid',
