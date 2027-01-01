@@ -151,12 +151,22 @@ export function AccountMenuContent({
         sx={{
           display: 'flex',
           justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 1,
           flex: '0 0 auto',
           boxSizing: 'border-box',
           px: 2,
           py: 1,
         }}
       >
+        <SignOutButton
+          allDevices
+          onClose={onClose}
+          fullWidth={false}
+          variant="text"
+          size="small"
+          sx={{ minHeight: 44, whiteSpace: 'normal' }}
+        />
         <SignOutButton
           onClose={onClose}
           fullWidth={false}

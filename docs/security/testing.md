@@ -10,6 +10,10 @@ audience: humans-and-agents
 
 # Validate Security frontend changes
 
+## Account session termination
+
+Run `node scripts/qa/security-suite.mjs src/layouts/components/sign-out-button.test.tsx src/layouts/components/account-menu.test.tsx --maxWorkers=1 --testTimeout=30000`. The account menu offers ordinary logout and password-confirmed logout on all devices. Verify cancellation, failed verification, current-account binding, password clearance after submission and account changes, and local logout after a successful server response. For a staging rehearsal, use two independent sessions for one synthetic account and a separate account in the same school. Check that global logout rejects both prior sessions without invalidating the separate account. Keep credentials and tokens out of traces and screenshots.
+
 ## Password-policy feedback
 
 Run `node scripts/qa/security-suite.mjs src/utils/api-problem-details.test.ts src/screens/login/hooks/use-reset-password-form.test.tsx src/screens/host-tenants/services/tenant-password.test.ts src/layouts/components/change-password-dialog.test.tsx --maxWorkers=1`. Verify that a weak-password response explains how to choose another password, retains the form for retry, and does not complete the reset. The reset form continues to use a generic error for unrelated failures. The backend identity password validator is authoritative. Do not copy the offline password blocklist into the browser or send a candidate password to an external password-checking service.
