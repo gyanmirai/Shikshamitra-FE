@@ -13,7 +13,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { LoadingScreen } from 'src/components/loading-screen';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';

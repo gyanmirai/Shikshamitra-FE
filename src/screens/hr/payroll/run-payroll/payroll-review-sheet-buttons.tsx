@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Stack, Button } from '@mui/material';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { useCanExportHr } from 'src/screens/hr/components/hr-export-access';
 
 const columns = [
   { id: 'employeeName', label: 'Staff name' },
@@ -26,6 +27,9 @@ export function PayrollReviewSheetButtons({
   const exportSheet = useHrTableExport('payroll-review-sheet', selection);
   const [format, setFormat] = useState<TableExportFormat | null>(null);
   const [error, setError] = useState('');
+  const canExport = useCanExportHr();
+  if (!canExport) return null;
+
   const download = async (requestedFormat: TableExportFormat) => {
     setError('');
     setFormat(requestedFormat);

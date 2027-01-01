@@ -7,7 +7,7 @@ import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { Card, Chip, Alert, Stack, Button, MenuItem, MenuList, Typography } from '@mui/material';
 

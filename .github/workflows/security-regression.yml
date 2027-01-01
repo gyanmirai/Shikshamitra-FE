@@ -2,32 +2,110 @@ name: Security Regression
 
 on:
   workflow_call:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-frontend-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   HUSKY: 0
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
-  frontend-security:
-    if: github.ref == 'refs/heads/main'
+  source-security:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check tracked authentication settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -IlE '^[[:space:]]*(export[[:space:]]+)?(AUTH_SECRET|NEXTAUTH_SECRET|OPENIDDICT_CLIENT_SECRET|CLIENT_SECRET|NODE_TLS_REJECT_UNAUTHORIZED)[[:space:]]*=' -- .env ||
+             git grep -IlF 'NEXT_PUBLIC_CLIENT_SECRET' -- src .env .env.deploy.example deploy-azure-app-service.ps1; then
+            echo "Remove private credentials and TLS overrides from tracked runtime settings."
+            exit 1
+          fi
+      - name: Verify Gitleaks release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o scan.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scan.tar.gz' | sha256sum --check
+          tar -xzf scan.tar.gz gitleaks
+      - name: Check every proposed commit and the merge result
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base=${BASE_SHA:-HEAD^}
+          git rev-parse --verify "$base^{commit}" >/dev/null
+          git diff --check "$base" HEAD >/dev/null || { echo 'Check diff whitespace locally.'; exit 1; }
+          printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/rules.toml"
+          touch "$RUNNER_TEMP/.gitleaksignore"
+          "$RUNNER_TEMP/gitleaks" git . --redact=100 --no-banner --ignore-gitleaks-allow \
+            --config "$RUNNER_TEMP/rules.toml" --gitleaks-ignore-path "$RUNNER_TEMP/.gitleaksignore" \
+            --log-opts="--full-history --diff-merges=first-parent $base..HEAD"
+
+  frontend-security:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    needs: source-security
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
+          package-manager-cache: false
+      - name: Audit production and development dependencies
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check browser headers and security test coverage rules
+        run: node --test scripts/qa/browser-headers.test.mjs scripts/qa/security-suite.test.mjs
+      - name: Check TypeScript
+        run: npm run ts
+      - name: Check account and school changes
+        run: node scripts/qa/security-suite.mjs src/screens/hr/components/hr-table.test.tsx src/screens/hr/hooks/use-hr-table-export.test.tsx src/screens/login/components/login-credentials.test.tsx src/screens/login/hooks/use-login-form.test.tsx src/auth-sign-in.test.ts src/auth-token.test.ts src/redux/session-cache.test.ts src/redux/service.auth-session.test.ts src/redux/auth/session-recovery.test.ts --maxWorkers=1
+      - name: Check report access and download revocation
+        run: node scripts/qa/security-suite.mjs src/screens/setting/reports src/redux/InstituteSetup/instituteReportsApi.test.ts --maxWorkers=1 --testTimeout=30000
+      - name: Check authenticator enrollment
+        run: node scripts/qa/security-suite.mjs src/components/auth-route-layout/index.test.tsx src/redux/auth/load-session.test.tsx src/redux/auth/load-session-recovery.test.tsx src/redux/auth/session-resume.test.tsx src/app/parent-registration-providers.test.tsx src/app/school-session-provider.test.tsx src/redux/auth/authSlice.test.ts src/layouts/components/authenticator-dialog.test.tsx src/layouts/components/account-menu.test.tsx src/layouts/components/account-drawer.test.tsx src/layouts/components/change-password-dialog.test.tsx --maxWorkers=1 --testTimeout=30000
+      - name: Check platform account recovery and workspace boundaries
+        run: node scripts/qa/security-suite.mjs src/screens/security/user/support-access.test.tsx src/screens/host-tenants/components/host-recovery-action.test.tsx src/redux/host-tenants/session-context.test.ts src/redux/host-tenants/workspace-landing.test.ts --maxWorkers=1 --testTimeout=30000
+      - name: Check independent payroll batch approval
+        run: node scripts/qa/security-suite.mjs src/screens/hr/employee/payroll-profile.test.tsx src/screens/hr/payroll/run-payroll/payroll-approval-panel.test.tsx src/screens/hr/payroll/setting/payroll-approval-workflow.test.tsx --maxWorkers=1
+      - name: Check standalone and concession refund approval
+        run: node scripts/qa/security-suite.mjs src/screens/finance/feeRefund src/screens/finance/Concession src/screens/finance/ConcessionAdmin --maxWorkers=1 --testTimeout=30000
       - name: Run Security Regression
-        run: npx vitest run src/screens/security/role src/screens/security/user src/screens/security/accessControl src/utils/permissions.test.ts src/components/progress-bar/progress-bar.history.test.tsx src/components/three-dots-actions/index.test.tsx --maxWorkers=2 --no-file-parallelism
+        run: node scripts/qa/security-suite.mjs src/screens/security/role src/screens/security/user src/screens/security/accessControl src/utils/permissions.test.ts src/components/progress-bar/progress-bar.history.test.tsx src/components/three-dots-actions/index.test.tsx --maxWorkers=2 --no-file-parallelism
+      - name: Lint authentication and session files including ignored auth directories
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: npx eslint --quiet --no-ignore src/auth.ts src/auth-token.ts src/auth-token.test.ts src/auth-sign-in.test.ts src/components/auth-route-layout/index.tsx src/components/auth-route-layout/index.test.tsx src/redux/auth/authSlice.ts src/redux/auth/session-activity.ts src/redux/auth/session-resume.test.tsx src/redux/auth/load-session.tsx src/redux/auth/load-session-recovery.test.tsx src/redux/auth/load-session.test.tsx src/redux/auth/session-recovery.test.ts src/redux/service.ts src/redux/service.auth-session.test.ts src/redux/session-cache.test.ts
       - name: Security lint
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npx eslint --quiet src/screens/security/role src/screens/security/user src/components/progress-bar/progress-bar.tsx src/components/progress-bar/progress-bar.history.test.tsx src/components/three-dots-actions/index.tsx src/components/three-dots-actions/index.test.tsx src/utils/permissions.ts src/utils/permissions.test.ts
       - name: Validate Security documentation
         run: node scripts/docs/validate-docs.mjs --module security

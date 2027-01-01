@@ -7,6 +7,6 @@ overrides:
   js-cookie: ^3.0.8
   postcss: ^8.5.15
   esbuild: ^0.28.0
-  'minimatch@9.x': 11.0.10
-  'cross-spawn@7.x': 7.1.1
+  'minimatch@9.x': 11.0.30
+  'cross-spawn@7.x': 7.1.2
   'semver@6.x': 6.3.2

@@ -161,7 +161,7 @@ export default function FeeRefundDetailsForm({
       )}
       {!deferPaymentDetails && formik.values.studentId && hasPaymentRecords && canConfigureRefund && (
         <FormSectionCard
-          descriptionTooltip="Choose a payment method allowed by the refund policy linked to the student's fee structure and enter the recipient details. Cash completes on approval, including automatic approval on administrator submission. Other payment methods are recorded after approval."
+          descriptionTooltip="Choose a payment method allowed by the refund policy linked to the student's fee structure and enter the recipient details. Another authorized person must approve the refund. Cash completes on approval. Other payment methods are recorded after approval."
           title="Refund Payment Details"
           icon="solar:wallet-bold-duotone"
         >

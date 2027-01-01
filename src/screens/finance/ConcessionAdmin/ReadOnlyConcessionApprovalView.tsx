@@ -7,7 +7,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -33,7 +33,6 @@ import {
   unknownConcessionApprovalMessage,
 } from '../Concession/Components/concessionRefundPayment';
 
-import type { CashRefundRoutingValues } from '../feeRefund/Components/CashRefundRouting';
 import { concessionInstallmentLabel } from '../Concession/Components/concessionInstallmentLabel';
 
 import type { IFeeHeadApprovalViewProps } from './type';
@@ -124,9 +123,6 @@ export default function ReadOnlyConcessionApprovalView({
   const [message, setMessage] = useState('');
   const [approvalUncertain, setApprovalUncertain] = useState(false);
   const [refundDraft, setRefundDraft] = useState(emptyConcessionRefundPayment);
-  const setCashRouting = useCallback((values: CashRefundRoutingValues | null) => {
-    setRefundDraft((current) => ({ ...current, expenseCategoryId: values?.expenseCategoryId }));
-  }, []);
   const [actionError, setActionError] = useState<string | null>(null);
   const actionInFlight = useRef(false);
   const command = useRef<{ payload: string; run: () => Promise<void> } | null>(null);
@@ -146,7 +142,6 @@ export default function ReadOnlyConcessionApprovalView({
       : null;
   const requiresRefund = requiresConcessionRefundPayment(reviewedImpact);
   const refundPayment = getConcessionRefundPaymentCommand(reviewedImpact, refundDraft);
-  const refreshCash = refundDraft.method === 'Cash' && reviewedImpact?.canFundCashRefund === false;
   const breakdownRows = useMemo(
     () =>
       (context?.feeHeadGroups ?? []).flatMap<IData>((group) => {
@@ -184,11 +179,11 @@ export default function ReadOnlyConcessionApprovalView({
         isError ||
         changed ||
         isFetching ||
-        (!refreshCash && requiresRefund && !refundPayment))
+        (requiresRefund && !refundPayment))
     )
       return;
     actionInFlight.current = true;
-    setPendingAction(replay || (reviewedImpact && !refreshCash) ? 'approval' : 'preview');
+    setPendingAction(replay || reviewedImpact ? 'approval' : 'preview');
     setActionError(null);
     try {
       if (replay) {
@@ -197,7 +192,7 @@ export default function ReadOnlyConcessionApprovalView({
       }
       if (!context) return;
       const { requestConcurrencyStamp, previewFingerprint } = context;
-      if (!reviewedImpact || refreshCash) {
+      if (!reviewedImpact) {
         const preview = await previewApproval({
           concessionRequestId: requestId,
           body: { requestConcurrencyStamp, previewFingerprint },
@@ -232,7 +227,7 @@ export default function ReadOnlyConcessionApprovalView({
       }
       await command.current.run();
     } catch (error) {
-      const attemptingApproval = Boolean(replay || (reviewedImpact && !refreshCash));
+      const attemptingApproval = Boolean(replay || reviewedImpact);
       const uncertain = attemptingApproval && isConcessionApprovalOutcomeUnknown(error);
       setApprovalUncertain(uncertain);
       const detail = uncertain
@@ -407,7 +402,6 @@ export default function ReadOnlyConcessionApprovalView({
                 approvedAmount={reviewedImpact.totalApprovedAmount}
                 value={refundDraft}
                 onChange={setRefundDraft}
-                onCashRoutingChange={setCashRouting}
                 disabled={isBusy || isFetching || approvalUncertain}
               />
             )}
@@ -481,21 +475,13 @@ export default function ReadOnlyConcessionApprovalView({
                 isFetching ||
                 isError ||
                 Boolean(benefitBlocker) ||
-                (!refreshCash && requiresRefund && !refundPayment))
+                (requiresRefund && !refundPayment))
             }
             loading={isBusy}
             sx={{ flexShrink: 0 }}
             onClick={handleAction}
           >
-            {refreshCash
-              ? 'Refresh amount'
-              : approvalUncertain
-                ? 'Retry approval'
-                : reviewedImpact
-                  ? requiresRefund && refundDraft.method === 'Cash'
-                    ? 'Approve and pay cash'
-                    : 'Confirm approval'
-                  : 'Review impact'}
+            {approvalUncertain ? 'Retry approval' : reviewedImpact ? 'Confirm approval' : 'Review impact'}
           </LoadingButton>
         </Stack>
       )}

@@ -920,7 +920,7 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
     allowedActions: state === 'Pending' && page.url().includes('actor=principal') ? ['finalize', 'return'] : [],
   });
   await page.route('**/api/payroll/run/approval-settings', (route) => route.fulfill({
-    json: { mode: 'Active', version: 2, approverId: 'principal', allowSelfFinalization: false },
+    json: { mode: 'Active', version: 2, approverId: 'principal', allowSelfFinalization: true },
   }));
   await page.route('**/api/payroll/run/register?*', (route) => route.fulfill({ json: {
     previewLookup: { currentRun: {
@@ -958,7 +958,9 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
   await page.getByRole('checkbox', { name: 'Select payroll for Blocked Staff' }).check();
   await expect(page.getByRole('button', { name: 'Review sheet Excel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review sheet PDF' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Prepare to finalize myself' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Send for approval' }).click();
+  await expect(page.getByText('A different authorized approver must finalize this batch.')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and send' }).click();
   await expect(page.getByText('Batch sent for approval.')).toBeVisible();
   expect(submission).toMatchObject({ employeeIds: ['staff-1'], expectedSettingsVersion: 2, selfFinalize: false });
@@ -1709,4 +1711,27 @@ test('routes section payroll for review and requires an HR override after return
   });
   await expect(lock).toHaveCount(0);
   await expect(page.getByRole('row', { name: /Asha Rao/ })).toContainText('Finalized');
+});
+
+test('Bank review keeps submission and approval separate on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const actor of ['maker', 'reviewer']) {
+    await page.goto(`/hr/payroll/bank-review?actor=${actor}`);
+    await expect(page.getByText('0012345678')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Review bank change' }).click();
+    await expect(page.getByText('0012345678')).toBeVisible();
+    const approve = page.getByRole('button', { name: 'Approve bank change' });
+    if (actor === 'maker') {
+      await expect(approve).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Withdraw request' })).toBeVisible();
+    } else {
+      await expect(
+        page.getByText('Check the proposed account against the bank document before approving.')
+      ).toBeVisible();
+      const response = page.waitForResponse(/bank-changes\/request-1\/decision/);
+      await approve.click();
+      expect((await response).status()).toBe(204);
+      await expect(page.getByText('0012345678')).toHaveCount(0);
+    }
+  }
 });

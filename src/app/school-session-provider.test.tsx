@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   provider: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => state.path }));
+vi.mock('next/navigation', () => ({ usePathname: () => state.path, useSelectedLayoutSegments: () => ['(auth-route)'] }));
 vi.mock('next-auth/react', () => ({
   getSession: state.getSession,
   SessionProvider: ({ children, session }: any) => {

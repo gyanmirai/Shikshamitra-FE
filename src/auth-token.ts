@@ -31,7 +31,7 @@ export async function refreshAccessToken(
   fetchToken: typeof fetch = fetch
 ): Promise<AuthToken> {
   const { refreshToken } = token;
-  const clientSecret = process.env.CLIENT_SECRET;
+  const clientSecret = process.env.OPENIDDICT_CLIENT_SECRET ?? process.env.CLIENT_SECRET;
   if (!refreshToken || !clientSecret) {
     return failedRefresh(token);
   }
@@ -57,6 +57,7 @@ async function requestRefreshedAccessToken(
 
     const response = await fetchToken(`${process.env.NEXT_PUBLIC_API_URL}/connect/token`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         ...(token.user?.organizationName?.trim()
@@ -66,6 +67,12 @@ async function requestRefreshedAccessToken(
       body,
     });
 
+    if (response.status === 400) {
+      const failure = await response.json();
+      if (failure?.error === 'invalid_grant') {
+        return failedRefresh({ ...token, refreshToken: undefined });
+      }
+    }
     if (!response.ok) {
       return failedRefresh(token);
     }
@@ -96,8 +103,7 @@ async function requestRefreshedAccessToken(
       expiresAt: Date.now() + expiresIn * 1000,
       error: undefined,
     };
-  } catch (error) {
-    console.error('Refresh token failed', error);
+  } catch {
     return failedRefresh(token);
   }
 }

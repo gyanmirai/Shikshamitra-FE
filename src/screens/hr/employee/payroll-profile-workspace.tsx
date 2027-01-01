@@ -27,6 +27,7 @@ import {
 import { StatutoryProfileEditor } from './statutory-profile-editor';
 import { EmployeeEsiDetails } from '../payroll/setting/employee-esi-details';
 import { PayrollProfilePolicyEditor } from './payroll-profile-policy-editor';
+import { PayrollBankReview } from './payroll-bank-review';
 import { PayrollProfileDetailsEditor } from './payroll-profile-details-editor';
 import { payrollDetailsAccess, staffSalaryEditorHref } from './payroll-profile-utils';
 import { useSalaryEditorPrefetch } from '../payroll/structure/use-salary-editor-prefetch';
@@ -176,6 +177,17 @@ export function PayrollProfileWorkspace({
       {canEditDetails && detailsContent && details.isError && details.currentData && (
         <Alert severity="warning">Unable to refresh details. Your edits are preserved.</Alert>
       )}
+      {canReadDetails &&
+        canEditDetails &&
+        !details.isError &&
+        details.currentData?.pendingBankReview && (
+          <PayrollBankReview
+            key={details.currentData.pendingBankReview.id}
+            employeeId={employeeId}
+            review={details.currentData.pendingBankReview}
+            disabled={actionsDisabled || details.isFetching}
+          />
+        )}
       {!canReadDetails ? (
         <Typography variant="body2" color="text.secondary">
           You do not have permission to view bank details or attendance integration.

@@ -36,7 +36,7 @@ export interface ReportJob {
   id: string;
   reportType: string;
   format: ReportFormat;
-  status: 'Queued' | 'Processing' | 'Completed' | 'Failed' | 'Expired';
+  status: 'Queued' | 'Processing' | 'Completed' | 'Failed' | 'Expired' | 'Revoked';
   fileName?: string | null;
   errorMessage?: string | null;
   creationTime: string;

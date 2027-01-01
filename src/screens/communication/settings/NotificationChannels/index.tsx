@@ -83,7 +83,7 @@ export default function NotificationChannelsSettings() {
     }),
     [currentData]
   );
-  const formik = useFormik({
+  const formik = useFormik<{ channels: CommunicationChannelType[] }>({
     initialValues,
     validationSchema,
     enableReinitialize: true,

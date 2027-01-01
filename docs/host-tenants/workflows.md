@@ -3,7 +3,7 @@ module: host-tenants
 domain: platform
 content_type: Reference
 status: canonical
-updated_on: 2026-10-08
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -14,9 +14,17 @@ TL;DR: find schools, enter basic details and confirm access changes from one tab
 
 ## Login
 
-Select **Platform administrator sign in** on the sign-in card for the host account.
-This explicit mode omits School code and preserves host authentication; ordinary school sign-in requires School code before submitting credentials.
+Leave **School code** empty for a platform account. Clear any remembered school code before signing in.
 The login guard waits for the backend account context and opens Tenant directly.
+
+## Recover a platform account
+
+The **Recover platform account** action appears on the Tenant screen when the host session explicitly permits recovery. Managing schools alone does not qualify an operator. If the button is absent, verify the operator's enrollment and permissions with the identity team.
+
+1. Follow the identity team's suspension and proofing procedure. Obtain the suspended host account UUID and a separate case UUID from the restricted case system. Never use a school ID for either value.
+2. Choose **Request review**, verify both IDs and enter your own authenticator code. Send the resulting ticket privately to a different authorized platform administrator within 20 minutes.
+3. The second operator checks the account and case independently. Select **Approve** or **Deny** and enter the two IDs, review ticket and your own authenticator code. Changing the target clears the ticket, code and verification checkbox.
+4. The owner uses **Lost your authenticator and recovery codes?** on the sign-in screen. Leave the school code empty. Follow the [owner setup steps](../security/workflows.md#replace-a-lost-authenticator-without-backup-codes). Separate reactivation is required.
 School academic selectors, onboarding, notifications and school profile shortcuts are omitted for the host workspace.
 
 ## Add and edit
@@ -48,3 +56,11 @@ The dialog shows **Available** or **Paused** and identifies whether the state co
 If you can edit tenants, enter a reason and choose **Pause attendance and leave writes** or **Resume attendance and leave writes**.
 Reload the saved state if another operator made a change before you saved.
 School setup, authorized reads, Academic and payroll remain available while these writes are paused.
+
+## Support access
+
+1. The school administrator opens **User Management** or the initial setup wizard and selects **Support access**. Confirm the school ID and case UUID through the restricted support channel.
+2. On **Tenant**, the named operator opens **Support access**, enters both identifiers and selects **Create approval ticket**. Send the operator ID and ticket privately to the verified administrator. The ticket expires after 15 minutes. Keep it out of case notes and screenshots.
+3. The administrator verifies the operator independently, enters the case UUID, operator UUID and ticket, then selects **Approve 30 minutes of access**. Leave the request unapproved if any detail differs.
+4. The operator selects **Refresh** then **Check setup**. The check reports setup completion and academic readiness. It provides no access to individual school records.
+5. The school can review check counts and select **Revoke access** at any time. Refresh to verify the status. Closing the dialog clears local results and leaves the approval in effect until revoked or expired.

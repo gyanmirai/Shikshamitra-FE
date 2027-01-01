@@ -13,7 +13,9 @@ import { Iconify } from 'src/components/iconify';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
+import SupportAccess from 'src/screens/security/user/support-access';
 import { useTenantTable } from './hooks/use-tenant-table';
+import HostRecoveryAction from './components/host-recovery-action';
 import { tenantColumns } from './components/tenant-columns';
 import TenantFormDialog from './components/tenant-form-dialog';
 import TenantStatusDialog from './components/tenant-status-dialog';
@@ -59,7 +61,13 @@ export default function HostTenantsScreen() {
         heading="Tenant"
         description="Manage schools, their basic details and access."
         links={[{ name: 'Tenant' }]}
-        action={addTenant}
+        action={
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end' }}>
+            <SupportAccess platform />
+            <HostRecoveryAction />
+            {addTenant}
+          </Box>
+        }
         slotProps={{ action: { alignSelf: { xs: 'flex-end', md: 'center' } } }}
         sx={{ flexShrink: 0 }}
       />

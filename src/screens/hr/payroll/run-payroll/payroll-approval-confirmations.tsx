@@ -165,7 +165,7 @@ export function HandoffDialog({
         : [
             await submit({
               ...request,
-              selfFinalize: send.selfFinalize,
+              selfFinalize: false,
               previousSubmissionId: previousSubmissionId || undefined,
             }).unwrap(),
           ];
@@ -177,9 +177,7 @@ export function HandoffDialog({
           ? 'Payroll submitted. Check Approval progress for the next decision.'
           : sectionMode
             ? `Sent ${results.length} ${results.length === 1 ? 'batch' : 'batches'} for section review.`
-            : send.selfFinalize
-              ? 'Batch is ready for your final confirmation.'
-              : 'Batch sent for approval.',
+            : 'Batch sent for approval.',
       });
     });
   };
@@ -191,13 +189,7 @@ export function HandoffDialog({
       hasForm={false}
       guardUnsavedChanges={false}
       maxWidth="sm"
-      title={
-        sectionMode
-          ? 'Send Payroll for Section Review'
-          : send.selfFinalize
-            ? 'Prepare Self-Finalization'
-            : 'Send Payroll for Approval'
-      }
+      title={sectionMode ? 'Send Payroll for Section Review' : 'Send Payroll for Approval'}
     >
       <DialogScrollContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
@@ -210,9 +202,7 @@ export function HandoffDialog({
               ? 'All required section reviews must be complete before payroll goes automatically to the principal. Approving the consolidated batch issues payslips.'
               : sectionMode
                 ? 'Staff are grouped by school section and sent to eligible reviewers. HR locks payroll after review.'
-                : send.selfFinalize
-                  ? 'You will confirm the batch in Approval batches.'
-                  : 'The school’s designated principal or admin will receive this batch.'}
+                : 'A different authorized approver must finalize this batch.'}
           </Typography>
           {corrections.length === 1 && !mixed && (
             <Alert severity="info">
@@ -284,7 +274,7 @@ export function HandoffDialog({
           loading={submitting}
           disabled={Boolean(blocked) || incomplete || undecidedLeave.checking}
         >
-          {send.selfFinalize ? 'Create batch for myself' : 'Confirm and send'}
+          Confirm and send
         </Button>
       </DialogActions>
     </CustomDialog>

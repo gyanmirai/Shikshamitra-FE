@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import { isHrWorkspace } from 'src/constants/hr-menus';
 import { markInitialSession } from 'src/redux/session-cache';
 import { getSession, SessionProvider } from 'next-auth/react';
 import { publicAdmissionsPaths } from 'src/constants/public-admissions';
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
+import { useActiveSessionInterval } from 'src/redux/auth/session-activity';
 
 type InitialSession = Awaited<ReturnType<typeof getSession>> | 'pending' | undefined;
 
@@ -16,6 +17,8 @@ function WorkspaceSession({
   children: React.ReactNode;
   directHr: boolean;
 }) {
+  const isPublicRoute = useSelectedLayoutSegments().includes('(public-route)');
+  const refetchInterval = useActiveSessionInterval(isPublicRoute);
   const [initial, setInitial] = useState<InitialSession>(() => (directHr ? 'pending' : undefined));
   const pending = initial === 'pending';
 
@@ -65,7 +68,12 @@ function WorkspaceSession({
     );
   }
   return (
-    <SessionProvider session={initial} refetchOnWindowFocus={false}>
+    <SessionProvider
+      session={initial}
+      refetchOnWindowFocus={!isPublicRoute}
+      refetchInterval={refetchInterval}
+      refetchWhenOffline={false}
+    >
       {children}
     </SessionProvider>
   );

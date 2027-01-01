@@ -18,7 +18,11 @@ const loginSchema = Yup.object({
   password: Yup.string().required('Password is required'),
 });
 
+type VerificationMethod = 'authenticator' | 'recovery';
+
 export function useLoginForm() {
+  const [method, setMethod] = useState<VerificationMethod>();
+  const [code, setCode] = useState('');
   const [tenantInactive, setTenantInactive] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -38,15 +42,30 @@ export function useLoginForm() {
       setTenantInactive(false);
       setErrorMessage('');
       setLoginSucceeded(false);
+      if (method && (!code.trim() || (method === 'authenticator' && !/^\d{6}$/.test(code.trim())))) {
+        setErrorMessage(method === 'authenticator' ? 'Enter the six-digit code.' : 'Enter a recovery code.');
+        return;
+      }
       resetSessionRecovery();
       try {
         const res = await signIn('credentials', {
           email: values.email.trim(),
           password: values.password,
           organizationName: values.organization.trim(),
+          ...(method && { verificationMethod: method, verificationCode: code.trim() }),
           redirect: false,
         });
         if (res?.error) {
+          if (res.code === AUTH_ERROR_CODE.verificationRequired) {
+            setMethod('authenticator');
+            setSessionExpired(false);
+            return;
+          }
+          if (method && res.code !== AUTH_ERROR_CODE.invalidVerification &&
+              res.code !== AUTH_ERROR_CODE.authenticationUnavailable) {
+            setMethod(undefined);
+            formik.setFieldValue('password', '', false);
+          }
           const inactive = res.code === 'tenant-inactive';
           const message = inactive
             ? 'This school is inactive. Contact the platform administrator.'
@@ -61,6 +80,8 @@ export function useLoginForm() {
         }
       } catch {
         setErrorMessage('Unable to sign in. Please try again.');
+      } finally {
+        setCode('');
       }
     },
   });
@@ -93,5 +114,14 @@ export function useLoginForm() {
     }
   };
 
-  return { formik, tenantInactive, sessionExpired, errorMessage, loginSucceeded, handleSchoolCodeChange };
+  const changeMethod = (next?: VerificationMethod) => {
+    setErrorMessage('');
+    setCode('');
+    setMethod(next);
+    if (!next) {
+      formik.resetForm({ values: { ...formik.values, password: '' } });
+    }
+  };
+
+  return { method, changeMethod, code, setCode, formik, tenantInactive, sessionExpired, errorMessage, loginSucceeded, handleSchoolCodeChange };
 }

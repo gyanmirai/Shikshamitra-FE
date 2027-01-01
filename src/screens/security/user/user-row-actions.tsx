@@ -18,6 +18,7 @@ export default function UserRowActions({
   onAction: UserActionHandler;
 }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const actor = useSelector((state: RootState) => state.auth.user);
   const actions: AdaptiveThreeDotsAction[] = [];
   const accountLabel = getUserAccountLabel(user);
   if (hasGrantedPermission(permissions, 'AbpIdentity.Users.ManagePermissions')) {
@@ -47,6 +48,20 @@ export default function UserRowActions({
       label: actions.length < 2 ? `Academic Permission for ${accountLabel}` : 'Academic Permission',
       icon: 'mdi:school-outline',
       onClick: () => onAction('academic', user),
+    });
+  }
+
+  const roles = Array.isArray(actor?.role) ? actor.role : [actor?.role];
+  if (
+    actor?.sub && actor.sub !== user.id &&
+    roles.some((role: unknown) => typeof role === 'string' && role.toLowerCase() === 'admin') &&
+    hasGrantedPermission(permissions, 'AbpIdentity.Users.Update')
+  ) {
+    actions.push({
+      id: 'recovery',
+      label: 'Authenticator recovery',
+      icon: 'mdi:shield-key-outline',
+      onClick: () => onAction('recovery', user),
     });
   }
 

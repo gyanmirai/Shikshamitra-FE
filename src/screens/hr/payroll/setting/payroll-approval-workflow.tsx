@@ -198,7 +198,6 @@ function WorkflowForm({
             saved={initial.mode}
             paused={paused}
             disabled={disabled}
-            selfFinalize={choice.allowSelfFinalization}
             onChange={(mode) => update({ mode })}
           />
           {(principal || section) && (

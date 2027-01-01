@@ -10,6 +10,10 @@ audience: humans-and-agents
 
 # Validate Security frontend changes
 
+## Assisted authenticator recovery
+
+Run `npx vitest run src/screens/login/components/login-credentials.test.tsx src/screens/security/user/recovery-dialog.test.tsx --maxWorkers=1`. Check school and account binding, withheld actions for other roles and self, independent review, denial, rejection of a changed session, and clearing private data after each step. In a synthetic rehearsal, verify both administrators and the owner use separate sessions. Check the email handoff, failed-code retry and separate reactivation. Do not capture credentials in screenshots or traces.
+
 ## User and role pagination
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run src/screens/security/identity-pagination.test.tsx src/screens/security/identity-table-export.test.ts src/screens/security/user/user-table.test.tsx --pool=threads`.
@@ -166,8 +170,15 @@ git diff --check
 
 Run ESLint on touched TypeScript files.
 Run these checks locally before merging feature work.
-The frontend workflow on `main` runs neither Security Regression nor the TypeScript check, so the local run is the only one before deployment.
-The reusable workflow retains its `refs/heads/main` guard and has no standalone trigger.
+The [Security Regression workflow](../../.github/workflows/security-regression.yml) also runs on pull requests targeting `main`. Its two checks are `source-security` and `frontend-security`. Deployment stays separate.
+
+To reproduce a frontend test group, run its `node scripts/qa/security-suite.mjs` command from the repository root. Supply explicit files or directories and use `--option=value` for options with values. The [runner](../../scripts/qa/security-suite.mjs) expects every selected `.test.ts` and `.test.tsx` file to report at least one case. Missing files, duplicate results, skipped cases and failures stop the group. The runner removes its temporary JSON report after validation. Run `node --test scripts/qa/security-suite.test.mjs` to check these rules.
+
+The source job scans proposed commits and the merge result with a checksum-pinned Gitleaks release. It redacts findings and ignores inline allow comments. A later deletion cannot remove a secret from earlier commits. Rotate any exposed credential through the incident process before cleaning the branch history. Keep values out of tickets and logs.
+
+The frontend job runs `npm audit --package-lock-only --ignore-scripts --audit-level=high` for both application and development dependencies. A failed audit request or high or critical advisory stops the job. A clean install with scripts disabled precedes TypeScript, session isolation, payroll approval, role, access, lint and documentation checks. Run `pnpm audit` separately when maintaining the alternate lockfile.
+
+After publication, a repository administrator must require both checks for `main`. Verify on an approved disposable pull request by adding a failing assertion to a covered test and confirming that merge is unavailable. Correct it and verify the fresh commit passes. Record only check URLs, commit IDs and outcomes. Never put a real credential in a fixture.
 The September 17 staging reference uses compact grouped controls, not individual backend action tiles.
 Tests preserve the staging Student bundles and Accounts Settings exceptions while verifying the unchanged server permission IDs.
 
@@ -268,3 +279,39 @@ The backend's safe seeding, exact API authorization, atomic batch validation, an
 Run the tests in `src/screens/security/user/academic-permission*.test.tsx` for direct scope reads, year boundaries, assignment provenance, scoped-hierarchy wildcard protection, unsaved drafts, and access and conflict states.
 Use two authorized local sessions on synthetic users to verify that the server rejects a stale revision and keeps the newer assignment.
 Verify that a reporting change revokes inherited access after an unrelated edit to the manager's direct assignments.
+
+## Sign-in and renewal rollout
+
+Before deploying either school or host sign-in, configure these values in the server's runtime settings. Use separate credentials for each environment. Local development reads the ignored `.env.local` file.
+
+- Set `OPENIDDICT_CLIENT_SECRET` to the confidential Next.js client's secret. Coordinate rotation with the OpenIddict administrator and verify the registered client, including existing installations.
+- Set a fresh `AUTH_SECRET` for Auth.js across all instances in that environment. Schedule reauthentication when replacing it. Revoke previously issued renewal grants through the identity administrator.
+- Remove the former public client secret setting and any TLS verification override. Trust the issuing certificate authority on the server. Keep private settings out of the tracked runtime file, build logs and release archives.
+
+Next.js [documents public variable inlining](https://nextjs.org/docs/app/guides/environment-variables). Node.js [documents the effect of disabling certificate verification](https://nodejs.org/api/cli.html#node_tls_reject_unauthorizedvalue).
+
+Run `npx vitest run src/auth-sign-in.test.ts src/auth-token.test.ts`. On staging, use synthetic host and school accounts to check sign-in, renewal, logout and revoked grants. Confirm the session response contains no refresh or identity token. Retain status codes and test labels only. Hold rollout if a required setting is missing or a certificate fails verification. Restore the previous compatible server configuration from the secret store if needed. Never restore tracked credentials.
+
+## Verify an enrolled account
+
+Use a synthetic account with an authenticator already enrolled and a separate unused recovery code. Keep credentials and codes out of test reports. Run the login component tests with `npx vitest run src/screens/login/components/login-credentials.test.tsx src/screens/login/hooks/use-login-form.test.tsx src/auth-sign-in.test.ts`.
+
+1. Submit the correct password. The verification prompt should appear before the workspace opens. Check both a selected school and a host login with an empty school code.
+2. Submit an invalid code. Confirm the field clears and the account remains signed out. Choose **Back to sign in** and verify the password is empty.
+3. Sign in with a current authenticator code. Sign out and repeat with a recovery code. Sign out again and verify the same recovery code is rejected.
+4. Check that logs, browser storage and URLs contain no verification codes or challenge tokens. Record outcomes only.
+
+## Set up an authenticator
+
+In the account menu, choose **Two-step verification**. Confirm the current password, enter the private key in a time-based authenticator app and submit the six-digit code within ten minutes. Save all ten single-use codes in a private password manager before closing. Changing accounts or starting setup again invalidates the previous setup flow. Keep the app and recovery codes separate.
+
+If verification is already on, the dialog keeps the existing key private. Use an account with a confirmed email address. Choose **Replace authenticator**. Enter the password and a separate unused recovery code. Check that cancellation consumes that code and leaves the original app active. Repeat with another unused code and verify the new app. Save the new codes and sign in again. Confirm that the old session and previous codes fail. Check the test mailbox for the change alert. A recovery login and replacement each need their own code. Escalate suspected theft or exhaustion of codes to the incident lead. Confirm the assisted recovery process and test enforcement with the approved pilot cohort before rollout.
+
+Run `npx vitest run src/layouts/components/authenticator-dialog.test.tsx src/layouts/components/account-menu.test.tsx`. Verify that changing accounts during setup discards the old response. Never capture setup keys, tickets or codes in screenshots or traces.
+
+
+## Required setup
+
+When account context returns `MFA_ENROLLMENT_REQUIRED`, keep the workspace hidden. Offer the authenticator dialog with a sign-out option. Confirm that switching schools clears the prompt and that closing setup signs the restricted account out. After saving the recovery codes, sign in again with the authenticator. A current API response requiring setup must trigger a fresh account context check even if the account was already signed in.
+
+Run `npx vitest run src/components/auth-route-layout/index.test.tsx src/redux/service.auth-session.test.ts src/layouts/components/authenticator-dialog.test.tsx`. The backend owns the privileged-account policy and the validity period for verification.

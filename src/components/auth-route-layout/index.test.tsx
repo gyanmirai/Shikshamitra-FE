@@ -2,9 +2,9 @@ import type { HostSessionContext } from 'src/redux/host-tenants/types';
 
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer from 'src/redux/auth/authSlice';
+import authReducer, { loadUser } from 'src/redux/auth/authSlice';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import AuthRouteLayout from './index';
 
@@ -20,6 +20,11 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-auth/react', () => ({
   useSession: () => useSession(),
   signOut: (...args: unknown[]) => signOut(...args),
+}));
+vi.mock('src/layouts/components/authenticator-dialog', () => ({
+  AuthenticatorDialog: ({ requiredForAccess, onClose }: { requiredForAccess: boolean; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>{requiredForAccess ? 'Required verification' : 'Optional'}</button>
+  ),
 }));
 vi.mock('../loading-screen', () => ({ SplashScreen: () => <div data-testid="splash-screen" /> }));
 // The retry icon's asynchronous loader can outlive the test DOM.
@@ -74,6 +79,26 @@ describe('AuthRouteLayout workspace boundary', () => {
       data: { profile: { sub: 'user-1' }, accessToken: 'token' },
     });
   });
+  it('only offers setup for the account challenged by the server and signs out on close', async () => {
+    const session = { profile: { sub: 'user-1' }, accessToken: 'token' };
+    const { store } = renderProtected(null, false);
+    act(() => {
+      store.dispatch(loadUser.pending('bootstrap', session));
+      store.dispatch(loadUser.rejected(null, 'bootstrap', session, {
+        status: 403, errorCode: 'MFA_ENROLLMENT_REQUIRED',
+      }));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Required verification' }));
+    expect(screen.queryByText('Protected content')).toBeNull();
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/login' });
+  });
+
+  it('ignores a setup prompt for a different school', () => {
+    renderProtected(null, false, { enrollmentOwner: 'other:user-1' });
+    expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
+    expect(screen.queryByText('Required verification')).toBeNull();
+  });
+
   it('keeps protected content hidden until account context and permissions are initialized', () => {
     renderProtected(null, false);
     expect(screen.getByTestId('splash-screen')).toBeInTheDocument();

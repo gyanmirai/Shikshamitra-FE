@@ -10,7 +10,7 @@ import { useMemo, useCallback } from 'react';
 import { Label } from 'src/components/label';
 import { Box, Stack, Typography } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 
 type HrReportPreviewTableProps = {
   preview?: HrReportPreview;

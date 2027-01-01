@@ -11,7 +11,7 @@ import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { exportTable } from 'src/components/customizabaleTable/table-export';

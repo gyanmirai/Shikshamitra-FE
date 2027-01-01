@@ -15,6 +15,12 @@ audience: humans-and-agents
 TL;DR: role and user permissions use the approved themed matrix with direct, single-click choices and a review step.
 Permission and visibility remain separate dialogs. Backend authorization and frontend action guards remain unchanged.
 
+## Browser response headers
+
+Next.js restricts framing to the same origin, suppresses cross-origin referrers and disables MIME sniffing. Check the root and configured base path with `node --test scripts/qa/browser-headers.test.mjs`. Same-origin document previews remain permitted. A different scheme, hostname or port counts as a different origin. Confirm any school website embedding requirement before rollout.
+
+Verify the final headers after the hosting proxy on login, authenticated pages, document previews and error responses. Preserve any stronger upstream policies. The framing directive does not restrict script sources. Review a full script policy and HTTPS enforcement separately.
+
 ## Read order
 
 1. [Routes](routes.md).

@@ -9,7 +9,11 @@ const state = vi.hoisted(() => ({
   session: vi.fn(),
   bootstrap: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => state.pathname,
+  useSelectedLayoutSegments: () =>
+    state.pathname === '/admission-registration' ? ['(public-route)'] : ['(auth-route)'],
+}));
 vi.mock('next-auth/react', () => ({
   SessionProvider: ({ children }: any) => {
     state.session();

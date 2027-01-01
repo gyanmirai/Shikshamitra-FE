@@ -1,5 +1,5 @@
 import { Iconify } from 'src/components/iconify';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { Box, Card, Stack, Avatar, CardHeader, Typography } from '@mui/material';
 

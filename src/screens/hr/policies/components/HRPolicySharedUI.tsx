@@ -4,7 +4,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import React from 'react';
 import { Iconify } from 'src/components/iconify';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useHrSetupEmbedded } from 'src/screens/hr/setup/hr-setup-editor-context';
 import { extractTextFromReactNode } from 'src/components/customizabaleTable/utils';
 import {

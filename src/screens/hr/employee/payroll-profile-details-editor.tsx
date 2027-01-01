@@ -62,7 +62,11 @@ export function PayrollProfileDetailsEditor({
           body: changedPayrollProfileGroups(initialValues, values),
         }).unwrap();
         formik.resetForm({ values });
-        shikshaMitraToast.success({ message: 'Payroll profile details saved.' });
+        shikshaMitraToast.success({
+          message: changedPayrollProfileGroups(initialValues, values).bankDetails
+            ? 'Bank details submitted for approval.'
+            : 'Payroll profile details saved.',
+        });
         onClose();
       } catch (err) {
         setError(parseApiProblemDetail(err).detail);
@@ -141,6 +145,9 @@ export function PayrollProfileDetailsEditor({
             <CircularProgress size={24} aria-label="Saving or reviewing changes" />
           </Backdrop>
           <FormSectionCard icon="mdi:bank-outline" title="Bank details">
+            <Alert severity="info" role="note">
+              Another payroll editor must approve bank changes before payroll uses them.
+            </Alert>
             <Grid container spacing={1}>
               {field('bankDetails.bankName', 'Bank name *')}
               {field('bankDetails.branchName', 'Branch name')}

@@ -6,7 +6,7 @@ import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, Button, Checkbox } from '@mui/material';
 import { durationHours } from 'src/screens/hr/utils/table-values';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { isRegisterMissingPunch } from 'src/screens/hr/attendance-tracking/status-mapper';
 
 import {
