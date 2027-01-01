@@ -145,6 +145,28 @@ it('does not clear a replacement sign-in when a prior account revocation complet
   expect(state.dispatch).not.toHaveBeenCalled();
 });
 
+it.each([true, false])('protects a replacement sign-in without a cache reset (provider update: %s)', async (rerender) => {
+  let release!: () => void;
+  const response = new Promise<void>((resolve) => { release = resolve; });
+  const revoked = vi.fn();
+  mswServer.use(http.post('http://localhost:5000/api/security/me/sessions/revoke-all', async () => {
+    revoked();
+    await response;
+    return new HttpResponse(null, { status: 204 });
+  }));
+  const rendered = view();
+  const dialog = await confirmLogout();
+  enterPassword(dialog);
+  fireEvent.click(dialog.getByRole('button', { name: 'Logout all devices' }));
+  await waitFor(() => expect(revoked).toHaveBeenCalledTimes(1));
+  state.session = { accessToken: 'replacement-token', profile: { sub: 'replacement', tenantid: 'school' } };
+  if (rerender) rendered.rerender(<ThemeProvider theme={theme}><SignOutButton allDevices /></ThemeProvider>);
+  release();
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Your previous account was signed out. Your current sign-in has changed.'));
+  expect(state.signOut).not.toHaveBeenCalled();
+  expect(state.dispatch).not.toHaveBeenCalled();
+});
+
 it('preserves ordinary logout', async () => {
   view(false);
   fireEvent.click(screen.getByRole('button', { name: 'Logout' }));

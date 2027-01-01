@@ -5,9 +5,9 @@ import { LoadingButton } from '@mui/lab';
 import { Stack, TextField, Typography } from '@mui/material';
 import { toast } from 'sonner';
 import { useDispatch } from 'react-redux';
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { clearUser } from 'src/redux/auth/authSlice';
-import { signOut, useSession } from 'next-auth/react';
+import { signOut, getSession, useSession } from 'next-auth/react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { sendPrivateRequest } from 'src/redux/user/authenticator';
@@ -22,6 +22,13 @@ type Props = ButtonProps & {
   allDevices?: boolean;
 };
 
+type SessionWithProfile = { profile?: { tenantid?: string; sub?: string } } | null;
+
+function sessionOwner(session: SessionWithProfile) {
+  const profile = session?.profile;
+  return profile?.sub ? `${profile.tenantid ?? ''}:${profile.sub}` : null;
+}
+
 export function SignOutButton({ onClose, allDevices = false, ...other }: Props) {
   const [loading, setLoading] = useState(false);
   const [confirmedOwner, setConfirmedOwner] = useState<string | null>(null);
@@ -29,10 +36,15 @@ export function SignOutButton({ onClose, allDevices = false, ...other }: Props) 
   const pending = useRef(false);
   const dispatch = useDispatch();
   const { data } = useSession();
-  const profile = (data as { profile?: { tenantid?: string; sub?: string } } | null)?.profile;
+  const profile = (data as SessionWithProfile)?.profile;
   const owner = webPushOwner(profile?.tenantid, profile?.sub);
-  const accountOwner = profile?.sub ? `${profile.tenantid ?? ''}:${profile.sub}` : null;
+  const accountOwner = sessionOwner(data as SessionWithProfile);
+  const latestOwner = useRef(accountOwner);
   const [disableWebPush] = useDisableWebPushMutation();
+
+  useLayoutEffect(() => {
+    latestOwner.current = accountOwner;
+  }, [accountOwner]);
 
   useEffect(() => {
     if (confirmedOwner && confirmedOwner !== accountOwner) {
@@ -53,6 +65,13 @@ export function SignOutButton({ onClose, allDevices = false, ...other }: Props) 
           return;
         }
         await sendPrivateRequest<void>(confirmedOwner, 'me/sessions/revoke-all', { password });
+        const currentSession = sessionOwner(await getSession({ broadcast: false }) as SessionWithProfile);
+        if ((latestOwner.current && latestOwner.current !== confirmedOwner) ||
+            (currentSession && currentSession !== confirmedOwner)) {
+          setConfirmedOwner(null);
+          toast.error('Your previous account was signed out. Your current sign-in has changed.');
+          return;
+        }
         setConfirmedOwner(null);
       }
       const pushCleanup = owner
