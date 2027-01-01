@@ -39,6 +39,7 @@ export type AttendanceStop = {
 export type AttendanceRider = {
   memberId: string;
   name: string;
+  memberCode?: string | null;
   className: string | null;
   divisionName: string | null;
   boardingStopId: string;

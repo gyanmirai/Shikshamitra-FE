@@ -21,7 +21,6 @@ export const vehicleDocumentValidationSchema = Yup.object({
       (value) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 10)
     ),
   acceptedFormat: Yup.array().min(1, 'Choose at least one accepted file format.').required(),
-  isRequired: Yup.boolean().required(),
 });
 
 const apiFields: Record<string, keyof VehicleDocumentDraft> = {

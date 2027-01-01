@@ -43,7 +43,6 @@ export default function VehicleDocumentTable({
         formats: (document.acceptedFormats ?? document.acceptedFormat ?? [])
           .map((value) => DocumentType[value]?.toUpperCase() ?? String(value))
           .join(', '),
-        requirement: (document.isRequired ?? document.required) ? 'Required' : 'Optional',
         status: document.isActive === false ? 'inactive' : 'active',
       })),
     [data]
@@ -59,7 +58,6 @@ export default function VehicleDocumentTable({
         render: (value) => (value ? `${value} MB` : '—'),
       },
       { id: 'formats', label: 'Accepted formats', minWidth: 140 },
-      { id: 'requirement', label: 'Requirement', minWidth: 120 },
       {
         id: 'status',
         label: 'Status',

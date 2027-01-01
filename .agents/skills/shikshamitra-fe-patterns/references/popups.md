@@ -146,6 +146,15 @@ purpose instead of combining them into one long sentence.
 
 ## 7. Loading and interaction lock
 
+For a delete eligibility check that runs before the user confirms, open the final
+delete popup immediately. Keep its title, width, position and Cancel/Delete footer
+stable. Show the message “Checking whether this [setting] can be deleted.” in the
+message area and a spinner in the disabled Delete button. Leave Cancel available,
+and enable Delete only when the current review permits the operation. Keep errors, blockers and
+retry controls inside that same popup. Use the shared dependency deletion dialog
+when a dependency review is required. The blocking mutation rules below begin
+when the user confirms the destructive action.
+
 Once a popup action starts, no competing action may be triggered until it
 finishes.
 

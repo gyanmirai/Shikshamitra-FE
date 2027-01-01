@@ -12,7 +12,6 @@ import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { EmptyContent } from 'src/components/empty-content';
 import { SearchNotFound } from 'src/components/search-not-found';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionHeader } from 'src/components/form-section-card';
@@ -29,6 +28,7 @@ import {
   useMediaQuery,
 } from '@mui/material';
 
+import { memberCodeHelp, memberCodeColumn, displayMemberCode } from '../components/member-code-column';
 import {
   eventTime,
   riderStatus,
@@ -38,8 +38,7 @@ import {
   attendanceRowActions,
 } from './attendance-model';
 
-const studentSearchFields = ['name', 'className', 'divisionName'];
-const noStudents = 'No students are assigned to this stop.';
+const studentSearchFields = ['name', 'memberCode', 'className', 'divisionName'];
 const attendanceOptions = Object.keys(riderStatusColors).map((status) => ({
   label: status,
   value: status,
@@ -115,6 +114,10 @@ export default function AttendanceRoster(props: Props) {
   const { canMark, showActions, loading, errorContent, stop } = props;
   const roster = 'riders' in props ? props : undefined;
   const riders = roster?.riders ?? [];
+  const noStudents = stop
+    ? `No students assigned to ${stop.name} for this trip`
+    : 'No students are assigned to this stop.';
+  const emptyDescription = 'There are no students to mark at this stop.';
   const timeZone = attendanceTimeZone(roster?.timeZone ?? 'UTC');
   const next = roster?.next;
   const busy = loading || roster?.busy;
@@ -144,7 +147,7 @@ export default function AttendanceRoster(props: Props) {
 
   const query = search.trim().toLowerCase();
   const visible = riders.filter((rider) =>
-    [rider.name, rider.className, rider.divisionName].some((part) =>
+    [rider.name, rider.memberCode, rider.className, rider.divisionName].some((part) =>
       part?.toLowerCase().includes(query)
     )
   );
@@ -201,6 +204,7 @@ export default function AttendanceRoster(props: Props) {
       exportValue: (_, rider) =>
         [rider.name, rider.className, rider.divisionName].filter(Boolean).join(' · '),
     },
+    memberCodeColumn,
     {
       id: 'lastMarkedAt',
       label: 'Last mark',
@@ -255,17 +259,20 @@ export default function AttendanceRoster(props: Props) {
         icon={GlobalIcons.prerequisites}
         title={stop?.name ?? 'Stop Roster'}
         titleTypographyProps={{ ref: headingRef, tabIndex: -1, sx: { overflowWrap: 'anywhere' } }}
-        description={
-          stop
-            ? [roster?.position, boardingStop ? 'Boarding' : 'Drop-off', attendanceTime(stop.time)]
+        action={
+          stop && (
+            <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>
+              {[roster?.position, boardingStop ? 'Boarding' : 'Drop-off', attendanceTime(stop.time)]
                 .filter(Boolean)
-                .join(' · ')
-            : undefined
+                .join(' · ')}
+            </Typography>
+          )
         }
         descriptionTooltip={
-          canMark
+          (canMark
             ? 'Use the row actions to record attendance or handle an exception for a student.'
-            : 'Shows the boarding or drop-off outcome for each student at this stop.'
+            : 'Shows the boarding or drop-off outcome for each student at this stop.') +
+          (desktop ? '' : ` ${memberCodeHelp}`)
         }
         descriptionTooltipLabel="Stop Roster information"
       />
@@ -324,6 +331,10 @@ export default function AttendanceRoster(props: Props) {
         exportContext={roster ? [roster.tripContext, `School time zone: ${timeZone}`] : undefined}
         rowsPerPageOptions={[10, 25, 50]}
         noDataText={noStudents}
+        emptyStatePresentation={{
+          icon: <Iconify icon={GlobalIcons.prerequisites} width={40} />,
+          description: emptyDescription,
+        }}
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
       />
@@ -367,6 +378,9 @@ export default function AttendanceRoster(props: Props) {
               >
                 <Stack spacing={0.5} sx={{ minWidth: 0 }}>
                   <StudentName rider={rider} />
+                  <Typography variant="caption" color="text.secondary">
+                    Member code {displayMemberCode(rider.memberCode)}
+                  </Typography>
                   <StudentStatus rider={rider} boarding={boardingStop} />
                   {rider.lastMarkedAt && (
                     <Typography variant="caption" color="text.secondary">
@@ -397,7 +411,17 @@ export default function AttendanceRoster(props: Props) {
                 </Button>
               </Stack>
             ) : (
-              <EmptyContent title={noStudents} sx={{ p: 1 }} />
+              <Stack alignItems="center" spacing={0.75} sx={{ p: 2, textAlign: 'center' }}>
+                <Iconify
+                  icon={GlobalIcons.prerequisites}
+                  width={40}
+                  sx={{ color: 'text.secondary' }}
+                />
+                <Typography variant="subtitle2">{noStudents}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {emptyDescription}
+                </Typography>
+              </Stack>
             ))}
           {loading ? (
             <Stack aria-hidden spacing={1} sx={{ p: 1 }}>

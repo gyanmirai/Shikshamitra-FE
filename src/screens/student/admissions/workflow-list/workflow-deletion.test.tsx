@@ -60,9 +60,9 @@ it('shows the linked records and blocks deletion when the review finds workflow 
   });
   renderWithProviders(<AdmissionSettingsDeleteDialog target={target} onClose={vi.fn()} />);
 
-  const review = screen.getByRole('dialog', { name: 'Admission Stage Deletion Blocked' });
+  const review = screen.getByRole('dialog', { name: 'Delete Admission Stage?' });
   expect(review).toHaveTextContent('APP-001');
   expect(review).not.toHaveTextContent('Offerings: 0 · Applications: 0');
-  expect(within(review).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  expect(within(review).getByRole('button', { name: 'Delete' })).toBeDisabled();
   expect(mocks.remove).not.toHaveBeenCalled();
 });

@@ -88,7 +88,8 @@ it('checks fresh title eligibility before confirmation despite a warm previously
   try {
     await waitFor(() => expect(reads).toBe(1));
     expect(screen.getByRole('progressbar', { name: 'Checking title deletion' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Delete$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Delete$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   } finally {
     await act(async () => {
       release();

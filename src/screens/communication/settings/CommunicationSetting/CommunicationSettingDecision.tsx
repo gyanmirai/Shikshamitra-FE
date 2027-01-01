@@ -9,14 +9,14 @@ import { useState, useCallback } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
-import { Stack, Alert, Button, TextField, Typography, Autocomplete } from '@mui/material';
+import { Stack, Alert, Button, TextField, Typography, Autocomplete, LinearProgress } from '@mui/material';
 import {
   useGetCommunicationSettingListQuery,
   useChangeCommunicationSettingMutation,
 } from 'src/redux/communication/setting/catalogSettingsApi';
 
-import { CommunicationSettingsDialog } from '../CommunicationSettingsDialog';
 import { getCommunicationSettingError } from './setting-errors';
+import { CommunicationSettingsDialog } from '../CommunicationSettingsDialog';
 
 export const actionLabels = {
   archive: 'Archive',
@@ -74,13 +74,18 @@ export function CommunicationSettingDecision({
     { skip: !checkDefault || !canChooseReplacement || !searchTerm }
   );
   const needsReplacement = checkDefault && (active.currentData?.totalCount ?? 0) > 1;
+  const checkingDefault = checkDefault && active.isFetching;
+  const confirmDisabled =
+    (action === 'archive' && archiveReasonTooLong) ||
+    (checkDefault && (!active.currentData || active.isError || checkingDefault)) ||
+    (needsReplacement && (!canChooseReplacement || !replacement));
   const searchPending = search.trim() !== searchTerm;
   const options = (
     searchPending ? [] : ((searchTerm ? results.currentData : active.currentData)?.items ?? [])
   ).filter((entry) => entry.id !== row.id);
 
-  async function confirm() {
-    if (isLoading) return;
+  const confirm = async () => {
+    if (isLoading || confirmDisabled) return;
     setError('');
     try {
       const record = { kind, id: row.id };
@@ -103,7 +108,7 @@ export function CommunicationSettingDecision({
       if (checkDefault) active.refetch();
       onFailure();
     }
-  }
+  };
 
   return (
     <CommunicationSettingsDialog
@@ -116,14 +121,10 @@ export function CommunicationSettingDecision({
       actionIcon={actionIcon}
       actionColor={action === 'delete' ? undefined : 'inherit'}
       busy={isLoading}
-      confirmDisabled={
-        (action === 'archive' && archiveReasonTooLong) ||
-        (checkDefault && (!active.currentData || active.isError || active.isFetching)) ||
-        (needsReplacement && (!canChooseReplacement || !replacement))
-      }
+      confirmDisabled={confirmDisabled}
       onConfirm={confirm}
     >
-      <Stack spacing={2}>
+      <Stack spacing={2} sx={checkDefault ? { minHeight: 96 } : undefined}>
         {error && <Alert severity="error">{error}</Alert>}
         {action === 'archive' && (
           <Stack spacing={1}>
@@ -156,7 +157,15 @@ export function CommunicationSettingDecision({
           </Typography>
         )}
         {action === 'delete' && <Typography>This entry will be permanently removed.</Typography>}
-        {checkDefault && active.isError && (
+        {checkingDefault && (
+          <Stack spacing={1} role="status">
+            <Typography variant="body2" color="text.secondary">
+              Checking active replacement options…
+            </Typography>
+            <LinearProgress aria-hidden color="inherit" />
+          </Stack>
+        )}
+        {checkDefault && !checkingDefault && active.isError && (
           <Alert
             severity="error"
             action={
@@ -168,7 +177,7 @@ export function CommunicationSettingDecision({
             Could not check for an active replacement.
           </Alert>
         )}
-        {needsReplacement &&
+        {needsReplacement && !checkingDefault && !active.isError &&
           (canChooseReplacement ? (
             <Autocomplete
               options={options}

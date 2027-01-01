@@ -57,6 +57,7 @@ import {
   TableContainer,
 } from '@mui/material';
 
+import { memberCodeColumn } from '../components/member-code-column';
 import { TransportDrawer } from '../components/transport-form-drawer';
 import { settingsActionColumn } from '../settings/settings-action-column';
 import WorkspaceSeatPanel, { SeatDirectionControl } from './workspace-seat-panel';
@@ -451,6 +452,7 @@ function Workspace({
   };
   const columns: IColumn[] = [
     { id: 'name', label: 'Student', rowHeader: true, minWidth: 140 },
+    memberCodeColumn,
     { id: 'classDivision', label: 'Class', minWidth: 75 },
     { id: 'stop', label: 'Stop', minWidth: 100 },
     {
@@ -826,7 +828,7 @@ function Workspace({
                   })}
                   rowProps={(row) => ({ selected: row.assignmentId === studentId })}
                   isSearch
-                  searchableFields={['name', 'classDivision', 'stop', 'seat']}
+                  searchableFields={['name', 'memberCode', 'classDivision', 'stop', 'seat']}
                   isPagination
                   showColumns
                   showExport

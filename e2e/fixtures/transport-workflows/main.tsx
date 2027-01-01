@@ -20,12 +20,15 @@ import { financePermissions } from 'src/constants/finance-menu';
 import Link from './navigation';
 import { api } from './mock-service';
 import { StudentTransportProfilePreview } from './student-profile';
+import { SettingDeletionPreview } from './setting-deletion-preview';
+import { AsyncDeletionPreview } from './async-deletion-preview';
 import { profileEnd, profileStart, profileYearId } from './student-profile-data';
 
 const query = new URLSearchParams(window.location.search);
 const readOnly = query.has('readonly');
 const isStudentProfilePreview = window.location.pathname === '/student-transport-preview';
 const profilePermission = query.get('access');
+const isIndependentDeletionPreview = window.location.pathname === '/async-deletion-preview';
 const profilePermissions = isStudentProfilePreview ? [
   studentPermissions.records.studentList,
   ...(profilePermission !== 'denied' ? [transportRequestPermissions.view] : []),
@@ -36,6 +39,7 @@ const profilePermissions = isStudentProfilePreview ? [
 const allPermissions = [transportPermissions.root, transportPermissions.dashboard,
   ...transportSetupViewPermissions, transportNotificationPermissions.view,
   ...profilePermissions,
+  ...(isIndependentDeletionPreview ? [financePermissions.fees.settings.chargeCategoryActions.view, financePermissions.fees.settings.chargeCategoryActions.delete] : []),
   ...(readOnly ? [] : [transportNotificationPermissions.manage, transportNotificationPermissions.remove])];
 const store = configureStore({
   reducer: {
@@ -51,6 +55,8 @@ const store = configureStore({
 function Workspace() {
   const pathname = usePathname();
   if (pathname === '/student-transport-preview') return <StudentTransportProfilePreview />;
+  if (pathname === '/setting-deletion-preview') return <SettingDeletionPreview />;
+  if (pathname === '/async-deletion-preview') return <AsyncDeletionPreview />;
   if (pathname === transportPaths.setup || pathname === '/') return <TransportSetupScreen />;
   return <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', p: 1, minWidth: 0 }}>
     <Stack direction="row" sx={{ mb: 1 }}><Button component={Link} href={transportPaths.setup}>Setup guide</Button></Stack>

@@ -1,8 +1,10 @@
+import { Fragment } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { parseWallClockTime } from 'src/utils/time-of-day';
-import { Box, Stack, Button, Typography } from '@mui/material';
+import { Box, Stack, IconButton, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { operatingDays } from './route-timing-fields';
@@ -65,7 +67,7 @@ function EndpointName({
 }) {
   const label = useRouteEndpointLabel(endpoint);
   return (
-    <Typography variant="body2">
+    <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
       {label || fallback}
       {endpoint?.source === 'Map' && label && label !== 'Google Maps location' && (
         <Typography
@@ -97,20 +99,36 @@ function EndpointSummary({
       aria-label={direction ? `${direction} endpoints` : undefined}
       direction="row"
       spacing={0.75}
-      alignItems="center"
+      alignItems="baseline"
       useFlexGap
-      flexWrap="wrap"
     >
-      {direction && <Typography variant="subtitle2">{direction}</Typography>}
-      <EndpointName endpoint={start} fallback="Start point pending" />
-      <Iconify
-        icon={GlobalIcons.arrowRight}
-        role="img"
-        aria-label="to"
-        width={16}
-        sx={{ color: 'text.secondary' }}
-      />
-      <EndpointName endpoint={end} fallback="End point pending" />
+      {direction && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ minWidth: '7ch', flexShrink: 0 }}
+        >
+          {direction}
+        </Typography>
+      )}
+      <Stack
+        direction="row"
+        spacing={0.75}
+        alignItems="center"
+        useFlexGap
+        flexWrap="wrap"
+        sx={{ minWidth: 0 }}
+      >
+        <EndpointName endpoint={start} fallback="Start point pending" />
+        <Iconify
+          icon={GlobalIcons.arrowRight}
+          role="img"
+          aria-label="to"
+          width={16}
+          sx={{ color: 'text.secondary', flexShrink: 0 }}
+        />
+        <EndpointName endpoint={end} fallback="End point pending" />
+      </Stack>
     </Stack>
   );
 }
@@ -135,19 +153,22 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
       },
     ];
   });
+  const showTimings = Boolean(timingRows.length || onEdit);
 
   function editAction(section: RouteSummarySection, label: string) {
     return (
       onEdit && (
-        <Button
-          type="button"
-          size="small"
-          variant="outlined"
-          color="inherit"
-          onClick={() => onEdit(section)}
-        >
-          {label}
-        </Button>
+        <CustomTooltip title={label} describeChild>
+          <IconButton
+            type="button"
+            size="small"
+            aria-label={label}
+            onClick={() => onEdit(section)}
+            sx={{ flexShrink: 0 }}
+          >
+            <Iconify icon={GlobalIcons.edit} />
+          </IconButton>
+        </CustomTooltip>
       )
     );
   }
@@ -156,67 +177,129 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
     <Stack spacing={2} sx={{ minWidth: 0 }}>
       <FormSectionCard
         title="Route Summary"
+        aria-label="Route Summary"
         icon={GlobalIcons.transportRoute}
-        descriptionTooltip="Review the route identity and the start and end points for its services."
-        action={editAction('details', 'Edit details')}
+        descriptionTooltip="Review the route identity, service endpoints and saved timings."
         contentSpacing={1.5}
+        sx={{ minWidth: 0, containerType: 'inline-size' }}
       >
-        <Stack spacing={0.75} sx={{ overflowWrap: 'anywhere' }}>
-          <Typography component="h3" variant="h6">
-            {details.name?.trim() || 'Route name pending'}
-          </Typography>
-          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-            <Typography variant="body2" color="text.secondary">
-              {details.code?.trim() || 'Route code pending'}
-            </Typography>
-            {farePending && <Label color="warning">Fare pending</Label>}
-          </Stack>
-          {details.routeEndpoints && details.serviceDirection ? (
-            getSetupDirections(details.serviceDirection).map((direction) => {
-              const [start, end] = routeEndpointPairs[direction];
-              return (
-                <EndpointSummary
-                  key={direction}
-                  direction={direction}
-                  start={details.routeEndpoints?.[start]}
-                  end={details.routeEndpoints?.[end]}
-                />
-              );
-            })
-          ) : (
-            <EndpointSummary
-              start={{ source: 'Legacy', label: details.startPoint }}
-              end={{ source: 'Legacy', label: details.endPoint }}
-            />
-          )}
-          {details.description?.trim() && (
-            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>
-              {details.description.trim()}
-            </Typography>
-          )}
-        </Stack>
-        {(timingRows.length > 0 || onEdit) && (
+        <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
           <Stack
             direction="row"
-            alignItems="baseline"
-            justifyContent="space-between"
+            spacing={1}
+            alignItems="center"
+            useFlexGap
             flexWrap="wrap"
-            gap={1.5}
+            sx={{ flex: '1 1 200px', minWidth: 0 }}
           >
-            <Stack direction="row" flexWrap="wrap" gap={2} component="dl" sx={{ m: 0 }}>
-              {timingRows.map(({ direction, value }) => (
-                <Box key={direction}>
-                  <Typography component="dt" variant="caption" color="text.secondary">
-                    {direction} timing
-                  </Typography>
-                  <Typography component="dd" variant="body2" sx={{ m: 0 }}>
-                    {value}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
-            {editAction('timings', 'Edit timings')}
+            <Typography component="h3" variant="h6" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              {details.name?.trim() || 'Route name pending'}
+            </Typography>
+            {details.code?.trim() ? (
+              <Label>
+                <span>{details.code.trim()}</span>
+              </Label>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Route code pending
+              </Typography>
+            )}
+            {farePending && <Label color="warning">Fare pending</Label>}
           </Stack>
+          {onEdit && <Box sx={{ ml: 'auto' }}>{editAction('details', 'Edit details')}</Box>}
+        </Stack>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 2,
+            ...(showTimings && {
+              '@container (min-width: 560px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+            }),
+          }}
+        >
+          <Stack role="group" aria-label="Routes" spacing={1} sx={{ minWidth: 0 }}>
+            <Stack direction="row" alignItems="center" sx={{ minHeight: onEdit ? 30 : undefined }}>
+              <Typography component="h4" variant="subtitle2">
+                Routes
+              </Typography>
+            </Stack>
+            {details.routeEndpoints && details.serviceDirection ? (
+              getSetupDirections(details.serviceDirection).map((direction) => {
+                const [start, end] = routeEndpointPairs[direction];
+                return (
+                  <EndpointSummary
+                    key={direction}
+                    direction={direction}
+                    start={details.routeEndpoints?.[start]}
+                    end={details.routeEndpoints?.[end]}
+                  />
+                );
+              })
+            ) : (
+              <EndpointSummary
+                start={{ source: 'Legacy', label: details.startPoint }}
+                end={{ source: 'Legacy', label: details.endPoint }}
+              />
+            )}
+          </Stack>
+          {showTimings && (
+            <Stack role="group" aria-label="Timings" spacing={1} sx={{ minWidth: 0 }}>
+              <Stack
+                direction="row"
+                alignItems="center"
+                flexWrap="wrap"
+                justifyContent="space-between"
+                gap={1}
+              >
+                <Typography component="h4" variant="subtitle2">
+                  Timings
+                </Typography>
+                {editAction('timings', 'Edit timings')}
+              </Stack>
+              {timingRows.length ? (
+                <Box
+                  component="dl"
+                  sx={{
+                    m: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'max-content minmax(0, 1fr)',
+                    gap: 1,
+                    alignItems: 'baseline',
+                  }}
+                >
+                  {timingRows.map(({ direction, value }) => (
+                    <Fragment key={direction}>
+                      <Typography component="dt" variant="caption" color="text.secondary">
+                        {direction} timing
+                      </Typography>
+                      <Typography
+                        component="dd"
+                        variant="body2"
+                        sx={{ m: 0, overflowWrap: 'anywhere' }}
+                      >
+                        {value}
+                      </Typography>
+                    </Fragment>
+                  ))}
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  Times pending
+                </Typography>
+              )}
+            </Stack>
+          )}
+        </Box>
+        {details.description?.trim() && (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
+          >
+            {details.description.trim()}
+          </Typography>
         )}
       </FormSectionCard>
 
@@ -229,16 +312,27 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
         contentSpacing={1}
       >
         {stops.length ? (
-          <Box component="ol" sx={{ my: 0, pl: 3, overflowWrap: 'anywhere' }}>
+          <Box
+            component="ol"
+            sx={{
+              m: 0,
+              p: 0,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 160px), 1fr))',
+              rowGap: 1,
+              columnGap: 2,
+              listStyleType: 'decimal',
+              listStylePosition: 'inside',
+              overflowWrap: 'anywhere',
+            }}
+          >
             {stops.map((stop) => (
               <Typography
                 key={stop.id}
                 component="li"
                 variant="body2"
                 sx={{
-                  py: 0.75,
-                  pl: 1,
-                  '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' },
+                  minWidth: 0,
                   '&::marker': { color: 'text.secondary' },
                 }}
               >

@@ -16,16 +16,15 @@ import {
   Grid,
   Stack,
   Button,
-  Divider,
   FormLabel,
   Typography,
   FormControl,
   FormHelperText,
 } from '@mui/material';
 
-import { withTripVehicle } from './route-planning-model';
 import { StopTimetableDialog } from './stop-timetable-dialog';
 import { formatScheduleTimes, formatOperatingDays } from './route-summary';
+import { withTripVehicle, formatTripVehicleLabel } from './route-planning-model';
 import { setupTripKey, getSetupDirections, setupOperatingDays } from './route-setup-model';
 import { TripTimeField, useTripDriverOptions, useTripVehicleOptions } from './route-timing-fields';
 
@@ -80,7 +79,10 @@ function ScheduleFields({
     Number(trip.seatCapacity) <= vehicleCapacity;
   const vehicleOptions = [
     { label: 'Unassigned', value: '' },
-    ...vehicles.map(({ label, value }) => ({ label, value })),
+    ...vehicles.map((vehicle) => ({
+      label: formatTripVehicleLabel(vehicle),
+      value: vehicle.value,
+    })),
     ...(trip.vehicleId && !vehicles.some((option) => option.value === trip.vehicleId)
       ? [{ label: 'Current assignment', value: trip.vehicleId }]
       : []),
@@ -151,7 +153,9 @@ function ScheduleFields({
               error={Boolean(capacityError)}
               helperText={
                 capacityError ??
-                (hasRatedCapacity ? `Selected vehicle has ${vehicleCapacity} seats.` : undefined)
+                (hasRatedCapacity && Number(trip.seatCapacity) !== vehicleCapacity
+                  ? `Selected vehicle has ${vehicleCapacity} seats.`
+                  : undefined)
               }
             />
           </ShakingTextField>
@@ -218,7 +222,7 @@ function ScheduleFields({
               }}
             >
               <FormLabel component="legend">Operating days</FormLabel>
-              <Stack direction="row" flexWrap="wrap" gap={1.25} sx={{ mt: 0.75 }}>
+              <Stack direction="row" flexWrap="wrap" gap={0.25} sx={{ mt: 0.75 }}>
                 {setupOperatingDays.map((day) => {
                   const selected = trip.operatingDays.includes(day);
                   return (
@@ -227,6 +231,7 @@ function ScheduleFields({
                       dayName={weekdayNames[day]}
                       selected={selected}
                       error={Boolean(daysError)}
+                      compact
                       onClick={() =>
                         form.setFieldValue(
                           `${tripKey}.operatingDays`,
@@ -244,18 +249,12 @@ function ScheduleFields({
           </ShakingTextField>
         </Grid>
       </Grid>
-      <Divider />
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ xs: 'flex-start', sm: 'center' }}
-        justifyContent="space-between"
-        spacing={1}
-      >
-        <Box>
-          <Typography variant="subtitle2">Stop Timetable</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {count} {count === 1 ? 'stop' : 'stops'} selected
-          </Typography>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={0.75}>
+            <Typography variant="subtitle2">Stop Timetable</Typography>
+            <Label>{`${count} ${count === 1 ? 'stop' : 'stops'} selected`}</Label>
+          </Stack>
           {timetableError && (
             <FormHelperText error>
               {typeof timetableError === 'string'
@@ -269,10 +268,12 @@ function ScheduleFields({
           type="button"
           size="small"
           variant="outlined"
+          color="inherit"
           startIcon={<Iconify icon={GlobalIcons.edit} />}
           onClick={() => setTimetableOpen(true)}
+          sx={{ flexShrink: 0 }}
         >
-          Edit stop timetable
+          Stop timetable
         </Button>
       </Stack>
       {timetableOpen && (

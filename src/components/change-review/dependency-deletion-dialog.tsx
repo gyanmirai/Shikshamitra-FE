@@ -12,17 +12,7 @@ import { useId, useRef, useState, useEffect } from 'react';
 import CustomAccordion from 'src/components/custom-accordian';
 import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import {
-  Box,
-  Paper,
-  Stack,
-  Button,
-  Skeleton,
-  Typography,
-  DialogActions,
-  AccordionSummary,
-} from '@mui/material';
+import { Box, Paper, Stack, Button, Typography, AccordionSummary } from '@mui/material';
 
 type Props = {
   reviewLabel: string;
@@ -32,7 +22,7 @@ type Props = {
   getResourceLabel?: (item: DeletionReviewItem) => string;
   contextIcon?: string;
   closeOnBlocked?: boolean;
-  pendingConfirmationLabel?: string;
+  maxWidth?: 'xs' | 'sm';
   confirmationContext?: string;
   onRefresh: () => Promise<unknown>;
   onDelete: (item: DeletionReviewItem) => Promise<void>;
@@ -154,7 +144,7 @@ export function DependencyDeletionDialog({
   getResourceLabel,
   contextIcon,
   closeOnBlocked = false,
-  pendingConfirmationLabel,
+  maxWidth = 'xs',
   confirmationContext,
   onRefresh,
   onDelete,
@@ -166,6 +156,7 @@ export function DependencyDeletionDialog({
   const [isSubmitting, setSubmitting] = useState(false);
   const [section, setSection] = useState<'records' | 'dependencies' | null>('records');
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [isRefreshing, setRefreshing] = useState(false);
   const submitting = useRef(false);
   const lastReviewNotice = useRef<string>(undefined);
   const rejectedDeletion = useRef(false);
@@ -185,9 +176,10 @@ export function DependencyDeletionDialog({
   const hasLoadError = Boolean(loadError);
   const dismissBlockedReview = closeOnBlocked && hasProtectedUsage && !hasLoadError;
   const noticeSeverity = loadError?.canRetry ? 'error' : 'warning';
+  const checking = isLoading || isRefreshing;
 
   useEffect(() => {
-    if (isLoading || isSubmitting || lastReviewNotice.current === reviewNotice) return;
+    if (checking || isSubmitting || lastReviewNotice.current === reviewNotice) return;
     lastReviewNotice.current = reviewNotice;
     if (reviewNotice && (!rejectedDeletion.current || hasLoadError)) {
       shikshaMitraToast[noticeSeverity]({
@@ -199,35 +191,56 @@ export function DependencyDeletionDialog({
   }, [
     dismissBlockedReview,
     hasLoadError,
-    isLoading,
+    checking,
     isSubmitting,
     noticeSeverity,
     onClose,
     reviewNotice,
   ]);
   const original =
-    !isLoading &&
+    !checking &&
     !loadError &&
     !hasProtectedUsage &&
     review?.canDelete &&
     review.target.concurrencyStamp
       ? review.target
       : undefined;
-  const confirmation = selected ?? (stayOnReview ? undefined : original);
+  const selectionIsCurrent =
+    selected &&
+    !checking &&
+    !loadError &&
+    !hasProtectedUsage &&
+    [original, ...dependencies.filter(canDeleteDependency)].some(
+      (item) =>
+        item?.kind === selected.kind &&
+        item.id === selected.id &&
+        item.concurrencyStamp === selected.concurrencyStamp
+    );
+  const confirmation = selected
+    ? selectionIsCurrent
+      ? selected
+      : undefined
+    : stayOnReview
+      ? undefined
+      : original;
+  const activeSelection = selected && (checking || selectionIsCurrent) ? selected : undefined;
   const confirmsOriginal =
     confirmation?.kind === review?.target.kind && confirmation?.id === review?.target.id;
 
   const refresh = async () => {
     setRefreshFailed(false);
+    setRefreshing(true);
     try {
       await onRefresh();
     } catch {
       setRefreshFailed(true);
+    } finally {
+      setRefreshing(false);
     }
   };
 
   const confirm = async () => {
-    if (!confirmation || submitting.current || isLoading || loadError) return;
+    if (!confirmation || submitting.current || checking || loadError) return;
 
     submitting.current = true;
     setSubmitting(true);
@@ -255,63 +268,13 @@ export function DependencyDeletionDialog({
     }
   };
 
-  const checkingConfirmation = Boolean(pendingConfirmationLabel && isLoading && !stayOnReview);
-  if (!checkingConfirmation && (dismissBlockedReview || (closeOnBlocked && isLoading && !review)))
-    return null;
-
-  if (confirmation || checkingConfirmation) {
-    const resourceLabel = confirmation
-      ? getResourceLabel?.(confirmation) ?? confirmation.label
-      : pendingConfirmationLabel;
-    return (
-      <ConfirmDialog
-        open
-        title={`Delete ${resourceLabel}?`}
-        icon="error"
-        content={
-          <Stack spacing={1}>
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {confirmation ? (
-                <>
-                  <strong>{confirmation.name}</strong> will be permanently deleted.
-                </>
-              ) : (
-                'Checking whether this form can be deleted.'
-              )}
-            </Typography>
-            {confirmation && confirmsOriginal && confirmationContext && (
-              <Typography variant="body2" color="text.secondary">
-                {confirmationContext}
-              </Typography>
-            )}
-          </Stack>
-        }
-        onClose={selected ? () => setSelected(undefined) : onClose}
-        lockOnActionLoading={!checkingConfirmation}
-        disableCancel={isSubmitting}
-        action={
-          <LoadingButton
-            type="button"
-            size="small"
-            variant="contained"
-            color="error"
-            loading={isSubmitting || checkingConfirmation}
-            disabled={isLoading || Boolean(loadError)}
-            startIcon={<Iconify icon={GlobalIcons.delete} />}
-            onClick={confirm}
-          >
-            Delete
-          </LoadingButton>
-        }
-      />
-    );
-  }
+  if (dismissBlockedReview && !checking && !isSubmitting) return null;
 
   const hasEligibleDependency = !hasProtectedUsage && dependencies.some(canDeleteDependency);
   const linkedExpanded = section === 'dependencies' || (section === 'records' && !records.length);
-  const title = hasProtectedUsage
-    ? `${reviewLabel} Deletion Blocked`
-    : `Review ${reviewLabel} Deletion`;
+  const resourceLabel = activeSelection
+    ? (getResourceLabel?.(activeSelection) ?? activeSelection.label)
+    : reviewLabel;
   const linkedSettings = (
     <Box
       component={hasProtectedUsage ? 'ul' : 'ol'}
@@ -425,27 +388,26 @@ export function DependencyDeletionDialog({
   );
 
   return (
-    <CustomDialog
+    <ConfirmDialog
       open
-      title={title}
+      title={`Delete ${resourceLabel}?`}
       titleInfo="The review checks this item for links and records that can prevent deletion."
-      maxWidth="sm"
-      hasForm={false}
-      guardUnsavedChanges={false}
-      disableClose={isSubmitting}
-      handleClose={onClose}
-    >
-      <DialogScrollContent>
-        <Stack spacing={2} aria-busy={isLoading || isSubmitting}>
-          {isLoading || isSubmitting ? (
-            <Stack spacing={1} role="status" aria-label="Checking deletion eligibility">
-              <Skeleton variant="text" width="55%" />
-              <Skeleton variant="rounded" height={56} />
-            </Stack>
+      icon="error"
+      maxWidth={maxWidth}
+      showCloseButton
+      disableCancel={isSubmitting}
+      lockOnActionLoading={false}
+      onClose={activeSelection ? () => setSelected(undefined) : onClose}
+      content={
+        <Stack spacing={2} sx={{ minHeight: 64 }} aria-busy={checking || isSubmitting}>
+          {checking ? (
+            <Typography variant="body2" role="status" aria-label="Checking deletion eligibility">
+              Checking whether this {resourceLabel.toLowerCase()} can be deleted.
+            </Typography>
           ) : loadError ? (
             <Stack spacing={1} alignItems="flex-start">
               <Typography variant="body2" color="text.secondary">
-                Deletion review unavailable.
+                {loadError.message}
               </Typography>
               {loadError.canRetry && (
                 <Button
@@ -462,11 +424,38 @@ export function DependencyDeletionDialog({
                 </Button>
               )}
             </Stack>
+          ) : confirmation ? (
+            <Stack spacing={1}>
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                Are you sure you want to delete <strong>{confirmation.name}</strong>? This action
+                cannot be undone.
+              </Typography>
+              {confirmsOriginal && confirmationContext && (
+                <Typography variant="body2" color="text.secondary">
+                  {confirmationContext}
+                </Typography>
+              )}
+            </Stack>
           ) : review ? (
             <>
-              <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
-                {review.target.name}
-              </Typography>
+              {hasProtectedUsage ? (
+                <Stack spacing={1}>
+                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    <strong>{review.target.name}</strong>
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {blocker}
+                  </Typography>
+                </Stack>
+              ) : (
+                <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+                  {review.target.name}
+                </Typography>
+              )}
               {records.length > 0 && (
                 <ReviewDisclosure
                   title="Saved records"
@@ -495,6 +484,11 @@ export function DependencyDeletionDialog({
                         Delete the available settings one at a time, starting at the top.
                       </Typography>
                     )}
+                    {!hasEligibleDependency && !original && (
+                      <Typography variant="body2" color="text.secondary">
+                        Resolve the linked settings before deleting this item.
+                      </Typography>
+                    )}
                     <Paper variant="outlined" sx={{ borderRadius: 2 }}>
                       {linkedSettings}
                     </Paper>
@@ -514,20 +508,21 @@ export function DependencyDeletionDialog({
             </Typography>
           )}
         </Stack>
-      </DialogScrollContent>
-      {original && !isSubmitting && (
-        <DialogActions>
-          <Button
-            size="small"
-            variant="contained"
-            color="error"
-            startIcon={<Iconify icon={GlobalIcons.delete} />}
-            onClick={() => setSelected(original)}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      )}
-    </CustomDialog>
+      }
+      action={
+        <LoadingButton
+          type="button"
+          size="small"
+          variant="contained"
+          color="error"
+          loading={checking || isSubmitting}
+          disabled={checking || Boolean(loadError) || (!confirmation && !original)}
+          startIcon={<Iconify icon={GlobalIcons.delete} />}
+          onClick={confirmation ? confirm : () => setSelected(original)}
+        >
+          Delete
+        </LoadingButton>
+      }
+    />
   );
 }

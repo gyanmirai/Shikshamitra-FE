@@ -3,10 +3,11 @@ import type { RootState } from 'src/redux/store';
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import CommunicationSettingPage from './index';
+import { CommunicationSettingDecision } from './CommunicationSettingDecision';
 
 const mocks = vi.hoisted(() => ({
   permissions: [] as { name: string; isGranted: boolean }[],
@@ -122,6 +123,26 @@ function grant(...names: string[]) {
 }
 
 describe('Communication settings route and action guards', () => {
+  it('keeps the default-delete confirmation mounted while checking replacement eligibility', async () => {
+    const row = { id: 'default-type', name: 'Workshop', isActive: true, isDefault: true, canDelete: true };
+    const options = { kind: 'event-types' as const, decision: { row, action: 'delete' as const }, title: 'Event Type', canChooseReplacement: true, onClose: vi.fn(), onSuccess: vi.fn(), onFailure: vi.fn() };
+    mocks.list.mockReturnValue({ isFetching: true, refetch: vi.fn() });
+    const view = render(<CommunicationSettingDecision {...options} />);
+    const dialog = screen.getByRole('dialog', { name: 'Delete Workshop?' });
+    const deleteButton = within(dialog).getByRole('button', { name: 'Delete' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Checking active replacement options');
+    expect(deleteButton).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    fireEvent.click(deleteButton);
+    expect(mocks.change).not.toHaveBeenCalled();
+    mocks.list.mockReturnValue({ currentData: { items: [row], totalCount: 1 }, isFetching: false, refetch: vi.fn() });
+    view.rerender(<CommunicationSettingDecision {...options} />);
+    expect(screen.getByRole('dialog', { name: 'Delete Workshop?' })).toBe(dialog);
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    await waitFor(() => expect(mocks.change).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'event-types', id: row.id, action: 'delete' })));
+  });
+
   it('does not load management rows with Provider Settings access alone', () => {
     grant(...visibility, 'Communication.Settings.ProviderSettings.View');
     render(<CommunicationSettingPage kind="event-types" />);
