@@ -1,3 +1,5 @@
+import type { IRoom } from 'src/screens/setting/RoomManagement/RoomCreateManagement/types';
+
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Toaster } from 'sonner';
@@ -12,6 +14,9 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { useGetClassQuery } from 'src/redux/class/classApi';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { useGetRoomsQuery } from 'src/redux/InstituteSetup/RoomApi/RoomApi';
+import RoomForm from 'src/screens/setting/RoomManagement/RoomCreateManagement/components/AddRoomForm';
+import { useBoolean } from 'src/hooks/use-boolean';
 import { useGetDivisionQuery } from 'src/redux/division/divisionApi';
 import { ClassForm } from 'src/components/academic-setup/class-setup';
 import { DivisionForm } from 'src/components/academic-setup/division-setup';
@@ -23,7 +28,11 @@ import { Box, Alert, Stack, Button, Typography, CssBaseline } from '@mui/materia
 dayjs.extend(customParseFormat);
 const { stageId, afternoon } = await (await fetch('/fixture/context')).json();
 const store = configureStore({
-  reducer: { confirmPopup: () => ({ isChanges: false }), [api.reducerPath]: api.reducer },
+  reducer: {
+    confirmPopup: () => ({ isChanges: false }),
+    auth: () => ({ permissions: [] }),
+    [api.reducerPath]: api.reducer,
+  },
   middleware: (defaults) => defaults({ serializableCheck: false }).concat(api.middleware),
 });
 
@@ -43,6 +52,9 @@ function Workspace() {
     name: string;
     strength: number;
   }>(null);
+  const roomForm = useBoolean();
+  const [selectedRoom, setSelectedRoom] = useState<IRoom | null>(null);
+  const { data: rooms } = useGetRoomsQuery();
   const { data: standards } = useGetClassQuery(undefined);
   const { data: divisions } = useGetDivisionQuery(undefined);
   const stageStandards = (standards?.items ?? []).filter(
@@ -173,6 +185,23 @@ function Workspace() {
                 </Button>
               </Stack>
             )
+          )}
+          <Typography variant="h6" sx={{ mt: 2 }}>
+            Rooms
+          </Typography>
+          {rooms?.items.map((room) => (
+            <Button
+              key={room.id}
+              onClick={() => {
+                setSelectedRoom(room);
+                roomForm.onTrue();
+              }}
+            >
+              Open room {room.roomName}
+            </Button>
+          ))}
+          {roomForm.value && (
+            <RoomForm open={roomForm} onClose={roomForm.onFalse} editData={selectedRoom} />
           )}
           <CustomDialog title={dialog} open={Boolean(dialog)} handleClose={close}>
             {dialog.includes('Standard') ? (

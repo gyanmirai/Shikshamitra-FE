@@ -236,11 +236,11 @@ it('sends shared-table pagination, numeric column filters and sorting to the ser
   await screen.findByText('A101');
   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
   await waitFor(() => expect(requests.at(-1)?.searchParams.get('skipCount')).toBe('25'));
-  fireEvent.click(screen.getByRole('button', { name: 'Filter Capacity' }));
-  const filter = screen.getByRole('dialog', { name: 'Filter Capacity' });
+  fireEvent.click(screen.getByRole('button', { name: 'Filter Seating Capacity' }));
+  const filter = screen.getByRole('dialog', { name: 'Filter Seating Capacity' });
   fireEvent.mouseDown(within(filter).getByRole('combobox', { name: /Filter Type/ }));
   fireEvent.click(screen.getByRole('option', { name: 'Greater Than' }));
-  fireEvent.change(within(filter).getByLabelText(/^Capacity/), { target: { value: '20' } });
+  fireEvent.change(within(filter).getByLabelText(/^Seating Capacity/), { target: { value: '20' } });
   fireEvent.click(within(filter).getByRole('button', { name: 'Apply' }));
   await waitFor(() =>
     expect(JSON.parse(requests.at(-1)?.searchParams.get('columnFilters') ?? '[]')).toEqual([
@@ -248,6 +248,43 @@ it('sends shared-table pagination, numeric column filters and sorting to the ser
     ])
   );
   expect(requests.at(-1)?.searchParams.get('skipCount')).toBe('0');
-  fireEvent.click(screen.getByRole('button', { name: 'Sort by Capacity' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sort by Seating Capacity' }));
   await waitFor(() => expect(requests.at(-1)?.searchParams.get('sorting')).toBe('capacity asc'));
+});
+
+it('shows assigned division capacity separately from seating capacity and identifies overcapacity', async () => {
+  mswServer.use(
+    http.get('*/api/app/room', () =>
+      HttpResponse.json({
+        items: [
+          {
+            ...room,
+            assignedDivisions: [
+              {
+                divisionId: 'division-a',
+                className: 'Class 1',
+                divisionName: 'A',
+                academicYearName: '2026-27',
+                strength: 45,
+              },
+              {
+                divisionId: 'division-b',
+                className: 'Class 2',
+                divisionName: 'B',
+                academicYearName: '2026-27',
+                strength: 30,
+              },
+            ],
+          },
+        ],
+        totalCount: 1,
+      })
+    )
+  );
+  renderTable();
+  expect(
+    await screen.findByText('Class 1 / A (2026-27): 45 (exceeds seating capacity)')
+  ).toBeVisible();
+  expect(screen.getByText('Class 2 / B (2026-27): 30')).toBeVisible();
+  expect(screen.getByText('40')).toBeVisible();
 });
