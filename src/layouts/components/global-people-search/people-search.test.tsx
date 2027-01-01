@@ -1,6 +1,8 @@
 import type { AnchorHTMLAttributes } from 'react';
+import type { AvatarProps } from '@mui/material/Avatar';
 
 import { Provider } from 'react-redux';
+import Avatar from '@mui/material/Avatar';
 import { configureStore } from '@reduxjs/toolkit';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { ProgressBar } from 'src/components/progress-bar';
@@ -13,7 +15,26 @@ import { STUDENT_EMPTY_STATE_SRC } from 'src/assets/illustrations/student-charac
 import { GlobalPeopleSearch } from './index';
 import { PeopleSearch } from './people-search';
 
-const { lookup, push } = vi.hoisted(() => ({ lookup: vi.fn(), push: vi.fn() }));
+const { lookup, push, studentPhoto, staffPhoto } = vi.hoisted(() => ({
+  lookup: vi.fn(),
+  push: vi.fn(),
+  studentPhoto: vi.fn(),
+  staffPhoto: vi.fn(),
+}));
+
+vi.mock('src/screens/student/components/student-photo-avatar', () => ({
+  default: ({
+    studentId,
+    hasPhoto,
+    ...props
+  }: AvatarProps & { studentId: string; hasPhoto: boolean }) => {
+    studentPhoto(studentId, hasPhoto);
+    return <Avatar {...props} src="/student-photo.png" />;
+  },
+}));
+vi.mock('src/screens/hr/employee/use-employee-photo', () => ({
+  useEmployeePhoto: (...args: unknown[]) => staffPhoto(...args),
+}));
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({
@@ -121,6 +142,44 @@ describe('header people search', () => {
     fireEvent.keyDown(field, { key: 'ArrowDown' });
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(push).toHaveBeenCalledWith('/hr/employee?employee=employee-one');
+  });
+
+  it('loads uploaded student and staff photos and keeps initials for records without photos', () => {
+    vi.useFakeTimers();
+    staffPhoto.mockReturnValue({ url: '/staff-photo.png' });
+    lookup.mockReturnValue({
+      currentData: {
+        students: [
+          { id: 'student-one', name: 'Riya Patel', identifier: '101', hasPhoto: true },
+          { id: 'student-two', name: 'Ravi Patel', identifier: '102', hasPhoto: false },
+        ],
+        staff: [
+          { id: 'staff-one', name: 'Rita Patel', identifier: 'EMP-1', hasPhoto: true },
+          { id: 'staff-two', name: 'Raj Patel', identifier: 'EMP-2', hasPhoto: false },
+        ],
+      },
+    });
+    render(<PeopleSearch owner="tenant:user" canSeeStudents canSeeStaff compact={false} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Patel' } });
+    act(() => vi.advanceTimersByTime(250));
+    expect(studentPhoto).toHaveBeenCalledWith('student-one', true);
+    expect(staffPhoto).toHaveBeenCalledWith('staff-one', true);
+    expect(studentPhoto).not.toHaveBeenCalledWith('student-two', expect.anything());
+    expect(staffPhoto).not.toHaveBeenCalledWith('staff-two', expect.anything());
+    expect(screen.getByRole('link', { name: /Riya Patel/ }).querySelector('img')).toHaveAttribute(
+      'src',
+      '/student-photo.png'
+    );
+    expect(screen.getByRole('link', { name: /Rita Patel/ }).querySelector('img')).toHaveAttribute(
+      'src',
+      '/staff-photo.png'
+    );
+    expect(
+      within(screen.getByRole('link', { name: /Ravi Patel/ })).getByText('RP')
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('link', { name: /Raj Patel/ })).getByText('RP')
+    ).toBeInTheDocument();
   });
 
   it('uses the table illustration for a completed student miss and clears only the query', () => {
