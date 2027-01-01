@@ -638,7 +638,6 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
 
       {canConfirmApproval && (
         <ConcessionApprovalDialog
-          academicYearId={filterPayload?.academicYearId}
           academicYearName={
             currentYear?.id === filterPayload?.academicYearId ? currentYear?.name : undefined
           }

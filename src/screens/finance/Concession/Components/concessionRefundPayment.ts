@@ -16,7 +16,7 @@ import {
 
 export type ConcessionRefundPaymentDraft = Pick<
   ConcessionRefundPayment,
-  'method' | 'paymentDetails' | 'expenseCategoryId'
+  'method' | 'paymentDetails'
 >;
 
 export const emptyConcessionRefundPayment: ConcessionRefundPaymentDraft = {
@@ -37,9 +37,7 @@ export function getConcessionRefundBlockerMessage(blocker?: string | null) {
 }
 
 export const getConcessionRefundMethodOptions = (impact: ConcessionRefundImpact) =>
-  getAllowedRefundMethodOptions(impact.allowedRefundMethods).filter(
-    ({ value }) => value !== 'Cash' || impact.canCompleteCashRefund
-  );
+  getAllowedRefundMethodOptions(impact.allowedRefundMethods);
 
 export const getConcessionRecipientFields = (method: string) =>
   (refundPaymentMethodsConfig[method] ?? []).filter((field) => isRefundRequestField(field.name));
@@ -80,23 +78,17 @@ export function getConcessionRefundPaymentCommand(
   )
     return undefined;
 
-  const cash = draft.method === 'Cash';
-  if (cash && (impact.canFundCashRefund === false || !draft.expenseCategoryId))
-    return undefined;
-
   return {
     method: draft.method,
     previewFingerprint: impact.refundPreviewFingerprint,
     paymentDetails: Object.fromEntries(
       fields.map(({ name }) => [name, (draft.paymentDetails[name] ?? '').trim()])
     ),
-    // The explicit "Approve and pay cash" action confirms the handover on submission.
-    ...(cash && { expenseCategoryId: draft.expenseCategoryId, cashHandoverConfirmed: true }),
   };
 }
 
 export const unknownConcessionApprovalMessage =
-  'The approval result could not be confirmed. Retry this approval to check the saved result before making another payment.';
+  'The approval result could not be confirmed. Retry this approval to check the saved result before retrying the request.';
 
 export const requiresFreshConcessionApproval = (errorCode?: string | null) =>
   errorCode === 'Finance:Concession:010020' ||
@@ -122,6 +114,8 @@ export function concessionApprovalSuccessMessage(refunds?: readonly ConcessionRe
     return refunds.every(({ method }) => method === 'Cash')
       ? 'Concession approved and cash paid. View the payout in Completed refunds or Cash Management expenses.'
       : 'Concession approved. View the payout in Completed refunds.';
+  if (refunds.every(({ status }) => status === 'Submitted' || status === 'Pending'))
+    return 'Concession approved. The linked refund requests need independent approval in Refunds.';
   if (refunds.every(({ status }) => status === 'Approved'))
     return 'Concession approved. Record the payout in Approved refunds.';
   return 'Concession approved. View the linked requests in Refunds.';

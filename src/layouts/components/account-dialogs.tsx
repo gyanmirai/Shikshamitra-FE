@@ -5,6 +5,8 @@ import CustomDialog from 'src/components/customDialog';
 import LinearProgress from '@mui/material/LinearProgress';
 import EmployeeViewSkeleton from 'src/screens/hr/employee/employee-view-skeleton';
 
+import { AuthenticatorDialog } from './authenticator-dialog';
+
 const HrProfile = dynamic(() => import('src/screens/hr/profile'), {
   loading: EmployeeViewSkeleton,
 });
@@ -12,7 +14,7 @@ const ChangePasswordDialog = lazy(async () => ({
   default: (await import('./change-password-dialog')).ChangePasswordDialog,
 }));
 
-export type AccountDialog = 'password' | 'profile' | null;
+export type AccountDialog = 'password' | 'authenticator' | 'profile' | null;
 
 export function AccountDialogs({
   active,
@@ -23,6 +25,7 @@ export function AccountDialogs({
 }) {
   return (
     <>
+      {active === 'authenticator' && <AuthenticatorDialog onClose={onClose} />}
       {active === 'password' && (
         <Suspense
           fallback={

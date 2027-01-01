@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';

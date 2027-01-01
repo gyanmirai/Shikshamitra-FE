@@ -16,7 +16,7 @@ The [backend contract](../../../../Shikshamitra-BE/docs/modules/finance/referenc
 
 | Flow | Current owner | Admin submission change |
 | --- | --- | --- |
-| Refund | `src/screens/finance/feeRefund/NewRefundForm/RefundForm.tsx` | After form validation and a fresh refund preview, show a final confirmation with student, academic year, receipt, requested amount, method, and approved-request outcome. |
+| Refund | `src/screens/finance/feeRefund/NewRefundForm/RefundForm.tsx` | After form validation and a fresh refund preview, show a final confirmation with student, academic year, receipt, requested amount, method and the requirement for a separate reviewer. The administrator selects **Submit for review**. |
 | Charge | `src/screens/finance/ChargesManagement/Components/UpdateChargeForm/UpdateChargeForm.tsx` | Require a valid charge category before submission. After validation and student-audience resolution, show charge name/category, amount **per student**, resolved student count and total, due date, and approved-line outcome. Keep the existing all-scope audience confirmation as an earlier step; never stack dialogs. |
 | Concession | `src/screens/finance/Concession/Components/ConcessionRequestForm.tsx` | After validation and fresh preview, show student, academic year, type, total concession, affected dues, and whether the pinned policy creates linked refund requests. State that the concession will affect dues immediately. |
 

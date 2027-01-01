@@ -8,7 +8,7 @@ import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { HrAuditValueView } from 'src/screens/hr/components/HrAuditValueView';
 import {
   Box,

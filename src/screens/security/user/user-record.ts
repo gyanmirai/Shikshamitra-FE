@@ -2,7 +2,7 @@ import type { UserRecord } from 'src/redux/user/types';
 
 export type { UserRecord } from 'src/redux/user/types';
 
-export type UserAction = 'visibility' | 'permissions' | 'academic';
+export type UserAction = 'visibility' | 'permissions' | 'academic' | 'recovery';
 export type UserActionHandler = (action: UserAction, user: UserRecord) => void;
 
 export function getUserDisplayName(user: UserRecord) {

@@ -188,13 +188,10 @@ describe('refund edit loading', () => {
     mocks.submit.mockReturnValue({ unwrap: async () => ({ status: 0 }) });
   });
 
-  it('requires only an expense category before administrator cash submission', async () => {
+  it('submits administrator cash requests for independent review without routing a payment', async () => {
     mocks.detail = { isLoading: false, isFetching: false };
     mocks.session = { profile: { role: ['admin'] } };
-    mocks.permissions = [
-      { name: financePermissions.fees.refundActions.approve, isGranted: true },
-      { name: financePermissions.fees.refundActions.process, isGranted: true },
-    ];
+    mocks.permissions = [];
     mocks.createEligibility = {
       currentData: {
         totalRefundable: 1000,
@@ -205,23 +202,16 @@ describe('refund edit loading', () => {
     mocks.preview.mockReturnValue({
       unwrap: async () => ({ isAllowed: true, maximumAllowedAmount: 700 }),
     });
-    mocks.mutation.mockReturnValue({ unwrap: async () => ({ status: 7 }) });
+    mocks.mutation.mockReturnValue({ unwrap: async () => ({ status: 1 }) });
     render(<RefundForm />);
     fireEvent.click(screen.getByRole('button', { name: 'Complete selected amounts' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled());
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Expense category/ }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Refund expense' }));
+    expect(screen.queryByRole('combobox', { name: /Expense category/ })).toBeNull();
     expect(screen.queryByRole('combobox', { name: /Source school bank account/ })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Submit and pay cash' }));
-    await waitFor(() =>
-      expect(mocks.mutation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          expenseCategoryId: 'expense',
-        })
-      )
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit for review' }));
+    await waitFor(() => expect(mocks.mutation).toHaveBeenCalledOnce());
+    expect(mocks.mutation.mock.calls[0][0]).not.toHaveProperty('expenseCategoryId');
     expect(mocks.mutation.mock.calls[0][0]).not.toHaveProperty('bankAccountId');
   });
 
@@ -447,7 +437,7 @@ describe('refund edit loading', () => {
     await waitFor(() => expect(screen.getByText('Loaded allocations: 1')).toBeVisible());
   });
 
-  it('disables administrator cash completion when payment processing access is missing', async () => {
+  it('allows an administrator without processing access to request review', async () => {
     mocks.detail = { isLoading: false, isFetching: false };
     mocks.session = { profile: { role: ['admin'] } };
     mocks.permissions = [{ name: financePermissions.fees.refundActions.approve, isGranted: true }];
@@ -460,8 +450,8 @@ describe('refund edit loading', () => {
     };
     render(<RefundForm />);
     fireEvent.click(screen.getByRole('button', { name: 'Complete selected amounts' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled());
-    expect(screen.getByRole('alert')).toHaveTextContent('payment processing access');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
+    expect(screen.queryByText(/payment processing access/)).toBeNull();
     expect(mocks.mutation).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -506,7 +496,7 @@ describe('refund edit loading', () => {
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
     await waitFor(() =>
-      expect(screen.getByRole('dialog', { name: 'Submit and Approve Refund?' })).toBeVisible()
+      expect(screen.getByRole('dialog', { name: 'Submit refund for review?' })).toBeVisible()
     );
     expect(mocks.preview).toHaveBeenCalledOnce();
     expect(mocks.mutation).not.toHaveBeenCalled();
@@ -514,7 +504,7 @@ describe('refund edit loading', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent('selected expense routing');
     expect(screen.getByRole('dialog')).toHaveTextContent('GR-00029');
     expect(within(screen.getByRole('dialog')).getByText('Cash', { exact: true })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Submit and pay cash' })).toBeEnabled();
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('payout is recorded separately');
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeEnabled();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Another authorized person must approve');
   });
 });

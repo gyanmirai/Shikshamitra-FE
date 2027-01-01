@@ -5,6 +5,7 @@ import {
   getCachedAuthSession,
   clearCachedAuthSession,
   isAuthSessionCacheCurrent,
+  isAuthSessionOwnerCurrent,
   getAuthSessionCacheRevision,
 } from './session-cache';
 
@@ -23,6 +24,26 @@ const buildSession = (secondsUntilExpiry = 3600) =>
   }) as any;
 
 describe('session cache', () => {
+  it('binds delayed results to both the school and account across a session switch', async () => {
+    const session = buildSession();
+    const first = { ...session, profile: { ...session.profile, tenantid: 'a', sub: 'teacher' } };
+    const second = { ...first, profile: { ...first.profile, tenantid: 'b' } };
+    mockedGetSession.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+
+    await getCachedAuthSession();
+    const revision = getAuthSessionCacheRevision();
+    expect(isAuthSessionOwnerCurrent(revision, 'a:teacher')).toBe(true);
+    expect(isAuthSessionOwnerCurrent(revision, 'a:parent')).toBe(false);
+    expect(isAuthSessionOwnerCurrent(revision, 'b:teacher')).toBe(false);
+
+    clearCachedAuthSession();
+    expect(isAuthSessionOwnerCurrent(revision, 'a:teacher')).toBe(false);
+    await getCachedAuthSession();
+    expect(isAuthSessionOwnerCurrent(revision, 'b:teacher')).toBe(false);
+    expect(isAuthSessionOwnerCurrent(getAuthSessionCacheRevision(), 'a:teacher')).toBe(false);
+    expect(isAuthSessionOwnerCurrent(getAuthSessionCacheRevision(), 'b:teacher')).toBe(true);
+  });
+
   it('does not restore the previous account after logout or an identity change', async () => {
     let resolveOld!: (value: ReturnType<typeof buildSession>) => void;
     mockedGetSession.mockReturnValueOnce(

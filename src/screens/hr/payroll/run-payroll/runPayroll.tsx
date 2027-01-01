@@ -92,7 +92,6 @@ function SectionReviewInbox() {
           key={`${period.academicYearId}:${period.selectedMonthKey}`}
           period={{ month: period.selectedMonthKey, academicYearId: period.academicYearId }}
           canSubmit={false}
-          canSelfFinalize={false}
           canExport={false}
           selection={null}
         />
@@ -370,7 +369,6 @@ function PayrollWorkbench() {
                   period={{ month: selectedMonthKey, academicYearId }}
                   settings={approvalSettings}
                   canSubmit={canSubmitPayroll}
-                  canSelfFinalize={canSubmitPayroll && canReviewPayroll && canLockPayroll}
                   canExport={workbench.canExportReviewSheet}
                   approvalSettingsHref={
                     workbench.canManagePayrollWorkflow && approvalSettings.canManage !== false

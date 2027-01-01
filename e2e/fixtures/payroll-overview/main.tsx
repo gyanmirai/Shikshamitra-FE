@@ -12,6 +12,7 @@ import { setupListeners } from '@reduxjs/toolkit/query';
 import { Box, Alert, CssBaseline } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { PayrollBankReview } from 'src/screens/hr/employee/payroll-bank-review';
 import RunPayroll from 'src/screens/hr/payroll/run-payroll/runPayroll';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import PayrollSettings from 'src/screens/hr/payroll/setting/payroll-settings';
@@ -81,7 +82,13 @@ createRoot(document.getElementById('root')!).render(
           <Alert severity="info" sx={{ mb: 2 }}>
             Synthetic local payroll data. No school records are changed.
           </Alert>
-          {pathname.endsWith('/approval-workflow') ? (
+          {pathname.endsWith('/bank-review') ? (
+            <PayrollBankReview employeeId="staff-1" disabled={false} review={{
+              id: 'request-1', submittedByMe: actor === 'maker',
+              proposed: { bankName: 'Example Bank', branchName: 'Main', accountHolderName: 'Synthetic Staff',
+                accountNumber: '0012345678', ifscCode: 'SBIN0001234' },
+            }} />
+          ) : pathname.endsWith('/approval-workflow') ? (
             <Box sx={{ display: 'flex', height: 'calc(100dvh - 128px)', minWidth: 0 }}>
               <PayrollApprovalWorkflow />
             </Box>

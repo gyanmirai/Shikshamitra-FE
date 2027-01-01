@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Box, LinearProgress } from '@mui/material';
 import { useResponsive } from 'src/hooks/use-responsive';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 
 import { buildPayrollRegisterColumns } from './payroll-register-columns';

@@ -30,7 +30,7 @@ start(
   {
     NEXT_PUBLIC_API_URL: 'http://127.0.0.1:4477',
     NEXT_PUBLIC_CLIENT_ID: 'local-fixture',
-    CLIENT_SECRET: 'synthetic-client-secret',
+    OPENIDDICT_CLIENT_SECRET: 'synthetic-client-secret',
     NEXT_PUBLIC_SCOPE: 'openid profile ShikshaMitra',
     AUTH_SECRET: 'synthetic-weekly-lecture-regression-session-key',
     AUTH_URL: 'http://127.0.0.1:4478',

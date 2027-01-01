@@ -9,7 +9,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { Stack, Button, Typography } from '@mui/material';
 import { useHRAccessKey } from 'src/hooks/use-hr-access-key';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 
 import { usePaymentPage } from './use-payment-page';
 import { BankSheetDialog } from './bank-sheet-dialog';

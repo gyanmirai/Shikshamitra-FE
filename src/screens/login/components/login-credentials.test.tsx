@@ -42,6 +42,77 @@ describe('sign-in required fields', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps assisted recovery in the selected school and clears credentials when returning', async () => {
+    const codes = Array.from({ length: 10 }, (_, i) => `fixture-backup-${i}`);
+    const send = vi.fn()
+      .mockResolvedValueOnce(Response.json({ setupKey: 'private-key', ticket: 'setup-ticket' }))
+      .mockResolvedValueOnce(Response.json({ recoveryCodes: [] }))
+      .mockResolvedValueOnce(Response.json({ recoveryCodes: codes }));
+    vi.stubGlobal('fetch', send);
+    render(<SignInForm />);
+    const change = (label: RegExp, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    change(/School code/, 'SCHOOL');
+    change(/^Password/, 'unused');
+    fireEvent.click(screen.getByRole('button', { name: /Lost your authenticator/ }));
+    expect(screen.getByLabelText(/School code/)).toHaveValue('SCHOOL');
+    change(/Email ticket/, 'email-ticket');
+    change(/Current password/, 'private-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue recovery' }));
+    expect(await screen.findByText('private-key')).toBeVisible();
+    expect(screen.queryByLabelText(/Current password/)).toBeNull();
+    change(/Authenticator code/, '123456');
+    fireEvent.click(screen.getByRole('button', { name: 'Verify authenticator' }));
+    expect(await screen.findByText(/Check your authenticator/)).toBeVisible();
+    expect(screen.getByLabelText(/Authenticator code/)).toHaveValue('');
+    change(/Authenticator code/, '654321');
+    fireEvent.click(screen.getByRole('button', { name: 'Verify authenticator' }));
+    expect(await screen.findByText(codes[9])).toBeVisible();
+    expect(screen.queryByText('private-key')).toBeNull();
+    expect(send).toHaveBeenCalledTimes(3);
+    send.mock.calls.forEach(([url, init]) => {
+      expect(url).toMatch(/\/assisted-recovery\/(begin|confirm)$/);
+      expect(init).toMatchObject({
+        credentials: 'omit', redirect: 'error', cache: 'no-store',
+        headers: { __tenant: 'SCHOOL' },
+      });
+    });
+    expect(JSON.parse(send.mock.calls[0][1].body)).toEqual({ ticket: 'email-ticket', password: 'private-password' });
+    expect(JSON.parse(send.mock.calls[2][1].body)).toEqual({ ticket: 'setup-ticket', code: '654321' });
+    fireEvent.click(screen.getByRole('button', { name: 'I saved my codes' }));
+    expect(screen.queryByText(codes[0])).toBeNull();
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the school during verification and clears secrets on return', async () => {
+    signIn
+      .mockResolvedValueOnce({ error: 'CredentialsSignin', code: 'verification_required' })
+      .mockResolvedValueOnce({ error: 'CredentialsSignin', code: 'invalid_verification' });
+    render(<SignInForm />);
+    fireEvent.change(screen.getByLabelText('School code'), { target: { value: 'SCHOOL' } });
+    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'teacher' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    const code = await screen.findByLabelText(/Authenticator code/);
+    fireEvent.change(code, { target: { value: '001234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify and sign in' }));
+    await screen.findByText(/invalid or has expired/);
+    expect(signIn).toHaveBeenLastCalledWith('credentials', {
+      email: 'teacher', password: 'secret', organizationName: 'SCHOOL', redirect: false,
+      verificationMethod: 'authenticator', verificationCode: '001234',
+    });
+    expect(code).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    const recovery = screen.getByLabelText(/Recovery code/);
+    expect(recovery).toHaveValue('');
+    fireEvent.change(recovery, { target: { value: 'private' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.getByLabelText('School code')).toHaveValue('SCHOOL');
+    expect(localStorage.getItem('shikshamitra.login.school-code')).toBe('SCHOOL');
+  });
+
   it('remembers, replaces, and clears the school code across visits before sign-in', () => {
     const schoolCode = () => screen.getByRole('textbox', { name: 'School code' });
     const firstVisit = render(<SignInForm />);

@@ -819,7 +819,6 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
       />
       {approvalRequest?.scopeKey === detailScopeKey && (
         <ConcessionApprovalDialog
-          academicYearId={currentYear?.id}
           academicYearName={currentYear?.name}
           requestId={approvalRequest.requestId}
           student={student}

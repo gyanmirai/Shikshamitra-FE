@@ -16,7 +16,7 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { formatCurrency } from 'src/utils/cureencyFormater';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useRef, useState, useEffect, useCallback } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { DashboardCard } from 'src/components/dashboard-card/dashboard-card';
 import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 import { useGetEmployeeSalarySlipQuery } from 'src/redux/runPayroll/runPayrollApi';

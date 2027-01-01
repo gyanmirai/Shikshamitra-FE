@@ -11,7 +11,6 @@ import { DetailField } from 'src/screens/finance/components/detail-view';
 import { Box, Alert, Stack, Divider, TextField, Typography } from '@mui/material';
 import { sanitizeFinanceName, isFinancePaymentNameField } from 'src/utils/finance-name';
 
-import CashRefundRouting from '../../feeRefund/Components/CashRefundRouting';
 import {
   isValidConcessionRecipient,
   getConcessionRecipientFields,
@@ -20,25 +19,20 @@ import {
 } from './concessionRefundPayment';
 
 import type { ConcessionRefundPaymentDraft } from './concessionRefundPayment';
-import type { CashRefundRoutingValues } from '../../feeRefund/Components/CashRefundRouting';
 
 interface ConcessionRefundPaymentFieldsProps {
   impact: ConcessionRefundImpact;
-  academicYearId?: string;
   approvedAmount?: number;
   value: ConcessionRefundPaymentDraft;
   onChange: (value: ConcessionRefundPaymentDraft) => void;
-  onCashRoutingChange: (values: CashRefundRoutingValues | null) => void;
   disabled?: boolean;
 }
 
 export default function ConcessionRefundPaymentFields({
   impact,
-  academicYearId,
   approvedAmount,
   value,
   onChange,
-  onCashRoutingChange,
   disabled,
 }: ConcessionRefundPaymentFieldsProps) {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -91,15 +85,7 @@ export default function ConcessionRefundPaymentFields({
                 value={value.method}
                 disabled={disabled}
                 error={Boolean(missingMethod)}
-                helperText={
-                  missingMethod
-                    ? 'Select a refund method.'
-                    : value.method === 'Cash'
-                      ? 'Use Approve and pay cash once the recipient has received the cash.'
-                      : value.method
-                        ? 'Complete the refund later using Record payment in Refunds.'
-                        : undefined
-                }
+                helperText={missingMethod ? 'Select a refund method.' : undefined}
                 onBlur={() => markTouched('concessionRefundMethod')}
                 onChange={(method) => {
                   setTouched({});
@@ -108,9 +94,10 @@ export default function ConcessionRefundPaymentFields({
               />
             </ShakingTextField>
           )}
-          {!impact.canCompleteCashRefund && impact.allowedRefundMethods?.includes('Cash') && (
-            <Alert severity="info">Cash requires refund approval and processing permissions.</Alert>
-          )}
+          <Alert severity="info">
+            Another authorized person must approve the linked request in Refunds before payment.
+            {value.method === 'Cash' && ' Do not hand over cash now.'}
+          </Alert>
           {fields.map((field) => {
             const fieldValue = value.paymentDetails[field.name] ?? '';
             const invalid = touched[field.name] && !isValidConcessionRecipient(field, fieldValue);
@@ -153,19 +140,6 @@ export default function ConcessionRefundPaymentFields({
               />
             );
           })}
-          {value.method === 'Cash' && impact.canFundCashRefund === false && (
-            <Alert severity="error">
-              The available cash is too low for this refund. Refresh the amount after cash is
-              available.
-            </Alert>
-          )}
-          {value.method === 'Cash' && impact.canFundCashRefund !== false && (
-            <CashRefundRouting
-              academicYearId={impact.academicYearId ?? academicYearId ?? ''}
-              busy={disabled}
-              onChange={onCashRoutingChange}
-            />
-          )}
         </>
       )}
       {!!impact.refundSources?.length && (

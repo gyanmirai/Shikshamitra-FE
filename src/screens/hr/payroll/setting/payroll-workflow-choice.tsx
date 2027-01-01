@@ -79,24 +79,18 @@ export function PayrollWorkflowChoice({
   saved,
   paused,
   disabled,
-  selfFinalize,
   onChange,
 }: {
   value: PayrollWorkflowMode;
   saved: PayrollWorkflowMode;
   paused: boolean;
   disabled: boolean;
-  selfFinalize: boolean;
   onChange: (mode: PayrollWorkflowMode) => void;
 }) {
   const steps = [
     'HR prepares payroll',
     ...(needsSections(value) ? ['Section heads review'] : []),
-    needsPrincipal(value)
-      ? selfFinalize
-        ? 'Principal or authorized submitter finalizes'
-        : 'Principal approves and finalizes'
-      : 'HR finalizes',
+    needsPrincipal(value) ? 'Principal approves and finalizes' : 'HR finalizes',
     'Payslips issued',
   ];
   return (

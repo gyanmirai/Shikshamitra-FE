@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Chart, useChart } from 'src/components/chart';
 import { Box, Paper, Typography } from '@mui/material';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 
 import { buildEmployeeAttendanceChart } from '../employee-dashboard-utils';
 

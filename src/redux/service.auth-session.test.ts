@@ -98,6 +98,13 @@ afterEach(() => {
 });
 
 describe('authentication response ownership', () => {
+  it('rechecks session permissions when a current request requires enrollment', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(403, { errorCode: 'MFA_ENROLLMENT_REQUIRED' })));
+    await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'setup' }));
+    expect(dispatchedTypes).toContain('auth/retrySessionInitialization');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it.each([
     { name: 'issued payslip', type: 'application/pdf', download: () =>
       store.dispatch(staffSelfServiceApi.endpoints.downloadMyIssuedPayslip.initiate({

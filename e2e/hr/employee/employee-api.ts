@@ -20,7 +20,7 @@ async function getDirectApiAccessToken(page: Page) {
     return directApiAccessToken;
   }
 
-  const clientSecret = process.env.CLIENT_SECRET;
+  const clientSecret = process.env.OPENIDDICT_CLIENT_SECRET ?? process.env.CLIENT_SECRET;
   if (!clientSecret) {
     throw new Error('Set CLIENT_SECRET for direct API authentication.');
   }

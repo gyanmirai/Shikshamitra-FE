@@ -120,6 +120,7 @@ export function AccountDrawer({ data: _data, institutionName, sx, ...other }: Ac
             router.push(libraryPersonalPaths.inbox);
           }}
           onClose={closeMenu}
+          onAuthenticator={() => openDialog('authenticator')}
           onPassword={() => openDialog('password')}
           onProfile={() => openDialog('profile')}
           onLeaveCenter={() => {

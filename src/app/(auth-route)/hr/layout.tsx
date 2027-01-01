@@ -9,6 +9,7 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { SplashScreen } from 'src/components/loading-screen';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
+import { HrExportProvider } from 'src/screens/hr/components/hr-export-access';
 import { hrRecoveryScope } from 'src/screens/hr/recovery/hr-recovery-events';
 import { HrRecoveryProvider } from 'src/screens/hr/recovery/hr-recovery-provider';
 import { TableExportContext } from 'src/components/customizabaleTable/export-context';
@@ -42,7 +43,9 @@ const HRLayout: React.FC<{ children: React.ReactNode }> = ({
   if (loading || !permissionsInitialized) return <SplashScreen />;
   return hasPermission ? (
     <TableExportContext.Provider value={exportContext}>
-      <HrRecoveryProvider key={hrRecoveryScope(auth)}>{children}</HrRecoveryProvider>
+      <HrRecoveryProvider key={hrRecoveryScope(auth)}>
+        <HrExportProvider>{children}</HrExportProvider>
+      </HrRecoveryProvider>
     </TableExportContext.Provider>
   ) : (
     <View403 />

@@ -8,7 +8,8 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { type HrReportPermissions, defaultHrReportPermissions } from '../hr-report-permissions';
 
 export function useHrReportPermissions(): HrReportPermissions {
-  const { permissions, permissionsInitialized } = useSelector((state: RootState) => state.auth);
+  const permissions = useSelector((state: RootState) => state.auth?.permissions);
+  const permissionsInitialized = useSelector((state: RootState) => state.auth?.permissionsInitialized);
 
   return useMemo<HrReportPermissions>(() => {
     if (!permissionsInitialized) return defaultHrReportPermissions;
@@ -16,7 +17,7 @@ export function useHrReportPermissions(): HrReportPermissions {
     return {
       canView: hasGrantedPermission(permissions, hrPermissions.reportActions.view),
       canBuild: hasGrantedPermission(permissions, hrPermissions.reportActions.build),
-      canExport: hasGrantedPermission(permissions, hrPermissions.reportActions.view),
+      canExport: hasGrantedPermission(permissions, hrPermissions.reportActions.export),
       canSchedule: hasGrantedPermission(permissions, hrPermissions.reportActions.schedule),
       canManageTemplates: hasGrantedPermission(
         permissions,

@@ -255,7 +255,6 @@ export function PayrollApprovalPanel({
   period,
   settings,
   canSubmit,
-  canSelfFinalize,
   canExport,
   selection,
   onSubmitted,
@@ -264,7 +263,6 @@ export function PayrollApprovalPanel({
   period: PayrollMonth;
   settings?: PayrollApprovalSettings;
   canSubmit: boolean;
-  canSelfFinalize: boolean;
   canExport: boolean;
   approvalSettingsHref?: string;
   selection: Selection | null;
@@ -337,11 +335,11 @@ export function PayrollApprovalPanel({
     counts?.pendingApprovals ?? pending.filter((batch) => !batch.stageId).length;
   const pendingCount = pendingSections + pendingApprovals;
   const hasCorrections = counts?.hasCorrections ?? Boolean(corrections);
-  const context = { period, settings, canSubmit, canSelfFinalize };
-  const beginSend = (selfFinalize: boolean) => {
-    if (!settings || !selection || !canHandoff(settings, context, selfFinalize)) return;
+  const context = { period, settings, canSubmit };
+  const beginSend = () => {
+    if (!settings || !selection || !canHandoff(settings, context)) return;
     setFeedback(undefined);
-    setSend({ period, settings, selection, selfFinalize });
+    setSend({ period, settings, selection });
   };
   const paused = settings?.mode === 'Paused' || settings?.paused;
   const needsApprover = (combined || settings?.mode === 'Active') && !settings?.approverId;
@@ -399,14 +397,9 @@ export function PayrollApprovalPanel({
             {hasCorrections && ' · Corrections needed'}
           </Typography>
         )}
-        {selection && canHandoff(settings, context, false) && (
-          <Button variant="contained" size="small" onClick={() => beginSend(false)}>
+        {selection && canHandoff(settings, context) && (
+          <Button variant="contained" size="small" onClick={beginSend}>
             {sectionMode || combined ? 'Send for section review' : 'Send for approval'}
-          </Button>
-        )}
-        {selection && canHandoff(settings, context, true) && (
-          <Button variant="outlined" size="small" onClick={() => beginSend(true)}>
-            Prepare to finalize myself
           </Button>
         )}
         {!manualMode && canExport && selection && (

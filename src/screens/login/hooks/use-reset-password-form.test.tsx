@@ -139,4 +139,25 @@ describe('password reset', () => {
     expect(result.current.formik.isSubmitting).toBe(false);
     expect(mocks.router.push).not.toHaveBeenCalled();
   });
+
+  it('explains a weak-password rejection without exposing unrelated reset details', async () => {
+    mocks.resetResult.mockRejectedValueOnce({
+      status: 400,
+      data: {
+        errorCode: 'Volo.Abp.Identity:PasswordCommonOrCompromised',
+        detail: 'One or more business rules were violated.',
+      },
+    });
+    const { result } = renderHook(() => useResetPasswordForm());
+    await waitFor(() => expect(result.current.isValidToken).toBe(true));
+    await act(async () => {
+      await result.current.formik.setValues({ password, confirmPassword: password });
+    });
+    await act(async () => {
+      await result.current.formik.submitForm();
+    });
+    expect(result.current.errorMessage).toContain('commonly used');
+    expect(result.current.complete).toBe(false);
+    expect(mocks.router.push).not.toHaveBeenCalled();
+  });
 });

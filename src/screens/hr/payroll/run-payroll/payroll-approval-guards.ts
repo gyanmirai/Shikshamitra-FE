@@ -45,7 +45,6 @@ export function withDecision(batch: PayrollBatch, receipt?: DecisionReceipt): Pa
 export type Handoff = ApprovalContext & {
   settings: PayrollApprovalSettings;
   selection: Selection;
-  selfFinalize: boolean;
 };
 
 export type Decision = ApprovalContext & {
@@ -59,21 +58,15 @@ export type Decision = ApprovalContext & {
 
 export type SubmitAccess = {
   canSubmit: boolean;
-  canSelfFinalize: boolean;
 };
 
 export function canHandoff(
   settings: PayrollApprovalSettings | undefined,
-  access: SubmitAccess,
-  selfFinalize: boolean
+  access: SubmitAccess
 ) {
   if (!settings || !access.canSubmit || settings.paused) return false;
-  if (settings.mode === 'Combined') return !selfFinalize && Boolean(settings.approverId);
-  if (settings.mode === 'SectionReview') return !selfFinalize;
-  if (settings.mode !== 'Active') return false;
-  return selfFinalize
-    ? settings.allowSelfFinalization && access.canSelfFinalize
-    : Boolean(settings.approverId);
+  if (settings.mode === 'SectionReview') return true;
+  return (settings.mode === 'Combined' || settings.mode === 'Active') && Boolean(settings.approverId);
 }
 
 function contextChanged(snapshot: ApprovalContext, current: ApprovalContext) {
@@ -94,7 +87,7 @@ export function handoffWarning(
   if (contextChanged(send, current) || send.settings.approverId !== current.settings?.approverId) {
     return 'Approval settings changed. Close this confirmation and start the handoff again.';
   }
-  if (!canHandoff(current.settings, current, send.selfFinalize)) {
+  if (!canHandoff(current.settings, current)) {
     return 'This handoff is no longer available. Close this confirmation and review payroll.';
   }
   const approved = send.selection;

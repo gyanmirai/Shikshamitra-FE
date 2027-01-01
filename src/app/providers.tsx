@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import { isHrWorkspace } from 'src/constants/hr-workspace';
 import { markInitialSession } from 'src/redux/session-cache';
 import { getSession, SessionProvider } from 'next-auth/react';
 import { isPublicRegistration } from 'src/constants/public-admissions';
+import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
+import { useActiveSessionInterval } from 'src/redux/auth/session-activity';
 
 import { takeHrSession, discardHrSession, openSessionChannel } from './initial-hr-session';
 
@@ -18,6 +19,8 @@ function WorkspaceSession({
   children: React.ReactNode;
   directWorkspace?: 'HR' | 'Academic';
 }) {
+  const isPublicRoute = useSelectedLayoutSegments().includes('(public-route)');
+  const refetchInterval = useActiveSessionInterval(isPublicRoute);
   const [initial, setInitial] = useState<InitialSession>(() => (directWorkspace ? 'pending' : undefined));
   const accessLabel = `Checking ${directWorkspace ?? 'workspace'} access`;
   const pending = initial === 'pending';
@@ -81,7 +84,12 @@ function WorkspaceSession({
     );
   }
   return (
-    <SessionProvider session={initial} refetchOnWindowFocus={false}>
+    <SessionProvider
+      session={initial}
+      refetchOnWindowFocus={!isPublicRoute}
+      refetchInterval={refetchInterval}
+      refetchWhenOffline={false}
+    >
       {children}
     </SessionProvider>
   );

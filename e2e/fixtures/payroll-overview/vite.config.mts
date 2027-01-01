@@ -127,6 +127,10 @@ export default defineConfig({
           const input = body ? JSON.parse(body) : {};
           const actor = req.headers.cookie?.match(/(?:^|; )payrollFixtureActor=([^;]+)/)?.[1] ?? '';
           const json = (value: unknown) => res.end(JSON.stringify(value));
+          if (path === '/api/employees/staff-1/payroll/bank-changes/request-1/decision') {
+            res.statusCode = req.method === 'POST' && typeof input === 'boolean' && (!input || actor === 'reviewer') ? 204 : 403;
+            return res.end();
+          }
           if (path === '/api/payroll/salary-payments' || path === '/api/payroll/salary-payments/selection') {
             if (actor !== 'payments') {
               res.statusCode = 403;

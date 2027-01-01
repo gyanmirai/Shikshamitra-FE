@@ -32,7 +32,7 @@ let jobs = [];
 let failPreview = false;
 let failDownload = false;
 const requestPlan = (type = 'rooms-inventory') => ({ reportType: type, format: 'pdf', page: 1, pageSize: 25, filters: ['academic-hierarchy', 'class-division-summary'].includes(type) ? { academicYearId: year } : {}, columns: [], conditions: type === 'class-division-summary' ? [{ field: 'divisionCount', operator: 'eq', value: '1' }] : [], descending: false });
-const currentJob = (job) => ({ ...job, status: Date.now() - job.started > 1500 ? 'Completed' : 'Processing', completedAt: new Date().toISOString() });
+const currentJob = (job) => job.status === 'Revoked' ? { ...job } : ({ ...job, status: Date.now() - job.started > 1500 ? 'Completed' : 'Processing', completedAt: new Date().toISOString() });
 const compactJob = (job) => { const row = currentJob(job); delete row.request; delete row.started; return { ...row, reportTypeId: job.request.reportType }; };
 const historyPage = (params) => {
   let rows = jobs.map(compactJob);
@@ -128,7 +128,16 @@ export function reportFixtureApi() {
           creationTime: new Date().toISOString(), expiresAt: new Date(Date.now() + 604800000).toISOString(), fileName: `Institute_Setup_Report.${request.format === 'excel' ? 'xlsx' : request.format}`, started: Date.now() };
         jobs.unshift(job); return send(job);
       }
+      if (route.endsWith('/revoke') && req.method === 'POST') {
+        const job = jobs.find((item) => item.id === route.split('/')[2]);
+        if (!job) return send({}, 403);
+        if (currentJob(job).status === 'Processing') return send({}, 400);
+        Object.assign(job, currentJob(job), { status: 'Revoked', fileName: null });
+        res.statusCode = 204;
+        return res.end();
+      }
       if (route.endsWith('/download')) {
+        if (jobs.find((item) => item.id === route.split('/')[2])?.status === 'Revoked') return send({}, 403);
         if (failDownload) { failDownload = false; return send({ detail: 'Synthetic download failure. Please retry.' }, 503); }
         res.setHeader('Content-Type', 'application/octet-stream'); return res.end('Synthetic browser download. File rendering is covered by backend API tests.');
       }

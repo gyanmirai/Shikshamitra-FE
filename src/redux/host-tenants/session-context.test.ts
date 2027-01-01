@@ -16,6 +16,17 @@ describe('verified account context', () => {
     );
   });
   it('does not infer host access from role names or malformed capabilities', () => {
+    const host = { accountMode: 'host', tenantId: null, ...caps };
+    expect(isHostSessionContext({ ...host, canRecoverHostAccounts: true })).toBe(true);
+    expect(isHostSessionContext({ ...host, canRecoverHostAccounts: 'true' })).toBe(false);
+    const school = { ...caps, accountMode: 'tenant', tenantId: 'school', setupCompleted: true };
+    expect(isHostSessionContext({ ...school, canManageSchoolDiagnostics: true })).toBe(true);
+    expect(isHostSessionContext({ ...host, canRequestSchoolDiagnostics: true })).toBe(true);
+    expect(isHostSessionContext({ ...host, canManageSchoolDiagnostics: true })).toBe(false);
+    expect(isHostSessionContext({ ...school, canRequestSchoolDiagnostics: true })).toBe(false);
+    expect(isHostSessionContext({ ...school, canManageSchoolDiagnostics: 'true' })).toBe(false);
+    expect(isHostSessionContext({ ...school, canRecoverHostAccounts: true })).toBe(false);
+    expect(isHostSessionContext({ ...school, canRecoverHostAccounts: false })).toBe(true);
     expect(isHostSessionContext({ role: 'super-admin', tenantId: null })).toBe(false);
     expect(
       isHostSessionContext({ accountMode: 'host', tenantId: null, ...caps, canViewTenants: 'true' })

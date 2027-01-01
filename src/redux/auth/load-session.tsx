@@ -12,12 +12,13 @@ import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
+import { ACCESS_REFRESH_SECONDS } from './session-activity';
 import { openLibraryApi } from '../library/LibraryDataSearch';
-import { loadUser, clearUser, getEmployee } from './authSlice';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
 import { primeTenantSession, takeInitialSession, clearCachedAuthSession } from '../session-cache';
 import { SESSION_EXPIRY_EVENT, discardSessionDraftForOtherOwner } from '../session-draft-recovery';
 import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
+import { loadUser, clearUser, getEmployee, verifySessionAccess, retrySessionInitialization } from './authSlice';
 
 import type { RootState, AppDispatch } from '../store';
 import type { RecoveryAcademicContext } from './session-recovery';
@@ -27,12 +28,16 @@ type ApplicationSession = {
   accessToken?: string;
   error?: string;
 };
-const shouldLoadEmployee = (roles: unknown) => {
+const sessionRoles = (roles: unknown) => {
   const values = Array.isArray(roles) ? roles : [roles];
-  return !values.some(
-    (role) => typeof role === 'string' && ['admin', 'super-admin'].includes(role.toLowerCase())
-  );
+  return [...new Set(values.filter((role): role is string => typeof role === 'string'))].sort();
 };
+
+const accessSnapshot = ({ permissionData, sessionContext }: ReturnType<typeof loadUser.fulfilled>['payload']) =>
+  JSON.stringify([
+    Object.entries(sessionContext).sort(([a], [b]) => a.localeCompare(b)),
+    permissionData.map((grant) => JSON.stringify(grant)).sort(),
+  ]);
 
 export default function LoadSession() {
   const dispatch = useDispatch<AppDispatch>();
@@ -57,6 +62,10 @@ export default function LoadSession() {
   const previousAcademicContext = useRef(academicContext);
   previousAcademicContext.current = academicContext;
   const loadedIdentity = useRef<string | null>(null);
+  const verifiedAccess = useRef<string | null>(null);
+  const verifiedAt = useRef(0);
+  const resumePending = useRef(false);
+  const verification = useRef<ReturnType<ReturnType<typeof verifySessionAccess>> | null>(null);
   const loadedVersion = useRef<number | null>(null);
   const invalidatedToken = useRef<string | null>(null);
   const previousToken = useRef<string | undefined>(undefined);
@@ -66,7 +75,9 @@ export default function LoadSession() {
   const tenantId = session?.profile?.tenantid;
   const accessToken = session?.accessToken;
   const sessionError = session?.error;
-  const needsEmployee = shouldLoadEmployee(session?.profile?.role);
+  const roles = sessionRoles(session?.profile?.role);
+  const identity = userId ? JSON.stringify([userId, tenantId ?? null, roles]) : null;
+  const needsEmployee = !roles.some((role) => ['admin', 'super-admin'].includes(role.toLowerCase()));
 
   useEffect(() => {
     sessionRef.current = session;
@@ -84,7 +95,6 @@ export default function LoadSession() {
     const freshProviderSession =
       (currentSession && takeInitialSession(currentSession)) || awaitingInitialSession.current;
     if (status !== 'loading') awaitingInitialSession.current = false;
-    const identity = userId ? `${userId}:${tenantId ?? 'host'}` : null;
     const usable = status === 'authenticated' && Boolean(userId && accessToken) && !sessionError;
     if (usable && userId) discardSessionDraftForOtherOwner(`${tenantId}:${userId}`);
     if (usable) previousOwner.current = currentSession?.profile;
@@ -106,6 +116,8 @@ export default function LoadSession() {
       dispatch(api.util.resetApiState());
       dispatch(openLibraryApi.util.resetApiState());
       loadedIdentity.current = null;
+      verifiedAccess.current = null;
+      resumePending.current = false;
     };
     const expire = (inactiveTenant = false) => {
       const key = accessToken || 'missing-access-token';
@@ -152,6 +164,8 @@ export default function LoadSession() {
       if (status === 'authenticated' && !isPublicRoute) expire();
       else invalidatedToken.current = null;
       clear();
+    } else if (usable && isPublicRoute && loadedIdentity.current && loadedIdentity.current !== identity) {
+      clear();
     } else if (usable && identity && !isPublicRoute && !isSessionRecoveryInProgress()) {
       if (loadedIdentity.current !== identity || loadedVersion.current !== initializationVersion) {
         clear();
@@ -172,6 +186,8 @@ export default function LoadSession() {
           .then((result) => {
             if (!isCurrent()) return;
             loadedIdentity.current = identity;
+            verifiedAccess.current = accessSnapshot(result);
+            verifiedAt.current = Date.now();
             loadedVersion.current = initializationVersion;
             invalidatedToken.current = null;
             register?.then((entry) => {
@@ -194,6 +210,7 @@ export default function LoadSession() {
   }, [
     dispatch,
     status,
+    identity,
     userId,
     tenantId,
     accessToken,
@@ -202,6 +219,48 @@ export default function LoadSession() {
     isPublicRoute,
     initializationVersion,
   ]);
+
+  useEffect(() => () => {
+      verification.current?.abort();
+      verification.current = null;
+    }, [identity, accessToken, isPublicRoute, status, initializationVersion]);
+
+  useEffect(() => {
+    if (isPublicRoute || status !== 'authenticated') return undefined;
+    const onVisibilityChange = () => {
+      verification.current?.abort();
+      verification.current = null;
+      resumePending.current = document.visibilityState === 'visible' && !!loadedIdentity.current;
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      resumePending.current = false;
+    };
+  }, [isPublicRoute, status]);
+
+  useEffect(() => {
+    // Allow for variable session and permission response times between provider polls.
+    const due = Date.now() - verifiedAt.current >= (ACCESS_REFRESH_SECONDS - 30) * 1000;
+    if (verification.current || (!resumePending.current && !due) || !session || !identity ||
+        loadedIdentity.current !== identity || isPublicRoute || document.visibilityState !== 'visible' ||
+        isSessionRecoveryInProgress()) return;
+
+    const request = dispatch(verifySessionAccess(session));
+    verification.current = request;
+    const timeout = window.setTimeout(() => request.abort(), 15_000);
+    request.then((result) => {
+      window.clearTimeout(timeout);
+      if (verification.current !== request) return;
+      verification.current = null;
+      if (isSessionRecoveryInProgress()) return;
+      resumePending.current = false;
+      verifiedAt.current = Date.now();
+      if (!verifySessionAccess.fulfilled.match(result) || accessSnapshot(result.payload) !== verifiedAccess.current) {
+        dispatch(retrySessionInitialization());
+      }
+    });
+  }, [dispatch, identity, session, isPublicRoute, initializationVersion]);
 
   useEffect(() => {
     if (
@@ -230,7 +289,7 @@ export default function LoadSession() {
       scope.unsubscribe();
     };
   }, [
-    dispatch, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, userId, tenantId, accessToken,
+    dispatch, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, identity, userId, tenantId, accessToken,
     sessionError, initializationVersion,
   ]);
   return null;

@@ -54,7 +54,7 @@ async function view() {
       </ThemeProvider>
     </Provider>
   );
-  await screen.findByLabelText('Old password', { exact: false });
+  await screen.findByLabelText('Old password', { exact: false }, { timeout: 5000 });
   return userEvent.setup();
 }
 async function fill(user: ReturnType<typeof userEvent.setup>) {

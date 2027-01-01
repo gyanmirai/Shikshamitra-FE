@@ -10,7 +10,7 @@ import { Iconify } from 'src/components/iconify';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { Card, Chip, Alert, Stack, Button, MenuItem, MenuList } from '@mui/material';

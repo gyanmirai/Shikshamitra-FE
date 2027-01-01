@@ -4,6 +4,20 @@ const disableTrailingSlashRedirects = process.env.E2E_DISABLE_TRAILING_SLASH ===
 const nextConfig = {
   productionBrowserSourceMaps: false,
 
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'same-origin' },
+        ],
+      },
+    ];
+  },
+
   // Local browser automation can resolve localhost through the loopback host.
   // Allow that development origin so Auth.js session requests and HMR are not
   // rejected by Next.js while testing the authenticated application locally.

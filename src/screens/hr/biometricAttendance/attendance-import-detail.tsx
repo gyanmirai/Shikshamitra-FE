@@ -8,7 +8,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import React, { useState, useEffect, useCallback } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';

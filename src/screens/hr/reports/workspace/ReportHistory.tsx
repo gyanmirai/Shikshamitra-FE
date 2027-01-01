@@ -5,7 +5,7 @@ import { RouterLink } from 'src/routes/components';
 import { useMemo, useState, useEffect } from 'react';
 import { Box, Chip, Stack, Button } from '@mui/material';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useGetReportingRunsQuery } from 'src/redux/hr/hrReportingWorkspaceApi';
 import { isReportPending, useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 
