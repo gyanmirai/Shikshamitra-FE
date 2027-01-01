@@ -1,4 +1,5 @@
 import { api } from '../service';
+import { refreshBadgeAfter } from './notification-badge-api';
 
 import type { PagedResultDto } from './communicationTypes';
 import type { AcademicNotificationChannel } from '../academic-notifications/types';
@@ -92,11 +93,6 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       providesTags: (_, __, { owner }) => [{ type: inboxTag, id: owner }],
       keepUnusedDataFor: 0,
     }),
-    personalNotificationUnreadCount: builder.query<{ unreadCount: number }, string>({
-      query: (owner) => ({ url: `${root}/unread-count`, cache: 'no-store', expectedSessionOwner: owner }),
-      providesTags: (_, __, owner) => [{ type: inboxTag, id: owner }],
-      keepUnusedDataFor: 15,
-    }),
     personalNotificationStudentRecord: builder.query<NotificationStudentRecord, OwnedInboxItem>({
       query: ({ owner, id }) => ({
         url: `${root}/inbox/${encodeURIComponent(id)}/student-record`,
@@ -141,6 +137,7 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       }),
     }),
     changePersonalNotificationItem: builder.mutation<NotificationInboxItem, InboxCommand>({
+      onQueryStarted: refreshBadgeAfter('Unread'),
       query: ({ owner, id, action }) => ({
         url: `${root}/inbox/${encodeURIComponent(id)}/${action}`, method: 'POST', expectedSessionOwner: owner,
       }),
@@ -167,7 +164,6 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
 
 export const {
   usePersonalNotificationInboxInfiniteQuery,
-  usePersonalNotificationUnreadCountQuery,
   usePersonalNotificationStudentRecordQuery,
   usePersonalNotificationFinanceRecordQuery,
   usePersonalNotificationAnnouncementDocumentsQuery,

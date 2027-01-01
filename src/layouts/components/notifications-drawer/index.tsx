@@ -15,13 +15,13 @@ import { CustomTabs } from 'src/components/custom-tabs';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, appraisalPermissions } from 'src/constants/hr-menus';
 import { webPushOwner } from 'src/hooks/notifications/web-push-device';
-import { useAppraisalDeadlinesQuery } from 'src/redux/hr/appraisal-insights-api';
 import EnableNotifications from 'src/components/notification-inbox/enable-notifications';
 import { NotificationInbox } from 'src/components/notification-inbox/notification-inbox';
 import { NotificationPreferences } from 'src/components/notification-inbox/notification-preferences';
-import { usePersonalNotificationUnreadCountQuery } from 'src/redux/communication/notification-self-api';
 import { Box, Tab, Alert, Badge, Stack, Button, Drawer, SvgIcon, Tooltip, IconButton, Typography } from '@mui/material';
 import { NotificationAnnouncementDocuments } from 'src/components/notification-inbox/notification-announcement-documents';
+
+import { useNotificationBadge } from './use-notification-badge';
 
 type InboxTab = 'all' | 'unread';
 
@@ -56,19 +56,10 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
     closeDocuments();
     drawer.onFalse();
   };
-  const unread = usePersonalNotificationUnreadCountQuery(owner, {
-    refetchOnFocus: true, refetchOnMountOrArgChange: 15, pollingInterval: 60000, skipPollingIfUnfocused: true,
-  });
   const canReadAppraisals = useSelector((state: RootState) =>
     appraisalPermissions.some(permission => hasGrantedPermission(state.auth.permissions, permission))
   );
-  const deadlines = useAppraisalDeadlinesQuery(owner, {
-    skip: !canReadAppraisals, refetchOnFocus: true, refetchOnMountOrArgChange: 30,
-    pollingInterval: 300000, skipPollingIfUnfocused: true,
-  });
-  const reminders = canReadAppraisals && !deadlines.isError ? deadlines.currentData ?? [] : [];
-  const due = reminders.reduce((sum, item) => sum + item.overdue + item.dueSoon, 0);
-  const unreadCount = unread.isError ? undefined : unread.currentData?.unreadCount;
+  const { reminders, due, unreadCount } = useNotificationBadge(owner, canReadAppraisals, drawer.value);
   const unreadDescription = unreadCount === undefined ? '' : `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`;
 
   useEffect(() => {

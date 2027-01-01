@@ -114,6 +114,11 @@ Its local API does not establish deployed staging acceptance.
 
 Run `npm test -- src/screens/academic/components/reports/AcademicReportRecoveryScreen.test.tsx src/app/api/academic-reports` for explicit generation, duplicate click protection, owner-keyed requests, and the authenticated attachment and recovery responses. In the browser, open an expired notice, confirm the queued status, and download the replacement after it is ready.
 
+## Shared notification bell checks
+
+Run `npm test -- src/redux/hr/notification-history-api.test.ts src/components/notification-inbox` for owner isolation, cache reuse, commands and refresh after a settings change with both counters stalled.
+Run the [HR navigation fixture](../../e2e/hr/hr-navigation-performance.guest.spec.ts) with the Chromium guest project to verify the button, inbox and dashboard independently while their requests are held.
+
 ## Personal notification preference checks
 
 Run the focused `notification-preferences.test.tsx` Vitest file for linked-student writes, draft retention and conflict recovery. The Rules browser fixture saves and reloads the channel and quiet-hour choices from the notification bell and checks the dialog at phone, tablet and desktop widths.

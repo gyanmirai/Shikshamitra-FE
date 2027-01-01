@@ -5,6 +5,7 @@ import type { AnnouncementAutoAudience } from 'src/screens/communication/announc
 import type { CommunicationEmailReach, CommunicationAcademicScope } from './communicationTypes';
 
 import { api } from '../service';
+import { refreshScheduleUnread } from './notification-badge-api';
 import { communicationType, meetingTypeOptionsType } from '../tagTypes';
 
 export type ScheduleKind = 'Meeting' | 'Event';
@@ -305,6 +306,7 @@ const scheduleApi = api
           method: 'POST',
           body,
         }),
+        onQueryStarted: refreshScheduleUnread,
         invalidatesTags: (_result, error) =>
           error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
       }),
@@ -312,6 +314,7 @@ const scheduleApi = api
         query: (body) => ({ url: `${baseUrl}/preview`, method: 'POST', body }),
       }),
       saveSchoolSchedule: builder.mutation<ScheduleDetail, ScheduleSave>({
+        onQueryStarted: refreshScheduleUnread,
         query: (body) => ({ url: `${baseUrl}/save`, method: 'POST', body }),
         invalidatesTags: (_result, error) =>
           error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
@@ -321,6 +324,7 @@ const scheduleApi = api
         { id: string; version: string; scope: ScheduleScope; occurrenceKey?: string }
       >({
         query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/cancel`, method: 'POST', body }),
+        onQueryStarted: refreshScheduleUnread,
         invalidatesTags: (_result, error) =>
           error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
       }),
