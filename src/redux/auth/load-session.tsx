@@ -4,9 +4,9 @@ import { useRef, useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
-import { hrPaths, isHrWorkspace } from 'src/constants/hr-menus';
-import { financePaths, isFinancePolicyWorkspace } from 'src/constants/finance-menu';
 import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
+import { financeEntryPaths, isFinancePolicyWorkspace } from 'src/constants/finance-workspace';
+import { isHrWorkspace, approvalWorkflowPath, attendanceTrackingPath } from 'src/constants/hr-workspace';
 
 import { api } from '../service';
 import { yearApi } from '../year/yearApi';
@@ -49,13 +49,14 @@ export default function LoadSession() {
   const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`;
   // InitialWorkspaceReads gives approval settings the first request on direct entry.
   const isHrAcademicEntry =
-    isHrWorkspace(pathname) && pathname !== hrPaths.payroll.settings.approvalWorkflow;
+    isHrWorkspace(pathname) && pathname !== approvalWorkflowPath;
   const isPolicyEntry = isFinancePolicyWorkspace(pathname);
   const isFullFinanceEntry =
-    pathname === financePaths.invoiceReceipt ||
-    pathname === financePaths.fees.adjustments ||
-    pathname === financePaths.concession;
-  const isFeeWorklistEntry = pathname === financePaths.feeRefund || pathname === financePaths.feeCollection;
+    pathname === financeEntryPaths.invoiceReceipt ||
+    pathname === financeEntryPaths.adjustments ||
+    pathname === financeEntryPaths.concession;
+  const isFeeWorklistEntry =
+    pathname === financeEntryPaths.feeRefund || pathname === financeEntryPaths.feeCollection;
   const isAcademicEntry = isHrAcademicEntry || isPolicyEntry || isFullFinanceEntry || isFeeWorklistEntry;
   const initializationVersion = useSelector((state: RootState) => state.auth.initializationVersion);
   const academicContext = useSelector((state: RootState) => state.globalState as RecoveryAcademicContext);
@@ -171,7 +172,7 @@ export default function LoadSession() {
         clear();
         if (freshProviderSession && currentSession) primeTenantSession(currentSession);
         const directRegister = () =>
-          window.location.pathname.replace(/\/+$/, '') === hrPaths.attendance.attendanceTracking &&
+          window.location.pathname.replace(/\/+$/, '') === attendanceTrackingPath &&
           !window.location.search;
         // Load only the direct register's query code during session verification.
         // If the chunk is unavailable the protected screen still owns its read.

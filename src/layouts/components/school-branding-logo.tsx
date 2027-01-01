@@ -13,7 +13,7 @@ export function SchoolBrandingLogo({
 }) {
   const deferred = useWorkspaceReadsDeferred();
   const image = useGetSchoolBrandingImageQuery(
-    { kind: 'logo', tenantId: tenantId ?? '' },
+    { kind: 'logo', tenantId: tenantId ?? '', navigation: true },
     { skip: !tenantId || deferred }
   );
   const [source, setSource] = useState<{ blob: Blob; url: string } | null>(null);
@@ -28,6 +28,7 @@ export function SchoolBrandingLogo({
   // currentData and the blob identity prevent a previous tenant/image from flashing during a switch.
   if (
     !tenantId ||
+    image.isFetching ||
     !image.currentData ||
     source?.blob !== image.currentData ||
     source.url === failedSource ||

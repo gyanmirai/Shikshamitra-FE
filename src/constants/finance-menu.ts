@@ -1,17 +1,12 @@
 import { financePath } from 'src/routes/paths';
 
 import menuIconView from './icon-view';
+import { financeEntryPaths } from './finance-workspace';
 import { defaultModulePermissionName } from './student-menu';
 
-const defaultFinancePermissionName = 'Finance.';
+export { isFinancePolicyWorkspace } from './finance-workspace';
 
-export function isFinancePolicyWorkspace(pathname?: string) {
-  const path = pathname?.replace(/\/+$/, '');
-  const { collectionPolicy, refundPolicy, concessionPolicy, prorationPolicy } = financePaths.policies;
-  return [collectionPolicy, refundPolicy, concessionPolicy, prorationPolicy].some(
-    (policyPath) => policyPath === path
-  );
-}
+const defaultFinancePermissionName = 'Finance.';
 
 export const financePaths = {
   setup: '/finance/setup',
@@ -20,11 +15,11 @@ export const financePaths = {
   // Fees
   fees: {
     root: '/finance/fees',
-    collections: '/finance/fee-collection',
+    collections: financeEntryPaths.feeCollection,
     charges: '/finance/charge-management',
-    invoicesAndReceipts: '/finance/invoice-receipt',
-    concessions: '/finance/concession',
-    adjustments: '/finance/adjustments',
+    invoicesAndReceipts: financeEntryPaths.invoiceReceipt,
+    concessions: financeEntryPaths.concession,
+    adjustments: financeEntryPaths.adjustments,
     structureAssign: '/finance/fee-structure-assign',
     settings: {
       root: '',
@@ -56,19 +51,16 @@ export const financePaths = {
   // Policies & Rules
   policies: {
     root: '/finance/policies',
-    concessionPolicy: '/finance/concession-policy',
-    refundPolicy: '/finance/refund-policy',
-    collectionPolicy: '/finance/collection-policy',
-    prorationPolicy: '/finance/proration-policy',
+    ...financeEntryPaths.policies,
   },
   reports: '/finance/reports',
   notification: '/finance/finance-notification',
   // Legacy paths (kept for backward compatibility)
-  feeCollection: '/finance/fee-collection',
+  feeCollection: financeEntryPaths.feeCollection,
   charges: '/finance/charge-management',
-  feeRefund: '/finance/fee-refund',
-  concession: '/finance/concession',
-  invoiceReceipt: '/finance/invoice-receipt',
+  feeRefund: financeEntryPaths.feeRefund,
+  concession: financeEntryPaths.concession,
+  invoiceReceipt: financeEntryPaths.invoiceReceipt,
   reconciliation: '/finance/reconciliation',
   incomeTracking: '/finance/income-tracking',
   expenseTracking: '/finance/expenseTracking',

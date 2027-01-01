@@ -12,6 +12,20 @@ import { takeHrSession, discardHrSession, openSessionChannel } from './initial-h
 
 type InitialSession = Awaited<ReturnType<typeof getSession>> | 'pending' | 'blocked' | undefined;
 
+// This boundary mounts before the theme and its server-side style cache.
+export function WorkspaceAccessProgress({ workspace }: { workspace?: 'HR' | 'Academic' }) {
+  const label = `Checking ${workspace ?? 'workspace'} access`;
+  return (
+    <div role="status" aria-busy="true" style={{ padding: '32px 24px', fontWeight: 600 }}>
+      {label}
+      <progress
+        aria-label={label}
+        style={{ display: 'block', width: '100%', height: 4, marginTop: 12 }}
+      />
+    </div>
+  );
+}
+
 function WorkspaceSession({
   children,
   directWorkspace,
@@ -22,7 +36,6 @@ function WorkspaceSession({
   const isPublicRoute = useSelectedLayoutSegments().includes('(public-route)');
   const refetchInterval = useActiveSessionInterval(isPublicRoute);
   const [initial, setInitial] = useState<InitialSession>(() => (directWorkspace ? 'pending' : undefined));
-  const accessLabel = `Checking ${directWorkspace ?? 'workspace'} access`;
   const pending = initial === 'pending';
 
   useEffect(() => {
@@ -55,8 +68,9 @@ function WorkspaceSession({
     return () => {
       current = false;
       channel?.close();
+      early?.controller?.abort();
     };
-  }, [pending]);
+  }, [pending, directWorkspace]);
 
   useEffect(() => {
     // SessionProvider now owns this value and all future sign-in / logout transitions.
@@ -71,17 +85,8 @@ function WorkspaceSession({
     );
   }
 
-  // This boundary mounts before the theme and its server-side style cache.
   if (initial === 'pending') {
-    return (
-      <div role="status" aria-busy="true" style={{ padding: '32px 24px', fontWeight: 600 }}>
-        {accessLabel}
-        <progress
-          aria-label={accessLabel}
-          style={{ display: 'block', width: '100%', height: 4, marginTop: 12 }}
-        />
-      </div>
-    );
+    return <WorkspaceAccessProgress workspace={directWorkspace} />;
   }
   return (
     <SessionProvider

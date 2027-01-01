@@ -1,7 +1,10 @@
+import { runInNewContext } from 'node:vm';
+import { renderToString } from 'react-dom/server';
 import { vi, it, expect, afterEach } from 'vitest';
 import { act, render, cleanup, waitFor } from '@testing-library/react';
 
 import NextAuthSessionProvider from './providers';
+import { HrSessionScript } from './hr-session-script';
 import { startHrSession } from './initial-hr-session';
 import { takeInitialSession } from '../redux/session-cache';
 
@@ -25,7 +28,9 @@ const renderProvider = () => <NextAuthSessionProvider>Workspace</NextAuthSession
 afterEach(() => {
   cleanup();
   window.dispatchEvent(new Event('pagehide'));
+  document.getElementById('hr-session-start')?.remove();
   window.history.replaceState(null, '', '/');
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
@@ -54,6 +59,94 @@ function watchSessionChanges() {
   window.history.replaceState(null, '', state.path);
   return open;
 }
+
+function parseDocument(fetch: typeof window.fetch) {
+  vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '');
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<HrSessionScript />);
+  const script = container.querySelector('script')!;
+  document.head.appendChild(script);
+  runInNewContext(script.textContent!, {
+    document: { currentScript: script }, window, location: window.location, Date,
+    BroadcastChannel: window.BroadcastChannel, AbortController, fetch, setTimeout, clearTimeout,
+  });
+  return script;
+}
+
+it.each(['/hr/attendance-tracking', '/hr/attendance-tracking/'])(
+  'starts one same-origin session during HTML parsing on %s, with school reads left to Redux',
+  async (path) => {
+    state.path = path;
+    const open = watchSessionChanges();
+    const session = { profile: { sub: 'owner', tenantid: 'school' }, accessToken: 'synthetic' };
+    const fetch = vi.fn().mockResolvedValue(Response.json(session));
+    const script = parseDocument(fetch);
+    expect(fetch).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({
+      mode: 'same-origin', cache: 'no-store', priority: 'high', redirect: 'error',
+    }));
+    expect(open.size).toBe(1);
+    expect(script.outerHTML).not.toContain('synthetic');
+    startHrSession();
+    expect(script).not.toHaveProperty('takeSession');
+    expect(open.size).toBe(1);
+    render(renderProvider());
+    await waitFor(() => expect(state.provider).toHaveBeenCalledWith(session));
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(state.getSession).not.toHaveBeenCalled();
+    expect(open.size).toBe(0);
+  }
+);
+
+it.each(['/admission-registration', '/admission-registration/', '/hr/dashboard', '/login', '/hr/attendance-tracking-other'])(
+  'does not issue a parser session request on %s',
+  (path) => {
+    state.path = path;
+    const open = watchSessionChanges();
+    const fetch = vi.fn();
+    parseDocument(fetch);
+    expect(open.size).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
+  }
+);
+
+it.each(['before instrumentation', 'after instrumentation', 'pagehide', 'expired', 'path changed'])(
+  'rejects a stale document lookup on invalidation %s',
+  async (cause) => {
+    state.path = '/hr/attendance-tracking';
+    const open = watchSessionChanges();
+    const oldSession = { profile: { sub: 'old' } };
+    const fetch = vi.fn().mockResolvedValue(Response.json(oldSession));
+    const script = parseDocument(fetch);
+    const { signal } = fetch.mock.calls[0][1];
+    if (cause === 'before instrumentation') open.forEach((notify) => notify());
+    if (cause === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+    if (cause === 'expired') vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    if (cause === 'path changed') window.history.replaceState(null, '', '/hr/dashboard');
+    state.getSession.mockResolvedValue(null);
+    startHrSession();
+    if (cause === 'after instrumentation') open.forEach((notify) => notify());
+    expect(script).not.toHaveProperty('takeSession');
+    expect(signal.aborted).toBe(true);
+    render(renderProvider());
+    await waitFor(() => expect(state.provider).toHaveBeenCalledWith(null));
+    expect(state.provider).not.toHaveBeenCalledWith(oldSession);
+    expect(state.getSession).toHaveBeenCalledOnce();
+    expect(open.size).toBe(0);
+  }
+);
+
+it('retries a failed document read through Auth.js', async () => {
+  state.path = '/hr/attendance-tracking';
+  const open = watchSessionChanges();
+  const script = parseDocument(vi.fn().mockRejectedValue(new Error('offline')));
+  await waitFor(() => expect(open.size).toBe(0));
+  expect(script).not.toHaveProperty('takeSession');
+  state.getSession.mockResolvedValue(null);
+  startHrSession();
+  render(renderProvider());
+  await waitFor(() => expect(state.provider).toHaveBeenCalledWith(null));
+  expect(state.getSession).toHaveBeenCalledOnce();
+});
 
 it('starts the direct HR read before hydration and consumes it only once', async () => {
   const open = watchSessionChanges();

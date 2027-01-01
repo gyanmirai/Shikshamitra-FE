@@ -279,7 +279,7 @@ async function installPermissionRoutes(
     })
   );
   await page.route('**/api/employees/me**', (route) => fulfillJson(route, employee));
-  await page.route('**/api/institute-setup/school-identity/branding/logo', (route) =>
+  await page.route('**/api/institute-setup/school-identity/branding/logo?navigation=true', (route) =>
     route.fulfill({ status: 404 })
   );
   await page.route('**/api/app/education-board**', (route) =>

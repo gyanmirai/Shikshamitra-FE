@@ -51,7 +51,10 @@ The backend's [permission feedback contract](https://github.com/gyanmirai/Shiksh
 `src/redux/auth/load-session.tsx` initializes private account context and effective permissions only outside the `(public-route)` route group. Public inquiry and employee-application pages do not trigger private bootstrap requests or automatic sign-out. Authenticated route guards still require a usable session and verified matching user/tenant context before rendering protected content.
 
 The client requests `/api/host/session-context?includePermissions=true` with caching disabled and validates the effective school grants before initializing Redux.
-On direct HR entry [client instrumentation](../../src/instrumentation-client.ts) starts the Auth.js lookup before hydration without broadcasting it back to the same tab.
+On direct Attendance Tracking entry at the site root, the [document script](../../src/app/hr-session-script.tsx) starts one high-priority, same-origin Auth.js session GET before hydration.
+Only the exact register path, with or without the trailing slash, qualifies.
+The script hands its pending request and cross-tab listener to [client instrumentation](../../src/instrumentation-client.ts) without broadcasting or storing any response in the markup.
+Other direct HR pages and browsers that skip the script use the existing Auth.js lookup in client instrumentation.
 The [initial lookup](../../src/app/initial-hr-session.ts) is available once on the same path for up to 30 seconds.
 Navigation, page exit, a failed lookup or a session change discards it.
 Without BroadcastChannel support the mounted provider starts the lookup instead.
@@ -61,7 +64,10 @@ The regular Auth.js provider takes over immediately after that lookup.
 If another tab changes the session while the initial read is pending, discard the pending response and let the provider fetch the current session.
 Only the exact, freshly fetched response can seed the in-memory request cache once, subject to the usual expiry and tenant checks.
 No token, academic selection, permission or school record is embedded in the server-rendered entry screen.
-The three live school reads still run together and the verified route guard controls access to the protected screen.
+The three live school reads still run together inside the mounted session and Redux providers while the [application shell](../../src/app/app-shell.tsx) loads independently.
+The verified route guard controls access to the protected screen.
+The session GET reports Auth.js handler duration as `authjs` in `Server-Timing`.
+Compare this with the browser request time separately from process startup, route module loading and network delays.
 On protected school routes with the full academic picker, `src/components/auth-route-layout/academic-workspace-reads.tsx` starts the year, board and user scope subscriptions during the initial account check.
 The verified header consumes those same RTK Query results and owns selection, error feedback and focus or reconnect refreshes.
 Returning from a route without the picker, changing account or school, and retrying verification renew the subscriptions.

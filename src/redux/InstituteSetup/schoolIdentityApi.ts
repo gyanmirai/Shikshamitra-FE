@@ -21,9 +21,13 @@ export const schoolIdentityApi = api.injectEndpoints({
       query: () => `${base}/branding`,
       providesTags: [tag],
     }),
-    getSchoolBrandingImage: builder.query<Blob | null, { kind: BrandingKind; tenantId: string }>({
-      query: ({ kind }) => ({
+    getSchoolBrandingImage: builder.query<
+      Blob | null,
+      { kind: BrandingKind; tenantId: string; navigation?: boolean }
+    >({
+      query: ({ kind, navigation }) => ({
         url: `${base}/branding/${kind}`,
+        params: kind === 'logo' && navigation ? { navigation: true } : undefined,
         responseHandler: async (response) => {
           if (!response.ok) {
             return response.headers.get('content-type')?.includes('json')
