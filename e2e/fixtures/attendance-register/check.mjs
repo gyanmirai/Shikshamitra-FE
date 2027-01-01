@@ -21,6 +21,19 @@ try {
   await page.getByRole('button', { name: 'Expand row 1', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Collapse row 1', exact: true })).toBeVisible();
   await expect.poll(async () => (await state()).details).toEqual(['staff-1']);
+  // A normal click would silently scroll an offscreen action into view.
+  const firstAdjust = page.getByRole('button', { name: 'Adjust', exact: true }).first();
+  await expect(firstAdjust).toBeEnabled();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(firstAdjust).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => firstAdjust.evaluate((button) => {
+      const { x, y, width: w, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + w / 2, y + height / 2));
+    })).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  checks.push('first day adjustment is reachable on desktop and mobile without scrolling');
   await page.getByRole('button', { name: 'Go to next page' }).last().click();
   await expect.poll(async () => (await state()).query.skipCount).toBe(50);
   await expect(page.getByText('Synthetic Staff 51', { exact: true })).toBeVisible();

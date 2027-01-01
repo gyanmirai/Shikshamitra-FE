@@ -364,6 +364,8 @@ const AttendanceTrackingScreen = () => {
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{
           sx: {
+            // Size expanded day tables against the visible register, even when staff columns overflow.
+            containerType: 'inline-size',
             height: 1,
             minHeight: 0,
             overflowY: 'auto',
