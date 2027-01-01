@@ -73,6 +73,7 @@ it('permits Delete without Update but retains the row and real late-command erro
   fireEvent.click(await screen.findByRole('button', { name: 'Delete title from row' }));
   await waitFor(() => expect(reads).toBe(1));
   const dialog = await screen.findByRole('dialog');
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: /^Delete$/ })).toBeEnabled());
   fireEvent.click(within(dialog).getByRole('button', { name: /^Delete$/ }));
   await waitFor(() => expect(deletes).toBe(1));
   expect(await screen.findByText(reason)).toBeVisible();

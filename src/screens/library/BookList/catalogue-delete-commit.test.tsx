@@ -76,10 +76,11 @@ it('keeps a failed check safe, retries fresh, and reports deletion only after th
   renderDeletionCatalogue();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete title from row' }));
   expect(await screen.findByText('Could not check title deletion.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: /^Delete$/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Delete$/ })).toBeDisabled();
   expect(deletes).toBe(0);
   fireEvent.click(screen.getByRole('button', { name: /^Retry(?: check)?$/ }));
   await waitFor(() => expect(reads).toBe(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Delete$/ })).toBeEnabled());
   fireEvent.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: /^Delete$/ })
   );

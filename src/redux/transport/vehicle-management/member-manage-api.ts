@@ -150,9 +150,11 @@ export const buildTransportMemberListRequest = (params?: MemberListQuery | void)
 
 export const normalizeTransportApplicationListResponse = (response: any) => {
   const payload = normalizePagedPayload(response);
+  const statusCounts = unwrapResult(response)?.statusCounts as Record<number, number> | undefined;
   return {
     data: payload.data.map(normalizeApplicationRow),
     totalCount: payload.totalCount,
+    ...(statusCounts ? { statusCounts } : {}),
   };
 };
 

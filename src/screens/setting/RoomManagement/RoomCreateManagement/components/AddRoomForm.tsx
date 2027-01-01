@@ -123,6 +123,18 @@ export default function RoomForm({ open, onClose, editData }: IRoomFormProps) {
                       onRefresh={refreshBuildings}
                     />
                   )}
+                  {editData?.assignedDivisions?.map((division) => (
+                    <Alert
+                      key={division.divisionId}
+                      severity={division.strength > editData.capacity ? 'warning' : 'info'}
+                      variant="outlined"
+                    >
+                      {division.className} / {division.divisionName} ({division.academicYearName}):
+                      division capacity {division.strength}.
+                      {division.strength > editData.capacity &&
+                        ` Exceeds room seating capacity (${editData.capacity}).`}
+                    </Alert>
+                  ))}
                   <RoomBenchDetails formik={formik} />
                   <RoomImageField formik={formik} room={editData} />
                   <RoomFeatures

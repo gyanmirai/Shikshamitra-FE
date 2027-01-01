@@ -64,7 +64,7 @@ it('shows zero usage only after the server approves deleting an unused admission
   const { remove } = setup(unusedReview);
   expect(screen.queryByText('Offerings: 0 · Applications: 0')).not.toBeInTheDocument();
   const confirmation = within(await screen.findByRole('dialog', { name: 'Delete Admission Period?' }));
-  expect(confirmation.getByText('Offerings: 0 · Applications: 0')).toBeVisible();
+  expect(await confirmation.findByText('Offerings: 0 · Applications: 0')).toBeVisible();
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(confirmation.getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('fresh-stamp'));
@@ -77,9 +77,9 @@ it('blocks confirmation and keeps the offered record evidence for an admission p
     blockedReason: 'A saved inquiry or application has used this setting. It cannot be deleted.',
     records: [{ label: 'Application', number: 'APP-006' }],
   });
-  const review = within(await screen.findByRole('dialog', { name: 'Admission Period Deletion Blocked' }));
-  expect(review.getByText('APP-006')).toBeVisible();
-  expect(review.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  const review = within(await screen.findByRole('dialog', { name: 'Delete Admission Period?' }));
+  expect(await review.findByText('APP-006')).toBeVisible();
+  expect(review.getByRole('button', { name: 'Delete' })).toBeDisabled();
   expect(review.queryByText('Offerings: 0 · Applications: 0')).not.toBeInTheDocument();
   expect(remove).not.toHaveBeenCalled();
 });

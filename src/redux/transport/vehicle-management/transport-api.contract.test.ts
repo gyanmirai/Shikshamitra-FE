@@ -449,6 +449,11 @@ describe('transport stop and route API contracts', () => {
   it('normalizes transport application and candidate responses for screens', () => {
     expect(
       normalizeTransportApplicationListResponse({
+        data: { items: [], totalCount: 0, statusCounts: { 0: 7, 1: 12 } },
+      })
+    ).toEqual({ data: [], totalCount: 0, statusCounts: { 0: 7, 1: 12 } });
+    expect(
+      normalizeTransportApplicationListResponse({
         data: {
           items: [
             {

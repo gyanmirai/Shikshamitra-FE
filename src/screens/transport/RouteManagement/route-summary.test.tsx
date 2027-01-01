@@ -11,7 +11,7 @@ it('shows the ordered stops and saved pickup timings in the route summary', () =
     <RouteSummary
       details={{
         name: 'School Express',
-        code: 'R-12',
+        code: 'r-12',
         startPoint: 'City Hall',
         endPoint: 'School',
         description: 'Serves the city centre.',
@@ -20,6 +20,8 @@ it('shows the ordered stops and saved pickup timings in the route summary', () =
       stops={[
         { id: '2', name: 'Library' },
         { id: '1', name: 'City Hall' },
+        { id: '4', name: 'Race Course' },
+        { id: '3', name: 'South Zone' },
       ]}
       trips={[
         {
@@ -31,18 +33,26 @@ it('shows the ordered stops and saved pickup timings in the route summary', () =
     />
   );
 
-  expect(screen.getByRole('heading', { name: 'School Express' })).toBeVisible();
-  expect(screen.getByText('R-12')).toBeVisible();
-  expect(screen.getByText('Serves the city centre.')).toBeVisible();
-  expect(screen.getByText('Fare pending')).toBeVisible();
+  const route = within(screen.getByRole('region', { name: 'Route Summary' }));
+  expect(route.getByRole('heading', { name: 'School Express' })).toBeVisible();
+  expect(route.getByText('r-12')).toBeVisible();
+  expect(route.getByText('Serves the city centre.')).toBeVisible();
+  expect(route.getByText('Fare pending')).toBeVisible();
   const stops = screen.getByRole('region', { name: 'Assigned Stops' });
   const stopRows = within(stops).getAllByRole('listitem');
-  expect(stopRows[0]).toHaveTextContent('Library');
-  expect(stopRows[1]).toHaveTextContent('City Hall');
-  expect(screen.getByText('Pickup timing')).toBeVisible();
-  expect(screen.getByText('7:00 AM–8:00 AM')).toBeVisible();
+  expect(stopRows.map((item) => item.textContent)).toEqual([
+    'Library',
+    'City Hall',
+    'Race Course',
+    'South Zone',
+  ]);
+  const timingGroup = within(screen.getByRole('group', { name: 'Timings' }));
+  expect(timingGroup.getByText('Pickup timing')).toBeVisible();
+  expect(timingGroup.getByText('7:00 AM–8:00 AM')).toBeVisible();
   expect(screen.queryByText('Pickup / Drop Schedules')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit timings' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit stops' })).not.toBeInTheDocument();
 });
 
 it('shows clear gaps in an incomplete route and opens the matching editor', async () => {
@@ -54,9 +64,18 @@ it('shows clear gaps in an incomplete route and opens the matching editor', asyn
   expect(screen.getByText('End point pending')).toBeVisible();
   expect(screen.getByText('No stops assigned.')).toBeVisible();
 
-  await user.click(screen.getByRole('button', { name: 'Edit details' }));
-  await user.click(screen.getByRole('button', { name: 'Edit stops' }));
-  await user.click(screen.getByRole('button', { name: 'Edit timings' }));
+  const detailsAction = screen.getByRole('button', { name: 'Edit details' });
+  const stopsAction = screen.getByRole('button', { name: 'Edit stops' });
+  const timingsAction = within(screen.getByRole('group', { name: 'Timings' })).getByRole('button', {
+    name: 'Edit timings',
+  });
+  [detailsAction, stopsAction, timingsAction].forEach((action) => {
+    expect(action).toHaveClass('MuiIconButton-root', 'MuiIconButton-sizeSmall');
+    expect(action).toHaveTextContent(/^$/);
+  });
+  await user.click(detailsAction);
+  await user.click(stopsAction);
+  await user.click(timingsAction);
   expect(onEdit.mock.calls).toEqual([['details'], ['stops'], ['timings']]);
 });
 
@@ -77,10 +96,11 @@ it('shows the actual endpoints for each direction in the review', () => {
     />
   );
 
-  const pickup = within(screen.getByRole('group', { name: 'Pickup endpoints' }));
+  const routes = within(screen.getByRole('group', { name: 'Routes' }));
+  const pickup = within(routes.getByRole('group', { name: 'Pickup endpoints' }));
   expect(pickup.getByText('Circle')).toBeVisible();
   expect(pickup.getByText('School bus gate')).toBeVisible();
-  const drop = within(screen.getByRole('group', { name: 'Drop endpoints' }));
+  const drop = within(routes.getByRole('group', { name: 'Drop endpoints' }));
   expect(drop.getByText('Main Gate')).toBeVisible();
   expect(drop.getByText('Library')).toBeVisible();
 });

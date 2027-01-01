@@ -1,6 +1,6 @@
 'use client';
 
-import { TextField } from '@mui/material';
+import { Alert, TextField } from '@mui/material';
 import { useMemo, useState, useCallback } from 'react';
 import {
   useGetRoomByIdQuery,
@@ -29,6 +29,9 @@ export function DivisionRoomField({
   disabled,
   error,
   onChange,
+  onStrengthChange,
+  strengthError,
+  onStrengthBlur,
 }: {
   classId: string | number;
   divisionId?: string;
@@ -39,6 +42,9 @@ export function DivisionRoomField({
   disabled: boolean;
   error?: string;
   onChange: (value: string, capacity?: number) => void;
+  onStrengthChange?: (value: string) => void;
+  strengthError?: string;
+  onStrengthBlur?: () => void;
 }) {
   const { boards } = useAcademicSetupContext();
   const bookingLabel = useMemo(
@@ -96,6 +102,13 @@ export function DivisionRoomField({
   );
 
   const selectedRoom = selected === undefined ? savedValue : selected;
+  const canEditStrength = Boolean(
+    divisionId &&
+    onStrengthChange &&
+    (selected === undefined || selectedRoom?.id === savedId || !selectedRoom)
+  );
+  const exceedsCapacity =
+    selectedRoom?.capacity != null && Number(strength) > selectedRoom.capacity;
   const totalRooms = roomList.currentData?.totalCount ?? 0;
   const roomSearchHint =
     !roomList.originalArgs?.filter && totalRooms > roomPageSize
@@ -163,9 +176,20 @@ export function DivisionRoomField({
         size="small"
         label="Strength"
         type="number"
-        value={selectedRoom?.capacity ?? strength}
-        slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
+        name="strength"
+        value={strength}
+        disabled={disabled}
+        onChange={(event) => onStrengthChange?.(event.target.value)}
+        onBlur={onStrengthBlur}
+        error={Boolean(strengthError)}
+        helperText={strengthError}
+        slotProps={{ input: { readOnly: !canEditStrength }, inputLabel: { shrink: true } }}
       />
+      {exceedsCapacity && (
+        <Alert severity="warning">
+          Division capacity ({strength}) exceeds room seating capacity ({selectedRoom.capacity}).
+        </Alert>
+      )}
     </>
   );
 }

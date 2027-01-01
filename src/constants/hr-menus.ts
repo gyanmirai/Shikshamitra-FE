@@ -98,8 +98,7 @@ export const hrPaths = {
   notification: '/hr/hr-notification',
 };
 
-// Use the same cache key while verifying a direct entry and when the HR header mounts.
-export const isHrWorkspace = (pathname: string) => pathname === '/hr' || pathname.startsWith('/hr/');
+export { isHrWorkspace } from './hr-workspace';
 
 export const hrAppraisalPermissions = {
   manage: 'HR.PerformanceManagement.Appraisal.Manage',

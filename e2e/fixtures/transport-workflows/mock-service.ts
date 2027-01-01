@@ -20,16 +20,47 @@ const paged = (items: Data[]) => ({ items, totalCount: items.length });
 const response = (data: unknown) => ({ data: structuredClone(data) });
 const error = (status: number, detail: string) => ({ error: { status, data: { detail } } });
 const root = '/transport/notifications';
+const delayReview = () => new Promise<void>((resolve) => setTimeout(resolve, 4000));
+const fixtureChargeCategory = { id: 'fixture-charge-category', name: 'Fixture charge category', isActive: true, isAccountingReady: true, isApprovalRequired: false, incomeCategoryName: 'School income', versionNumber: 1, description: '' };
+const fixtureAnnouncementType = { id: 'fixture-announcement-type', name: 'Fixture announcements', isActive: true, isDefault: true, canDelete: true };
+let announcementTypeDeleted = false;
 const history = ['Transport.Request.Approved', 'Transport.Request.Rejected', 'Transport.Route.DriverAssigned', 'Transport.Vehicle.MaintenanceRecorded'].map((eventKey, index) => ({
   operationId: `operation-${index}`, eventKey, occurredAt: '2026-12-18T10:00:00Z',
   intentStatus: 3, deliveryStatus: 3, attempt: 1, reason: null,
 }));
 
-export const api = createApi({
-  reducerPath: 'api',
-  tagTypes,
-  baseQuery: async (args: string | { url: string; method?: string; params?: Data; body?: Data }) => {
+export async function baseQueryWithAuth(args: string | { url: string; method?: string; params?: Data; body?: Data }) {
     const { url, method = 'GET', params = {}, body = {} } = typeof args === 'string' ? { url: args } : args;
+    if (url === '/charge-categories' && method === 'GET') {
+      return params.academicYearId === profileYearId ? response(paged([fixtureChargeCategory])) : error(400, 'Unexpected charge category scope');
+    }
+    if (url === '/charge-categories/fixture-charge-category/usage' && method === 'GET') {
+      await delayReview();
+      return response({ categoryId: fixtureChargeCategory.id, categoryName: fixtureChargeCategory.name,
+        chargeCount: 0, studentAssignmentCount: 0, chargeNames: [], canDelete: true });
+    }
+    if (url === '/library/books/fixture-book' && method === 'GET') {
+      await delayReview();
+      return response({ id: 'fixture-book', title: 'Fixture book', numberOfCopies: 1, canDelete: true, copies: [] });
+    }
+    if (url === '/communication/settings/announcement-types' && method === 'GET') {
+      if (params.status !== 'active') return error(400, 'Unexpected active replacement scope');
+      await delayReview();
+      return response(paged(announcementTypeDeleted ? [] : [fixtureAnnouncementType]));
+    }
+    if (url === '/communication/settings/announcement-types/fixture-announcement-type' && method === 'DELETE') {
+      if (params.replacementId) return error(400, 'Unexpected replacement for the only active fixture setting');
+      announcementTypeDeleted = true;
+      return response(null);
+    }
+    if (url === '/transport/settings/deletion-review/vehicle-document/fixture-document' && method === 'GET') {
+      if (params.academicYearId !== profileYearId) return error(400, 'Unexpected deletion scope');
+      // Simulate a slow dependency review so the browser can assert both states.
+      await delayReview();
+      return response({ target: { kind: 'vehicle-document', id: 'fixture-document', label: 'Vehicle Document',
+        name: 'Fixture insurance document', concurrencyStamp: 'fixture-document-stamp' },
+        canDelete: true, dependencies: [], records: [] });
+    }
     const discontinue = /^\/transport\/student-profile\/([^/]+)\/discontinue(\/preview)?$/.exec(url);
     if (discontinue && method === 'POST') {
       const result = fixtureDiscontinue(decodeURIComponent(discontinue[1]), {
@@ -120,6 +151,11 @@ export const api = createApi({
       return response(templates[index]);
     }
     return error(404, `Unexpected fixture request: ${method} ${url}`);
-  },
+}
+
+export const api = createApi({
+  reducerPath: 'api',
+  tagTypes,
+  baseQuery: baseQueryWithAuth,
   endpoints: () => ({}),
 });

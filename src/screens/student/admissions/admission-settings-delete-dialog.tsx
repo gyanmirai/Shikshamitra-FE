@@ -18,13 +18,13 @@ import {
 export type { AdmissionSettingsDeleteTarget } from 'src/redux/student/admissions/admission-settings-deletion-api';
 
 const labels = {
-  cycle: { resource: 'Admission Period', review: 'Admission Period' },
-  form: { resource: 'Admission Form', review: 'Form' },
-  workflow: { resource: 'Admission Stage', review: 'Admission Stage' },
-  offering: { resource: 'Admission Offering', review: 'Offering' },
-  'public-link': { resource: 'Public Inquiry Link', review: 'Public Inquiry Link' },
-  'assessment-slot': { resource: 'Assessment Slot', review: 'Assessment Slot' },
-} satisfies Record<AdmissionSettingsDeleteTarget['kind'], { resource: string; review: string }>;
+  cycle: { resource: 'Admission Period' },
+  form: { resource: 'Admission Form' },
+  workflow: { resource: 'Admission Stage' },
+  offering: { resource: 'Admission Offering' },
+  'public-link': { resource: 'Public Inquiry Link' },
+  'assessment-slot': { resource: 'Assessment Slot' },
+} satisfies Record<AdmissionSettingsDeleteTarget['kind'], { resource: string }>;
 
 type DialogActions = { onClose: () => void; onDeleted?: () => void };
 
@@ -97,14 +97,14 @@ function SettingsDeletionReview({
 
   return (
     <DependencyDeletionDialog
-      reviewLabel={labels[targetKind].review}
+      reviewLabel={labels[targetKind].resource}
+      maxWidth="sm"
       review={currentData}
       isLoading={isLoading || isFetching}
       loadError={getLoadError(error)}
       getResourceLabel={getResourceLabel}
       contextIcon={GlobalIcons.calendar}
       closeOnBlocked={targetKind === 'form'}
-      pendingConfirmationLabel={targetKind === 'form' ? labels.form.resource : undefined}
       confirmationContext={
         (targetKind === 'workflow' || targetKind === 'cycle') && currentData?.canDelete
           ? 'Offerings: 0 · Applications: 0'

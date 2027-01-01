@@ -87,13 +87,19 @@ export function DivisionManagementForm({
                 roomId={editData?.roomId}
                 roomNumber={editData?.roomNumber}
                 strength={formik.values.strength}
+                onStrengthChange={(value) => formik.setFieldValue('strength', value)}
+                onStrengthBlur={() => formik.setFieldTouched('strength', true)}
+                strengthError={formik.touched.strength ? formik.errors.strength : undefined}
                 disabled={isSaving}
                 error={formik.touched.roomNumber ? formik.errors.roomNumber : undefined}
                 onChange={(roomNumber, capacity) =>
                   formik.setValues({
                     ...formik.values,
                     roomNumber,
-                    strength: capacity ?? editData?.strength ?? '',
+                    strength:
+                      roomNumber === (editData?.roomId || editData?.roomNumber) || !roomNumber
+                        ? formik.values.strength
+                        : (capacity ?? ''),
                   })
                 }
               />

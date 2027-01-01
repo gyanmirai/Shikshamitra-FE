@@ -1,5 +1,5 @@
 import { vi, it, expect, describe, beforeEach } from 'vitest';
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import FinanceChargeCategory, { ChargeCategoryDialog } from './ChargeCategory';
 
@@ -197,7 +197,7 @@ describe('Charge category deletion dependencies', () => {
     expect(within(assignments).getByText('Student assignments')).toBeVisible();
     expect(within(assignments).getByText('3')).toBeVisible();
     expect(within(dialog).queryByRole('link', { name: 'Review charges' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(mocks.remove).not.toHaveBeenCalled();
     expect(dialog).not.toHaveTextContent('This action cannot be undone');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
@@ -215,9 +215,9 @@ describe('Charge category deletion dependencies', () => {
     expect(within(dialog).getByRole('note')).toHaveTextContent(/archiving.*preserves/i);
     expect(within(dialog).queryByRole('list')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('link', { name: 'Review charges' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Close dialog' })).toBeEnabled();
-    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 
@@ -235,6 +235,32 @@ describe('Charge category deletion dependencies', () => {
     await waitFor(() =>
       expect(mocks.remove).toHaveBeenCalledExactlyOnceWith({ chargeCategoryId: 'category' })
     );
+  });
+
+  it('keeps the same confirmation and disabled Delete while loading and ignores a cancelled check', async () => {
+    let resolveFirst!: (value: typeof used) => void;
+    const first = new Promise<typeof used>((resolve) => { resolveFirst = resolve; });
+    let resolveSecond!: (value: typeof unused) => void;
+    const second = new Promise<typeof unused>((resolve) => { resolveSecond = resolve; });
+    mocks.usage.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    render(<FinanceChargeCategory />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const pending = screen.getByRole('dialog', { name: 'Delete Charge Category?' });
+    expect(within(pending).getByRole('status')).toHaveTextContent('Checking charge dependencies');
+    expect(within(pending).getByRole('button', { name: 'Delete' })).toBeDisabled();
+    fireEvent.click(within(pending).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Charge Category?' });
+    const button = within(dialog).getByRole('button', { name: 'Delete' });
+    await act(async () => { resolveSecond(unused); });
+    expect(screen.getByRole('dialog', { name: 'Delete Charge Category?' })).toBe(dialog);
+    expect(within(dialog).getByText(/This action cannot be undone/)).toBeVisible();
+    expect(button).toBeEnabled();
+    await act(async () => { resolveFirst(used); });
+    expect(button).toBeEnabled();
+    expect(dialog).not.toHaveTextContent('Test Charge One');
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 
   it('blocks deletion while dependency lookup fails and permits retry', async () => {

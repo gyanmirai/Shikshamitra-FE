@@ -6,6 +6,7 @@ export type PeopleSearchMatch = {
   id: string;
   name: string;
   identifier: string | null;
+  hasPhoto: boolean;
   academicYearId?: string | null;
   academicYearName?: string | null;
   boardName?: string | null;

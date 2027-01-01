@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { isHrWorkspace } from 'src/constants/hr-menus';
+import { isHrWorkspace } from 'src/constants/hr-workspace';
 import { markInitialSession } from 'src/redux/session-cache';
 import { getSession, SessionProvider } from 'next-auth/react';
-import { publicAdmissionsPaths } from 'src/constants/public-admissions';
+import { isPublicRegistration } from 'src/constants/public-admissions';
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation';
 import { useActiveSessionInterval } from 'src/redux/auth/session-activity';
 
-type InitialSession = Awaited<ReturnType<typeof getSession>> | 'pending' | undefined;
+import { takeHrSession, discardHrSession, openSessionChannel } from './initial-hr-session';
+
+type InitialSession = Awaited<ReturnType<typeof getSession>> | 'pending' | 'blocked' | undefined;
 
 function WorkspaceSession({
   children,
@@ -27,15 +29,20 @@ function WorkspaceSession({
     let current = true;
     // Auth.js normally broadcasts the initial lookup back to its own provider.
     // While it mounts, any other tab's session change requires a fresh provider read.
-    const channel =
-      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('next-auth');
+    const early = takeHrSession();
+    const channel = early?.channel ?? openSessionChannel();
+    if (channel === undefined) {
+      setInitial('blocked');
+      return undefined;
+    }
     const fallback = () => {
       if (!current) return;
       current = false;
       setInitial(undefined);
     };
     if (channel) channel.onmessage = fallback;
-    getSession({ broadcast: false }).then((session) => {
+    const lookup = early?.response ?? getSession({ broadcast: false });
+    lookup.then((session) => {
       if (!current) return;
       if (session && typeof session === 'object') {
         markInitialSession(session);
@@ -52,8 +59,16 @@ function WorkspaceSession({
 
   useEffect(() => {
     // SessionProvider now owns this value and all future sign-in / logout transitions.
-    if (!pending && initial !== undefined) setInitial(undefined);
+    if (!pending && initial !== 'blocked' && initial !== undefined) setInitial(undefined);
   }, [initial, pending]);
+
+  if (initial === 'blocked') {
+    return (
+      <div role="alert" style={{ padding: '32px 24px' }}>
+        Your browser blocked session verification. Allow site data for this site and reload.
+      </div>
+    );
+  }
 
   // This boundary mounts before the theme and its server-side style cache.
   if (initial === 'pending') {
@@ -81,7 +96,10 @@ function WorkspaceSession({
 
 const NextAuthSessionProvider = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
-  if (pathname === publicAdmissionsPaths.registration) return <>{children}</>;
+  useEffect(() => {
+    if (!isHrWorkspace(pathname)) discardHrSession();
+  }, [pathname]);
+  if (isPublicRegistration(pathname)) return <>{children}</>;
   return <WorkspaceSession directHr={isHrWorkspace(pathname)}>{children}</WorkspaceSession>;
 };
 

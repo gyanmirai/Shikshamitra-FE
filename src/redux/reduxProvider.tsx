@@ -6,13 +6,13 @@ import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { usePathname } from 'next/navigation';
 import { PersistGate } from 'redux-persist/integration/react';
-import { publicAdmissionsPaths } from 'src/constants/public-admissions';
+import { isPublicRegistration } from 'src/constants/public-admissions';
 
 import store, { persistor } from './store';
 import LoadSession from './auth/load-session';
 
 export default function ReduxProvider({ children }: { children: ReactNode }) {
-  const publicRegistration = usePathname() === publicAdmissionsPaths.registration;
+  const publicRegistration = isPublicRegistration(usePathname());
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (

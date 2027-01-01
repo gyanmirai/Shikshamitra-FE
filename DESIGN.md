@@ -1303,6 +1303,7 @@ const formik = useFormik({
 - Do not place long multi-step workflows inside a small dialog; use a page, drawer, or stepper when the task is larger than a focused decision or edit.
 - Do not place breadcrumbs, page-level filters, tables, or unrelated actions inside a dialog.
 - Use the shared `ConfirmDialog` for focused confirmation popups. The shared dialog theme adds a 4 px blur to the backdrop for `CustomDialog` and `ConfirmDialog` while keeping the dialog content sharp.
+- For delete actions with an asynchronous eligibility or dependency check, keep one dialog mounted with the final delete title, width and footer. Show a contextual checking message such as “Checking whether this form can be deleted.” and a spinner in the disabled Delete button. Keep Cancel available and enable Delete only when the current review permits deletion. Preserve the dialog position and size for the ordinary confirmation; allow genuine dependency details to scroll within the same shell. Lock competing actions only when the destructive request is submitted. Use `DependencyDeletionDialog` for shared dependency reviews and preserve their permission, blocking and retry behavior.
 - Keep keyboard focus, Escape behavior, close-button labeling, and mobile sizing provided by the shared dialog implementation.
 
 **Validation**

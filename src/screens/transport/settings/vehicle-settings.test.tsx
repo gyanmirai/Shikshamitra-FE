@@ -252,6 +252,9 @@ describe('Transport Vehicle Settings', () => {
         { refetchOnMountOrArgChange: true }
       );
       const dialog = screen.getByRole('dialog', { name: /delete/i });
+      expect(dialog).toHaveTextContent(
+        `Are you sure you want to delete ${name}? This action cannot be undone.`
+      );
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
       expect(api.remove).toHaveBeenCalledWith({
@@ -322,9 +325,11 @@ describe('Transport Vehicle Settings', () => {
       }));
       setupCatalog(tab, [...permissions, `Transport.Settings.${grant}.Delete`]);
       fireEvent.click(screen.getByRole('button', { name: `Delete ${name}` }));
-      const dialog = screen.getByRole('dialog', { name: `${label} Deletion Blocked` });
+      const dialog = screen.getByRole('dialog', { name: `Delete ${label}?` });
+      expect(dialog).toHaveTextContent(name);
+      expect(dialog).toHaveTextContent(reason);
       expect(within(dialog).getByText('BUS-001')).toBeVisible();
-      expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
       expect(api.deletionReview).toHaveBeenCalledWith(
         expect.objectContaining({ kind, academicYearId: 'year-1' }),
         { refetchOnMountOrArgChange: true }
@@ -337,6 +342,27 @@ describe('Transport Vehicle Settings', () => {
       );
     }
   );
+
+  it('shows the vehicle type blocker even when the review has no linked record details', () => {
+    const reason = 'This vehicle type cannot be deleted because a vehicle or seat layout uses it.';
+    api.deletionReview.mockImplementation((target: TransportSettingDeletionTarget) => ({
+      currentData: {
+        ...eligibleDeletion(target),
+        canDelete: false,
+        blockedReason: reason,
+      },
+      isFetching: false,
+      isLoading: false,
+      refetch: api.refetchReview,
+    }));
+    setupCatalog('vehicle', [...permissions, 'Transport.Settings.VehicleType.Delete']);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Minibus' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Vehicle Type?' }));
+    expect(dialog.getByText(reason)).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(api.remove).not.toHaveBeenCalled();
+  });
 
   it('refreshes the review and retains a vehicle type linked after confirmation was opened', async () => {
     api.remove.mockReturnValue({
@@ -357,8 +383,8 @@ describe('Transport Vehicle Settings', () => {
       })
     );
     expect(api.refetchReview).toHaveBeenCalled();
-    const review = await screen.findByRole('dialog', { name: 'Review Vehicle Type Deletion' });
-    fireEvent.click(within(review).getByRole('button', { name: 'close' }));
+    const review = await screen.findByRole('dialog', { name: 'Delete Vehicle Type?' });
+    fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByRole('row', { name: /Minibus/ })).toBeInTheDocument();
   });
   it('opens the first task with a View grant', async () => {
@@ -460,42 +486,39 @@ describe('Transport Vehicle Settings', () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([false, true])(
-    'creates a vehicle document with isRequired=%s from the shared tab card',
-    async (isRequired) => {
-      setupCatalog('documents');
-      const controls = screen.getByRole('group', { name: 'Vehicle Documents controls' });
-      fireEvent.click(within(controls).getByRole('button', { name: 'Add Vehicle Document' }));
-      const form = screen.getByRole('dialog', { name: 'Add Vehicle Document' });
-      const requirement = within(form).getByRole('switch', { name: 'Required document' });
-      expect(requirement).not.toBeChecked();
-      if (isRequired) fireEvent.click(requirement);
-      await act(async () => {
-        fireEvent.change(within(form).getByRole('textbox', { name: /Document name/i }), {
-          target: { value: 'Vehicle permit' },
-        });
+  it('creates an optional vehicle document from the shared tab card', async () => {
+    setupCatalog('documents');
+    const controls = screen.getByRole('group', { name: 'Vehicle Documents controls' });
+    fireEvent.click(within(controls).getByRole('button', { name: 'Add Vehicle Document' }));
+    const form = screen.getByRole('dialog', { name: 'Add Vehicle Document' });
+    expect(
+      within(form).queryByRole('switch', { name: 'Required document' })
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.change(within(form).getByRole('textbox', { name: /Document name/i }), {
+        target: { value: 'Vehicle permit' },
       });
-      fireEvent.mouseDown(within(form).getByRole('combobox', { name: /Accepted file formats/i }));
-      const pdf = await screen.findByRole('option', { name: 'PDF' });
-      await act(async () => {
-        fireEvent.click(pdf);
-        fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-      });
-      fireEvent.click(await within(form).findByRole('button', { name: 'Submit' }));
-      await waitFor(() =>
-        expect(api.add).toHaveBeenCalledWith({
-          academicYearId: 'year-1',
-          body: {
-            name: 'Vehicle permit',
-            maxSizeMb: 5,
-            acceptedFormats: [4],
-            isRequired,
-            isActive: true,
-          },
-        })
-      );
-    }
-  );
+    });
+    fireEvent.mouseDown(within(form).getByRole('combobox', { name: /Accepted file formats/i }));
+    const pdf = await screen.findByRole('option', { name: 'PDF' });
+    await act(async () => {
+      fireEvent.click(pdf);
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    });
+    fireEvent.click(await within(form).findByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(api.add).toHaveBeenCalledWith({
+        academicYearId: 'year-1',
+        body: {
+          name: 'Vehicle permit',
+          maxSizeMb: 5,
+          acceptedFormats: [4],
+          isRequired: false,
+          isActive: true,
+        },
+      })
+    );
+  });
 
   it.each(['vehicle', 'documents', 'servicing'] as const)(
     'applies, replaces and clears the Status column filter on the %s tab',

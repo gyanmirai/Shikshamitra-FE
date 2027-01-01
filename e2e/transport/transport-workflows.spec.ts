@@ -1,6 +1,64 @@
 /* eslint-disable no-restricted-syntax, no-await-in-loop -- Guide steps are advanced and verified sequentially. */
 import { test, expect } from '@playwright/test';
 
+test('vehicle document deletion keeps its dialog and actions stable throughout a slow review', async ({ page }) => {
+  await page.goto('/setting-deletion-preview');
+  await page.getByRole('button', { name: 'Delete test document' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete Vehicle Document?' });
+  const loader = dialog.getByRole('status', { name: 'Checking deletion eligibility' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  const remove = dialog.getByRole('button', { name: 'Delete', exact: true });
+  await expect(loader).toBeVisible();
+  await expect(cancel).toBeEnabled();
+  await expect(remove).toBeDisabled();
+  const original = await dialog.elementHandle();
+  const initial = await dialog.boundingBox();
+  await expect(dialog.getByText('Fixture insurance document')).toBeVisible();
+  await expect(loader).toHaveCount(0);
+  await expect(remove).toBeEnabled();
+  expect(await dialog.evaluate((element, node) => element === node, original)).toBe(true);
+  const final = await dialog.boundingBox();
+  expect(final).toEqual(initial);
+  await cancel.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete test document' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete test document' }).click();
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect(page.getByText('Fixture document deleted')).toBeVisible();
+});
+
+const standaloneDeletionCases = [
+  { kind: 'finance', trigger: 'Delete', title: 'Delete Charge Category?', loader: 'Checking charge dependencies', remaining: 'Fixture charge category' },
+  { kind: 'library', trigger: 'Delete test book', title: 'Delete Book?', loader: 'Checking title deletion', remaining: 'Delete test book' },
+  { kind: 'communication', trigger: 'Delete test announcement type', title: 'Delete Fixture announcements?', loader: 'Checking active replacement options', remaining: 'Delete test announcement type' },
+] as const;
+
+for (const item of standaloneDeletionCases) {
+  test(`${item.kind} deletion keeps its standalone eligibility review in one stable popup`, async ({ page }) => {
+    await page.goto(`/async-deletion-preview?kind=${item.kind}`);
+    await page.getByRole('button', { name: item.trigger, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: item.title });
+    const loader = item.kind === 'library'
+      ? dialog.getByRole('progressbar', { name: item.loader })
+      : dialog.getByRole('status').filter({ hasText: item.loader });
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const remove = dialog.getByRole('button', { name: 'Delete', exact: true });
+    await expect(loader).toBeVisible();
+    await expect(cancel).toBeEnabled();
+    await expect(remove).toBeDisabled();
+    const original = await dialog.elementHandle();
+    const initial = await dialog.boundingBox();
+    await expect(remove).toBeEnabled();
+    await expect(loader).toHaveCount(0);
+    expect(await dialog.evaluate((element, node) => element === node, original)).toBe(true);
+    expect(await dialog.boundingBox()).toEqual(initial);
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(item.remaining, { exact: true })).toBeVisible();
+  });
+}
+
 test('student-centric transport states fit desktop and mobile', async ({ page }) => {
   await page.goto('/student-transport-preview?state=active');
   await expect(page.getByText('Pickup Journey')).toBeVisible();

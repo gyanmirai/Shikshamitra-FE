@@ -125,6 +125,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   searchableFields,
   noDataText = <>No data available</>,
   emptyAction,
+  emptyStatePresentation,
   externalFiltersActive = false,
   errorContent: customErrorContent,
   error: queryError,
@@ -244,7 +245,8 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
     serverSidePagination: serverSidePagination || !isPagination,
     searchableFields,
   });
-  const showLoadingRows = isLoading || (isRefreshing && refreshIndicator === 'skeleton' && !errorContent);
+  const showLoadingRows =
+    isLoading || (isRefreshing && refreshIndicator === 'skeleton' && !errorContent);
   const isEmpty = !showLoadingRows && !errorContent && paginatedData.length === 0;
 
   const rowsPerPageOptions = useMemo(() => {
@@ -323,13 +325,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
 
       return Object.keys(changes).length ? { ...current, ...changes } : current;
     });
-  }, [
-    controlledFilters,
-    controlledPage,
-    controlledRowsPerPage,
-    controlledSorts,
-    setTableConfig,
-  ]);
+  }, [controlledFilters, controlledPage, controlledRowsPerPage, controlledSorts, setTableConfig]);
 
   const [headerRefs, setHeaderRefs] = useState<number[]>([]);
   const [tableRef, setTableRef] = useState<number>(0);
@@ -414,7 +410,15 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       onSortChange?.(nextSorts);
       if (serverSideSort) onServerSort?.(column, nextSorts);
     },
-    [clientSideSortMode, handleChangeParams, onServerSort, onSortChange, serverSideSort, serverSideSortMode, sorts]
+    [
+      clientSideSortMode,
+      handleChangeParams,
+      onServerSort,
+      onSortChange,
+      serverSideSort,
+      serverSideSortMode,
+      sorts,
+    ]
   );
 
   const handleSearch = useCallback(
@@ -810,6 +814,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                   onExpandRow={handleExpandRow}
                   noDataText={noDataText}
                   emptyAction={emptyAction}
+                  emptyStatePresentation={emptyStatePresentation}
                   errorContent={errorContent}
                   tableRef={tableRef}
                   rowsPerPage={rowsPerPage}
@@ -1030,6 +1035,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       handleExpandRow,
       noDataText,
       emptyAction,
+      emptyStatePresentation,
       errorContent,
       tableRef,
       rowsPerPage,

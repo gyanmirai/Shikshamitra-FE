@@ -38,7 +38,7 @@ export const academicFormGuidance = {
     icon: GlobalIcons.assigned,
     dialog: 'Configure a division within the selected standard.',
     section:
-      'Choose an available room to set the division strength from its capacity.',
+      'Choose an available room. Edit the division strength after assignment.',
   },
 } as const;
 

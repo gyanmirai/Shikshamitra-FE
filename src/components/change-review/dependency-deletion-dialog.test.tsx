@@ -49,7 +49,7 @@ const linked: DeletionReview = {
 
 function setup(review: DeletionReview) {
   const props = {
-    reviewLabel: 'Form',
+    reviewLabel: 'Admission Form',
     getResourceLabel: ({ kind, label }: DeletionReviewItem) =>
       kind === 'offering' ? 'Admission Offering' : label,
     review,
@@ -66,7 +66,7 @@ describe('dependency deletion review', () => {
 
   it('confirms only the selected dependency and refreshes before allowing the original deletion', async () => {
     const { props, rerender } = setup(linked);
-    const review = screen.getByRole('dialog', { name: 'Review Form Deletion' });
+    const review = screen.getByRole('dialog', { name: 'Delete Admission Form?' });
     const rows = within(review).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Class 1');
     expect(within(rows[0]).getByRole('term')).toHaveTextContent('Admission period');
@@ -102,7 +102,7 @@ describe('dependency deletion review', () => {
     expect(props.onClose).not.toHaveBeenCalled();
 
     rerender(<DependencyDeletionDialog {...props} review={eligible} />);
-    const refreshed = await screen.findByRole('dialog', { name: 'Review Form Deletion' });
+    const refreshed = await screen.findByRole('dialog', { name: 'Delete Admission Form?' });
     expect(refreshed).toHaveTextContent('No linked records prevent deletion.');
     fireEvent.click(within(refreshed).getByRole('button', { name: 'Delete' }));
     const finalDialog = screen.getByRole('dialog', { name: 'Delete Admission Form?' });
@@ -114,7 +114,7 @@ describe('dependency deletion review', () => {
     expect(props.onDelete).toHaveBeenNthCalledWith(3, target);
   });
 
-  it('reports the blocker once in a compact toast and lets staff open read-only linked settings', () => {
+  it('keeps the blocker visible in the dialog and reports it once in a compact toast', () => {
     const blockedReason = 'A saved inquiry already used this form.';
     const { props, rerender } = setup({
       ...linked,
@@ -125,13 +125,14 @@ describe('dependency deletion review', () => {
         { label: 'Application', number: 'APP-00013' },
       ],
     });
-    const dialog = screen.getByRole('dialog', { name: 'Form Deletion Blocked' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete Admission Form?' });
     expect(within(dialog).getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
     expect(toast.warning).toHaveBeenCalledExactlyOnceWith({
       message: blockedReason,
       compact: true,
     });
-    expect(dialog).not.toHaveTextContent(blockedReason);
+    expect(dialog).toHaveTextContent('Registration');
+    expect(dialog).toHaveTextContent(blockedReason);
     expect(dialog).toHaveTextContent('INQ-00014');
     expect(dialog).toHaveTextContent('APP-00013');
     const linkedSettings = within(dialog).getByRole('button', { name: 'Linked settings' });
@@ -146,7 +147,7 @@ describe('dependency deletion review', () => {
     expect(within(dialog).getByRole('term')).toHaveTextContent('Admission period');
     expect(within(dialog).getByRole('definition')).toHaveTextContent('2027–2028 Admissions');
     expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
     rerender(<DependencyDeletionDialog {...props} review={{ ...props.review }} />);
     expect(toast.warning).toHaveBeenCalledOnce();
   });
@@ -157,41 +158,54 @@ describe('dependency deletion review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(props.onRefresh).toHaveBeenCalledOnce());
     rerender(<DependencyDeletionDialog {...props} review={linked} />);
-    const review = await screen.findByRole('dialog', { name: 'Review Form Deletion' });
+    const review = await screen.findByRole('dialog', { name: 'Delete Admission Form?' });
     expect(toast.error).toHaveBeenCalledExactlyOnceWith({
       message: 'The form changed since review.',
     });
     expect(review).not.toHaveTextContent('The form changed since review.');
-    expect(within(review).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(within(review).getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
-  it('shows only the header close control while checking offering deletion eligibility', () => {
+  it('shows Cancel and disabled Delete while checking offering deletion eligibility', () => {
     const onClose = vi.fn();
+    const onDelete = vi.fn();
     renderWithProviders(
       <DependencyDeletionDialog
-        reviewLabel="Offering"
+        reviewLabel="Admission Offering"
         isLoading
         onRefresh={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={onDelete}
         onClose={onClose}
       />
     );
-    const dialog = within(screen.getByRole('dialog', { name: 'Review Offering Deletion' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete Admission Offering?' }));
     expect(dialog.getByRole('status', { name: 'Checking deletion eligibility' })).toBeVisible();
+    const deleteButton = dialog.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
+    expect(
+      dialog.getByText('Checking whether this admission offering can be deleted.')
+    ).toBeVisible();
+    expect(within(deleteButton).getByRole('progressbar')).toBeVisible();
+    fireEvent.click(deleteButton);
+    expect(onDelete).not.toHaveBeenCalled();
     expect(dialog.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
-    fireEvent.click(dialog.getByRole('button', { name: 'close' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('opens the admission form confirmation while checking and enables Delete only after review', async () => {
     const { props, rerender } = setup(eligible);
-    const loadingProps = { ...props, review: undefined, pendingConfirmationLabel: 'Admission Form' };
+    const loadingProps = { ...props, review: undefined };
 
     rerender(<DependencyDeletionDialog {...loadingProps} isLoading />);
     const dialog = screen.getByRole('dialog', { name: 'Delete Admission Form?' });
     const deleteButton = within(dialog).getByRole('button', { name: 'Delete' });
     expect(deleteButton).toBeDisabled();
+    expect(
+      within(dialog).getByRole('status', { name: 'Checking deletion eligibility' })
+    ).toBeVisible();
+    expect(dialog).toHaveTextContent('Checking whether this admission form can be deleted.');
     expect(within(deleteButton).getByRole('progressbar')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
     fireEvent.click(deleteButton);
@@ -199,13 +213,16 @@ describe('dependency deletion review', () => {
 
     rerender(<DependencyDeletionDialog {...loadingProps} review={eligible} />);
     expect(screen.getByRole('dialog', { name: 'Delete Admission Form?' })).toBe(dialog);
-    expect(dialog).toHaveTextContent('Registration will be permanently deleted.');
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to delete Registration? This action cannot be undone.'
+    );
     expect(deleteButton).toBeEnabled();
+    expect(within(deleteButton).queryByRole('progressbar')).not.toBeInTheDocument();
     fireEvent.click(deleteButton);
     await waitFor(() => expect(props.onDelete).toHaveBeenCalledExactlyOnceWith(target));
   });
 
-  it('checks eligibility silently and closes a toast-only blocked attempt without a dialog', () => {
+  it('shows the same pending confirmation and closes a toast-only blocked attempt', () => {
     const props = {
       reviewLabel: 'Form',
       closeOnBlocked: true,
@@ -214,7 +231,8 @@ describe('dependency deletion review', () => {
       onClose: vi.fn(),
     };
     const { rerender } = renderWithProviders(<DependencyDeletionDialog {...props} isLoading />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Delete Form?' });
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(toast.warning).not.toHaveBeenCalled();
 
     const blockedReason = 'A saved inquiry already used this form.';
@@ -247,7 +265,7 @@ describe('dependency deletion review', () => {
         onClose={vi.fn()}
       />
     );
-    const review = screen.getByRole('dialog', { name: 'Review Form Deletion' });
+    const review = screen.getByRole('dialog', { name: 'Delete Form?' });
     expect(within(review).getByRole('button', { name: 'Delete Class 1' })).toBeEnabled();
     expect(toast.warning).not.toHaveBeenCalled();
   });
@@ -305,7 +323,8 @@ describe('dependency deletion review', () => {
         message: 'Unable to refresh the deletion review.',
       })
     );
-    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Unable to refresh the deletion review.');
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 });

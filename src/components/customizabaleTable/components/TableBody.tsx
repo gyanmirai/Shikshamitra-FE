@@ -34,6 +34,7 @@ interface TableBodyProps {
   onExpandRow: (key: string | number) => void;
   noDataText?: React.ReactNode;
   emptyAction?: React.ReactNode;
+  emptyStatePresentation?: { icon: React.ReactNode; description?: string };
   errorContent?: React.ReactNode;
   tableRef: number;
   rowsPerPage?: number;
@@ -58,6 +59,7 @@ export const TableBody = ({
   onExpandRow,
   noDataText = 'No data available',
   emptyAction,
+  emptyStatePresentation,
   errorContent,
   tableRef,
   rowsPerPage = 10,
@@ -113,6 +115,7 @@ export const TableBody = ({
             <TableEmptyState
               noDataText={noDataText}
               emptyAction={emptyAction}
+              emptyStatePresentation={emptyStatePresentation}
               tableWidth={tableRef}
               searchTerm={searchTerm}
               hasActiveFilters={hasActiveFilters}

@@ -51,7 +51,12 @@ The backend's [permission feedback contract](https://github.com/gyanmirai/Shiksh
 `src/redux/auth/load-session.tsx` initializes private account context and effective permissions only outside the `(public-route)` route group. Public inquiry and employee-application pages do not trigger private bootstrap requests or automatic sign-out. Authenticated route guards still require a usable session and verified matching user/tenant context before rendering protected content.
 
 The client requests `/api/host/session-context?includePermissions=true` with caching disabled and validates the effective school grants before initializing Redux.
-On direct HR entry the browser requests its Auth.js session without broadcasting the lookup back to the same tab.
+On direct HR entry [client instrumentation](../../src/instrumentation-client.ts) starts the Auth.js lookup before hydration without broadcasting it back to the same tab.
+The [initial lookup](../../src/app/initial-hr-session.ts) is available once on the same path for up to 30 seconds.
+Navigation, page exit, a failed lookup or a session change discards it.
+Without BroadcastChannel support the mounted provider starts the lookup instead.
+If the browser denies access to the channel, the HR entry screen blocks access and displays recovery guidance.
+Neither form of the public registration URL, with or without the trailing slash, mounts the staff session or starts private preferences.
 The regular Auth.js provider takes over immediately after that lookup.
 If another tab changes the session while the initial read is pending, discard the pending response and let the provider fetch the current session.
 Only the exact, freshly fetched response can seed the in-memory request cache once, subject to the usual expiry and tenant checks.

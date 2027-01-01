@@ -23,3 +23,7 @@ export default forwardRef<HTMLAnchorElement, React.ComponentProps<'a'>>(
     </a>
   )
 );
+
+export function useParams() {
+  return {};
+}

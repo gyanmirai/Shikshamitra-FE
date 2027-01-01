@@ -177,6 +177,8 @@ export interface ICustomizableTableProps {
   toolbarFilters?: ReactNode;
   searchableFields?: string[];
   noDataText?: React.ReactNode;
+  /** Compact presentation for small table workspaces. */
+  emptyStatePresentation?: { icon: ReactNode; description?: string };
   /** Action for an unfiltered, successfully loaded empty table. */
   emptyAction?: ReactNode;
   /** Criteria owned by the screen, such as a category or event selector. */

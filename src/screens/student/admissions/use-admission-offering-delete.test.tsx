@@ -9,6 +9,9 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { setPermissions } from 'src/redux/auth/authSlice';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
+import { admissionOfferingsApi } from 'src/redux/student/admissions/admission-offerings-api';
+import { createDocumentTestStore } from 'src/redux/student/admissions/document-test-fixture';
+import { admissionSettingsDeletionApi } from 'src/redux/student/admissions/admission-settings-deletion-api';
 import {
   act,
   render,
@@ -18,9 +21,6 @@ import {
   fireEvent,
   renderHook,
 } from '@testing-library/react';
-import { admissionOfferingsApi } from 'src/redux/student/admissions/admission-offerings-api';
-import { createDocumentTestStore } from 'src/redux/student/admissions/document-test-fixture';
-import { admissionSettingsDeletionApi } from 'src/redux/student/admissions/admission-settings-deletion-api';
 
 import { useAdmissionOfferingActions } from './use-admission-offering-actions';
 import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
@@ -184,9 +184,12 @@ it.each(['review', 'confirm'] as const)(
     );
 
     if (when === 'confirm') {
-      expect(
-        await screen.findByRole('dialog', { name: 'Delete Admission Offering?' })
-      ).toHaveTextContent('ADM-CLASS-10 will be permanently deleted.');
+      const dialog = await screen.findByRole('dialog', { name: 'Delete Admission Offering?' });
+      await waitFor(() =>
+        expect(dialog).toHaveTextContent(
+          'Are you sure you want to delete ADM-CLASS-10? This action cannot be undone.'
+        )
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     }
 
@@ -235,12 +238,13 @@ it('keeps the offering and refreshes its review after a delete conflict', async 
       <AdmissionSettingsDeleteDialog target={target} onClose={close} />
     </Provider>
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  const deleteButton = await screen.findByRole('button', { name: 'Delete' });
+  await waitFor(() => expect(deleteButton).toBeEnabled());
+  fireEvent.click(deleteButton);
 
-  expect(
-    await screen.findByRole('dialog', { name: 'Offering Deletion Blocked' })
-  ).toBeInTheDocument();
-  expect(review).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(review).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('dialog', { name: 'Delete Admission Offering?' })).toBeInTheDocument();
+  expect(deleteButton).toBeDisabled();
   expect(list).toHaveBeenCalledOnce();
   expect(close).not.toHaveBeenCalled();
   expect(shikshaMitraToast.error).toHaveBeenCalledExactlyOnceWith({

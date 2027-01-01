@@ -3,7 +3,7 @@ module: hr
 domain: attendance-register
 content_type: Reference
 status: canonical
-updated_on: 2026-12-28
+updated_on: 2027-01-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -53,6 +53,8 @@ Reopening either register view revalidates its scoped query.
 Attendance, staff, policy, and payroll updates invalidate the cache.
 Adjustment controls require the Attendance Tracking Add permission and server `canEdit`.
 The per-staff adjustment and selection controls become available after attendance days load for that employee.
+The day table keeps Adjust on the right edge while users scroll through punch and timing columns.
+On phones, Status scrolls with the other day fields to leave room for the date and action.
 The page checkbox selects editable days already loaded on that page.
 
 Excel/PDF use the existing complete HR export workflow with the same query, including the division array and sort. The backend export source calls the same grouped reader and replaces paging with each export batch. Selection/action controls are excluded from the exported columns. Expanded day tables retain their existing filtered day export.

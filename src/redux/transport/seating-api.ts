@@ -27,6 +27,7 @@ export type SeatingStudent = {
   assignmentId: string;
   studentId: string;
   name: string;
+  memberCode?: string | null;
   className: string | null;
   divisionName: string | null;
   pickupStop: string | null;
