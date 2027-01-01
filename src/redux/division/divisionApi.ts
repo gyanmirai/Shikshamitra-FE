@@ -1,6 +1,6 @@
 import type { Division } from 'src/types/school';
 
-import { divisionType } from 'src/redux/tagTypes';
+import { divisionType, instituteSetupType } from 'src/redux/tagTypes';
 import { academicReorderTags } from 'src/redux/academic-reorder-tags';
 
 import { api } from '../service';
@@ -21,7 +21,8 @@ export const divisionApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [divisionType.division],
+      invalidatesTags: (_result, error) =>
+        error ? [] : [divisionType.division, instituteSetupType.rooms, instituteSetupType.roomDetails],
     }),
     updateDivision: builder.mutation({
       query: ({ id, body }) => ({
@@ -29,7 +30,8 @@ export const divisionApi = api.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: [divisionType.division],
+      invalidatesTags: (_result, error) =>
+        error ? [] : [divisionType.division, instituteSetupType.rooms, instituteSetupType.roomDetails],
     }),
     reorderDivisions: builder.mutation<void, { standardId: string; ids: string[] }>({
       query: ({ standardId, ids }) => ({
@@ -44,7 +46,8 @@ export const divisionApi = api.injectEndpoints({
         url: `/app/division/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [divisionType.division],
+      invalidatesTags: (_result, error) =>
+        error ? [] : [divisionType.division, instituteSetupType.rooms, instituteSetupType.roomDetails],
     }),
   }),
 });

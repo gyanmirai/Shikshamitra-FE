@@ -306,7 +306,7 @@ it('browses rooms after resolving the saved room details on edit', async () => {
   expect(screen.getByLabelText('Strength')).toHaveValue(16);
   savedRoomResponse.resolve();
   await waitFor(() => expect(input).toHaveValue('Science Block › First Floor › B101'));
-  expect(screen.getByLabelText('Strength')).toHaveValue(24);
+  expect(screen.getByLabelText('Strength')).toHaveValue(16);
   fireEvent.focus(input);
   expect(await screen.findByRole('option', { name: 'A001' })).toBeVisible();
   await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());

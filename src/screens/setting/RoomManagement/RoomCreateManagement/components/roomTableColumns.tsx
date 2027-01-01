@@ -1,5 +1,6 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
+import { Stack, Typography } from '@mui/material';
 import { fNumber } from 'src/utils/format-number';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 
@@ -44,13 +45,39 @@ export function getRoomTableColumns({
     ...(prioritizeFeatures ? [features] : []),
     {
       id: 'capacity',
-      label: 'Capacity',
+      label: 'Seating Capacity',
       filterType: 'number',
       filterStep: 1,
       align: 'right',
       minWidth: compact ? 76 : 100,
       cellSx: { typography: 'body2' },
       render: (value: number | null) => (value == null ? '-' : fNumber(value)),
+    },
+    {
+      id: 'assignedDivisions',
+      label: 'Division Capacity',
+      isSort: false,
+      isFilter: false,
+      excludeFromExport: true,
+      minWidth: 170,
+      render: (value: IRoom['assignedDivisions'], row) =>
+        Array.isArray(value) && value.length ? (
+          <Stack spacing={0.5}>
+            {value.map((division) => (
+              <Typography
+                key={division.divisionId}
+                variant="body2"
+                color={division.strength > row.capacity ? 'warning.main' : 'text.primary'}
+              >
+                {division.className} / {division.divisionName} ({division.academicYearName}):{' '}
+                {fNumber(division.strength)}
+                {division.strength > row.capacity && ' (exceeds seating capacity)'}
+              </Typography>
+            ))}
+          </Stack>
+        ) : (
+          '-'
+        ),
     },
     {
       id: 'buildingName',

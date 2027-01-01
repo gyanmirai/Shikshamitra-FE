@@ -77,3 +77,43 @@ it('requires the class to have a shift before a new division can choose a room',
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   expect(fetchRooms).not.toHaveBeenCalled();
 });
+
+it('edits division strength while retaining its assigned room and warns above seating capacity', async () => {
+  const room = { id: '11111111-1111-4111-8111-111111111111', roomName: 'A001', capacity: 28 };
+  let submitted: unknown;
+  mswServer.use(
+    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.get('*/api/app/academic-field-formatting', () => HttpResponse.json({ division: 0 })),
+    http.get(`*/api/app/room/${room.id}`, () => HttpResponse.json(room)),
+    http.put('*/api/app/division/existing', async ({ request }) => {
+      submitted = await request.json();
+      return HttpResponse.json({ id: 'existing' });
+    })
+  );
+  const close = vi.fn();
+  renderAcademicOrder(
+    <DivisionManagementForm
+      classId="standard-1"
+      classShiftId="morning"
+      editData={{ id: 'existing', name: 'A', strength: 20, roomId: room.id }}
+      handleClose={close}
+    />,
+    createAcademicOrderStore()
+  );
+  const strength = screen.getByLabelText(/strength/i);
+  expect(strength).toHaveValue(20);
+  expect(strength).not.toHaveAttribute('readonly');
+  fireEvent.change(strength, { target: { value: '35' } });
+  expect(
+    await screen.findByText(/division capacity \(35\) exceeds room seating capacity \(28\)/i)
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(submitted).toEqual({
+    name: 'A',
+    strength: 35,
+    standardId: 'standard-1',
+    roomNumber: room.id,
+  });
+});
