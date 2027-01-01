@@ -1,54 +1,47 @@
 'use client';
 
-import type { Division, Standards } from 'src/types/school';
+import type { Medium } from 'src/types/school';
+import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
+import { useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Box, Grid, Card } from '@mui/material';
-import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import DashBoardQuickAction from 'src/components/dashboard-quick-action';
+import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 
 import DashboardCards from './component/dashboardCards';
+import { learningTaskSubjects } from '../learningTaskSubjects';
 import HomeworkAssignmentCards from './component/homeworkAssignmentCards';
 
 const Dashboard = (props: TabComponentType) => {
   const { searchParams, setSearchParams } = props;
-  const classes = searchParams?.classId ? searchParams?.classId : '';
-  const [division, setDivision] = useState('');
-  const [subject, setSubject] = useState('');
-  const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
-  // const [hoveredResource, setHoveredResource] = useState<string | null>(null);
-
-  const { data: classData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
-  });
-
-  useEffect(() => {
-    if (classData?.items?.length) {
-      if (classes) {
-        const selectedClass = classData.items.find((i: Standards) => i.id === classes);
-        setDivisionOptions(selectedClass?.divisions || []);
-        // Set first division if available
-        if (selectedClass?.divisions?.length) {
-          setDivision(selectedClass.divisions[0].id);
-        }
-      } else {
-        const firstClass = classData.items[0];
-        setSearchParams?.({
-          classId: firstClass.id,
-        });
-        setDivisionOptions(firstClass?.divisions || []);
-        // Set first division if available
-        if (firstClass?.divisions?.length) {
-          setDivision(firstClass.divisions[0].id);
-        }
-      }
-    }
-  }, [classData, classes, setSearchParams]);
+  const medium = useSelector((state: RootState) => state.globalState.currentMedium as Partial<Medium>);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedDivisionId, setSelectedDivisionId] = useState('');
+  const [selectedSubjectValue, setSelectedSubjectValue] = useState('');
+  const classOptions = useMemo(
+    () => medium?.educationMediumStages?.flatMap((stage) => stage.standards || []) ?? [],
+    [medium?.educationMediumStages]
+  );
+  const selectedClass =
+    classOptions.find((item) => item.id === (searchParams?.classId || selectedClassId)) ?? classOptions[0];
+  const classes = selectedClass?.id ?? '';
+  const divisionOptions = selectedClass?.divisions ?? [];
+  const division =
+    divisionOptions.find((item) => item.id === selectedDivisionId)?.id ?? divisionOptions[0]?.id ?? '';
+  const subjectAssignments = useGetSubjectAssignmentsQuery(
+    { standardId: classes, divisionId: division },
+    { skip: !classes || !division }
+  );
+  const subjectOptions = useMemo(
+    () => learningTaskSubjects(subjectAssignments.currentData?.data?.items),
+    [subjectAssignments.currentData]
+  );
+  const subjectValue = subjectOptions.find((item) => item.value === selectedSubjectValue)?.value ?? '';
+  const subject = subjectValue.split('::')[1] ?? '';
 
   return (
     <Box>
@@ -85,16 +78,15 @@ const Dashboard = (props: TabComponentType) => {
         <Box sx={{ display: 'flex', gap: 1 }}>
           <CustomSelect
             label="Class"
-            options={classData?.items || []}
+            options={classOptions}
             labelKey="name"
             valueKey="id"
             onChange={(val) => {
-              const selectedClass: Standards = classData.items.find((i: Standards) => i.id === val);
-              // formik.setFieldValue('class', selectedClass?.name || '');
-              setSearchParams?.({
-                classId: val as string,
-              });
-              setDivisionOptions(selectedClass?.divisions || []);
+              const classId = val as string;
+              setSelectedClassId(classId);
+              setSelectedDivisionId('');
+              setSelectedSubjectValue('');
+              setSearchParams?.({ classId });
             }}
             value={classes}
             formControlProps={{
@@ -109,9 +101,8 @@ const Dashboard = (props: TabComponentType) => {
             options={divisionOptions}
             value={division}
             onChange={(val) => {
-              // const selectedDivision = divisionOptions.find((i: Division) => val.includes(i.id));
-              // formik.setFieldValue('division', selectedDivision?.name || '');
-              setDivision(val as string);
+              setSelectedDivisionId(val as string);
+              setSelectedSubjectValue('');
             }}
             formControlProps={{
               sx: { width: '100%', maxWidth: '150px' },
@@ -120,17 +111,10 @@ const Dashboard = (props: TabComponentType) => {
           <CustomSelect
             label="Subject"
             disabled={!division}
-            options={[
-              { value: 'math', label: 'Math' },
-              { value: 'science', label: 'Science' },
-              { value: 'english', label: 'English' },
-            ]}
-            value={subject}
-            onChange={(val) => {
-              // const selectedDivision = divisionOptions.find((i: Division) => val.includes(i.id));
-              // formik.setFieldValue('division', selectedDivision?.name || '');
-              setSubject(val as string);
-            }}
+            options={subjectOptions}
+            value={subjectValue}
+            isLoading={subjectAssignments.isFetching}
+            onChange={(val) => setSelectedSubjectValue(val as string)}
             formControlProps={{
               sx: { width: '100%', maxWidth: '150px' },
             }}

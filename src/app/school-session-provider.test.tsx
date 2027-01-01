@@ -150,23 +150,29 @@ it('leaves the lookup with the provider when cross-tab monitoring is unavailable
   expect(state.getSession).toHaveBeenCalledOnce();
 });
 
-it('loads a direct HR session once without a self-broadcast and marks it fresh only once', async () => {
+it.each([
+  ['/hr/dashboard', 'Checking HR access', '/hr/profile'],
+  ['/academic/dashboard', 'Checking Academic access', '/academic/courseSubjects'],
+])('loads a direct %s session once without a self-broadcast and marks it fresh only once', async (path, label, nextPath) => {
+  state.path = path;
+  watchSessionChanges();
   const session = { profile: { sub: 'owner', tenantid: 'school' } };
   state.getSession.mockResolvedValueOnce(session);
   const view = render(renderProvider());
-  expect(view.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
+  expect(view.getByRole('progressbar', { name: label })).toBeVisible();
   expect(state.provider).not.toHaveBeenCalled();
   await waitFor(() => expect(state.provider).toHaveBeenCalledWith(session));
   expect(state.getSession).toHaveBeenCalledWith({ broadcast: false });
   expect(takeInitialSession({ ...session })).toBe(false);
   expect(takeInitialSession(session)).toBe(true);
   expect(takeInitialSession(session)).toBe(false);
-  state.path = '/hr/profile';
+  state.path = nextPath;
   view.rerender(renderProvider());
   expect(state.getSession).toHaveBeenCalledOnce();
 });
 
-it('abandons an in-flight lookup on a cross-tab change and lets Auth.js read again', async () => {
+it.each(['/hr/dashboard', '/academic/dashboard'])('abandons an in-flight %s lookup on a cross-tab change and lets Auth.js read again', async (path) => {
+  state.path = path;
   const open = watchSessionChanges();
   let finish!: (value: unknown) => void;
   state.getSession.mockReturnValue(
@@ -186,10 +192,10 @@ it('abandons an in-flight lookup on a cross-tab change and lets Auth.js read aga
   expect(open.size).toBe(0);
 });
 
-it('never starts an HR lookup after mounting at a different route', () => {
+it.each(['/hr/dashboard', '/academic/dashboard'])('never starts a %s priority lookup after mounting at a different route', (path) => {
   state.path = '/login';
   const view = render(renderProvider());
-  state.path = '/hr/dashboard';
+  state.path = path;
   view.rerender(renderProvider());
   expect(state.getSession).not.toHaveBeenCalled();
 });

@@ -1,12 +1,12 @@
 'use client';
 
-import type { Division, Standards } from 'src/types/school';
+import type { StandardLookupOption, StandardLookupDivision } from 'src/redux/class/classApi';
 
 import { useState } from 'react';
 import { Box, Grid } from '@mui/material';
 import { Label } from 'src/components/label';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 
@@ -14,11 +14,12 @@ const CousreDetails = () => {
   const [classes, setClasses] = useState('');
   const [division, setDivision] = useState('');
   const [subject, setSubject] = useState('');
-  const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
+  const [divisionOptions, setDivisionOptions] = useState<StandardLookupDivision[]>([]);
 
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
 
   return (
@@ -31,9 +32,11 @@ const CousreDetails = () => {
             labelKey="name"
             valueKey="id"
             onChange={(val) => {
-              const selectedClass: Standards = classData.items.find((i: Standards) => i.id === val);
+              const selectedClass: StandardLookupOption | undefined = classData?.items?.find((i: StandardLookupOption) => i.id === val);
               setClasses(val as string);
               setDivisionOptions(selectedClass?.divisions || []);
+              setDivision('');
+              setSubject('');
             }}
             value={classes}
             formControlProps={{

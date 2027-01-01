@@ -69,20 +69,22 @@ const MOCK_ASSIGNMENTS = [
   },
 ];
 
+const validScope = { standardId: 'std-1', divisionId: 'div-2', subjectId: 'sub-3' };
+
 const mockHomeworkQuery = useGetHomeworksQuery as ReturnType<typeof vi.fn>;
 const mockAssignmentQuery = useGetAssignmentsQuery as ReturnType<typeof vi.fn>;
 
 describe('HomeworkAssignmentCards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockHomeworkQuery.mockReturnValue({ data: { items: MOCK_HOMEWORKS }, isLoading: false });
-    mockAssignmentQuery.mockReturnValue({ data: { items: MOCK_ASSIGNMENTS }, isLoading: false });
+    mockHomeworkQuery.mockReturnValue({ currentData: { items: MOCK_HOMEWORKS }, isFetching: false });
+    mockAssignmentQuery.mockReturnValue({ currentData: { items: MOCK_ASSIGNMENTS }, isFetching: false });
   });
 
   // ── Default view (assignment) ─────────────────────────────────────────────────
 
   it('shows the assignment table and heading by default', () => {
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     expect(screen.getByText('Pending Assignment Submission')).toBeInTheDocument();
     expect(screen.getByText('Essay on Climate')).toBeInTheDocument();
@@ -93,7 +95,7 @@ describe('HomeworkAssignmentCards', () => {
   // ── Toggle to homework view ───────────────────────────────────────────────────
 
   it('switches to homework table when Homework toggle is clicked', () => {
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     fireEvent.click(screen.getByRole('button', { name: /homework/i }));
 
@@ -104,7 +106,7 @@ describe('HomeworkAssignmentCards', () => {
   });
 
   it('switches back to assignment table when Assignment toggle is clicked after Homework', () => {
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     fireEvent.click(screen.getByRole('button', { name: /homework/i }));
     fireEvent.click(screen.getByRole('button', { name: /assignment/i }));
@@ -131,7 +133,7 @@ describe('HomeworkAssignmentCards', () => {
   });
 
   it('passes academicMediumId from Redux globalState to both queries', () => {
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     const expected = expect.objectContaining({ academicMediumId: 'medium-1' });
 
@@ -142,7 +144,7 @@ describe('HomeworkAssignmentCards', () => {
   // ── Skip when no medium ───────────────────────────────────────────────────────
 
   it('skips both queries when currentMedium is null', () => {
-    renderWithProviders(<HomeworkAssignmentCards />, {
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />, {
       preloadedState: {
         globalState: { currentMedium: null, currentYear: {}, currentBoard: {} },
         confirmPopup: { isChanges: false },
@@ -155,20 +157,35 @@ describe('HomeworkAssignmentCards', () => {
     expect(mockAssignmentQuery).toHaveBeenCalledWith(expect.anything(), skipOpts);
   });
 
+  it('skips both requests until the required academic scope is selected', () => {
+    renderWithProviders(<HomeworkAssignmentCards standardId="std-1" />);
+    expect(mockHomeworkQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+    expect(mockAssignmentQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+  });
+
+  it('loads the visible task type and switches subscriptions with the tab', () => {
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
+    expect(mockAssignmentQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: false });
+    expect(mockHomeworkQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+    fireEvent.click(screen.getByRole('button', { name: /homework/i }));
+    expect(mockAssignmentQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+    expect(mockHomeworkQuery).toHaveBeenLastCalledWith(expect.anything(), { skip: false });
+  });
+
   // ── Loading states ────────────────────────────────────────────────────────────
 
   it('shows loading=true on assignment table while assignmentData is loading', () => {
-    mockAssignmentQuery.mockReturnValue({ data: undefined, isLoading: true });
+    mockAssignmentQuery.mockReturnValue({ currentData: undefined, isFetching: true });
 
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     expect(screen.getByTestId('table').dataset.loading).toBe('true');
   });
 
   it('shows loading=true on homework table while homeworkData is loading', () => {
-    mockHomeworkQuery.mockReturnValue({ data: undefined, isLoading: true });
+    mockHomeworkQuery.mockReturnValue({ currentData: undefined, isFetching: true });
 
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
     fireEvent.click(screen.getByRole('button', { name: /homework/i }));
 
     expect(screen.getByTestId('table').dataset.loading).toBe('true');
@@ -177,10 +194,10 @@ describe('HomeworkAssignmentCards', () => {
   // ── Empty data ────────────────────────────────────────────────────────────────
 
   it('renders no rows when both APIs return empty arrays', () => {
-    mockHomeworkQuery.mockReturnValue({ data: { items: [] }, isLoading: false });
-    mockAssignmentQuery.mockReturnValue({ data: { items: [] }, isLoading: false });
+    mockHomeworkQuery.mockReturnValue({ currentData: { items: [] }, isFetching: false });
+    mockAssignmentQuery.mockReturnValue({ currentData: { items: [] }, isFetching: false });
 
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     expect(screen.queryAllByTestId('table-row')).toHaveLength(0);
   });
@@ -190,7 +207,7 @@ describe('HomeworkAssignmentCards', () => {
   it('maps items from data.items (API shape)', () => {
     // The component tries data?.data ?? data?.items ?? []
     mockAssignmentQuery.mockReturnValue({
-      data: {
+      currentData: {
         items: [
           {
             id: 'a1',
@@ -201,17 +218,17 @@ describe('HomeworkAssignmentCards', () => {
           },
         ],
       },
-      isLoading: false,
+      isFetching: false,
     });
 
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     expect(screen.getByText('History Project')).toBeInTheDocument();
   });
 
   it('maps items from data.data (alternative API shape)', () => {
     mockAssignmentQuery.mockReturnValue({
-      data: {
+      currentData: {
         data: [
           {
             id: 'a1',
@@ -222,10 +239,10 @@ describe('HomeworkAssignmentCards', () => {
           },
         ],
       },
-      isLoading: false,
+      isFetching: false,
     });
 
-    renderWithProviders(<HomeworkAssignmentCards />);
+    renderWithProviders(<HomeworkAssignmentCards {...validScope} />);
 
     expect(screen.getByText('Science Fair')).toBeInTheDocument();
   });

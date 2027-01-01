@@ -25,7 +25,10 @@ const transport = vi.hoisted(() => ({ request: vi.fn(), owner: 'school:staff' })
 vi.mock('src/redux/service', async () => {
   const { createApi } = await import('@reduxjs/toolkit/query/react');
   const { tagTypes } = await import('src/redux/tagTypes');
-  return { api: createApi({ tagTypes, baseQuery: transport.request, endpoints: () => ({}) }) };
+  return {
+    api: createApi({ tagTypes, baseQuery: transport.request, endpoints: () => ({}) }),
+    baseQueryWithAuth: transport.request,
+  };
 });
 vi.mock('src/redux/session-cache', () => ({
   getAuthSessionCacheRevision: () => 1,

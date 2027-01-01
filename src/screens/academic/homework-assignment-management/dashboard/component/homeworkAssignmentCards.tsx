@@ -1,5 +1,6 @@
 'use client';
 
+import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
@@ -24,26 +25,28 @@ const HomeworkAssignmentCards = ({
 }: HomeworkAssignmentCardsProps) => {
   const [view, setView] = useState('assignment');
 
-  const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
+  const medium = useSelector((state: RootState) => state.globalState.currentMedium as Partial<Medium>);
+  const academicMediumId = medium?.id ?? '';
+  const canLoad = Boolean(academicMediumId && standardId && divisionId && subjectId);
 
-  const { data: homeworkData, isLoading: isLoadingHomework } = useGetHomeworksQuery(
+  const { currentData: homeworkData, isFetching: isLoadingHomework } = useGetHomeworksQuery(
     {
-      academicMediumId: medium?.id,
+      academicMediumId,
       StandardId: standardId,
       DivisionId: divisionId,
       SubjectId: subjectId,
     },
-    { skip: !medium?.id }
+    { skip: !canLoad || view !== 'homework' }
   );
 
-  const { data: assignmentData, isLoading: isLoadingAssignment } = useGetAssignmentsQuery(
+  const { currentData: assignmentData, isFetching: isLoadingAssignment } = useGetAssignmentsQuery(
     {
-      academicMediumId: medium?.id,
+      academicMediumId,
       StandardId: standardId,
       DivisionId: divisionId,
       SubjectId: subjectId,
     },
-    { skip: !medium?.id }
+    { skip: !canLoad || view !== 'assignment' }
   );
 
   const homeworkTableData = useMemo(() => {
@@ -166,6 +169,7 @@ const HomeworkAssignmentCards = ({
                 },
               },
             ]}
+            noDataText={canLoad ? undefined : 'Select a class, division and subject.'}
             data={homeworkTableData}
             isLoading={isLoadingHomework}
           />
@@ -213,6 +217,7 @@ const HomeworkAssignmentCards = ({
                 },
               },
             ]}
+            noDataText={canLoad ? undefined : 'Select a class, division and subject.'}
             data={assignmentTableData}
             isLoading={isLoadingAssignment}
           />

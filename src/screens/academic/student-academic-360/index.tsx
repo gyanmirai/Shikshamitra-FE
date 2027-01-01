@@ -3,20 +3,26 @@
 import type { RootState } from 'src/redux/store';
 import type { Standards, Organization } from 'src/types/school';
 
-import { Box } from '@mui/material';
 import { useSelector } from 'react-redux';
-import { useRef, useState, useEffect } from 'react';
+import Close from '@mui/icons-material/Close';
+import { lazy, useRef, useState, Suspense, useEffect } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Stack, Drawer, Skeleton, IconButton, LinearProgress } from '@mui/material';
 import { AcademicContextContent } from 'src/screens/academic/components/AcademicContextContent';
 
 import { useStudentAcademic360List } from './hooks/useStudentAcademic360List';
 import { StudentAcademic360Table } from './components/StudentAcademic360Table';
-import { StudentAcademic360Drawer } from './components/StudentAcademic360Drawer';
 import { StudentAcademic360Filters } from './components/StudentAcademic360Filters';
 
 import type { Academic360StudentRow } from './types';
 
 const ALL_OPTION_ID = 'ALL';
+
+const StudentAcademic360Drawer = lazy(() =>
+  import('./components/StudentAcademic360Drawer').then((module) => ({
+    default: module.StudentAcademic360Drawer,
+  }))
+);
 
 type DrawerPageState = {
   students: Academic360StudentRow[];
@@ -40,6 +46,7 @@ const StudentAcademic360Screen = () => {
   const [selectedClass, setSelectedClass] = useState(ALL_OPTION_ID);
   const [selectedDivision, setSelectedDivision] = useState(ALL_OPTION_ID);
   const [selectedStudent, setSelectedStudent] = useState<Academic360StudentRow | null>(null);
+  const [hasOpenedDrawer, setHasOpenedDrawer] = useState(false);
   const [drawerPage, setDrawerPage] = useState<DrawerPageState | null>(null);
   const [pendingDrawerNavigation, setPendingDrawerNavigation] =
     useState<PendingDrawerNavigation | null>(null);
@@ -116,6 +123,7 @@ const StudentAcademic360Screen = () => {
       totalCount: list.data?.totalCount || students.length,
     });
     setSelectedStudent(student);
+    setHasOpenedDrawer(true);
   };
 
   const changeDrawerStudent = (student: Academic360StudentRow | null) => {
@@ -176,19 +184,49 @@ const StudentAcademic360Screen = () => {
           onSort={list.changeSort}
         />
 
-        <StudentAcademic360Drawer
-          open={!!selectedStudent}
-          student={selectedStudent}
-          students={drawerPage?.students || students}
-          pageStartIndex={(drawerPage?.page || 0) * (drawerPage?.rowsPerPage || 10)}
-          totalStudents={drawerPage?.totalCount || 0}
-          isPageLoading={!!pendingDrawerNavigation}
-          onAdjacentPage={navigateDrawerPage}
-          standardId={effectiveClass}
-          divisionId={effectiveDivision}
-          onStudentChange={changeDrawerStudent}
-          onClose={closeDrawer}
-        />
+        {hasOpenedDrawer && (
+          <Suspense
+            fallback={selectedStudent ? (
+              <Drawer
+                anchor="right"
+                open
+                onClose={closeDrawer}
+                PaperProps={{
+                  role: 'dialog',
+                  'aria-modal': true,
+                  'aria-label': 'Student Academic 360',
+                  sx: { width: { xs: '100%', md: '80vw', lg: '85vw' }, maxWidth: 1440 },
+                }}
+              >
+                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ p: 1.5 }}>
+                  <Skeleton variant="circular" width={48} height={48} />
+                  <Skeleton variant="text" width="40%" />
+                  <Box sx={{ flexGrow: 1 }} />
+                  <IconButton aria-label="Close student details" onClick={closeDrawer}>
+                    <Close />
+                  </IconButton>
+                </Stack>
+                <LinearProgress aria-label="Loading student details" />
+                <Skeleton variant="rounded" height={180} sx={{ m: 1.5 }} />
+                <Skeleton variant="rounded" height={180} sx={{ m: 1.5 }} />
+              </Drawer>
+            ) : null}
+          >
+            <StudentAcademic360Drawer
+              open={!!selectedStudent}
+              student={selectedStudent}
+              students={drawerPage?.students || students}
+              pageStartIndex={(drawerPage?.page || 0) * (drawerPage?.rowsPerPage || 10)}
+              totalStudents={drawerPage?.totalCount || 0}
+              isPageLoading={!!pendingDrawerNavigation}
+              onAdjacentPage={navigateDrawerPage}
+              standardId={effectiveClass}
+              divisionId={effectiveDivision}
+              onStudentChange={changeDrawerStudent}
+              onClose={closeDrawer}
+            />
+          </Suspense>
+        )}
       </AcademicContextContent>
     </Box>
   );

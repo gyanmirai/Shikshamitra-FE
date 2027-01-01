@@ -1,27 +1,28 @@
 'use client';
 
-import type { Division, Standards } from 'src/types/school';
+import type { StandardLookupOption, StandardLookupDivision } from 'src/redux/class/classApi';
 
 import { useState, useEffect } from 'react';
 import { Box, Grid, Typography } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 
 const StudentVsClass = () => {
   const [classes3, setClasses3] = useState('');
   const [selectedStudent, setSelectedStudent] = useState('');
   const [division, setDivision] = useState('');
-  const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
+  const [divisionOptions, setDivisionOptions] = useState<StandardLookupDivision[]>([]);
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
 
   useEffect(() => {
     if (classData?.items?.length) {
       if (classes3) {
-        const selectedClass = classData.items.find((i: Standards) => i.id === classes3);
+        const selectedClass = classData.items.find((i: StandardLookupOption) => i.id === classes3);
         setDivisionOptions(selectedClass?.divisions || []);
         // Set first division if available
         if (selectedClass?.divisions?.length) {
@@ -51,7 +52,7 @@ const StudentVsClass = () => {
           labelKey="name"
           valueKey="id"
           onChange={(val) => {
-            const selectedClass: Standards = classData.items.find((i: Standards) => i.id === val);
+            const selectedClass: StandardLookupOption = classData.items.find((i: StandardLookupOption) => i.id === val);
             setClasses3(val as string);
             setDivisionOptions(selectedClass?.divisions || []);
           }}

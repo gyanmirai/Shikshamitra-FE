@@ -11,9 +11,11 @@ import { ProgressBar } from 'src/components/progress-bar';
 import { detectSettings } from 'src/components/settings/server';
 import KeyboardShortcut from 'src/components/keyboard-shortcut';
 import { ColorSchemeScript } from 'src/theme/color-scheme-script';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { NotificationDialogHost } from 'src/components/toast/notification-dialog';
+import { SettingsProvider } from 'src/components/settings/context/settings-provider';
+import { SettingsDrawerHost } from 'src/components/settings/drawer/settings-drawer-host';
 import { ToastPreferencesProvider } from 'src/components/toast/toast-preferences-provider';
-import { SettingsDrawer, defaultSettings, SettingsProvider } from 'src/components/settings';
 import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
 import { AppContent } from './app-content';
@@ -57,7 +59,7 @@ export default async function RootLayout({ children }: Props) {
                     <Snackbar />
                     <NotificationDialogHost />
                     <ProgressBar />
-                    <SettingsDrawer />
+                    <SettingsDrawerHost />
                     <AppContent>{children}</AppContent>
                   </ToastPreferencesProvider>
                 </ThemeProvider>

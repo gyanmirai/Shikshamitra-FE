@@ -4,9 +4,9 @@ import type { FormikProps } from 'formik';
 
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { LanguageInputField } from 'src/screens/academic/components/language-typing';
 import { Box, Stack, TextField, Typography } from '@mui/material';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/staff-information-card';
+import { LanguageInputField } from 'src/screens/academic/components/language-typing/LanguageInputField';
 
 import type { CreationMode } from '../../types';
 
