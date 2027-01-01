@@ -98,7 +98,7 @@ jobs:
       - name: Check standalone and concession refund approval
         run: node scripts/qa/security-suite.mjs src/screens/finance/feeRefund src/screens/finance/Concession src/screens/finance/ConcessionAdmin --maxWorkers=1 --testTimeout=30000
       - name: Run Security Regression
-        run: node scripts/qa/security-suite.mjs src/screens/security/role src/screens/security/user src/screens/security/accessControl src/utils/permissions.test.ts src/components/progress-bar/progress-bar.history.test.tsx src/components/three-dots-actions/index.test.tsx --maxWorkers=2 --no-file-parallelism
+        run: node scripts/qa/security-suite.mjs src/screens/security/role src/screens/security/user src/screens/security/accessControl src/utils/permissions.test.ts src/utils/sanitize-html.test.ts src/components/progress-bar/progress-bar.history.test.tsx src/components/three-dots-actions/index.test.tsx --maxWorkers=2 --no-file-parallelism
       - name: Lint authentication and session files including ignored auth directories
         env:
           NODE_OPTIONS: --max-old-space-size=6144

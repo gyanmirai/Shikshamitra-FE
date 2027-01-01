@@ -10,6 +10,10 @@ audience: humans-and-agents
 
 # Validate Security frontend changes
 
+## Rich-text previews
+
+Run `node scripts/qa/security-suite.mjs src/utils/sanitize-html.test.ts --maxWorkers=1`. The tests use DOMPurify in jsdom and check safe formatting, permitted editor classes, removal of external CSS resources, rejection of layout-overriding styles, stripping of executable markup and empty output when a DOM is unavailable. Only literal text alignment, foreground and background colors are retained from inline styles. Other rich-text styles and arbitrary CSS classes are discarded. The screening applies to previews that use the shared sanitizer. Review other rendering contexts and server-generated email and document templates separately.
+
 ## Assisted authenticator recovery
 
 Run `npx vitest run src/screens/login/components/login-credentials.test.tsx src/screens/security/user/recovery-dialog.test.tsx --maxWorkers=1`. Check school and account binding, withheld actions for other roles and self, independent review, denial, rejection of a changed session, and clearing private data after each step. In a synthetic rehearsal, verify both administrators and the owner use separate sessions. Check the email handoff, failed-code retry and separate reactivation. Do not capture credentials in screenshots or traces.

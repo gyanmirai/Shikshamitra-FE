@@ -1,125 +1,92 @@
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { sanitizeHtml } from 'src/utils/sanitize-html';
-import { it, vi, expect, describe, beforeEach } from 'vitest';
+import { editorClasses } from 'src/components/editor/classes';
 
-type SanitizeConfig = {
-  ALLOWED_TAGS: string[];
-  ALLOWED_ATTR: string[];
-};
-
-// vi.mock is hoisted to the top of the file, so the factory cannot reference
-// a const declared below it. vi.hoisted() runs before hoisting and is safe.
-const mockSanitize = vi.hoisted(() => vi.fn((html: string, _config?: SanitizeConfig) => html));
-const support = vi.hoisted(() => ({ isSupported: true }));
-
-const getSanitizeConfig = (): SanitizeConfig => {
-  const config = mockSanitize.mock.calls[0]?.[1];
-  expect(config).toBeDefined();
-  return config as SanitizeConfig;
-};
-
-vi.mock('dompurify', () => ({
-  default: { sanitize: mockSanitize, get isSupported() { return support.isSupported; } },
-}));
+function fragment(html: string | null | undefined) {
+  const template = document.createElement('template');
+  template.innerHTML = sanitizeHtml(html);
+  return template.content;
+}
 
 describe('sanitizeHtml', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    support.isSupported = true;
-    // Default: passthrough – return whatever html was given
-    mockSanitize.mockImplementation((html: string) => html);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([null, undefined, ''])('renders no markup for %s', (input) => {
+    expect(sanitizeHtml(input)).toBe('');
   });
 
-  it('returns no HTML when the sanitizer cannot safely process the current DOM', () => {
-    support.isSupported = false;
-    expect(sanitizeHtml('<p>Content</p>')).toBe('');
-    expect(mockSanitize).not.toHaveBeenCalled();
+  it('renders no markup when no browser DOM is available', () => {
+    vi.stubGlobal('window', undefined);
+    expect(sanitizeHtml('<p>School notice</p>')).toBe('');
   });
 
-  // ── Null / undefined handling ────────────────────────────────────────────────
-
-  it('converts null to empty string before calling DOMPurify', () => {
-    sanitizeHtml(null as unknown as string);
-    expect(mockSanitize).toHaveBeenCalledWith('', expect.any(Object));
+  it('keeps the editor formatting and supported colors', () => {
+    const output = fragment(
+      `<h2 style="text-align:center;color:Gray">Notice</h2>` +
+        `<p><strong>Bold</strong> <em>Italic</em><br><u>Underline</u></p>` +
+        `<ul class="${  editorClasses.content.bulletList  }"><li>Item</li></ul>` +
+        `<span style="background-color:rgb(255, 255, 0)">Highlight</span>`
+    );
+    const heading = output.querySelector('h2')!;
+    expect(heading.style.textAlign).toBe('center');
+    expect(heading.style.color).toBe('gray');
+    expect(output.querySelector('strong')?.textContent).toBe('Bold');
+    expect(output.querySelector('em')?.textContent).toBe('Italic');
+    expect(output.querySelector('br')).not.toBeNull();
+    expect(output.querySelector('u')?.textContent).toBe('Underline');
+    expect(output.querySelector('ul')?.className).toBe(editorClasses.content.bulletList);
+    expect(output.querySelector('li')?.textContent).toBe('Item');
+    expect(output.querySelector('span')?.style.backgroundColor).toBe('rgb(255, 255, 0)');
   });
 
-  it('converts undefined to empty string before calling DOMPurify', () => {
-    sanitizeHtml(undefined as unknown as string);
-    expect(mockSanitize).toHaveBeenCalledWith('', expect.any(Object));
+  it('removes executable tags, event handlers, URLs and untrusted attributes', () => {
+    const output = fragment(
+      '<script>alert(1)</script><iframe src="https://example.invalid"></iframe>' +
+        '<object data="https://example.invalid"></object><svg onload="alert(1)"></svg>' +
+        '<img src="https://example.invalid/track" onerror="alert(1)">' +
+        '<p onclick="alert(1)" data-secret="x" aria-hidden="true" id="spoof">Notice</p>'
+    );
+    expect(output.querySelector('script,iframe,object,svg,img')).toBeNull();
+    const paragraph = output.querySelector('p')!;
+    expect(paragraph.textContent).toBe('Notice');
+    expect(paragraph.attributes).toHaveLength(0);
   });
 
-  it('passes an empty string input straight through', () => {
-    sanitizeHtml('');
-    expect(mockSanitize).toHaveBeenCalledWith('', expect.any(Object));
+  it('removes external CSS requests and interface-overriding declarations', () => {
+    const output = fragment(
+      '<p class="overlay" style="position:fixed; inset:0; z-index:99999; ' +
+        'background:url(https://example.invalid/track); color:red; text-align:right; ' +
+        'background-image:url(https://example.invalid/other); --custom:url(https://example.invalid); ' +
+        'cursor:url(https://example.invalid/cursor), auto; opacity:0">Notice</p>'
+    );
+    const paragraph = output.querySelector('p')!;
+    expect(paragraph.getAttribute('style')).toBe('color: red; text-align: right');
+    expect(paragraph.hasAttribute('class')).toBe(false);
   });
 
-  // ── ALLOWED_TAGS config ───────────────────────────────────────────────────────
-
-  it('allows safe formatting tags in ALLOWED_TAGS', () => {
-    sanitizeHtml('<p>hello</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_TAGS).toContain('p');
-    expect(config.ALLOWED_TAGS).toContain('strong');
-    expect(config.ALLOWED_TAGS).toContain('em');
-    expect(config.ALLOWED_TAGS).toContain('ul');
-    expect(config.ALLOWED_TAGS).toContain('ol');
-    expect(config.ALLOWED_TAGS).toContain('li');
-    expect(config.ALLOWED_TAGS).toContain('h1');
-    expect(config.ALLOWED_TAGS).toContain('h2');
-    expect(config.ALLOWED_TAGS).toContain('h3');
-    expect(config.ALLOWED_TAGS).toContain('br');
+  it('rejects CSS variable references, escaped functions and important declarations', () => {
+    const output = fragment(
+      '<p style="color:var(--secret); background-color:u\\72l(https://example.invalid); ' +
+        'text-align:center !important; color:blue">Notice</p>'
+    );
+    expect(output.querySelector('p')?.getAttribute('style')).toBe('color: blue');
   });
 
-  it('does NOT include <script> in ALLOWED_TAGS', () => {
-    sanitizeHtml('<p>safe</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_TAGS).not.toContain('script');
+  it('keeps only recognized editor classes', () => {
+    const output = fragment(
+      `<ol class="overlay ${  editorClasses.content.orderedList  }">` +
+        `<li class="hidden ${  editorClasses.content.listItem  }">Item</li></ol>`
+    );
+    expect(output.querySelector('ol')?.className).toBe(editorClasses.content.orderedList);
+    expect(output.querySelector('li')?.className).toBe(editorClasses.content.listItem);
   });
 
-  it('does NOT include <iframe> in ALLOWED_TAGS', () => {
-    sanitizeHtml('<p>safe</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_TAGS).not.toContain('iframe');
-  });
-
-  it('does NOT include <object> or <embed> in ALLOWED_TAGS', () => {
-    sanitizeHtml('<p>safe</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_TAGS).not.toContain('object');
-    expect(config.ALLOWED_TAGS).not.toContain('embed');
-  });
-
-  // ── ALLOWED_ATTR config ───────────────────────────────────────────────────────
-
-  it('allows class and style in ALLOWED_ATTR', () => {
-    sanitizeHtml('<p class="x" style="color:red">styled</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_ATTR).toContain('class');
-    expect(config.ALLOWED_ATTR).toContain('style');
-  });
-
-  it('does NOT include event handler attributes in ALLOWED_ATTR', () => {
-    sanitizeHtml('<p>safe</p>');
-    const config = getSanitizeConfig();
-    expect(config.ALLOWED_ATTR).not.toContain('onclick');
-    expect(config.ALLOWED_ATTR).not.toContain('onerror');
-    expect(config.ALLOWED_ATTR).not.toContain('onload');
-    expect(config.ALLOWED_ATTR).not.toContain('onmouseover');
-  });
-
-  // ── Return value ──────────────────────────────────────────────────────────────
-
-  it('passes the input string to DOMPurify.sanitize', () => {
-    sanitizeHtml('<p>Hello</p>');
-    expect(mockSanitize).toHaveBeenCalledWith('<p>Hello</p>', expect.any(Object));
-  });
-
-  it('returns the exact value that DOMPurify.sanitize returns', () => {
-    mockSanitize.mockReturnValue('<p>cleaned</p>');
-    expect(sanitizeHtml('<p>raw</p>')).toBe('<p>cleaned</p>');
-  });
-
-  it('returns empty string when DOMPurify returns empty string', () => {
-    mockSanitize.mockReturnValue('');
-    expect(sanitizeHtml('<script>bad</script>')).toBe('');
+  it('does not apply the rich-text restrictions to unrelated DOMPurify callers', async () => {
+    const { default: DOMPurify } = await import('dompurify');
+    sanitizeHtml('<p style="position:fixed">Notice</p>');
+    expect(DOMPurify.sanitize('<p class="external">Other preview</p>')).toContain('class="external"');
   });
 });
