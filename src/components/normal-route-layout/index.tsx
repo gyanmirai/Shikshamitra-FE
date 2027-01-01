@@ -5,7 +5,9 @@ import type { RootState } from 'src/redux/store';
 import React, { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
+import { clearCachedAuthSession } from 'src/redux/session-cache';
+import { AuthenticatorDialog } from 'src/layouts/components/authenticator-dialog';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
 import { takeSessionRecoveryDestination, navigateAfterSessionRecovery } from 'src/redux/auth/session-recovery';
 import { hasSessionDraftForOwner } from 'src/redux/session-draft-recovery';
@@ -25,6 +27,7 @@ const NormalRouteLayout = ({ children }: { children: React.ReactNode }) => {
     permissions,
     user,
     initializationError,
+    enrollmentOwner,
     loading,
   } = useSelector((state: RootState) => state.auth);
 
@@ -87,6 +90,20 @@ const NormalRouteLayout = ({ children }: { children: React.ReactNode }) => {
     sessionData?.accessToken &&
     !sessionData?.error
   ) {
+    if (enrollmentOwner && !loading) {
+      if (enrollmentOwner !== `${sessionData.profile.tenantid ?? ''}:${sessionData.profile.sub}`) {
+        return <SplashScreen />;
+      }
+      return (
+        <AuthenticatorDialog
+          requiredForAccess
+          onClose={() => {
+            clearCachedAuthSession();
+            signOut({ callbackUrl: '/login' });
+          }}
+        />
+      );
+    }
     if (initializationError && !loading) {
       return <SessionInitializationError message={initializationError} />;
     }
