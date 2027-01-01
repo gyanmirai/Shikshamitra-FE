@@ -214,6 +214,38 @@ const secondaryReads = [
   });
 });
 
+test('PF rules settle independently of school identity on direct entry', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, [
+    ...workflowPermissions.slice(0, 3),
+    'HR.PayrollManagement.Settings.PfRule.View',
+  ]);
+  const school = `/api/multi-tenancy/tenants/${tenant}`;
+  const logo = '/api/institute-setup/school-identity/branding/logo';
+  const pending = Promise.withResolvers<void>();
+  const started: string[] = [];
+  await Promise.all(
+    [school, logo].map((path) =>
+      page.route(`**${path}`, async (route) => {
+        started.push(path);
+        await pending.promise;
+        if (path === logo) await route.fulfill({ status: 204 });
+        else await route.fulfill({ json: { id: tenant, name: 'Test School' } });
+      })
+    )
+  );
+  try {
+    await page.goto('/hr/payroll/setting/pf');
+    await expect.poll(() => started.length).toBe(2);
+    await expect(page.getByText('No PF rules configured.')).toBeVisible();
+  } finally {
+    pending.resolve();
+  }
+  await expect(page.getByRole('link', { name: 'Test School home' }).first()).toBeVisible();
+  await expect.poll(() => calls.includes('/api/communication/notifications/me/unread-count')).toBe(true);
+  expect(started.sort()).toEqual([logo, school]);
+  expect(calls.filter((path) => path === '/api/payroll/pf-rules')).toHaveLength(1);
+});
+
 test('direct approval entry waits for verified permissions and skips the permission editor', async ({ page }) => {
   const calls = await mockWorkspace(page, 0, workflowPermissions);
   let release!: () => void;
