@@ -13,7 +13,7 @@ import { parseWallClockTime } from 'src/utils/time-of-day';
 import { Box, Card, Stack, Typography } from '@mui/material';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { durationHours } from 'src/screens/hr/utils/table-values';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import {
   mapEmployeeWiseAttendanceRow,
   useGetEmployeeWiseAttendanceQuery,

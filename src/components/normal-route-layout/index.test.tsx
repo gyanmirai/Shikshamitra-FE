@@ -2,18 +2,24 @@ import type { HostSessionContext } from 'src/redux/host-tenants/types';
 
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer from 'src/redux/auth/authSlice';
+import authReducer, { loadUser } from 'src/redux/auth/authSlice';
 import { beginSessionRecovery, resetSessionRecovery, navigateAfterSessionRecovery } from 'src/redux/auth/session-recovery';
 import { retainSessionDraft, discardSessionDraftForOtherOwner } from 'src/redux/session-draft-recovery';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import NormalRouteLayout from './index';
 
 const replace = vi.fn();
 const useSession = vi.fn();
+const signOut = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
-vi.mock('next-auth/react', () => ({ useSession: () => useSession(), signOut: vi.fn() }));
+vi.mock('next-auth/react', () => ({ useSession: () => useSession(), signOut: (...args: unknown[]) => signOut(...args) }));
+vi.mock('src/layouts/components/authenticator-dialog', () => ({
+  AuthenticatorDialog: ({ requiredForAccess, onClose }: { requiredForAccess: boolean; onClose: () => void }) => (
+    <button type="button" onClick={onClose}>{requiredForAccess ? 'Required verification' : 'Optional'}</button>
+  ),
+}));
 vi.mock('src/redux/auth/session-recovery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('src/redux/auth/session-recovery')>()),
   navigateAfterSessionRecovery: vi.fn(),
@@ -54,6 +60,7 @@ describe('verified login landing', () => {
   beforeEach(() => {
     replace.mockReset();
     useSession.mockReset();
+    signOut.mockReset();
     vi.mocked(navigateAfterSessionRecovery).mockReset();
     resetSessionRecovery();
     discardSessionDraftForOtherOwner('test-cleanup');
@@ -110,6 +117,26 @@ describe('verified login landing', () => {
   });
   it('waits for server verification instead of guessing an account mode', () => {
     renderLogin(null);
+    expect(replace).not.toHaveBeenCalled();
+  });
+  it('offers mandatory authenticator setup after password sign-in and signs out on close', async () => {
+    const session = { profile: { sub: 'user-1' }, accessToken: 'token' };
+    const store = renderLogin(null);
+    act(() => {
+      store.dispatch(loadUser.pending('bootstrap', session));
+      store.dispatch(loadUser.rejected(null, 'bootstrap', session, {
+        status: 403, errorCode: 'MFA_ENROLLMENT_REQUIRED',
+      }));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Required verification' }));
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/login' });
+    expect(screen.queryByText('Login form')).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+  it('does not show enrollment for a different school or user', () => {
+    renderLogin(null, 'user-1', { enrollmentOwner: 'other-school:user-1' });
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    expect(screen.queryByText('Required verification')).not.toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
   it('does not use the previous account context after switching identities', () => {

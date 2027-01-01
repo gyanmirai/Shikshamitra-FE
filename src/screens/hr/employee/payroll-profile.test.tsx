@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   policies: { currentData: null as any, isFetching: false, isError: false, refetch: vi.fn() },
+  decide: vi.fn(),
   save: vi.fn(),
 }));
 vi.mock('../payroll/structure/use-salary-editor-prefetch', () => ({
@@ -94,6 +95,7 @@ vi.mock('src/redux/hr/salary-template-api', () => ({
   useGetSalaryTemplateQuery: () => ({ currentData: { name: 'Teaching salary' } }),
 }));
 vi.mock('src/redux/hr/employee-payroll-profile-api', () => ({
+  useDecidePayrollBankChangeMutation: () => [mocks.decide, { isLoading: false }],
   useUpdatePayrollProfileDetailsMutation: () => [mocks.save, { isLoading: false }],
 }));
 
@@ -132,6 +134,38 @@ beforeEach(() => {
 });
 
 describe('staff payroll overview', () => {
+  it.each([true, false])(
+    'reviews only the pending version, submitted by me = %s',
+    async (submittedByMe) => {
+      const proposed = { ...initialDetails.bankDetails, accountNumber: '9999991111' };
+      const data = mocks.details.currentData;
+      const pendingBankReview = { id: 'review-1', submittedByMe, proposed };
+      const response = { ...data, pendingBankReview };
+      mocks.details.currentData = response;
+      mocks.decide.mockReturnValue({ unwrap: async () => undefined });
+      try {
+        render(<PayrollProfileWorkspace employeeId="staff-1" />);
+        expect(screen.queryByText(proposed.accountNumber)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Review bank change' }));
+        expect(screen.getByText(proposed.accountNumber)).toBeVisible();
+        if (submittedByMe)
+          expect(screen.queryByRole('button', { name: 'Approve bank change' })).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: submittedByMe ? 'Withdraw request' : 'Approve bank change',
+          })
+        );
+        await waitFor(() => expect(screen.queryByText(proposed.accountNumber)).toBeNull());
+        expect(mocks.decide).toHaveBeenCalledWith({
+          employeeId: 'staff-1',
+          requestId: 'review-1',
+          approve: !submittedByMe,
+        });
+      } finally {
+        mocks.details.currentData = data;
+      }
+    }
+  );
   it.each([
     ['before', '2026-04-01'],
     ['within', '2026-07-15'],

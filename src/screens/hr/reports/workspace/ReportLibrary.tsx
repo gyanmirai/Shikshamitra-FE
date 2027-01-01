@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { RouterLink } from 'src/routes/components';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { Box, Chip, Stack, Alert, Button, MenuItem, TextField } from '@mui/material';
 import { useArchiveReportingTemplateMutation } from 'src/redux/hr/hrReportingWorkspaceApi';

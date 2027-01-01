@@ -81,10 +81,15 @@ export const PayrollEditDetails = forwardRef<
       setBusy(true);
       try {
         await update({ employeeId, body }).unwrap();
-        setBaseline(formik.values);
-        formik.resetForm({ values: formik.values });
+        const saved = { ...formik.values, bankDetails: baseline.bankDetails };
+        setBaseline(saved);
+        formik.resetForm({ values: saved });
         onStateChange({ dirty: false, busy: false, ready: true });
-        shikshaMitraToast.success({ message: 'Payroll details saved.' });
+        shikshaMitraToast.success({
+          message: body.bankDetails
+            ? 'Bank details submitted for approval.'
+            : 'Payroll details saved.',
+        });
         return true;
       } catch (err) {
         setError(parseApiProblemDetail(err).detail);
@@ -131,9 +136,14 @@ export const PayrollEditDetails = forwardRef<
   return (
     <Stack spacing={1} aria-busy={busy}>
       {!canEdit && (
-        <HrNotice role="alert" severity="info">You do not have permission to edit payroll details.</HrNotice>
+        <HrNotice role="alert" severity="info">
+          You do not have permission to edit payroll details.
+        </HrNotice>
       )}
       <FormSectionCard icon="mdi:bank-outline" title="Bank details">
+        <Alert severity="info" role="note">
+          Another payroll editor must approve bank changes before payroll uses them.
+        </Alert>
         <Box sx={grid}>
           {field('bankDetails.bankName', 'Bank name *')}
           {field('bankDetails.branchName', 'Branch name')}

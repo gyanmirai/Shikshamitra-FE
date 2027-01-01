@@ -45,6 +45,8 @@ Finish interactive verification in the Codex in-app browser and keep screenshots
 
 ## Reports
 
+Run `node e2e/institute-reports/revoke-download.mjs` with a fresh synthetic reports fixture on port 4331. Check that cancelling leaves the completed file available. Confirming once should change the row to Revoked, remove the download action after reload and block the old link. Already downloaded copies remain accessible. Use `?access=view` to check the action stays hidden for viewers. The fixture tests the interface. Verify actual school, owner and permission checks with the backend incident drill.
+
 Run `report-source-permissions.test.ts` for exact source View, Reports View, separate AccessSignature, revoked catalogue filtering and fail-closed metadata. Browser coverage includes document category/count flows, identity configuration/counts, three responsive widths and denied-source/signature choices. Fixture modes `?access=no-documents`, `?access=no-identity` and `?access=no-signatures` test frontend enforcement even when the fixture serves all dataset definitions. Actual tenant/scope/revocation enforcement is covered by backend API tests.
 
 The browser suite also checks that an AI shift request displays an extra Total hours column, with same-day and overnight example values, before explicit approval. Pass an alternate fixture base URL as the final argument to `node e2e/institute-reports/check.mjs` when the default port is in use.

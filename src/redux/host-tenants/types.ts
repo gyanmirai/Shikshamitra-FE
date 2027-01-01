@@ -4,6 +4,9 @@ export interface HostSessionContext {
   accountMode: 'host' | 'tenant';
   tenantId: string | null;
   canViewTenants: boolean;
+  canRequestSchoolDiagnostics?: boolean;
+  canManageSchoolDiagnostics?: boolean;
+  canRecoverHostAccounts?: boolean;
   canCreateTenants: boolean;
   canUpdateTenants: boolean;
   canManageTenantStatus: boolean;

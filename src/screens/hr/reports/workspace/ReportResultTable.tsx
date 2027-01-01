@@ -2,7 +2,7 @@ import type { HrReportField } from 'src/redux/hr/hrReportsApi';
 import type { TableExportRequest } from 'src/components/customizabaleTable/types';
 
 import { useMemo } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 
 import { reportFieldColumn } from '../report-table-query';
 import { displayReportValue } from '../reporting-workspace-utils';

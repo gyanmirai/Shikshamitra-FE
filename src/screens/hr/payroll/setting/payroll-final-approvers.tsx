@@ -137,7 +137,7 @@ export function PayrollFinalApprovers({
               onChange={(_, checked) => onChange({ allowSelfFinalization: checked })}
             />
           }
-          label="Allow authorized submitters to finalize their own batches for other staff"
+          label="Allow authorized submitters to finalize their own payslip corrections for other staff"
         />
       )}
     </FormSectionCard>

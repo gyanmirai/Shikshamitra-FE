@@ -7,6 +7,7 @@ import { signOut } from 'next-auth/react';
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
+import { retrySessionInitialization } from './auth/authSlice';
 import { tagTypes } from './tagTypes';
 import { SESSION_EXPIRY_EVENT } from './session-draft-recovery';
 import { isHostSessionContext } from './host-tenants/session-context';
@@ -166,6 +167,10 @@ export const baseQueryWithAuth: typeof rawBaseQuery = async (
       const isCurrentSession =
         typeof window === 'undefined' ||
         isAuthSessionCacheCurrent(sessionRevision, sessionAccessToken);
+      if (isCurrentSession && status === 403 && data?.errorCode === 'MFA_ENROLLMENT_REQUIRED') {
+        api.dispatch(retrySessionInitialization());
+        return result;
+      }
       if (isCurrentSession && status === 403 && data?.errorCode === 'TENANT_INACTIVE') {
         await signOutCurrentSession(true);
       }

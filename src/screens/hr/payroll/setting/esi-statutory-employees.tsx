@@ -10,7 +10,7 @@ import type {
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Visibility } from '@mui/icons-material';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import {

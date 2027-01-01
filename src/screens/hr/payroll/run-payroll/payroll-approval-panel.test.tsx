@@ -188,7 +188,6 @@ function panel(canSubmit = false, version = 7, netPay = 50_000, combined = false
         }}
         selection={{ previewRunId: 'run-1', employeeIds: ['staff-1'], netPay }}
         canSubmit={canSubmit}
-        canSelfFinalize={false}
         canExport={false}
         onSubmitted={mocks.onSubmitted}
       />
@@ -213,6 +212,24 @@ beforeEach(() => {
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
   });
+});
+
+it('requires independent batch approval even if the school permits self-finalizing corrections', async () => {
+  render(
+    <ThemeProvider theme={theme}>
+      <PayrollApprovalPanel
+        period={{ month: '2026-08', academicYearId: 'year-1' }}
+        settings={{ mode: 'Active', version: 7, approverId: 'principal', allowSelfFinalization: true }}
+        selection={{ previewRunId: 'run-1', employeeIds: ['staff-1'], netPay: 50_000 }}
+        canSubmit
+        canExport={false}
+        onSubmitted={mocks.onSubmitted}
+      />
+    </ThemeProvider>
+  );
+  expect(screen.queryByRole('button', { name: /finalize myself/i })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+  expect(await screen.findByText('A different authorized approver must finalize this batch.')).toBeVisible();
 });
 
 it('loads only the counts until a decision needs live batches and evidence', async () => {
@@ -292,7 +309,6 @@ it('keeps salary and final decisions out of the attendance-only inbox even with 
       <PayrollApprovalPanel
         period={{ month: '2026-08', academicYearId: 'year-1' }}
         canSubmit={false}
-        canSelfFinalize={false}
         canExport={false}
         selection={null}
       />

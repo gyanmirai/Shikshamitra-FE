@@ -13,6 +13,7 @@ const token = {
 describe('refreshAccessToken', () => {
   beforeEach(() => {
     vi.stubEnv('CLIENT_SECRET', 'synthetic-server-secret');
+    vi.stubEnv('OPENIDDICT_CLIENT_SECRET', undefined);
   });
 
   it('omits the tenant resolver header when refreshing the host account', async () => {
@@ -23,15 +24,17 @@ describe('refreshAccessToken', () => {
     );
     expect(fetchToken.mock.calls[0][1].headers).not.toHaveProperty('__tenant');
   });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
-  it('uses the server-only client secret on refresh', async () => {
+  it.each([undefined, 'preferred-fixture'])('selects the server secret on refresh with OpenIddict set to %s', async (configured) => {
+    vi.stubEnv('OPENIDDICT_CLIENT_SECRET', configured);
     const fetchToken = vi.fn().mockResolvedValue({ ok: false });
     await refreshAccessToken(token, fetchToken);
-    expect(fetchToken.mock.calls[0][1].body.get('client_secret')).toBe('synthetic-server-secret');
+    expect(fetchToken.mock.calls[0][1].body.get('client_secret')).toBe(configured ?? 'synthetic-server-secret');
   });
 
   it('fails closed without a server-only client secret', async () => {
@@ -50,6 +53,17 @@ describe('refreshAccessToken', () => {
     expect(result.accessToken).toBeUndefined();
     expect(result.expiresAt).toBe(0);
     expect(result.error).toBe(REFRESH_ACCESS_TOKEN_ERROR);
+  });
+
+  it('discards a revoked grant and never retries it', async () => {
+    const fetchToken = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
+    );
+    const result = await refreshAccessToken(token, fetchToken);
+    expect(result.refreshToken).toBeUndefined();
+    expect(result.accessToken).toBeUndefined();
+    await refreshAccessToken(result, fetchToken);
+    expect(fetchToken).toHaveBeenCalledOnce();
   });
 
   it('rejects a successful response that does not contain a usable access token', async () => {

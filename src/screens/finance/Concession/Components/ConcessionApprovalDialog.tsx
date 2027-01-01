@@ -2,7 +2,7 @@
 
 import type { ConcessionApprovalPreview } from 'src/redux/finance/ConcessionManagement/types';
 
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
@@ -25,13 +25,11 @@ import {
   unknownConcessionApprovalMessage,
 } from './concessionRefundPayment';
 
-import type { CashRefundRoutingValues } from '../../feeRefund/Components/CashRefundRouting';
 
 import type { ConcessionDecisionStudent } from '../type';
 
 interface ConcessionApprovalDialogProps {
   requestId: string;
-  academicYearId?: string;
   academicYearName?: string;
   student?: ConcessionDecisionStudent | null;
   concessionName: string;
@@ -43,7 +41,6 @@ interface ConcessionApprovalDialogProps {
 
 export default function ConcessionApprovalDialog({
   requestId,
-  academicYearId,
   academicYearName,
   student,
   concessionName,
@@ -57,10 +54,6 @@ export default function ConcessionApprovalDialog({
   const [refundDraft, setRefundDraft] = useState(emptyConcessionRefundPayment);
   const requiresRefund = requiresConcessionRefundPayment(preview);
   const refundPayment = getConcessionRefundPaymentCommand(preview, refundDraft);
-  const refreshCash = refundDraft.method === 'Cash' && preview?.canFundCashRefund === false;
-  const setCashRouting = useCallback((values: CashRefundRoutingValues | null) => {
-    setRefundDraft((current) => ({ ...current, expenseCategoryId: values?.expenseCategoryId }));
-  }, []);
   const [busy, setBusy] = useState(false);
   const [approvalUncertain, setApprovalUncertain] = useState(false);
   const inFlight = useRef(false);
@@ -70,7 +63,7 @@ export default function ConcessionApprovalDialog({
   const handleDecision = async () => {
     if (
       inFlight.current ||
-      (!approvalUncertain && !refreshCash && requiresRefund && !refundPayment)
+      (!approvalUncertain && requiresRefund && !refundPayment)
     )
       return;
     inFlight.current = true;
@@ -80,7 +73,7 @@ export default function ConcessionApprovalDialog({
         await command.current.run();
         return;
       }
-      if (!preview || refreshCash) {
+      if (!preview) {
         setPreview(await refreshPreview());
         setRefundDraft(emptyConcessionRefundPayment);
         return;
@@ -112,7 +105,7 @@ export default function ConcessionApprovalDialog({
     } catch (error) {
       const problem = parseApiProblemDetail(error);
       const uncertain =
-        (approvalUncertain || (Boolean(preview) && !refreshCash)) &&
+        (approvalUncertain || Boolean(preview)) &&
         isConcessionApprovalOutcomeUnknown(error);
       setApprovalUncertain(uncertain);
       if (requiresFreshConcessionApproval(problem.errorCode)) {
@@ -158,11 +151,9 @@ export default function ConcessionApprovalDialog({
           {preview && requiresRefund && (
             <ConcessionRefundPaymentFields
               impact={preview}
-              academicYearId={academicYearId}
               approvedAmount={preview.totalApprovedAmount}
               value={refundDraft}
               onChange={setRefundDraft}
-              onCashRoutingChange={setCashRouting}
               disabled={busy || approvalUncertain}
             />
           )}
@@ -203,18 +194,10 @@ export default function ConcessionApprovalDialog({
           color={preview ? 'success' : 'inherit'}
           size="small"
           loading={busy}
-          disabled={!approvalUncertain && !refreshCash && requiresRefund && !refundPayment}
+          disabled={!approvalUncertain && requiresRefund && !refundPayment}
           onClick={handleDecision}
         >
-          {refreshCash
-            ? 'Refresh amount'
-            : approvalUncertain
-              ? 'Retry approval'
-              : preview
-                ? requiresRefund && refundDraft.method === 'Cash'
-                  ? 'Approve and pay cash'
-                  : 'Approve'
-                : 'Refresh amount'}
+          {approvalUncertain ? 'Retry approval' : preview ? 'Approve' : 'Refresh amount'}
         </Button>
       </DialogActions>
     </CustomDialog>

@@ -22,6 +22,7 @@ type Props = {
   canUseLibraryInbox?: boolean;
   onClose: () => void;
   onPassword: () => void;
+  onAuthenticator?: () => void;
   onProfile: () => void;
   onLeaveCenter: () => void;
   checkingStaffAccess?: boolean;
@@ -58,6 +59,7 @@ export function AccountMenuContent({
   canUseLibraryInbox,
   onClose,
   onPassword,
+  onAuthenticator,
   onProfile,
   onLeaveCenter,
   checkingStaffAccess,
@@ -140,6 +142,7 @@ export function AccountMenuContent({
             renderAccountAction('My payslips', 'mdi:file-document-outline', onMyPayslips)}
           {onMyTraining &&
             renderAccountAction('My training', 'mdi:certificate-outline', onMyTraining)}
+          {onAuthenticator && renderAccountAction('Two-step verification', 'mdi:shield-key-outline', onAuthenticator)}
           {renderAccountAction('Change Password', 'solar:key-minimalistic-outline', onPassword)}
         </MenuList>
       </Box>
@@ -148,12 +151,22 @@ export function AccountMenuContent({
         sx={{
           display: 'flex',
           justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 1,
           flex: '0 0 auto',
           boxSizing: 'border-box',
           px: 2,
           py: 1,
         }}
       >
+        <SignOutButton
+          allDevices
+          onClose={onClose}
+          fullWidth={false}
+          variant="text"
+          size="small"
+          sx={{ minHeight: 44, whiteSpace: 'normal' }}
+        />
         <SignOutButton
           onClose={onClose}
           fullWidth={false}

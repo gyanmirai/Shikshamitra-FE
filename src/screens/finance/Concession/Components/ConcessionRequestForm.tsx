@@ -78,7 +78,6 @@ import {
   unknownConcessionApprovalMessage,
 } from './concessionRefundPayment';
 
-import type { CashRefundRoutingValues } from '../../feeRefund/Components/CashRefundRouting';
 import ConcessionPolicyFields from './ConcessionPolicyFields';
 import RequestEnteredInstallments, {
   RequestEnteredAllowance,
@@ -340,19 +339,10 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
   } | null>(null);
   const [adminRefundDraft, setAdminRefundDraft] = useState(emptyConcessionRefundPayment);
   const requiresAdminRefund = requiresConcessionRefundPayment(adminConfirmation?.refundImpact);
-  const refreshCash =
-    adminRefundDraft.method === 'Cash' &&
-    adminConfirmation?.refundImpact.canFundCashRefund === false;
   const adminRefundPayment = getConcessionRefundPaymentCommand(
     adminConfirmation?.refundImpact,
     adminRefundDraft
   );
-  const setCashRouting = useCallback((values: CashRefundRoutingValues | null) => {
-    setAdminRefundDraft((current) => ({
-      ...current,
-      expenseCategoryId: values?.expenseCategoryId,
-    }));
-  }, []);
   const confirmedAdminSnapshotRef = useRef<string | null>(null);
   const pendingFinalSubmission = useRef<{
     operation: 'create-submit' | 'submit-draft';
@@ -590,7 +580,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         const typeId = values.concessionTypeId;
         const { feeHeadConcessions, dueFeeConcessions } = previewRequest;
         // Opening review is read-only. Reuse the currently displayed server preview;
-        // confirmation (including cash refresh) and direct submission still revalidate.
+        // confirmation and direct submission still revalidate.
         const reviewPreview =
           !adminConfirmation &&
           !confirmedAdminSnapshotRef.current &&
@@ -624,8 +614,6 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
           academicYearId: reviewYearId,
           fingerprint: latestPreview.previewFingerprint,
           refundFingerprint: latestPreview.refundPreviewFingerprint,
-          cashPermission: latestPreview.canCompleteCashRefund,
-          cashAvailable: latestPreview.canFundCashRefund,
         });
         if (willAutoApprove && confirmedAdminSnapshotRef.current !== adminSnapshot) {
           setAdminRefundDraft(emptyConcessionRefundPayment);
@@ -1317,6 +1305,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
     isSaving,
     isUploadingDocuments,
     onClose,
+    onSaved,
     pendingPreviewFingerprint,
     previewRequest,
     requestContext,
@@ -1330,7 +1319,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
 
   const clearUnavailableAllocations = () => {
     setSubmitError(null);
-    void formik.setValues({
+    formik.setValues({
       ...values,
       selectedFeeHeads: {
         ...values.selectedFeeHeads,
@@ -1360,7 +1349,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       setDocumentErrors({});
       setUploadErrors({});
       setStepState({ scope: stepScope, active: 0, reached: 0 });
-      void formik.setValues({
+      formik.setValues({
         ...values,
         studentId: '',
         studentName: '',
@@ -1613,7 +1602,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
         handleNext={(isLastStep) => {
           if (navigationBusy) return;
           if (isLastStep) {
-            void submitFinal();
+            submitFinal();
           } else if (activeStep === 0 || canReviewDocuments) {
             goToStep(activeStep + 1);
           } else if (
@@ -1922,7 +1911,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                               setSubmitError(null);
                               setDocumentErrors({});
                               setUploadErrors({});
-                              void formik.setValues({
+                              formik.setValues({
                                 ...values,
                                 concessionPolicyId: '',
                                 concessionPolicyVersionId: '',
@@ -2075,7 +2064,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                                 confirmContextChange(
                                   () => {
                                     setSubmitError(null);
-                                    void formik.setValues({
+                                    formik.setValues({
                                       ...values,
                                       concessionPolicyId: policy?.concessionPolicyId || '',
                                       concessionPolicyVersionId:
@@ -2100,7 +2089,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                                     setSubmitError(null);
                                     setDocumentErrors({});
                                     setUploadErrors({});
-                                    void formik.setValues({
+                                    formik.setValues({
                                       ...values,
                                       concessionTypeId: id,
                                       concessionTypeDocuments: [],
@@ -2345,11 +2334,9 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
                 {requiresAdminRefund ? (
                   <ConcessionRefundPaymentFields
                     impact={adminConfirmation.refundImpact}
-                    academicYearId={adminConfirmation.academicYearId}
                     approvedAmount={adminConfirmation.amount}
                     value={adminRefundDraft}
                     onChange={setAdminRefundDraft}
-                    onCashRoutingChange={setCashRouting}
                     disabled={isSaving || approvalUncertain}
                   />
                 ) : (
@@ -2384,18 +2371,18 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
             variant="contained"
             loading={isSaving}
             disabled={
-              !approvalUncertain && !refreshCash && requiresAdminRefund && !adminRefundPayment
+              !approvalUncertain && requiresAdminRefund && !adminRefundPayment
             }
             onClick={async () => {
               if (
                 !adminConfirmation ||
                 (!approvalUncertain &&
-                  ((!refreshCash && requiresAdminRefund && !adminRefundPayment) || !canFinalize)) ||
+                  ((requiresAdminRefund && !adminRefundPayment) || !canFinalize)) ||
                 isSaving ||
                 confirmedAdminSnapshotRef.current !== null
               )
                 return;
-              if (!refreshCash) confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
+              confirmedAdminSnapshotRef.current = adminConfirmation.snapshot;
               try {
                 await submitFinal();
               } finally {
@@ -2403,13 +2390,7 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
               }
             }}
           >
-            {refreshCash
-              ? 'Refresh amount'
-              : approvalUncertain
-                ? 'Retry approval'
-                : requiresAdminRefund && adminRefundDraft.method === 'Cash'
-                  ? 'Approve and pay cash'
-                  : 'Submit and approve'}
+            {approvalUncertain ? 'Retry approval' : 'Submit and approve'}
           </LoadingButton>
         </DialogActions>
       </CustomDialog>

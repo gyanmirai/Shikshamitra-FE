@@ -52,6 +52,14 @@ export const instituteReportsApi = api.injectEndpoints({
       query: (body) => ({ url: `${root}/ai/exports`, method: 'POST', body }),
       invalidatesTags: [instituteSetupType.reportHistory],
     }),
+    instituteReportRevoke: builder.mutation<void, OwnedReportJob>({
+      query: ({ id, expectedSessionOwner }) => ({
+        url: `${root}/exports/${encodeURIComponent(id)}/revoke`,
+        method: 'POST',
+        expectedSessionOwner,
+      }),
+      invalidatesTags: (_result, error) => error ? [] : [instituteSetupType.reportHistory],
+    }),
     instituteReportDownload: builder.mutation<Blob, OwnedReportJob>({
       query: ({ id, expectedSessionOwner }) => ({
         url: `${root}/exports/${encodeURIComponent(id)}/download`,
@@ -68,5 +76,5 @@ export const {
   useLazyInstituteReportJobQuery, useInstituteReportStatusesQuery,
   useInstituteReportPreviewMutation, useInstituteReportExportMutation,
   useInstituteReportAiPlanMutation, useInstituteReportAiPreviewMutation,
-  useInstituteReportAiExportMutation, useInstituteReportDownloadMutation,
+  useInstituteReportAiExportMutation, useInstituteReportDownloadMutation, useInstituteReportRevokeMutation,
 } = instituteReportsApi;

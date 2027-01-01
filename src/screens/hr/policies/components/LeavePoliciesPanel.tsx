@@ -10,7 +10,7 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useRef, useMemo, useState, useCallback } from 'react';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Card, Stack, Button, Drawer, Divider } from '@mui/material';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';

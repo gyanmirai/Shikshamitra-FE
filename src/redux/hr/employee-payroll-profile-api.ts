@@ -21,6 +21,18 @@ export const buildPayrollProfileDetailsRequest = (
 
 export const payrollProfileApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
+    decidePayrollBankChange: builder.mutation<
+      void,
+      { employeeId: string; requestId: string; approve: boolean }
+    >({
+      query: ({ employeeId, requestId, approve }) => ({
+        url: `/employees/${employeeId}/payroll/bank-changes/${requestId}/decision`,
+        method: 'POST',
+        body: JSON.stringify(approve),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      invalidatesTags: employeePayrollInvalidationTags,
+    }),
     updatePayrollProfileDetails: builder.mutation<
       void,
       { employeeId: string; body: PayrollProfileDetailsPatch }
@@ -32,4 +44,5 @@ export const payrollProfileApi = employeeApi.injectEndpoints({
   overrideExisting: false,
 });
 
-export const { useUpdatePayrollProfileDetailsMutation } = payrollProfileApi;
+export const { useUpdatePayrollProfileDetailsMutation, useDecidePayrollBankChangeMutation } =
+  payrollProfileApi;

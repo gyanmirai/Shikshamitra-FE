@@ -10,7 +10,7 @@ import {
   instituteReportsApi,
   useInstituteReportOptionsQuery, useInstituteReportHistoryQuery,
   useLazyInstituteReportJobQuery, useInstituteReportStatusesQuery,
-    useInstituteReportExportMutation, useInstituteReportDownloadMutation,
+  useInstituteReportExportMutation, useInstituteReportDownloadMutation, useInstituteReportRevokeMutation,
 } from 'src/redux/InstituteSetup/instituteReportsApi';
 
 import { reportError, reportActions } from '../types';
@@ -70,6 +70,8 @@ export function useReportWorkspace() {
   }, [statuses.currentData, refreshHistory]);
   const [exportReport, exporting] = useInstituteReportExportMutation();
   const [downloadReport] = useInstituteReportDownloadMutation();
+  const [revokeReport, revoking] = useInstituteReportRevokeMutation();
+  const revokePending = useRef(false);
 
   useEffect(() => {
     const requests = reportRequests.current;
@@ -129,8 +131,28 @@ export function useReportWorkspace() {
       if (!action || action.isCurrent()) shikshaMitraToast.error({ message: reportError(error) });
     }
   }
+  async function revokeDownload(job: ReportHistoryRow) {
+    if (!canAdd || revokePending.current || downloading || job.status !== 'Completed') return false;
+    const action = beginReportAction(job.reportTypeId, true);
+    if (!action) return false;
+    revokePending.current = true;
+    const call = revokeReport({ id: job.id, expectedSessionOwner: action.owner });
+    try {
+      await action.wait(call);
+      if (!action.isCurrent()) return false;
+      shikshaMitraToast.success({ message: 'Report download revoked.' });
+      return true;
+    } catch (error) {
+      if (action.isCurrent()) shikshaMitraToast.error({ message: reportError(error) });
+      return false;
+    } finally {
+      call.reset();
+      action.finish();
+      revokePending.current = false;
+    }
+  }
   async function download(job: ReportHistoryRow) {
-    if (downloading) return;
+    if (downloading || revokePending.current || job.status !== 'Completed') return;
     const action = beginReportAction(job.reportTypeId);
     if (!action) return;
     setDownloading(job.id);
@@ -171,7 +193,7 @@ export function useReportWorkspace() {
   }
   return { canView, canAdd, ready: permissionsInitialized, options, history, mode, setMode, preview, setPreview,
     exportHistory: (request: TableExportRequest) => exportHistory({ ...request, searchTerm: searchDraft.current }),
-    downloading, download, generate, openSaved, onQueued, opening: loadingJob.isFetching, page, size,
+    downloading, download, revokeDownload, revoking: revoking.isLoading, generate, openSaved, onQueued, opening: loadingJob.isFetching, page, size,
     search, searchInput, setSearchInput: updateSearchInput, sorts, filters,
     changeSearch: (value: string) => { setSearch(value); updateSearchInput(value); setPage(0); },
     changeSort: (value: IParams['sorts']) => { setSearch(searchDraft.current); setSorts(value); setPage(0); },

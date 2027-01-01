@@ -21,7 +21,7 @@ import authReducer, {
 
 type TestSession = {
   accessToken?: string;
-  profile?: { sub: string; tenantid: string; role: string };
+  profile?: { sub: string; tenantid: string; role: string | string[] };
   error?: string;
 };
 
@@ -262,6 +262,148 @@ describe('public route session isolation', () => {
     expect(store.getState().globalState.currentYear).toEqual({});
     expect(fetch).not.toHaveBeenCalled();
     expect(auth.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('returning to a private tab', () => {
+  const resume = (redraw: () => void) => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    auth.session = staffSession();
+    redraw();
+  };
+
+  it('revokes cached data after grants change without a token or role change', async () => {
+    const reduced = { ...schoolContext, permissions: [] };
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(verifiedSchool))
+      .mockImplementation(() => jsonResponse(reduced));
+    vi.stubGlobal('fetch', fetch);
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissions).toEqual(effectivePermissions));
+    await act(async () => {
+      await store.dispatch(yearApi.util.upsertQueryData('getYear', undefined, [{ id: 'previous-year' }]));
+    });
+    resume(redraw);
+    await waitFor(() => expect(store.getState().auth.permissions).toEqual([]));
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    expect(store.getState()[api.reducerPath].queries).toEqual({});
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('shares the pending verification across duplicate session notifications', async () => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finish = resolve; });
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(verifiedSchool)).mockReturnValue(pending);
+    vi.stubGlobal('fetch', fetch);
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    resume(redraw);
+    auth.session = staffSession();
+    redraw();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await act(async () => finish(jsonResponse(verifiedSchool)));
+    expect(store.getState().auth.permissions).toEqual(effectivePermissions);
+  });
+
+  it('clears stale grants when verification and the retry both fail', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(verifiedSchool))
+      .mockImplementation(() => jsonResponse({}, 503));
+    vi.stubGlobal('fetch', fetch);
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissions).toEqual(effectivePermissions));
+    resume(redraw);
+    await waitFor(() => expect(store.getState().auth.initializationError).toBeTruthy());
+    expect(store.getState().auth.permissions).toEqual([]);
+    expect(store.getState().auth.user).toBeNull();
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late denial after moving to a public page', async () => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finish = resolve; });
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(verifiedSchool)).mockReturnValue(pending);
+    vi.stubGlobal('fetch', fetch);
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    resume(redraw);
+    auth.segments = ['(public-route)', 'admission-inquiry'];
+    redraw();
+    expect(fetch.mock.calls[1][1].signal.aborted).toBe(true);
+    await act(async () => finish(jsonResponse({}, 401)));
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the active workspace when the backend confirms the same access', async () => {
+    const fetch = vi.fn(successfulResponse);
+    vi.stubGlobal('fetch', fetch);
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    store.dispatch(setCurrentYear({ id: 'current-year' }));
+    await act(async () => resume(redraw));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(store.getState().globalState.currentYear).toMatchObject({ id: 'current-year' });
+    expect(store.getState().auth.permissions).toEqual(effectivePermissions);
+    expect(store.getState().auth.loading).toBe(false);
+  });
+});
+
+describe('role changes within one school', () => {
+  const sessionWithRoles = (role: string | string[], accessToken: string) => ({
+    accessToken,
+    profile: { sub: 'user-1', tenantid: 'school-1', role },
+  });
+
+  it('drops grants and cached records before verifying the remaining roles', async () => {
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { finish = resolve; });
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(verifiedSchool)).mockReturnValueOnce(pending);
+    vi.stubGlobal('fetch', fetch);
+    auth.session = sessionWithRoles(['admin', 'finance'], 'before');
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissions).toEqual(effectivePermissions));
+    await act(async () => {
+      store.dispatch(setCurrentYear({ id: 'private-year' }));
+      await store.dispatch(yearApi.util.upsertQueryData('getYear', undefined, [{ id: 'private-year' }]));
+    });
+    expect(Object.keys(store.getState()[api.reducerPath].queries)).toHaveLength(1);
+    auth.session = sessionWithRoles('admin', 'after');
+    redraw();
+    expect(store.getState().auth.permissionsInitialized).toBe(false);
+    expect(store.getState().auth.permissions).toEqual([]);
+    expect(store.getState().globalState.currentYear).toEqual({});
+    expect(store.getState()[api.reducerPath].queries).toEqual({});
+    finish(jsonResponse({ ...schoolContext, permissions: [] }));
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    expect(store.getState().auth.permissions).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the previous role on public routes without requesting private data', async () => {
+    const fetch = vi.fn(successfulResponse);
+    vi.stubGlobal('fetch', fetch);
+    auth.session = sessionWithRoles(['admin', 'finance'], 'before');
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissions).toEqual(effectivePermissions));
+
+    auth.segments = ['(public-route)', 'admission-inquiry', 'fixture-token'];
+    auth.session = sessionWithRoles('admin', 'after');
+    redraw();
+    expect(store.getState().auth.user).toBeNull();
+    expect(store.getState().auth.permissions).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('keeps the verified context when a refreshed token only reorders roles', async () => {
+    const fetch = vi.fn(successfulResponse);
+    vi.stubGlobal('fetch', fetch);
+    auth.session = sessionWithRoles(['admin', 'finance'], 'before');
+    const { store, redraw } = renderSession();
+    await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
+    auth.session = sessionWithRoles(['finance', 'admin', 'admin'], 'after');
+    redraw();
+    expect(store.getState().auth.permissions).toEqual(effectivePermissions);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -49,15 +49,13 @@ describe('concession refund payment', () => {
     }
   );
 
-  it('prepares cash payment after validating recipient details, routing, permission, and funds', () => {
+  it('requests cash review without confirming a handover or routing an expense', () => {
     const cash = {
       method: 'Cash',
       paymentDetails: { receivedBy: ' Anita Rao ' },
-      expenseCategoryId: 'category',
     };
     expect(getConcessionRefundPaymentCommand(impact, cash)).toEqual({
       ...cash,
-      cashHandoverConfirmed: true,
       paymentDetails: { receivedBy: 'Anita Rao' },
       previewFingerprint: 'reviewed-refund',
     });
@@ -65,14 +63,11 @@ describe('concession refund payment', () => {
       getConcessionRefundPaymentCommand(impact, { ...cash, paymentDetails: { receivedBy: '' } })
     ).toBeUndefined();
     expect(
-      getConcessionRefundPaymentCommand(impact, { ...cash, expenseCategoryId: '' })
-    ).toBeUndefined();
-    expect(
-      getConcessionRefundPaymentCommand({ ...impact, canCompleteCashRefund: false }, cash)
-    ).toBeUndefined();
-    expect(
-      getConcessionRefundPaymentCommand({ ...impact, canFundCashRefund: false }, cash)
-    ).toBeUndefined();
+      getConcessionRefundPaymentCommand(
+        { ...impact, canCompleteCashRefund: false, canFundCashRefund: false },
+        cash
+      )
+    ).toEqual(getConcessionRefundPaymentCommand(impact, cash));
     expect(
       getConcessionRefundPaymentCommand({ ...impact, refundBlocker: 'blocked' }, cash)
     ).toBeUndefined();

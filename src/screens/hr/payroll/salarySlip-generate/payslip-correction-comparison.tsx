@@ -2,7 +2,7 @@ import type { PayslipCorrection } from 'src/redux/hr/payslip-api';
 
 import dayjs from 'dayjs';
 import { Box, Alert, Stack, Typography } from '@mui/material';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 

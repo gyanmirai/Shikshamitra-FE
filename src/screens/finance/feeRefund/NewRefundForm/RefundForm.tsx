@@ -15,8 +15,6 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import { FeeMonth } from 'src/enums/fee-collection-type';
-import { hasGrantedPermission } from 'src/utils/permissions';
-import { financePermissions } from 'src/constants/finance-menu';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -51,7 +49,6 @@ import {
 
 import RefundFormSkeleton from './RefundFormSkeleton';
 import FeeRefundDetailsForm from './FeeRefundDetailForm';
-import CashRefundRouting, { type CashRefundRoutingValues } from '../Components/CashRefundRouting';
 import RefundGeneralInfoCard from './RefundGeneralInfoCard';
 import { getRefundPrerequisite } from './refundPrerequisites';
 import FinancePrerequisiteState from '../../components/FinancePrerequisiteState';
@@ -98,15 +95,6 @@ const FeeRefundFormComponent = ({
 }: FeeRefundFormProps): React.ReactElement => {
   const { data: session, status: sessionStatus } = useSession();
   const isAdminCreator = isFinanceAdministratorSession(session);
-  const refundPermissions = useSelector((state: RootState) => state.auth.permissions);
-  const adminCanApprove = hasGrantedPermission(
-    refundPermissions,
-    financePermissions.fees.refundActions.approve
-  );
-  const adminCanProcess = hasGrantedPermission(
-    refundPermissions,
-    financePermissions.fees.refundActions.process
-  );
   const [adminConfirmation, setAdminConfirmation] = React.useState<{
     fingerprint: string;
     student: FinanceDialogStudent;
@@ -174,10 +162,8 @@ const FeeRefundFormComponent = ({
   });
 
   const parentAllocationEdit = isEdit && editRefundDetail?.requestOrigin === 'Parent';
-  const canAutoApproveSubmission =
+  const showSubmissionConfirmation =
     !parentAllocationEdit && isAdminCreator && (!isEdit || editRefundDetail?.status === FeeRefundStatusType.Draft);
-  const canCompleteCashOnSubmission = canAutoApproveSubmission && !isEdit;
-  const [cashRouting, setCashRouting] = React.useState<CashRefundRoutingValues | null>(null);
 
   const [getRefundEligibility] = useQueryAndMutation({
     type: 'mutation',
@@ -437,13 +423,6 @@ const FeeRefundFormComponent = ({
         );
         return;
       }
-      if (canCompleteCashOnSubmission && values.refundMethod === 'Cash' && !adminCanProcess) {
-        shikshaMitraToast.error({
-          message: 'Payment processing access is required to complete this cash refund.',
-        });
-        return;
-      }
-      if (canCompleteCashOnSubmission && values.refundMethod === 'Cash' && !cashRouting) return;
       try {
         const payload = {
           ...buildFeeRefundApiPayload(
@@ -451,7 +430,6 @@ const FeeRefundFormComponent = ({
             currentYear.id,
             hasSourceRefund ? editRefundDetail?.originalReceiptId : undefined
           ),
-          ...(canCompleteCashOnSubmission && values.refundMethod === 'Cash' ? cashRouting : {}),
         };
         if (payload.lines.length === 0) {
           shikshaMitraToast.error({ message: 'Enter a refund amount for at least one month.' });
@@ -471,14 +449,7 @@ const FeeRefundFormComponent = ({
             return;
           }
           setReviewedPreview({ fingerprint, result: latest });
-          if (canAutoApproveSubmission && confirmedAdminFingerprint.current !== fingerprint) {
-            if (!adminCanApprove) {
-              shikshaMitraToast.error({
-                message:
-                  'Approve permission is required to create an automatically approved refund.',
-              });
-              return;
-            }
+          if (showSubmissionConfirmation && confirmedAdminFingerprint.current !== fingerprint) {
             setAdminConfirmation({
               fingerprint,
               student: studentDetails,
@@ -496,16 +467,9 @@ const FeeRefundFormComponent = ({
             });
             return;
           }
-        } else if (canAutoApproveSubmission) {
+        } else if (showSubmissionConfirmation) {
           const fingerprint = JSON.stringify(payload);
           if (confirmedAdminFingerprint.current !== fingerprint) {
-            if (!adminCanApprove) {
-              shikshaMitraToast.error({
-                message:
-                  'Approve permission is required to create an automatically approved refund.',
-              });
-              return;
-            }
             setAdminConfirmation({
               fingerprint,
               student: studentDetails,
@@ -533,24 +497,14 @@ const FeeRefundFormComponent = ({
           if (updated.status === FeeRefundStatusType.Draft && submitIntent.current === 'submit') {
             const submitted = await submitFeeRefund(editRefundId).unwrap();
             onSaved?.(submitted.status);
-            if (
-              isAdminCreator &&
-              submitted.status !== 2 &&
-              submitted.status !== FeeRefundStatusType.Processed
-            ) {
-              shikshaMitraToast.warning({
-                message: 'Refund request is Pending. Automatic approval did not occur.',
-              });
-            } else {
-              shikshaMitraToast.success({
-                message:
-                  submitted.status === FeeRefundStatusType.Processed
-                    ? 'Cash refund completed successfully.'
-                    : submitted.status === 2
-                      ? 'Refund request approved. Record the payout separately.'
-                      : 'Refund request submitted successfully.',
-              });
-            }
+            shikshaMitraToast.success({
+              message:
+                submitted.status === FeeRefundStatusType.Processed
+                  ? 'Cash refund completed successfully.'
+                  : submitted.status === 2
+                    ? 'Refund request approved. Record the payout separately.'
+                    : 'Refund request submitted successfully.',
+            });
           } else {
             onSaved?.(updated.status);
             shikshaMitraToast.success({
@@ -567,24 +521,14 @@ const FeeRefundFormComponent = ({
             replacesRefundRequestId: replacementRefundId,
           }).unwrap();
           onSaved?.(created.status);
-          if (
-            isAdminCreator &&
-            created.status !== 2 &&
-            created.status !== FeeRefundStatusType.Processed
-          ) {
-            shikshaMitraToast.warning({
-              message: 'Refund request is Pending. Automatic approval did not occur.',
-            });
-          } else {
-            shikshaMitraToast.success({
-              message:
-                created.status === FeeRefundStatusType.Processed
-                  ? 'Cash refund completed successfully.'
-                  : created.status === 2
-                    ? 'Refund request approved. Record the payout separately.'
-                    : 'Refund request submitted successfully.',
-            });
-          }
+          shikshaMitraToast.success({
+            message:
+              created.status === FeeRefundStatusType.Processed
+                ? 'Cash refund completed successfully.'
+                : created.status === 2
+                  ? 'Refund request approved. Record the payout separately.'
+                  : 'Refund request submitted successfully.',
+          });
         }
 
         confirmedAdminFingerprint.current = null;
@@ -659,21 +603,10 @@ const FeeRefundFormComponent = ({
           currentYear.id,
           hasSourceRefund ? editRefundDetail?.originalReceiptId : undefined
         ),
-        ...(canCompleteCashOnSubmission && formik.values.refundMethod === 'Cash'
-          ? cashRouting
-          : {}),
       })
     : '';
   const currentPreview =
     reviewedPreview?.fingerprint === currentFingerprint ? reviewedPreview.result : null;
-  const adminCashAccessMessage =
-    canCompleteCashOnSubmission && formik.values.refundMethod === 'Cash'
-      ? !adminCanApprove
-        ? 'Approval access is required to submit and complete this cash refund.'
-        : !adminCanProcess
-          ? 'Ask your administrator for payment processing access to complete this cash refund.'
-          : undefined
-      : undefined;
   // ── Derived totals for sticky footer ────────────────────────────────────────
   const { totalSelectedMonths, totalRefundRequested, incompleteRefundMonths } = useMemo(() => {
     const refunds = formik.values.feeHeadRefunds as IFeeHeadRefundItem[];
@@ -794,25 +727,6 @@ const FeeRefundFormComponent = ({
                       }
                     />
                   )}
-                  {!prerequisite &&
-                    canCompleteCashOnSubmission &&
-                    adminCanApprove &&
-                    adminCanProcess &&
-                    formik.values.refundMethod === 'Cash' &&
-                    formik.values.studentId &&
-                    currentYear?.id && (
-                      <CashRefundRouting
-                        key={`${currentYear.id}:${formik.values.studentId}`}
-                        academicYearId={currentYear.id}
-                        defaultExpenseCategoryId={
-                          replacementRefundId
-                            ? editRefundDetail?.defaultExpenseCategoryId
-                            : refundEligibility.currentData?.defaultExpenseCategoryId
-                        }
-                        busy={busy}
-                        onChange={setCashRouting}
-                      />
-                    )}
                 </Stack>
               )}
             </BackPopUpChecked>
@@ -830,11 +744,6 @@ const FeeRefundFormComponent = ({
           py: 1.5,
         }}
       >
-        {adminCashAccessMessage && (
-          <Alert severity="warning" sx={{ mb: 1.5 }}>
-            {adminCashAccessMessage}
-          </Alert>
-        )}
         {currentPreview && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             <strong>Calculated refund:</strong> {currentPreview.refundPolicyName} · Requested{' '}
@@ -910,10 +819,6 @@ const FeeRefundFormComponent = ({
                 editLoadError ||
                 (isEdit && !editRefundDetail?.availableActions?.includes('edit')) ||
                 sessionStatus === 'loading' ||
-                Boolean(adminCashAccessMessage) ||
-                (canCompleteCashOnSubmission &&
-                  formik.values.refundMethod === 'Cash' &&
-                  !cashRouting) ||
                 !formik.isValid ||
                 totalSelectedMonths === 0 ||
                 incompleteRefundMonths > 0 ||
@@ -938,7 +843,7 @@ const FeeRefundFormComponent = ({
       </Box>
       <CustomDialog
         open={adminConfirmation !== null}
-        title="Submit and Approve Refund?"
+        title="Submit refund for review?"
         maxWidth="xs"
         hasForm={false}
         guardUnsavedChanges={false}
@@ -989,12 +894,9 @@ const FeeRefundFormComponent = ({
                 </>
               )}
             </Box>
-            {(!canCompleteCashOnSubmission || adminConfirmation?.method !== 'Cash') && (
-              <Typography variant="body2" color="text.secondary">
-                This request will be approved automatically when you confirm. The payout is recorded
-                separately.
-              </Typography>
-            )}
+            <Typography variant="body2" color="text.secondary">
+              Another authorized person must approve this refund. Submitting it does not pay the recipient.
+            </Typography>
           </Stack>
         </DialogScrollContent>
         <DialogActions>
@@ -1014,12 +916,7 @@ const FeeRefundFormComponent = ({
             type="button"
             variant="contained"
             size="small"
-            disabled={
-              busy ||
-              !formik.isValid ||
-              incompleteRefundMonths > 0 ||
-              (canCompleteCashOnSubmission && adminConfirmation?.method === 'Cash' && !cashRouting)
-            }
+            disabled={busy || !formik.isValid || incompleteRefundMonths > 0}
             loading={isSubmitting || isUpdating || isSubmittingDraft || isPreviewing}
             onClick={() => {
               confirmedAdminFingerprint.current = adminConfirmation?.fingerprint ?? null;
@@ -1027,9 +924,7 @@ const FeeRefundFormComponent = ({
               formik.submitForm();
             }}
           >
-            {canCompleteCashOnSubmission && adminConfirmation?.method === 'Cash'
-              ? 'Submit and pay cash'
-              : 'Submit and approve'}
+            Submit for review
           </LoadingButton>
         </DialogActions>
       </CustomDialog>

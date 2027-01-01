@@ -13,7 +13,7 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetEsiPoliciesQuery } from 'src/redux/hr/esi-policy-api';

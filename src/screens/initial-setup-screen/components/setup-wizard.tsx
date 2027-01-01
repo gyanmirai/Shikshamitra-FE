@@ -2,6 +2,7 @@ import type { InitialSetup } from 'src/redux/initial-setup/types';
 
 import { useRef, useEffect } from 'react';
 import { Box, Stack, Alert, Button, Typography } from '@mui/material';
+import SupportAccess from 'src/screens/security/user/support-access';
 
 import YearStep from './year-step';
 import UsersStep from './users-step';
@@ -137,6 +138,7 @@ export default function SetupWizard({
             />
           )}
         </Box>
+        <SupportAccess />
       </Stack>
     </SetupShell>
   );

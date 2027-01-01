@@ -14,42 +14,36 @@ class SchoolSignInError extends CredentialsSignin {
   }
 }
 
-async function signInFn({
-  email,
-  password,
-  organizationName,
-}: {
+type PasswordRequest = {
   email: string;
   password: string;
   organizationName: string;
-}) {
+  verificationCode?: string;
+  verificationMethod?: string;
+};
+
+async function signInFn(credentials: PasswordRequest) {
+  const { organizationName, email, password, verificationMethod, verificationCode } = credentials;
+  if (verificationMethod || verificationCode) return requestPasswordToken(credentials);
+
   const requestKey = createHash('sha256')
     .update(`${organizationName}\u0000${email}\u0000${password}`)
     .digest('base64url');
 
-  return runAuthRequestOnce(requestKey, () =>
-    requestPasswordToken({
-      email,
-      password,
-      organizationName,
-    })
-  );
+  return runAuthRequestOnce(requestKey, () => requestPasswordToken(credentials));
 }
 
 async function requestPasswordToken({
   email,
   password,
   organizationName,
-}: {
-  email: string;
-  password: string;
-  organizationName: string;
-}) {
-  const clientSecret = process.env.CLIENT_SECRET;
+  verificationCode,
+  verificationMethod,
+}: PasswordRequest) {
+  const clientSecret = process.env.OPENIDDICT_CLIENT_SECRET ?? process.env.CLIENT_SECRET;
   if (!clientSecret) {
     throw new SchoolSignInError(AUTH_ERROR_CODE.authenticationUnavailable);
   }
-
   const body = new URLSearchParams();
   body.append('grant_type', 'password');
   body.append('username', email as string);
@@ -58,8 +52,22 @@ async function requestPasswordToken({
   body.append('client_secret', clientSecret);
   body.append('scope', process.env.NEXT_PUBLIC_SCOPE!);
 
+  if (verificationMethod || verificationCode) {
+    const code = verificationCode?.trim();
+    if (!code || code.length > 128) throw new SchoolSignInError(AUTH_ERROR_CODE.invalidVerification);
+    if (verificationMethod === 'authenticator' && /^\d{6}$/.test(code)) {
+      body.set('TwoFactorProvider', 'Authenticator');
+      body.set('TwoFactorCode', code);
+    } else if (verificationMethod === 'recovery') {
+      body.set('RecoveryCode', code.replaceAll(' ', ''));
+    } else {
+      throw new SchoolSignInError(AUTH_ERROR_CODE.invalidVerification);
+    }
+  }
+
   const resp = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/connect/token`, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       ...(organizationName?.trim() ? { __tenant: organizationName.trim() } : {}),
@@ -80,6 +88,17 @@ async function requestPasswordToken({
       }
       if (errorData?.error_description === 'PASSWORD_CHANGE_REQUIRED') {
         throw new SchoolSignInError(AUTH_ERROR_CODE.passwordChangeRequired);
+      }
+      if (errorData?.error === 'invalid_grant') {
+        if (errorData.error_description === 'RequiresTwoFactor') {
+          throw new SchoolSignInError(
+            verificationMethod ? AUTH_ERROR_CODE.invalidVerification : AUTH_ERROR_CODE.verificationRequired
+          );
+        }
+        if (verificationMethod &&
+          ['Invalid authenticator code!', 'Invalid recovery code!'].includes(errorData.error_description)) {
+          throw new SchoolSignInError(AUTH_ERROR_CODE.invalidVerification);
+        }
       }
       apiError = errorData?.error;
     } catch (error) {
@@ -115,12 +134,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: 'Email', type: 'text' },
         password: { label: 'Password', type: 'password' },
+        verificationMethod: { label: 'Verification method', type: 'text' },
+        verificationCode: { label: 'Verification code', type: 'password' },
         organizationName: { label: 'Organization', type: 'text' },
       },
       async authorize(credentials) {
         if (!credentials) return null;
 
         return signInFn({
+          verificationMethod: credentials.verificationMethod as string | undefined,
+          verificationCode: credentials.verificationCode as string | undefined,
           email: credentials.email as string,
           password: credentials.password as string,
           organizationName: credentials.organizationName as string,

@@ -665,7 +665,7 @@ Check the workflow preview, eligible reviewers and final approver as applicable,
 Combined reviewer counts exclude the selected final approver.
 After a version conflict the editor waits for current settings before allowing a new save.
 The optional alternate approver can handle submissions the final approver cannot approve.
-Only Principal Approval offers the self-finalization option for other staff.
+Principal Approval requires a different approver for each submitted batch. The optional self-finalization switch applies only to payslip corrections for other staff.
 Resolve pending batches before switching workflows.
 Pause workflow and Resume workflow control availability separately.
 Run Payroll links to that page only when a configuration issue affects monthly work.
@@ -848,6 +848,8 @@ Frontend workflows must respect backend data ownership:
 
 Do not add a route to docs as active navigation until `src/constants/hr-menus.ts` exposes it.
 If a page exists but menu access is commented or unclear, mark the workflow as partial.
+Bank setup and changes require another payroll editor to approve. The current approved account remains in use. Open **Review bank change** in the staff payroll profile to compare the proposed details with the employee’s bank document. The submitter can withdraw the request. Another authorized editor can approve or reject it. Resolve the pending request before entering a replacement.
+
 The Add Staff wizard uses the same inline bank, attendance and permission-gated PF/ESIC editors as Update Staff once the personal-information step has returned an employee ID. Save & Next validates and saves the open payroll editors before advancing; failed saves retain the step and its draft.
 The Payroll step opens the dedicated salary setup screen in a separate `noopener noreferrer` tab. The original tab must stay open to retain unsaved payroll fields; reload, tab closure and crashes do not have persistent draft recovery. Returning to the original tab and choosing Save & Next saves those entries explicitly.
 Staff Directory activation reads the existing server activation-readiness endpoint before enabling Update. Loading, failed and missing readiness fail closed; all returned blocker codes receive readable guidance and permission-gated setup actions. After setup, the user explicitly rechecks readiness; the update endpoint remains the final authority. This does not introduce bank or registration requirements beyond the server's configured rules: salary saving owns PF membership decisions, and pending registration can remain nonblocking under the existing policy.

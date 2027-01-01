@@ -18,6 +18,7 @@ interface AuthState {
   sessionContext: HostSessionContext | null;
   currentRequestId: string | null;
   initializationError: string | null;
+  enrollmentOwner: string | null;
   initializationVersion: number;
   employeeRequestId: string | null;
 }
@@ -87,10 +88,10 @@ interface VerifiedSession {
   sessionContext: HostSessionContext;
 }
 
-export const loadUser = createAsyncThunk.withTypes<{
+const sessionAccessRequest = (actionName: string) => createAsyncThunk.withTypes<{
   fulfilledMeta: { [SHOULD_AUTOBATCH]?: boolean };
 }>()<VerifiedSession, any>(
-  'auth/loadUser',
+  actionName,
   async (userSession, { fulfillWithValue, rejectWithValue, signal }) => {
     try {
       const userId = userSession?.profile?.sub;
@@ -161,6 +162,9 @@ export const loadUser = createAsyncThunk.withTypes<{
   }
 );
 
+export const loadUser = sessionAccessRequest('auth/loadUser');
+export const verifySessionAccess = sessionAccessRequest('auth/verifySessionAccess');
+
 export const getEmployee = createAsyncThunk(
   'auth/getEmployee',
   async (userData: any, { rejectWithValue, signal }) => {
@@ -208,6 +212,7 @@ const initialState: AuthState = {
   sessionContext: null,
   currentRequestId: null,
   initializationError: null,
+  enrollmentOwner: null,
   initializationVersion: 0,
   employeeRequestId: null,
 };
@@ -232,9 +237,11 @@ const authSlice = createSlice({
       state.currentRequestId = null;
       state.employeeRequestId = null;
       state.initializationError = null;
+      state.enrollmentOwner = null;
     },
     retrySessionInitialization: (state) => {
       state.initializationError = null;
+      state.enrollmentOwner = null;
       state.initializationVersion += 1;
       state.permissionsInitialized = false;
       state.loading = true;
@@ -252,6 +259,7 @@ const authSlice = createSlice({
       .addCase(loadUser.pending, (state, action) => {
         state.loading = true;
         state.initializationError = null;
+        state.enrollmentOwner = null;
         state.currentRequestId = action.meta.requestId;
       })
       .addCase(loadUser.fulfilled, (state, action) => {
@@ -265,6 +273,7 @@ const authSlice = createSlice({
         state.permissionsInitialized = true;
         state.sessionContext = action.payload.sessionContext;
         state.initializationError = null;
+        state.enrollmentOwner = null;
       })
       .addCase(loadUser.rejected, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return;
@@ -278,7 +287,14 @@ const authSlice = createSlice({
         state.permissionsInitialized = !action.meta.aborted;
         state.sessionContext = null;
         const failure = action.payload as { status?: number; errorCode?: string } | undefined;
+        const profile = action.meta.arg?.profile;
+        state.enrollmentOwner =
+          !action.meta.aborted && failure?.status === 403 &&
+          failure.errorCode === 'MFA_ENROLLMENT_REQUIRED' && profile?.sub
+            ? `${profile.tenantid ?? ''}:${profile.sub}`
+            : null;
         state.initializationError =
+          state.enrollmentOwner ||
           action.meta.aborted ||
           failure?.status === 401 ||
           (failure?.status === 403 && failure?.errorCode === 'TENANT_INACTIVE')

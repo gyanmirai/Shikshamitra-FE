@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: How-to
 status: canonical
-updated_on: 2026-12-01
+updated_on: 2026-12-31
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -11,6 +11,16 @@ audience: humans-and-agents
 # Edit role and user permissions
 
 TL;DR: edit individual actions or use scoped bulk controls, review the complete draft, and save verified changes for the selected role or user.
+
+## Replace a lost authenticator without backup codes
+
+1. Verify the user and school through the established case process. Suspend the login through the authorized identity workflow. Use the UUID from the restricted case record. Never store tickets, setup keys or codes in that record.
+2. In **User Management**, open **Authenticator recovery** on the affected account. The action requires a different user, an admin role and the identity user update permission. Select **Request review**, enter the case UUID and your own authenticator code, and confirm the identity check. Give the review ticket to a different administrator through the approved private channel within 20 minutes.
+3. The other administrator independently verifies the case and opens the same account. Choose **Approve** or **Deny**, enter the case UUID, review ticket and your own authenticator code, then submit the decision. Approval invalidates existing factors. The owner receives a separate email ticket. A denial leaves the login suspended.
+4. The owner selects **Lost your authenticator and recovery codes?** on the sign-in screen. Confirm the school code and enter the email ticket and password within 15 minutes. Enter the private key into the authenticator app and verify its six-digit code within 10 minutes. Save the ten replacement codes privately before leaving the screen.
+5. Confirm the change with the owner and check for any other suspension reasons before authorizing reactivation separately. If a step fails, check the restricted security log before repeating it.
+
+This procedure covers the school staff directory. Platform operators use a separate host context. Never use a school session to recover a host identity.
 
 The built-in admin role and users currently assigned to it open in read-only mode in both dialogs. The existing matrix displays effective access, an information message explains the lock, and permission controls and Review changes stay disabled. User protection comes from the server's `isReadOnly` flag. [Backend permission policy](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/security/permission-consistency.md) owns defaults, membership validation, and write rejection.
 

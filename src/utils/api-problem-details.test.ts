@@ -143,6 +143,8 @@ describe('parseApiProblemDetail', () => {
     ['PasswordRequiresDigit', 'a digit'],
     ['PasswordTooShort', 'too short'],
     ['PasswordRequiresUniqueChars', 'different characters'],
+    ['PasswordCommonOrCompromised', 'commonly used'],
+    ['PasswordContextual', 'school names'],
   ])('explains ABP identity %s in RFC and nested error responses', (code, message) => {
     const errorCode = `Volo.Abp.Identity:${code}`;
     expect(

@@ -9,7 +9,7 @@ import { Label } from 'src/components/label';
 import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState, useEffect } from 'react';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';

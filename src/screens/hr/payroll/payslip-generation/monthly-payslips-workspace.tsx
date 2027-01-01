@@ -11,7 +11,7 @@ import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Stack, Button, Typography } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import CustomizableTable from 'src/components/customizabaleTable';
+import CustomizableTable from 'src/screens/hr/components/hr-table';
 import { useGetIssuedPayslipsQuery } from 'src/redux/hr/payslip-api';
 import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';

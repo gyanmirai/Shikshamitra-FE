@@ -3,6 +3,7 @@
 import { SplashScreen } from 'src/components/loading-screen';
 import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { SignOutButton } from 'src/layouts/components/sign-out-button';
+import SupportAccess from 'src/screens/security/user/support-access';
 
 import SetupWizard from './components/setup-wizard';
 import SetupCompleted from './components/setup-completed';
@@ -18,6 +19,7 @@ export default function InitialSetupScreen() {
         <Button onClick={() => query.retry()} sx={{ mt: 2 }}>
           Retry
         </Button>
+        <SupportAccess />
       </Box>
     );
   if (query.initial.isCompleted) return <SetupCompleted progress={query.initial} />;
@@ -32,6 +34,7 @@ export default function InitialSetupScreen() {
         <Button variant="outlined" onClick={() => query.retry()}>
           Check again
         </Button>
+        <SupportAccess />
         <SignOutButton />
       </Stack>
     );
