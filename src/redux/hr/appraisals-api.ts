@@ -1,4 +1,5 @@
 import { api } from 'src/redux/service';
+import { refreshBadgeAfter } from 'src/redux/communication/notification-badge-api';
 
 const root = '/hr/professional-management/appraisals';
 const tag = (id: string) => ({ type: 'StaffAppraisals' as const, id });
@@ -171,6 +172,7 @@ export const appraisalsApi = api.injectEndpoints({
       providesTags: (_result, _error, { owner }) => [tag(owner)],
     }),
     launchAppraisals: builder.mutation<{ id: string }, { owner: string; body: Cycle }>({
+      onQueryStarted: refreshBadgeAfter('Deadlines'),
       query: ({ owner, body }) => ({
         url: `${root}/cycles`,
         expectedSessionOwner: owner,
@@ -192,12 +194,14 @@ export const appraisalsApi = api.injectEndpoints({
         method: 'POST',
         body: { assignments },
       }),
+      onQueryStarted: refreshBadgeAfter('Deadlines'),
       invalidatesTags: (_result, error, { owner, cycleId }) =>
         !error || error.status === 403 || error.status === 404 || error.status === 409
           ? [tag(owner), eligibleTag(owner, cycleId)]
           : [],
     }),
     changeAppraisal: builder.mutation<{ id: string }, Change>({
+      onQueryStarted: refreshBadgeAfter('Deadlines'),
       query: ({ owner, id, action, expectedRevision, body }) => ({
         url: `${root}/reviews/${id}/${action}`,
         method: 'POST',

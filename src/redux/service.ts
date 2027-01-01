@@ -60,7 +60,7 @@ const expiredSessionError = () => ({
 });
 
 // 🔹 Custom baseQuery (like interceptors)
-const baseQueryWithAuth: typeof rawBaseQuery = async (
+export const baseQueryWithAuth: typeof rawBaseQuery = async (
   args,
   api,
   extraOptions: { binaryDownload?: boolean }

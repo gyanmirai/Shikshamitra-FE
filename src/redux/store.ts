@@ -11,6 +11,8 @@ import globalStateReducer from './globalState/globalSlice';
 import { openLibraryApi } from './library/LibraryDataSearch';
 import { hrRecoveryMiddleware } from './hr/hr-recovery-middleware';
 import confirmPopupReducer from './confirmPopup/confirmPopupSlice';
+import { notificationBadgeApi } from './communication/notification-badge-api';
+import { notificationBadgeMiddleware } from './communication/notification-badge-middleware';
 
 const storage =
   typeof window !== 'undefined'
@@ -26,6 +28,7 @@ const reducers = combineReducers({
   globalState: globalStateReducer,
   confirmPopup: confirmPopupReducer,
   [api.reducerPath]: api.reducer,
+  [notificationBadgeApi.reducerPath]: notificationBadgeApi.reducer,
   [openLibraryApi.reducerPath]: openLibraryApi.reducer,
 });
 
@@ -52,7 +55,13 @@ const store = configureStore({
     getDefaultMiddleware({
       immutableCheck: false,
       serializableCheck: false,
-    }).concat([hrRecoveryMiddleware, api.middleware, openLibraryApi.middleware]),
+    }).concat([
+      hrRecoveryMiddleware,
+      notificationBadgeMiddleware,
+      api.middleware,
+      notificationBadgeApi.middleware,
+      openLibraryApi.middleware,
+    ]),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

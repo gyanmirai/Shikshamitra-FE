@@ -1,13 +1,6 @@
 import { api } from 'src/redux/service';
 
 const root = '/hr/professional-management/appraisals';
-type Deadline = {
-  academicYearId: string;
-  year: string;
-  overdue: number;
-  dueSoon: number;
-  nextDate: string;
-};
 export type Breakdown = {
   name: string;
   total: number;
@@ -41,12 +34,7 @@ export const appraisalInsightsApi = api.injectEndpoints({
       keepUnusedDataFor: 0,
       providesTags: (_, __, { owner }) => [{ type: 'StaffAppraisals', id: owner }],
     }),
-    appraisalDeadlines: builder.query<Deadline[], string>({
-      query: (expectedSessionOwner) => ({ url: `${root}/deadlines`, expectedSessionOwner, cache: 'no-store' }),
-      keepUnusedDataFor: 30,
-      providesTags: (_, __, owner) => [{ type: 'StaffAppraisals', id: owner }],
-    }),
   }),
 });
 
-export const { useAppraisalInsightsQuery, useAppraisalDeadlinesQuery } = appraisalInsightsApi;
+export const { useAppraisalInsightsQuery } = appraisalInsightsApi;

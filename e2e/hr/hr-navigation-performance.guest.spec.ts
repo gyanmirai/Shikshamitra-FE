@@ -624,6 +624,48 @@ test('Cancel export unlocks the table while a completed file is still in transit
   expect(downloads).toEqual([]);
 });
 
+test('the bell defers both counters and opens its inbox while the page is loading', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, [...permissions, 'HR.PerformanceManagement.Appraisal.Self']);
+  const count = '/api/communication/notifications/me/unread-count';
+  const deadlines = '/api/hr/professional-management/appraisals/deadlines';
+  let releasePage!: () => void;
+  let releaseBell!: () => void;
+  const pendingPage = new Promise<void>((resolve) => { releasePage = resolve; });
+  const pendingBell = new Promise<void>((resolve) => { releaseBell = resolve; });
+  const loading = page.waitForRequest('**/api/hr/dashboard/overview**');
+  await page.route('**/api/hr/dashboard/overview**', async (route) => {
+    await pendingPage;
+    await route.fallback();
+  });
+  await Promise.all([count, deadlines].map((path) =>
+    page.route(`**${path}`, async (route) => {
+      calls.push(path);
+      await pendingBell;
+      await route.fulfill({ status: 503, json: {} });
+    })
+  ));
+  try {
+    await page.goto('/hr/dashboard');
+    await loading;
+    const bell = page.getByRole('button', { name: 'Open notifications' });
+    await expect(bell).toBeVisible();
+    expect(calls).not.toContain(count);
+    expect(calls).not.toContain(deadlines);
+    await bell.click();
+    await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+    await expect(page.getByText('You have no notifications yet.')).toBeVisible();
+    await expect.poll(() => calls.includes(count) && calls.includes(deadlines)).toBe(true);
+    await page.getByRole('button', { name: 'Close notifications' }).click();
+    releasePage();
+    await expect(page.getByRole('button', { name: 'Refresh HR dashboard' })).toBeEnabled();
+    expect(calls.filter((path) => path === count)).toHaveLength(1);
+    expect(calls.filter((path) => path === deadlines)).toHaveLength(1);
+  } finally {
+    releasePage();
+    releaseBell();
+  }
+});
+
 test('HR and Reports stay in the application shell during repeat navigation', async ({ page }) => {
   await mockWorkspace(page);
   await page.goto('/hr/dashboard');
