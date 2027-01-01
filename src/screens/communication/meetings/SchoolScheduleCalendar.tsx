@@ -10,21 +10,20 @@ import type {
 } from 'src/redux/communication/schoolScheduleApi';
 
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { alpha, useTheme } from '@mui/material/styles';
-import { Box, Alert, Button, Tooltip, Typography } from '@mui/material';
+import { Box, Alert, Button, Tooltip, IconButton, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import CommonCalender from 'src/components/calender';
+import CustomDialog from 'src/components/customDialog';
+import { useBoolean } from 'src/hooks/use-boolean';
 import { useResponsive } from 'src/hooks/use-responsive';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetSchoolScheduleCalendarQuery } from 'src/redux/communication/schoolScheduleApi';
 
 import { ANNOUNCEMENT_TIME_ZONE } from '../announcement/announcementDateTime';
-import {
-  CommunicationCreateButton,
-  CommunicationStatusTabs,
-} from '../components/CommunicationListControls';
+import { CommunicationStatusTabs } from '../components/CommunicationListControls';
 import { scheduleError, formatScheduleDate } from './SchoolScheduleForm';
 import { scheduleStatusColors } from './schedulePresentation';
 import { scheduleActions } from './scheduleActions';
@@ -53,8 +52,6 @@ type Props = {
   status: CalendarStatus;
   onStatusChange: (status: CalendarStatus) => void;
   onClearFilters: () => void;
-  canManage: boolean;
-  onCreate: () => void;
   onOpen: (id: string, occurrenceKey?: string) => void;
   onRecordAction: ScheduleActionHandler;
   loadingPhotoId?: string;
@@ -76,19 +73,31 @@ export default function SchoolScheduleCalendar({
   status,
   onStatusChange,
   onClearFilters,
-  canManage,
-  onCreate,
   onOpen,
   onRecordAction,
   loadingPhotoId,
 }: Props) {
   const theme = useTheme();
   const smUp = useResponsive('up', 'sm');
-  const [initialNavigation] = useState<ScheduleCalendarNavigation>(() => ({
+  const [initialNavigation, setInitialNavigation] = useState<ScheduleCalendarNavigation>(() => ({
     date:
       navigation?.date ?? initialDate ?? dayjs().tz(ANNOUNCEMENT_TIME_ZONE).format('YYYY-MM-DD'),
     view: navigation?.view ?? (smUp ? 'dayGridMonth' : 'listWeek'),
   }));
+  const currentNavigation = useRef(initialNavigation);
+  const fullscreen = useBoolean();
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const wasFullscreen = useRef(false);
+  useEffect(() => {
+    if (wasFullscreen.current && !fullscreen.value) fullscreenButton.current?.focus();
+    wasFullscreen.current = fullscreen.value;
+  }, [fullscreen.value]);
+  const setFullscreen = (open: boolean) => {
+    // Moving the calendar into or out of the dialog remounts the calendar widget.
+    // Keep its current navigation rather than restarting at the first visible date.
+    setInitialNavigation(currentNavigation.current);
+    fullscreen.setValue(open);
+  };
   const [range, setRange] = useState<{ from: string; to: string }>();
   const calendar = useGetSchoolScheduleCalendarQuery(
     academicYearId && range ? { academicYearId, ...range, scope, status: 'All' } : skipToken,
@@ -145,15 +154,26 @@ export default function SchoolScheduleCalendar({
     setRange((previous) =>
       previous?.from === next.from && previous?.to === next.to ? previous : next
     );
-    onNavigation({
+    const activeNavigation = {
       date: dayjs(arg.view.calendar.getDate()).format('YYYY-MM-DD'),
       view: arg.view.type as ICalendarView,
-    });
+    };
+    currentNavigation.current = activeNavigation;
+    onNavigation(activeNavigation);
   };
 
   const renderEvent = (arg: EventContentArg) => {
     const item = arg.event.extendedProps.item as ScheduleCalendarItem;
-    const actions = scheduleActions(item, onRecordAction, loadingPhotoId, item.date.key);
+    const actions = scheduleActions(
+      item,
+      (record, action, occurrenceKey) => {
+        // The editor replaces the workspace, so leave the portaled calendar before opening it.
+        if (fullscreen.value && action === 'edit') setFullscreen(false);
+        onRecordAction(record, action, occurrenceKey);
+      },
+      loadingPhotoId,
+      item.date.key
+    );
     const agenda = arg.view.type === 'listWeek';
     const label = calendarEventLabel(item);
     return (
@@ -247,7 +267,8 @@ export default function SchoolScheduleCalendar({
     );
   };
 
-  return (
+  const fullscreenLabel = fullscreen.value ? 'Exit full screen' : 'Full screen';
+  const calendarContent = (
     <Box
       sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
     >
@@ -288,36 +309,45 @@ export default function SchoolScheduleCalendar({
           Unable to display the calendar because schedule details are incomplete.
         </Alert>
       )}
-      {!loading &&
-        !calendar.isError &&
-        !invalidResponse &&
-        academicYearId &&
-        events.length === 0 && (
-          <Alert
-            severity="info"
-            action={
-              filtered ? (
-                <Button size="small" color="inherit" onClick={onClearFilters}>
-                  Clear filters
-                </Button>
-              ) : canManage ? (
-                <CommunicationCreateButton label="Meeting/Event" onClick={onCreate} />
-              ) : undefined
-            }
-          >
-            {filtered
-              ? 'No meetings or events match the selected filters.'
-              : 'No meetings or events in this date range.'}
-          </Alert>
-        )}
       <CommonCalender
         data={events}
         isLoading={loading}
         loadingVariant="skeleton"
         initialDate={initialNavigation.date}
-        initialView={smUp ? initialNavigation.view : 'listWeek'}
+        initialView={initialNavigation.view}
         now={dayjs().tz(ANNOUNCEMENT_TIME_ZONE).format('YYYY-MM-DDTHH:mm:ss')}
         showCalendarToolbar
+        renderCompToHeader={
+          <>
+            {filtered &&
+              !loading &&
+              !calendar.isError &&
+              !invalidResponse &&
+              academicYearId &&
+              events.length === 0 && (
+                <Button size="small" color="inherit" onClick={onClearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            <Tooltip title={fullscreenLabel}>
+              <IconButton
+                ref={fullscreenButton}
+                size="small"
+                aria-label={fullscreenLabel}
+                onClick={() => setFullscreen(!fullscreen.value)}
+              >
+                <Iconify
+                  width={20}
+                  icon={
+                    fullscreen.value
+                      ? 'solar:minimize-square-3-outline'
+                      : 'solar:maximize-square-3-outline'
+                  }
+                />
+              </IconButton>
+            </Tooltip>
+          </>
+        }
         datesSet={datesSet}
         height="100%"
         editable={false}
@@ -345,5 +375,21 @@ export default function SchoolScheduleCalendar({
         }}
       />
     </Box>
+  );
+  return fullscreen.value ? (
+    <CustomDialog
+      open
+      fullScreen
+      hasForm={false}
+      guardUnsavedChanges={false}
+      title="Meetings & Events Calendar"
+      bodyId="school-schedule-calendar-fullscreen"
+      closeButtonLabel="Close full screen calendar"
+      handleClose={() => setFullscreen(false)}
+    >
+      {calendarContent}
+    </CustomDialog>
+  ) : (
+    calendarContent
   );
 }

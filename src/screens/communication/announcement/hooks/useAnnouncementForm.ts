@@ -7,8 +7,16 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import {
+  isApiProblemCodeMessage,
+  isGenericApiProblemMessage,
+  parseApiProblemDetail,
+} from 'src/utils/api-problem-details';
 import { toChannelValue } from 'src/redux/communication/communicationMappers';
-import { CommunicationImportanceLevel } from 'src/redux/communication/communicationTypes';
+import {
+  CommunicationChannelType,
+  CommunicationImportanceLevel,
+} from 'src/redux/communication/communicationTypes';
 import {
   useAddAnnouncementMutation,
   useUpdateAnnouncementMutation,
@@ -16,7 +24,7 @@ import {
   useUploadAnnouncementAttachmentMutation,
 } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
-import { schoolWiseValidationSchema } from '../validationSchema';
+import { schoolWiseValidationSchema, SMS_UNAVAILABLE_MESSAGE } from '../validationSchema';
 import { selectedAnnouncementAttachments } from '../announcementAttachments';
 import { announcementInstant, getAnnouncementAcademicYearBounds } from '../announcementDateTime';
 import { getSchoolWiseAnnouncementInitialValues } from '../components/getSchoolInitialValues';
@@ -24,6 +32,13 @@ import { getSchoolWiseAnnouncementInitialValues } from '../components/getSchoolI
 import type { AnnouncementAttachment, ISchoolWiseAnnouncementFormProps } from '../type';
 
 type SubmitIntent = 'draft' | 'schedule';
+
+function hasSms(channels: string[]) {
+  return channels.some((channel) => toChannelValue(channel) === CommunicationChannelType.Sms);
+}
+
+const unavailableChannelMessage =
+  'A selected delivery channel is unavailable. Choose another channel or review Notification Channels settings.';
 
 export const useAnnouncementForm = ({
   initialValues,
@@ -35,11 +50,13 @@ export const useAnnouncementForm = ({
   const [addAnnouncement, { isLoading: isAddLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddAnnouncementMutation,
+    popupConfig: { error: false },
   });
 
   const [updateAnnouncement, { isLoading: isUpdateLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateAnnouncementMutation,
+    popupConfig: { error: false },
   });
 
   const [upload, { isLoading: isUploading }] = useUploadAnnouncementAttachmentMutation();
@@ -173,6 +190,16 @@ export const useAnnouncementForm = ({
       } catch (error) {
         const problem = (error as { data?: { detail?: string; errors?: Record<string, string[]> } })
           ?.data;
+        const parsed = parseApiProblemDetail(error);
+        const channelIssue =
+          parsed.errorCode === 'Communication:SmsUnavailable' ||
+          (parsed.errorCode === 'Communication:ProviderMissing' &&
+            hasSms(values.notification_preferences))
+            ? SMS_UNAVAILABLE_MESSAGE
+            : parsed.errorCode === 'Communication:ProviderMissing' ||
+                parsed.errorCode === 'Communication:AnnouncementDeliveryUnavailable'
+              ? unavailableChannelMessage
+              : undefined;
         (
           [
             'title',
@@ -190,6 +217,9 @@ export const useAnnouncementForm = ({
         ).forEach((field) => {
           const message =
             problem?.errors?.[field]?.[0] ??
+            (field === 'notification_preferences'
+              ? (channelIssue ?? problem?.errors?.channels?.[0])
+              : undefined) ??
             (field === 'priority'
               ? (problem?.errors?.importance_level?.[0] ?? problem?.errors?.priorityId?.[0])
               : undefined);
@@ -198,10 +228,23 @@ export const useAnnouncementForm = ({
             setFieldError(field, message);
           }
         });
-        const message = draftSaved
-          ? `Draft saved. ${problem?.detail || 'Could not schedule the announcement.'}`
-          : problem?.detail || 'Could not save the announcement draft.';
-        setStatus({ ...problem?.errors, submissionError: message });
+        const detail =
+          channelIssue ??
+          (!isGenericApiProblemMessage(parsed.detail) &&
+          !isApiProblemCodeMessage(parsed.detail) &&
+          !/^(bad request|validation failed|request failed)$/i.test(parsed.detail)
+            ? parsed.detail
+            : 'Review the announcement details and delivery channels, then try again.');
+        if (draftSaved) {
+          setStatus({
+            ...problem?.errors,
+            submissionWarning: 'Draft saved, but some details need attention before scheduling.',
+          });
+          shikshaMitraToast.warning({ message: `Draft saved. ${detail}` });
+        } else {
+          setStatus({ ...problem?.errors });
+          shikshaMitraToast.error({ message: `Couldn't save draft. ${detail}` });
+        }
       } finally {
         scheduleConfirmed.current = false;
         setSubmitting(false);
@@ -217,6 +260,9 @@ export const useAnnouncementForm = ({
     setActiveAction(intent);
     if (!confirmed) setConfirmSchedule(false);
     try {
+      if (intent === 'schedule' && hasSms(formik.values.notification_preferences)) {
+        shikshaMitraToast.warning({ message: SMS_UNAVAILABLE_MESSAGE });
+      }
       await formik.submitForm();
     } finally {
       if (confirmed) setConfirmSchedule(false);

@@ -388,8 +388,6 @@ export default function SchoolScheduleTable({
             setCalendarStatus('All');
             setPage(0);
           }}
-          canManage={canManage}
-          onCreate={onCreate}
           onOpen={onOpen}
           onRecordAction={onRecordAction}
           loadingPhotoId={loadingPhotoId}

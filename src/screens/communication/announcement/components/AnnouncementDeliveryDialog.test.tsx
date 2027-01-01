@@ -16,11 +16,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('src/redux/communication/announcement/schoolWiseAnnouncement', () => ({
-  useGetAnnouncementDeliveriesQuery: () => ({
+  useGetAnnouncementDeliveriesQuery: ({ search }: { search?: string }) => ({
     currentData: {
-      totalCount: 2,
+      totalCount: search ? 0 : 2,
       retryableCount: 1,
-      items: [
+      items: search ? [] : [
         { id: 'failed', recipientName: 'Recipient A', channel: 'Email', canRetry: true },
         { id: 'uncertain', recipientName: 'Recipient B', channel: 'Email', canRetry: false },
       ],
@@ -43,12 +43,32 @@ vi.mock('src/components/confirm-dialog', () => ({
 }));
 
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data, columns }: { data: IData[]; columns: IColumn[] }) => (
-    <div>{data.map((row) => (
-      <div key={row.id}>
-        {columns.map((column) => <span key={column.id}>{column.render?.(row[column.id], row) ?? row[column.id]}</span>)}
+  default: ({
+    data,
+    columns,
+    toolbarFilters,
+    onServerSearch,
+  }: {
+    data: IData[];
+    columns: IColumn[];
+    toolbarFilters?: ReactNode;
+    onServerSearch: (value: string) => void;
+  }) => (
+    <>
+      <input aria-label="Search audience" onChange={(event) => onServerSearch(event.target.value)} />
+      {toolbarFilters}
+      <div>
+        {data.map((row) => (
+          <div key={row.id}>
+            {columns.map((column) => (
+              <span key={column.id}>
+                {column.render?.(row[column.id], row) ?? row[column.id]}
+              </span>
+            ))}
+          </div>
+        ))}
       </div>
-    ))}</div>
+    </>
   ),
 }));
 
@@ -79,6 +99,11 @@ it('retries an eligible individual delivery and disables uncertain delivery retr
 
 it('confirms retry all and does not limit the request to a selected delivery', async () => {
   render(<AnnouncementDeliveryDialog {...props} />);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search audience' }), {
+    target: { value: 'No matching recipient' },
+  });
+  expect(screen.queryByRole('button', { name: 'Retry delivery to Recipient A via Email' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry all' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Retry all' }));
   expect(mocks.retry).not.toHaveBeenCalled();
   const confirmation = screen.getByRole('dialog', { name: 'Confirm retry' });

@@ -60,7 +60,10 @@ export default function AnnouncementForm({
     const invalid = formRef.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"], [data-announcement-invalid="true"]'
     );
-    if (invalid && (Object.keys(errors).length || status?.submissionError)) {
+    if (
+      invalid &&
+      (Object.keys(errors).length || status?.submissionError || status?.submissionWarning)
+    ) {
       lastFocusedSubmit.current = submitCount;
       invalid.scrollIntoView?.({ block: 'center' });
       invalid.focus({ preventScroll: true });
@@ -158,14 +161,14 @@ export default function AnnouncementForm({
                 </CompactHeaderHelpContext.Provider>
               </Scrollbar>
             </FormBusyRegion>
-            {status?.submissionError && (
+            {(status?.submissionWarning || status?.submissionError) && (
               <Alert
-                severity="error"
+                severity={status.submissionWarning ? 'warning' : 'error'}
                 tabIndex={-1}
                 data-announcement-invalid="true"
-                sx={{ mx: { xs: 2, sm: 3 } }}
+                sx={{ mx: { xs: 2, sm: 3 }, mb: 1, flexShrink: 0 }}
               >
-                {status.submissionError}
+                {status.submissionWarning || status.submissionError}
               </Alert>
             )}
             <DialogActions

@@ -1,6 +1,6 @@
 import { Formik } from 'formik';
 import { it, vi, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import DeliveryChannelsSection from './DeliveryChannelsSection';
 import { getSchoolWiseAnnouncementInitialValues } from '../getSchoolInitialValues';
@@ -22,6 +22,7 @@ it('offers the shared notification channels when composing an announcement', () 
   query.mockReturnValue({
     currentData: [
       { id: '0', label: 'WhatsApp' },
+      { id: '1', label: 'SMS' },
       { id: '2', label: 'Email' },
     ],
   });
@@ -29,11 +30,37 @@ it('offers the shared notification channels when composing an announcement', () 
 
   expect(screen.getByRole('checkbox', { name: 'WhatsApp' })).toBeInTheDocument();
   expect(screen.getByRole('checkbox', { name: 'Email' })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: 'SMS' })).not.toBeInTheDocument();
   expect(
     screen.queryByRole('checkbox', { name: 'Require acknowledgement' })
   ).not.toBeInTheDocument();
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   expect(screen.getByText('Channel Format')).toBeVisible();
+});
+
+it('keeps a legacy SMS choice removable without offering it again', async () => {
+  query.mockReturnValue({
+    currentData: [
+      { id: '2', label: 'Email' },
+      { id: '1', label: 'SMS' },
+    ],
+  });
+  render(
+    <Formik
+      initialValues={{
+        ...getSchoolWiseAnnouncementInitialValues(null),
+        notification_preferences: ['SMS', 'Email'],
+      }}
+      onSubmit={() => undefined}
+    >
+      <DeliveryChannelsSection academicYearId="year-id" />
+    </Formik>
+  );
+  const sms = screen.getByRole('checkbox', { name: 'SMS (unavailable — remove to schedule)' });
+  expect(sms).toBeChecked();
+  fireEvent.click(sms);
+  expect(screen.queryByRole('checkbox', { name: /SMS/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Email' })).toBeChecked();
 });
 
 it('shows how many selected recipients can receive email and how many have no address', () => {

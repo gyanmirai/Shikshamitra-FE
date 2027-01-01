@@ -199,6 +199,21 @@ export default function AnnouncementDeliveryDialog({
             serverSideSearch
             serverSidePagination
             searchFieldProps={{ inputProps: { 'aria-label': 'Search audience' } }}
+            toolbarFilters={
+              canRetry && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="inherit"
+                  startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
+                  disabled={retrying || !currentData?.retryableCount}
+                  onClick={() => setConfirmAll(true)}
+                  sx={{ ml: 'auto' }}
+                >
+                  {retrying ? 'Retrying…' : 'Retry all'}
+                </Button>
+              )
+            }
             defaultSearchTerm={search}
             onServerSearch={(value) => {
               setSearch(value.trim());
@@ -226,18 +241,6 @@ export default function AnnouncementDeliveryDialog({
           >
             Close
           </Button>
-          {canRetry && (
-            <Button
-              size="small"
-              variant="contained"
-              color="inherit"
-              startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
-              disabled={retrying || !currentData?.retryableCount}
-              onClick={() => setConfirmAll(true)}
-            >
-              {retrying ? 'Retrying…' : 'Retry all'}
-            </Button>
-          )}
         </DialogActions>
       </CustomDialog>
       <ConfirmDialog

@@ -21,7 +21,6 @@ import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { GlobalIcons } from 'src/utils/icons';
 import CustomSelect from 'src/components/custom-select';
-import { FormSectionCard } from 'src/components/form-section-card';
 import {
   DetailField as SharedDetailField,
   DetailGrid,
@@ -624,7 +623,7 @@ function ScheduleCancellationDialog({
   const [cancel, cancellation] = useCancelSchoolScheduleMutation();
   const busy = cancellation.isLoading;
   const needsOccurrence = scope !== 'Series';
-  const deleteSchedule = async () => {
+  const cancelSchedule = async () => {
     if (busy || !form?.version || (needsOccurrence && !occurrenceKey)) return;
     setError('');
     try {
@@ -648,28 +647,25 @@ function ScheduleCancellationDialog({
     <CustomDialog
       open
       maxWidth="xs"
-      title={isDraft ? 'Delete Draft?' : 'Cancel Schedule?'}
+      title={isDraft ? 'Cancel Draft?' : 'Cancel Schedule?'}
       titleIcon={<Iconify icon={GlobalIcons.delete} sx={{ color: 'error.main' }} />}
       handleClose={onClose}
-      closeButtonLabel="Close delete dialog"
+      closeButtonLabel="Close cancellation dialog"
       disableClose={busy}
       guardUnsavedChanges={false}
       hasForm={false}
     >
       <DialogScrollContent>
-        <FormSectionCard
-          title={isDraft ? 'Draft Details' : 'Cancellation Details'}
-          icon={GlobalIcons.notebook}
-          descriptionTooltip={
-            isDraft
-              ? 'Review the draft before deleting it.'
-              : 'Review the schedule and choose which occurrences to cancel when it repeats.'
-          }
-        >
+        <Stack spacing={2}>
           {loadError ? (
             <ScheduleLoadError error={loadError} onRetry={onRetry} />
           ) : !form ? (
-            <Stack role="status" aria-label="Loading schedule for deletion" aria-busy spacing={2}>
+            <Stack
+              role="status"
+              aria-label="Loading schedule for cancellation"
+              aria-busy
+              spacing={2}
+            >
               <Skeleton variant="text" width="65%" height={24} />
               {recurring && (
                 <>
@@ -681,9 +677,12 @@ function ScheduleCancellationDialog({
           ) : (
             <>
               <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                {form.title}
+                Cancel <strong>{form.title}</strong>?{' '}
+                {isDraft
+                  ? 'The draft will move to Cancelled.'
+                  : 'Future reminders for cancelled dates will stop.'}
               </Typography>
-                    {recurring && (
+              {recurring && (
                 <CustomSelect
                   fullWidth
                   size="small"
@@ -719,7 +718,8 @@ function ScheduleCancellationDialog({
               )}
             </>
           )}
-        </FormSectionCard>
+          {error && <Alert severity="error">{error}</Alert>}
+        </Stack>
       </DialogScrollContent>
       <DialogActions>
         <Button
@@ -727,7 +727,6 @@ function ScheduleCancellationDialog({
           size="small"
           color="inherit"
           variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
           disabled={busy}
           onClick={onClose}
         >
@@ -742,9 +741,9 @@ function ScheduleCancellationDialog({
           loading={busy}
           loadingPosition="start"
           disabled={!form?.version || (needsOccurrence && !occurrenceKey)}
-          onClick={deleteSchedule}
+          onClick={cancelSchedule}
         >
-          {busy ? 'Deleting…' : 'Delete'}
+          {busy ? 'Cancelling…' : isDraft ? 'Cancel draft' : 'Cancel schedule'}
         </Button>
       </DialogActions>
     </CustomDialog>

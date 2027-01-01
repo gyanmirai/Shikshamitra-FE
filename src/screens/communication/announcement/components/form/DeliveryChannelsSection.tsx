@@ -7,6 +7,8 @@ import { skipToken } from '@reduxjs/toolkit/query';
 import { Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import EmailAudienceNotice from 'src/screens/communication/components/EmailAudienceNotice';
 import CommunicationChannelChoices from 'src/screens/communication/components/CommunicationChannelChoices';
+import { toChannelValue } from 'src/redux/communication/communicationMappers';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 import { useGetNotificationChannelOptionsQuery } from 'src/redux/communication/setting/notificationChannelSettingsApi';
 
 import ChannelFormats from './ChannelFormats';
@@ -35,12 +37,14 @@ export default function DeliveryChannelsSection({
       ? errors.notification_preferences
       : undefined;
   const channels = useGetNotificationChannelOptionsQuery(academicYearId || skipToken);
-  const configured = channels.currentData ?? [];
-  const previouslySelected = channels.currentData
-    ? values.notification_preferences.filter(
-        (label) => !configured.some((option) => option.label === label)
-      )
-    : [];
+  const configured = (channels.currentData ?? []).filter(
+    ({ label }) => toChannelValue(label) !== CommunicationChannelType.Sms
+  );
+  const previouslySelected = values.notification_preferences.filter(
+    (label) =>
+      toChannelValue(label) === CommunicationChannelType.Sms ||
+      (channels.currentData && !configured.some((option) => option.label === label))
+  );
   const options = [
     ...configured.map(({ label }) => ({ label, configured: true })),
     ...previouslySelected.map((label) => ({ label, configured: false })),
@@ -49,12 +53,11 @@ export default function DeliveryChannelsSection({
   return (
     <CommunicationChannelChoices
       required
-      hideErrorText
       name="notification_preferences"
       descriptionTooltip="Choose how to deliver the announcement and preview how many recipients each channel can reach."
       loading={channels.isFetching}
       loadError={channels.isError}
-      empty={channels.currentData?.length === 0}
+      empty={channels.currentData !== undefined && configured.length === 0}
       retry={channels.refetch}
       error={channelError ? String(channelError) : undefined}
       onBlur={() => setFieldTouched('notification_preferences', true)}
@@ -93,7 +96,12 @@ export default function DeliveryChannelsSection({
           label === 'Email' && preview?.email
             ? preview.email.reachable
             : preview?.channels.find((channel) => channel.label === label)?.reachable;
-        const availability = isConfigured ? label : `${label} (removed from settings)`;
+        const availability =
+          toChannelValue(label) === CommunicationChannelType.Sms
+            ? `${label} (unavailable — remove to schedule)`
+            : isConfigured
+              ? label
+              : `${label} (removed from settings)`;
         return {
           id: label,
           checked,
