@@ -1,6 +1,5 @@
 'use client';
 
-import type { Standards } from 'src/types/school';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
@@ -135,12 +134,7 @@ const CarriculumListDashboardComponent = (props: TabComponentType) => {
                 options={classData?.items || []}
                 labelKey="name"
                 valueKey="id"
-                onChange={(val) => {
-                  const selectedClass: Standards = classData.items.find(
-                    (i: Standards) => i.id === val
-                  );
-                  setClasses(selectedClass?.name || '');
-                }}
+                onChange={(val) => setClasses(val as string)}
                 value={classes}
                 formControlProps={{ sx: { minWidth: 120 } }}
               />
@@ -155,8 +149,8 @@ const CarriculumListDashboardComponent = (props: TabComponentType) => {
                   { name: 'Audio', data: [10, 30, 29, 24, 8, 65] },
                 ],
                 colors: [
-                  alpha(theme.vars.palette.primary.dark, 0.8),
-                  alpha(theme.vars.palette.warning.main, 0.8),
+                  alpha(theme.palette.primary.dark, 0.8),
+                  alpha(theme.palette.warning.main, 0.8),
                   alpha(theme.palette.error.main, 0.8),
                 ],
                 options: { legend: { show: false, position: 'top' } },

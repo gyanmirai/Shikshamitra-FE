@@ -5,8 +5,8 @@ import type { TabComponentType } from 'src/screens/hr/leave-request';
 import React, { useState } from 'react';
 import { varAlpha } from 'src/theme/styles';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
 import { Box, Grid, Card, Typography } from '@mui/material';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import DashBoardQuickAction from 'src/components/dashboard-quick-action';
@@ -14,7 +14,8 @@ import DashBoardQuickAction from 'src/components/dashboard-quick-action';
 const CarriculumnDashboardOverviewComponent = (props: TabComponentType) => {
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
 
   const [classes1, setClasses1] = useState('All');

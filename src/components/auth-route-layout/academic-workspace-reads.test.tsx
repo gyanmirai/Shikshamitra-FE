@@ -4,9 +4,11 @@ import { configureStore } from '@reduxjs/toolkit';
 import LoadSession from 'src/redux/auth/load-session';
 import globalState from 'src/redux/globalState/globalSlice';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
+import { academicSetupApi } from 'src/redux/academic-setup/api';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { openLibraryApi } from 'src/redux/library/LibraryDataSearch';
 import { act, render, cleanup, waitFor } from '@testing-library/react';
+import { academicSetupViewPermissions } from 'src/constants/academic-menu';
 import auth, { loadUser, retrySessionInitialization } from 'src/redux/auth/authSlice';
 import { useAcademicOptions } from 'src/layouts/components/global-academic-search/use-academic-options';
 
@@ -44,7 +46,7 @@ const school = () =>
     canCreateTenants: false,
     canUpdateTenants: false,
     canManageTenantStatus: false,
-    permissions: [],
+    permissions: [{ name: academicSetupViewPermissions[0], isGranted: true }],
   });
 
 beforeEach(() => {
@@ -66,6 +68,9 @@ beforeEach(() => {
         });
       }
       calls.push(url.pathname);
+      if (url.pathname.endsWith('/visit-status')) {
+        return Response.json({ canAccessSetup: true, hasVisitedConfiguration: true });
+      }
       if (url.pathname.endsWith('/user-scope-hierarchy')) {
         yearScopes.push(url.searchParams.get('yearsOnly'));
         return Response.json({ userId: url.searchParams.get('userId'), isAdmin: true });
@@ -277,3 +282,31 @@ it.each([
   await act(async () => {});
   expect(calls).toEqual([]);
 });
+
+function SetupReader() {
+  const result = academicSetupApi.useAcademicSetupVisitStatusQuery(
+    `${state.session.profile.tenantid}:${state.session.profile.sub}`,
+    { refetchOnMountOrArgChange: 60 }
+  );
+  return <div>{result.currentData?.hasVisitedConfiguration ? 'Visited' : 'Waiting'}</div>;
+}
+
+it('starts the Academic setup decision with verification and reuses it after the guard', async () => {
+  state.pathname = '/academic/dashboard';
+  const view = mount();
+  const entry = '/api/academics/setup/visit-status';
+  await waitFor(() => expect(calls.toSorted()).toEqual([...paths, entry].sort()));
+  expect(view.store.getState().auth.permissionsInitialized).toBe(false);
+  await act(async () => verify(school()));
+  const status = render(<Provider store={view.store}><SetupReader /></Provider>);
+  await status.findByText('Visited');
+  expect(calls.filter((path) => path === entry)).toHaveLength(1);
+});
+
+it.each(['/academic/setup', '/academic/curriculumSetting/subjectCreation'])(
+  'does not read automatic entry status on %s', async (pathname) => {
+    state.pathname = pathname;
+    mount();
+    await waitFor(() => expect(calls.toSorted()).toEqual(paths));
+  }
+);

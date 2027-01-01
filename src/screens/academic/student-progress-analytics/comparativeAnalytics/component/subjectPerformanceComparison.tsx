@@ -1,45 +1,22 @@
 'use client';
 
-import type { Division, Standards } from 'src/types/school';
-
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { alpha, useTheme } from '@mui/material/styles';
 import CustomSelect from 'src/components/custom-select';
 import { Box, Card, Grid, Typography } from '@mui/material';
-import { useGetClassQuery } from 'src/redux/class/classApi';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
 
 const SubjectPerformanceComparison = () => {
-  const [classes1, setClasses1] = useState('');
-  const [, setDivision] = useState('');
-  const [, setDivisionOptions] = useState<Division[]>([]);
+  const [selectedClassId, setClasses1] = useState('');
   const { data: classData } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
+  const classes1 = selectedClassId || classData?.items?.[0]?.id || '';
   const theme = useTheme();
-
-  useEffect(() => {
-    if (classData?.items?.length) {
-      if (classes1) {
-        const selectedClass = classData.items.find((i: Standards) => i.id === classes1);
-        setDivisionOptions(selectedClass?.divisions || []);
-        // Set first division if available
-        if (selectedClass?.divisions?.length) {
-          setDivision(selectedClass.divisions[0].id);
-        }
-      } else {
-        const firstClass = classData.items[0];
-        setClasses1(firstClass?.id);
-        setDivisionOptions(firstClass?.divisions || []);
-        // Set first division if available
-        if (firstClass?.divisions?.length) {
-          setDivision(firstClass.divisions[0].id);
-        }
-      }
-    }
-  }, [classData, classes1]);
 
   return (
     <Grid size={{ xs: 12, md: 6 }}>
@@ -51,11 +28,7 @@ const SubjectPerformanceComparison = () => {
             options={classData?.items || []}
             labelKey="name"
             valueKey="id"
-            onChange={(val) => {
-              const selectedClass: Standards = classData.items.find((i: Standards) => i.id === val);
-              setClasses1(val as string);
-              setDivisionOptions(selectedClass?.divisions || []);
-            }}
+            onChange={(val) => setClasses1(val as string)}
             value={classes1}
             formControlProps={{ sx: { width: '100%', maxWidth: '150px' } }}
           />
@@ -82,8 +55,8 @@ const SubjectPerformanceComparison = () => {
               { name: 'Class 10-C', data: [51, 67, 47, 97, 40, 57, 24, 60, 24] },
             ],
             colors: [
-              alpha(theme.vars.palette.primary.dark, 0.8),
-              alpha(theme.vars.palette.warning.main, 0.8),
+              alpha(theme.palette.primary.dark, 0.8),
+              alpha(theme.palette.warning.main, 0.8),
               alpha(theme.palette.error.main, 0.8),
             ],
           }}

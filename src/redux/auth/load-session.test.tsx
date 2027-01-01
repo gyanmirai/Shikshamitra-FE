@@ -48,6 +48,8 @@ it.each([
   ['fresh provider response', 'loading', 3600, 0],
   ['fresh direct HR entry', 'authenticated', 3600, 0],
   ['near-expiry direct HR entry', 'authenticated', 30, 1],
+  ['fresh direct Academic entry', 'authenticated', 3600, 0],
+  ['near-expiry direct Academic entry', 'authenticated', 30, 1],
   ['existing session props', 'authenticated', 3600, 1],
   ['nearly expired token', 'loading', 30, 1],
   ['unknown expiration', 'loading', 0, 1],
@@ -59,7 +61,7 @@ it.each([
     accessToken: 'tenant-a',
     profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin', exp },
   };
-  if (entry.endsWith('direct HR entry')) markInitialSession(auth.session);
+  if (entry.endsWith('direct HR entry') || entry.endsWith('direct Academic entry')) markInitialSession(auth.session);
   const shiftTokens: string[] = [];
   vi.stubGlobal(
     'fetch',

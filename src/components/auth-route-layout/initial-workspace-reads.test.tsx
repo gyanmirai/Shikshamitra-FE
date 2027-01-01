@@ -114,6 +114,8 @@ it.each([
   libraryPaths.members,
   studentPaths.dashboard,
   hrPaths.employee.list,
+  '/academic/dashboard',
+  '/academic/scheduleExam',
 ])(
   'keeps year selection live while the guarded page mounts before branding and menus at %s',
   (path) => {

@@ -1,12 +1,12 @@
 'use client';
 
-import type { Division, Standards } from 'src/types/school';
+import type { StandardLookupOption, StandardLookupDivision } from 'src/redux/class/classApi';
 
 import { useState } from 'react';
 import { alpha, useTheme } from '@mui/material/styles';
 import CustomSelect from 'src/components/custom-select';
-import { useGetClassQuery } from 'src/redux/class/classApi';
 import { Box, Grid, Card, Typography } from '@mui/material';
+import { useGetClassLookupQuery } from 'src/redux/class/classApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
 import { AnalyticsCurrentVisits } from 'src/sections/overview/analytics/analytics-current-visits';
@@ -16,11 +16,13 @@ const StudentCoursePerfoemance = () => {
   const [classes4, setClasses4] = useState<string>('');
   // const [classes5, setClasses5] = useState<string>('All');
   const [division, setDivision] = useState<string>('');
-  const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
+  const [divisionOptions, setDivisionOptions] = useState<StandardLookupDivision[]>([]);
   const { data: classData, isLoading } = useQueryAndMutation({
     type: 'query',
-    currentQueryAndMutation: useGetClassQuery,
+    currentQueryAndMutation: useGetClassLookupQuery,
+    options: { refetchOnMountOrArgChange: 30 },
   });
+  const classOptions: StandardLookupOption[] = classData?.items ?? [];
   const theme = useTheme();
   return (
     <Grid container spacing={1} mt={1}>
@@ -30,14 +32,13 @@ const StudentCoursePerfoemance = () => {
             <Typography variant="subtitle1">Class Wise Performance</Typography>
             <Box display="flex" gap={1}>
               <CustomSelect
-                options={classData?.items}
+                options={classOptions}
                 value={classes4}
                 onChange={(val) => {
-                  const selectedClass: Standards = classData.items.find(
-                    (i: Standards) => i.id === val
-                  );
+                  const selectedClass = classOptions.find((item) => item.id === val);
                   setClasses4(val as string);
                   setDivisionOptions(selectedClass?.divisions || []);
+                  setDivision('');
                 }}
                 label="Class"
                 isLoading={isLoading}
@@ -80,15 +81,10 @@ const StudentCoursePerfoemance = () => {
             <Typography variant="subtitle1">No of Chapters for subject</Typography>
             <CustomSelect
               label="Class"
-              options={classData?.items || []}
+              options={classOptions}
               labelKey="name"
               valueKey="id"
-              onChange={(val) => {
-                const selectedClass: Standards = classData.items.find(
-                  (i: Standards) => i.id === val
-                );
-                setClasses3(selectedClass?.name);
-              }}
+              onChange={(val) => setClasses3(val as string)}
               value={classes3}
               formControlProps={{ sx: { minWidth: 120 } }}
             />
@@ -98,7 +94,7 @@ const StudentCoursePerfoemance = () => {
             chart={{
               categories: ['Math', 'Science', 'History', 'ENG', 'Social Science', 'Gujarati'],
               series: [{ name: 'Chapters', data: [43, 33, 22, 37, 10, 16] }],
-              colors: [alpha(theme.vars.palette.primary.dark, 0.8)],
+              colors: [alpha(theme.palette.primary.dark, 0.8)],
               options: { legend: { show: false, position: 'top' } },
             }}
             sx={{ height: '100%', boxShadow: 'none' }}

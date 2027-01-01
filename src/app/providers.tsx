@@ -14,14 +14,15 @@ type InitialSession = Awaited<ReturnType<typeof getSession>> | 'pending' | 'bloc
 
 function WorkspaceSession({
   children,
-  directHr,
+  directWorkspace,
 }: {
   children: React.ReactNode;
-  directHr: boolean;
+  directWorkspace?: 'HR' | 'Academic';
 }) {
   const isPublicRoute = useSelectedLayoutSegments().includes('(public-route)');
   const refetchInterval = useActiveSessionInterval(isPublicRoute);
-  const [initial, setInitial] = useState<InitialSession>(() => (directHr ? 'pending' : undefined));
+  const [initial, setInitial] = useState<InitialSession>(() => (directWorkspace ? 'pending' : undefined));
+  const accessLabel = `Checking ${directWorkspace ?? 'workspace'} access`;
   const pending = initial === 'pending';
 
   useEffect(() => {
@@ -29,7 +30,7 @@ function WorkspaceSession({
     let current = true;
     // Auth.js normally broadcasts the initial lookup back to its own provider.
     // While it mounts, any other tab's session change requires a fresh provider read.
-    const early = takeHrSession();
+    const early = directWorkspace === 'HR' ? takeHrSession() : undefined;
     const channel = early?.channel ?? openSessionChannel();
     if (channel === undefined) {
       setInitial('blocked');
@@ -74,9 +75,9 @@ function WorkspaceSession({
   if (initial === 'pending') {
     return (
       <div role="status" aria-busy="true" style={{ padding: '32px 24px', fontWeight: 600 }}>
-        Checking HR access
+        {accessLabel}
         <progress
-          aria-label="Checking HR access"
+          aria-label={accessLabel}
           style={{ display: 'block', width: '100%', height: 4, marginTop: 12 }}
         />
       </div>
@@ -100,7 +101,10 @@ const NextAuthSessionProvider = ({ children }: { children: React.ReactNode }) =>
     if (!isHrWorkspace(pathname)) discardHrSession();
   }, [pathname]);
   if (isPublicRegistration(pathname)) return <>{children}</>;
-  return <WorkspaceSession directHr={isHrWorkspace(pathname)}>{children}</WorkspaceSession>;
+  const directWorkspace = isHrWorkspace(pathname) ? 'HR' : (
+    pathname === '/academic' || pathname.startsWith('/academic/') ? 'Academic' : undefined
+  );
+  return <WorkspaceSession directWorkspace={directWorkspace}>{children}</WorkspaceSession>;
 };
 
 export default NextAuthSessionProvider;
