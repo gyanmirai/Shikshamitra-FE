@@ -71,6 +71,7 @@ export type RecordFieldOptionsInput = {
 export type StudentRecordDetails = {
   studentId: string;
   recordsAccess: 'Full' | 'Summary';
+  studentEmail?: string | null;
   structuredSections: RecordStructuredSection[];
   customDetailsMasked: boolean;
   customDetailsEditable: boolean;
