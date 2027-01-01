@@ -67,11 +67,13 @@ export const useStickyColumns = ({
   }>(() => computeInitialStickyMap(columns, columnVisibility, isMobile));
 
   useEffect(() => {
-    setTimeout(() => {
+    let frameId: number | undefined;
+    const timeoutId = setTimeout(() => {
       const table = document.getElementById(`${tableUniqId}`);
       if (!table) return;
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      frameId = requestAnimationFrame(() => {
+        frameId = requestAnimationFrame(() => {
+          frameId = undefined;
           const leftSticky: { col: IColumn; idx: number }[] = [];
           const rightSticky: { col: IColumn; idx: number }[] = [];
 
@@ -122,6 +124,11 @@ export const useStickyColumns = ({
         });
       });
     }, 100);
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (frameId !== undefined) cancelAnimationFrame(frameId);
+    };
   }, [columnVisibility, columns, headerRefs, paginatedData, isLoading, isMobile, tableUniqId]);
 
   /**

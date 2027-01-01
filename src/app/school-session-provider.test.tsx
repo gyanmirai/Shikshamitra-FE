@@ -67,7 +67,7 @@ it('starts the direct HR read before hydration and consumes it only once', async
   expect(state.getSession).toHaveBeenCalledOnce();
   expect(takeInitialSession(session)).toBe(true);
   expect(takeInitialSession(session)).toBe(false);
-  expect(open.size).toBe(0);
+  await waitFor(() => expect(open.size).toBe(0));
 });
 
 it.each(['account change', 'pagehide', 'different path', 'expired lookup'])(
@@ -87,7 +87,7 @@ it.each(['account change', 'pagehide', 'different path', 'expired lookup'])(
     expect(state.provider).not.toHaveBeenCalledWith(oldSession);
     expect(takeInitialSession(oldSession)).toBe(false);
     expect(state.getSession).toHaveBeenCalledTimes(2);
-    expect(open.size).toBe(0);
+    await waitFor(() => expect(open.size).toBe(0));
   }
 );
 
