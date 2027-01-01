@@ -12,6 +12,13 @@ audience: humans-and-agents
 
 ## Slow HR requests
 
+Run `initial-workspace-reads.test.tsx` and `payroll-component-session.test.tsx` for direct HR entry and school-wide payroll queries.
+Check the initial authorized page subscription, the denied-page fallback, the approval deadline and a client navigation with the same mounted header.
+On Earning Component, Deduction Component and PF Rules, resolve the year after mounting and verify one initial list GET per screen.
+Exercise search, paging and a changed payroll month separately.
+When timing direct visits, record document TTFB, school access, page requests and final settlement including background reads.
+Report a saved-session process restart separately from a browser cache miss against a running host.
+
 Hold responses open in the local Playwright fixtures and check the screen before releasing them.
 Use `hr-navigation-performance.guest.spec.ts` for approval settings, report templates, academic years and school training periods.
 Fixed table headers and search controls should appear before rows arrive.

@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { usePathname } from 'next/navigation';
-import { hrPaths } from 'src/constants/hr-menus';
+import { hrPaths, isHrWorkspace } from 'src/constants/hr-menus';
 import { studentPaths } from 'src/constants/student-menu';
 import { libraryPaths } from 'src/constants/library-menus';
 import {
@@ -20,9 +20,6 @@ import { NavigationPending } from '../nav-section/navigation-pending';
 
 const PendingEntry = createContext<{ release: () => void; deferPicker: boolean } | null>(null);
 const priorityPaths = new Set([
-  hrPaths.attendance.attendanceTracking,
-  hrPaths.employee.list,
-  hrPaths.payroll.settings.approvalWorkflow,
   libraryPaths.dashboard,
   libraryPaths.allBooks,
   libraryPaths.members,
@@ -33,7 +30,9 @@ const priorityPaths = new Set([
 // existing header mounted on client navigation, retries and background refreshes.
 export function InitialWorkspaceReads({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/+$/, '');
-  const [initialPath, setInitialPath] = useState(() => (priorityPaths.has(path) ? path : null));
+  const [initialPath, setInitialPath] = useState(() =>
+    isHrWorkspace(path) || priorityPaths.has(path) ? path : null
+  );
   const pending = initialPath === path;
   const approvalEntry = pending && path === hrPaths.payroll.settings.approvalWorkflow;
   const deferPicker = approvalEntry || path === hrPaths.attendance.attendanceTracking;

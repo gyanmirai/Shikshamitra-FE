@@ -114,6 +114,10 @@ it.each([
   libraryPaths.members,
   studentPaths.dashboard,
   hrPaths.employee.list,
+  hrPaths.dashboard,
+  '/hr/payroll/structure/employee-id/edit',
+  '/hr/manual-attendance',
+  '/hr/reports',
 ])(
   'keeps year selection live while the guarded page mounts before branding and menus at %s',
   (path) => {
@@ -148,12 +152,22 @@ it('preserves the header and navigation across client visits', () => {
   expect(screen.getByText('Navigation')).toBe(nav);
 });
 
-it('releases the shell even when the permission guard denies the register', () => {
-  const { onMount } = mount(register, false);
+it.each([register, hrPaths.dashboard])('releases the shell on denied entry to %s', (path) => {
+  const { onMount } = mount(path, false);
   expect(screen.getByText('Denied')).toBeVisible();
   expect(onMount).not.toHaveBeenCalled();
   expect(screen.getByText('Year picker')).toBeVisible();
   expect(screen.getByText('Navigation')).toBeVisible();
+});
+
+it('does not defer the shell on a similarly named route outside HR', () => {
+  const { onMount } = mount('/hr-tools');
+  expect(onMount).toHaveReturnedWith({
+    branding: true,
+    yearPicker: true,
+    navigation: true,
+    footer: true,
+  });
 });
 
 it('retains the existing approval release and deadline', () => {

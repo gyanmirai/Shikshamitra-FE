@@ -49,6 +49,8 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
       body = { userId: user, isAdmin: true, accessibleHierarchy: [] };
     else if (pathname.endsWith('/me/preferences'))
       body = { toast: { position: 'bottom-end', displayTimeMs: 5000, buttonMode: 'ok-and-cancel' } };
+    else if (pathname.endsWith('/payroll/pf-rules/coverage'))
+      body = { hasSchoolWideScope: true, history: [] };
     else if (pathname.endsWith('/hr/school-cpd/access'))
       body = {
         own: false,
@@ -173,6 +175,44 @@ const secondaryReads = [
   '/api/app/user-scope/user-scope-hierarchy',
   '/api/communication/notifications/me/unread-count',
 ];
+
+[
+  ['earning-component', 'EarningComponents', 'earning-components'],
+  ['deduction-component', 'DeductionComponents', 'deduction-components'],
+  ['pf', 'PfRule', 'pf-rules'],
+].forEach(([path, permission, resource]) => {
+  test(`school-wide ${resource} load once while the year is resolving`, async ({ page }) => {
+    const calls = await mockWorkspace(page, 0, [
+      ...workflowPermissions.slice(0, 3),
+      `HR.PayrollManagement.Settings.${permission}.View`,
+    ]);
+    const list = `/api/payroll/${resource}`;
+    const years = Promise.withResolvers<void>();
+    await page.route('**/api/app/academic-year?**', async (route) => {
+      await years.promise;
+      await route.fulfill({
+        json: {
+          items: [
+            { id: 'current', name: 'Current year', startDate: '2020-01-01', endDate: '2099-12-31' },
+          ],
+        },
+      });
+    });
+    try {
+      await page.goto(`/hr/payroll/setting/${path}`);
+      await expect.poll(() => calls.includes(list)).toBe(true);
+      expect(calls).toContain('/api/host/session-context');
+      expect(calls.indexOf('/api/host/session-context')).toBeLessThan(calls.indexOf(list));
+    } finally {
+      years.resolve();
+    }
+    await expect(page.getByRole('combobox', { name: 'Academic Year' })).toHaveValue('Current year');
+    await expect
+      .poll(() => calls.includes('/api/communication/notifications/me/unread-count'))
+      .toBe(true);
+    expect(calls.filter((request) => request === list)).toHaveLength(1);
+  });
+});
 
 test('direct approval entry waits for verified permissions and skips the permission editor', async ({ page }) => {
   const calls = await mockWorkspace(page, 0, workflowPermissions);

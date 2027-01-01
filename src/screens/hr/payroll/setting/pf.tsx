@@ -67,7 +67,6 @@ const PF = () => {
     `${hrPermissions.payroll.settings.pfRule}.Delete`
   );
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const {
     data: PFData,
@@ -87,7 +86,7 @@ const PF = () => {
     useQueryAndMutation({
       type: 'query',
       currentQueryAndMutation: useGetPFQuery,
-      params: { academicYearId: currentYear?.id, ...tableQuery },
+      params: tableQuery,
     })
   );
   const [deletePF, { isLoading: isPFDeleteLoading }] = useQueryAndMutation({
@@ -192,7 +191,7 @@ const PF = () => {
                   dispatchFn(
                     pfApi.util.updateQueryData(
                       'getPF',
-                      { academicYearId: currentYear?.id },
+                      tableQuery,
                       (draft: { items: IPF[] }) => {
                         const index = draft.items?.findIndex((rule) => rule.id === editData?.id);
                         setDeleteIndex(index);

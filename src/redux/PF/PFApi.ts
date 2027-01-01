@@ -16,10 +16,10 @@ export type PfRuleOption = {
 export const pfApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
     getPF: builder.query({
-      query: ({ academicYearId, ...params }) => ({
+      query: (params) => ({
         url: '/payroll/pf-rules',
         method: 'GET',
-        params: { academicYearId, ...params },
+        params,
       }),
       providesTags: [employeeType.pf],
     }),

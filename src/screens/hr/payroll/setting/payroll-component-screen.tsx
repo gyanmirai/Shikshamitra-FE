@@ -65,7 +65,6 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
   );
   const [tableQuery, setTableQuery] = useState({ page: 1, pageSize: 20, search: '' });
   const exportTable = useHrTableExport(table, tableQuery);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const confirm = useBoolean();
 
@@ -111,10 +110,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
       currentQueryAndMutation: earning
         ? useGetEarningComponentsQuery
         : useGetDeductionComponentsQuery,
-      params: {
-        academicYearId: currentYear?.id,
-        ...tableQuery,
-      },
+      params: tableQuery,
     })
   );
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);

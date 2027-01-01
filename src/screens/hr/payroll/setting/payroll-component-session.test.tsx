@@ -15,6 +15,7 @@ import { PayrollComponentForm } from './payroll-component-form';
 import { PayrollComponentScreen } from './payroll-component-screen';
 
 const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
   addEarning: vi.fn(),
   updateEarning: vi.fn(),
   addDeduction: vi.fn(),
@@ -112,8 +113,14 @@ vi.mock('src/redux/hr/employee-payroll-api', () => {
     };
   };
   return {
-    useGetEarningComponentsQuery: () => query(mocks.earning),
-    useGetDeductionComponentsQuery: () => query(mocks.deduction),
+    useGetEarningComponentsQuery: (args: unknown) => {
+      mocks.list(args);
+      return query(mocks.earning);
+    },
+    useGetDeductionComponentsQuery: (args: unknown) => {
+      mocks.list(args);
+      return query(mocks.deduction);
+    },
     useGetEarningComponentOptionsQuery: (args: unknown, options: any) =>
       optionsQuery('earning', args, options),
     useGetDeductionComponentOptionsQuery: (args: unknown, options: any) =>
@@ -169,6 +176,11 @@ const cases = [
     update: mocks.updateDeduction,
   },
 ] as const;
+
+it.each(cases)('loads the school-wide $kind list independently of year selection', ({ kind }) => {
+  renderEditor(<PayrollComponentScreen kind={kind} />);
+  expect(mocks.list).toHaveBeenCalledWith({ page: 1, pageSize: 20, search: '' });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
