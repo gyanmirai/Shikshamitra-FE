@@ -18,7 +18,7 @@ const captured = vi.hoisted(() => {
   };
   return { endpoints, client };
 });
-vi.mock('src/redux/service', () => ({ api: captured.client }));
+vi.mock('src/redux/service', () => ({ api: captured.client, baseQueryWithAuth: vi.fn() }));
 vi.mock('src/redux/hr/employeeApi', () => ({ employeeApi: captured.client }));
 
 it.each([

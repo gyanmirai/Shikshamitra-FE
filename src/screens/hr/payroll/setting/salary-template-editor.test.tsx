@@ -590,9 +590,17 @@ describe('SalaryTemplateEditor', () => {
     }
   );
 
-  it('retains salary entries across cancelled and repeated treatment corrections, then requires a fresh preview', async () => {
+  it('retains salary entries across cancelled and repeated treatment corrections, then requires a fresh preview', async ({ onTestFinished }) => {
+    // Keep the preview in the browser's October payroll period even when UTC has rolled over.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 31, 23, 30) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const user = userEvent.setup();
-    const success = await mocks.calculate().unwrap();
+    const success = {
+      ...(await mocks.calculate().unwrap()),
+      expiresAt: new Date(Date.now() + 1800000).toISOString(),
+    };
     mocks.calculate.mockClear();
     mocks.calculate.mockReturnValueOnce({
       unwrap: () =>
@@ -613,7 +621,7 @@ describe('SalaryTemplateEditor', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Template name' }), {
       target: { value: 'Retained October draft' },
     });
-    const expectedMonth = new Date().toISOString().slice(0, 7);
+    const expectedMonth = '2026-10';
     await user.click(screen.getByRole('button', { name: 'Preview salary' }));
     expect(
       await screen.findByText('ESIC treatment is missing for this preview month.')
