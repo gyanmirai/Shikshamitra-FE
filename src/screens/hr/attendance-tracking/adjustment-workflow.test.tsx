@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import React from 'react';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { NavigationPending } from 'src/components/nav-section/navigation-pending';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import AttendanceTrackingScreen from './index';
@@ -244,6 +245,18 @@ it('waits for year selection before asking for it or reading attendance', () => 
   state.yearReady = true;
   view.rerender(<AttendanceTrackingScreen />);
   expect(screen.getByText('Select an academic year')).toBeVisible();
+});
+
+it('subscribes to the current direct-entry summary without forcing a duplicate read', () => {
+  render(
+    <NavigationPending.Provider value>
+      <AttendanceTrackingScreen />
+    </NavigationPending.Provider>
+  );
+  expect(state.registerQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({ includeDays: false, maxResultCount: 50, skipCount: 0 }),
+    expect.objectContaining({ skip: false, refetchOnMountOrArgChange: false })
+  );
 });
 
 it('refetches direct and filtered register reads on reopen', () => {

@@ -1,7 +1,7 @@
 import type { GrantedPermission } from 'src/utils/permissions';
 
 import { hostTenantPermissions } from 'src/constants/host-tenant-menu';
-import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction, SHOULD_AUTOBATCH, createAsyncThunk } from '@reduxjs/toolkit';
 
 import { isHostSessionContext } from '../host-tenants/session-context';
 
@@ -25,7 +25,8 @@ interface AuthState {
 function readSessionPermissions(value: unknown): GrantedPermission[] | null {
   if (!Array.isArray(value)) return null;
   const permissions: GrantedPermission[] = [];
-  for (const item of value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const item = value[index];
     if (
       !item ||
       typeof item.name !== 'string' ||
@@ -79,9 +80,18 @@ async function readFailureCode(response: Response): Promise<string | undefined> 
   }
 }
 
-export const loadUser = createAsyncThunk(
+interface VerifiedSession {
+  user: AuthState['user'];
+  mainModuleVisibility: boolean[];
+  permissionData: GrantedPermission[];
+  sessionContext: HostSessionContext;
+}
+
+export const loadUser = createAsyncThunk.withTypes<{
+  fulfilledMeta: { [SHOULD_AUTOBATCH]?: boolean };
+}>()<VerifiedSession, any>(
   'auth/loadUser',
-  async (userSession: any, { rejectWithValue, signal }) => {
+  async (userSession, { fulfillWithValue, rejectWithValue, signal }) => {
     try {
       const userId = userSession?.profile?.sub;
       const tenantId = userSession?.profile?.tenantid;
@@ -118,12 +128,12 @@ export const loadUser = createAsyncThunk(
             isGranted: sessionContext.canManageTenantStatus,
           },
         ];
-        return {
+        return fulfillWithValue({
           user: userSession.profile,
           mainModuleVisibility: buildModuleVisibility(permissionData),
           permissionData,
           sessionContext,
-        };
+        }, {});
       }
 
       if (
@@ -137,12 +147,14 @@ export const loadUser = createAsyncThunk(
       if (!permissionData)
         return rejectWithValue({ status: 'INVALID_RESPONSE', message: 'Invalid account permissions.' });
 
-      return {
+      // Permissions commit immediately. A direct entry can dispatch its first verified
+      // query before React subscribers start mounting the entire workspace.
+      return fulfillWithValue({
         user: userSession.profile,
         mainModuleVisibility: buildModuleVisibility(permissionData),
         permissionData,
         sessionContext,
-      };
+      }, userSession.batchWorkspaceEntry === true ? { [SHOULD_AUTOBATCH]: true } : {});
     } catch (error) {
       return rejectWithValue({ status: 'FETCH_ERROR', message: String(error) });
     }

@@ -36,25 +36,29 @@ export function InitialWorkspaceReads({ children }: { children: ReactNode }) {
   const [initialPath, setInitialPath] = useState(() => (priorityPaths.has(path) ? path : null));
   const pending = initialPath === path;
   const approvalEntry = pending && path === hrPaths.payroll.settings.approvalWorkflow;
-  const deferPicker = approvalEntry || path === hrPaths.attendance.attendanceTracking;
+  // The verified register already starts its summary before the workspace renders.
+  // Mount the header immediately so a delayed navigation transition cannot stall it.
+  const deferHeader = pending && path !== hrPaths.attendance.attendanceTracking;
   const release = useCallback(() => setInitialPath(null), []);
   const entry = useMemo(
-    () => (pending ? { release, deferPicker } : null),
-    [deferPicker, pending, release]
+    () => (deferHeader ? { release, deferPicker: approvalEntry } : null),
+    [approvalEntry, deferHeader, release]
   );
 
   useEffect(() => {
     if (!initialPath) return undefined;
     if (!approvalEntry) {
       // Let the page subscribe first, even when access is denied or a year is missing.
-      if (pending) startTransition(release);
+      // Mount register navigation on the next commit while the summary is in
+      // flight. A transition can otherwise restart after each header response.
+      if (deferHeader) startTransition(release);
       else release();
       return undefined;
     }
     // A failed route boundary or slow API must never hold the header indefinitely.
     const deadline = window.setTimeout(release, 2000);
     return () => window.clearTimeout(deadline);
-  }, [approvalEntry, initialPath, pending, release]);
+  }, [approvalEntry, initialPath, deferHeader, release]);
 
   return (
     <PendingEntry.Provider value={entry}>

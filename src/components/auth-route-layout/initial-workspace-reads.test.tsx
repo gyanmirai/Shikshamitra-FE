@@ -92,11 +92,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it.each([register, `${register}/`])('mounts %s once before secondary reads', (path) => {
+it.each([register, `${register}/`])('mounts %s with the school header before navigation', (path) => {
   const { onMount, navigate } = mount(path);
   expect(onMount).toHaveReturnedWith({
-    branding: false,
-    yearPicker: false,
+    branding: true,
+    yearPicker: true,
     navigation: false,
     footer: true,
   });
