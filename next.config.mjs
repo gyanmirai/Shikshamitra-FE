@@ -29,6 +29,27 @@ const nextConfig = {
 
   reactStrictMode: false,
 
+  webpack(config, { dev, isServer }) {
+    if (!dev && !isServer) {
+      // The root layout already ships on every route. Keep its shared dependencies
+      // together so hydration doesn't queue behind dozens of small script requests.
+      config.optimization.splitChunks.cacheGroups.rootLayout = {
+        name: 'root-layout',
+        priority: 35,
+        enforce: true,
+        test(module, { chunkGraph }) {
+          if (!module.type.startsWith('javascript/')) return false;
+          const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
+          return (
+            chunks.some((chunk) => chunk.name === 'app/layout') &&
+            !chunks.some((chunk) => chunk.name === 'main-app')
+          );
+        },
+      };
+    }
+    return config;
+  },
+
   distDir: process.env.NEXT_DIST_DIR || 'build',
 
   output: isStaticExport === 'true' ? 'export' : 'standalone',
@@ -40,6 +61,9 @@ const nextConfig = {
   },
 
   experimental: {
+    // Avoid competing with the first document for CPU while loading every page.
+    preloadEntriesOnStart: false,
+    webpackBuildWorker: true,
     workerThreads: false,
     // On Windows, persistent dev-cache compaction can compete with the local API
     // for disk and CPU during navigation. Allow opting back in for faster restarts.
