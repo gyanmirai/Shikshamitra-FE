@@ -204,7 +204,27 @@ export const scheduledTripSchema = yup
     return errors.length > 1 ? new yup.ValidationError(errors) : (errors[0] ?? true);
   });
 
-export type TripVehicleOption = { value: string; label: string; seatingCapacity?: number | null };
+export type TripVehicleOption = {
+  value: string;
+  label: string;
+  seatingCapacity?: number | null;
+  code?: string | null;
+  name?: string | null;
+};
+
+export function formatTripVehicleLabel(vehicle: TripVehicleOption) {
+  const code = vehicle.code?.trim();
+  const name = vehicle.name?.trim();
+  if (code && name && code.toLowerCase() === name.toLowerCase()) return code;
+
+  // Older option responses may only include the composed label.
+  if (!code || !name) {
+    const parts = vehicle.label.split(' - ').map((part) => part.trim());
+    if (parts.length === 2 && parts[0] && parts[0].toLowerCase() === parts[1].toLowerCase())
+      return parts[0];
+  }
+  return vehicle.label;
+}
 
 export function withTripVehicle<T extends TripValues>(
   trip: T,

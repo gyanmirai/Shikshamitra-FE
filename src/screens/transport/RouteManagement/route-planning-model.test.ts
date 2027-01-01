@@ -7,6 +7,7 @@ import {
   getPlanningError,
   routeDetailsSchema,
   scheduledTripSchema,
+  formatTripVehicleLabel,
 } from './route-planning-model';
 
 const stops = [
@@ -101,6 +102,30 @@ describe('transport route planning forms', () => {
       vehicleId: '',
       seatCapacity: '24',
     });
+  });
+
+  it('deduplicates a vehicle registration that is also its name without removing distinct identifiers', () => {
+    expect(formatTripVehicleLabel({ value: 'bus-1', label: 'BUS01 - BUS01' })).toBe('BUS01');
+    expect(formatTripVehicleLabel({ value: 'bus-1', label: 'BUS01 - BUS01', code: 'BUS01' })).toBe(
+      'BUS01'
+    );
+    expect(
+      formatTripVehicleLabel({
+        value: 'bus-2',
+        label: 'BUS02 - bus02',
+        code: 'BUS02',
+        name: 'bus02',
+      })
+    ).toBe('BUS02');
+    expect(
+      formatTripVehicleLabel({
+        value: 'bus-3',
+        label: 'GJ 01 - Bus 3',
+        code: 'GJ 01',
+        name: 'Bus 3',
+      })
+    ).toBe('GJ 01 - Bus 3');
+    expect(formatTripVehicleLabel({ value: 'bus-4', label: 'GJ 04' })).toBe('GJ 04');
   });
 
   it('rejects a stop departure earlier than arrival', async () => {

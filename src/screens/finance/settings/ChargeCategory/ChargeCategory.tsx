@@ -14,7 +14,7 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
+import { financePermissions } from 'src/constants/finance-menu';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -22,19 +22,21 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
-import { financePermissions } from 'src/constants/finance-menu';
 import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
-import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import { setupOptionsMissing } from 'src/screens/finance/settings/components/financeSetupPrerequisites';
-import { getFinanceSettingErrorMessage } from 'src/screens/finance/settings/components/finance-setting-error';
+import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import { FinanceSetupManagerHeader } from 'src/screens/finance/setup/embedding/FinanceSetupManagerHeader';
 import { useRefreshFinancePrerequisites } from 'src/screens/finance/hooks/useRefreshFinancePrerequisites';
+import { getFinanceSettingErrorMessage } from 'src/screens/finance/settings/components/finance-setting-error';
 import {
   Box,
   Chip,
@@ -44,22 +46,21 @@ import {
   TextField,
   Typography,
   DialogActions,
+  LinearProgress,
   FormControlLabel,
 } from '@mui/material';
 import {
   type ChargeCategoryUsage,
-  type ChargeCategoryExistingUsesUpdate,
   useGetChargeCategoriesQuery,
   usePutChargeCategoryMutation,
   usePostChargeCategoryMutation,
   useDeleteChargeCategoryMutation,
   useLazyGetChargeCategoryUsageQuery,
-  useGetChargeCategoryVersionImpactQuery,
   usePatchChargeCategoryStatusMutation,
+  type ChargeCategoryExistingUsesUpdate,
+  useGetChargeCategoryVersionImpactQuery,
 } from 'src/redux/finance/chargeCategory';
 
-import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
-import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { FinanceLifecycleImpact } from '../components/FinanceLifecycleImpact';
 import { FinanceVersionImpactDialog } from '../components/FinanceVersionImpactDialog';
 
@@ -119,6 +120,7 @@ const FinanceChargeCategory = () => {
   const [getCategoryUsage] = useLazyGetChargeCategoryUsageQuery();
   const [deletionUsage, setDeletionUsage] = useState<ChargeCategoryUsage | null>(null);
   const [isCheckingUsage, setIsCheckingUsage] = useState(false);
+  const [isApplyingDelete, setApplyingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const deletionDescriptionId = useId();
   const isCategoryInUse = deletionUsage && !deletionUsage.canDelete;
@@ -126,8 +128,8 @@ const FinanceChargeCategory = () => {
     { label: 'Charges', count: deletionUsage.chargeCount },
     { label: 'Student assignments', count: deletionUsage.studentAssignmentCount },
   ] : [];
-  const isDeletionBusy = isCheckingUsage || isDeleting;
   const deleteInFlight = useRef(false);
+  const deletionCheckSequence = useRef(0);
   const [patchChargeCategoryStatus, { isLoading: isStatusLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: usePatchChargeCategoryStatusMutation,
@@ -147,22 +149,27 @@ const FinanceChargeCategory = () => {
   const nextStatus = statusData ? !statusData.isActive : false;
 
   const checkDeletionUsage = async (id: string) => {
+    deletionCheckSequence.current += 1;
+    const attempt = deletionCheckSequence.current;
     setIsCheckingUsage(true);
     setDeleteError('');
     try {
       const usage = await getCategoryUsage(id, false).unwrap();
-      setDeletionUsage(usage);
+      if (attempt === deletionCheckSequence.current) setDeletionUsage(usage);
     } catch (error) {
-      setDeletionUsage(null);
-      setDeleteError(`Unable to check charge dependencies. ${getFinanceSettingErrorMessage(error, 'Try again.')}`);
+      if (attempt === deletionCheckSequence.current) {
+        setDeletionUsage(null);
+        setDeleteError(`Unable to check charge dependencies. ${getFinanceSettingErrorMessage(error, 'Try again.')}`);
+      }
     } finally {
-      setIsCheckingUsage(false);
+      if (attempt === deletionCheckSequence.current) setIsCheckingUsage(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!selectedEntry?.id || !deletionUsage?.canDelete || deleteInFlight.current) return;
+    if (!canDelete || !selectedEntry?.id || !deletionUsage?.canDelete || isCheckingUsage || deleteInFlight.current) return;
     deleteInFlight.current = true;
+    setApplyingDelete(true);
     setDeleteError('');
     try {
       await deleteChargeCategory({ chargeCategoryId: selectedEntry.id }).unwrap();
@@ -185,6 +192,7 @@ const FinanceChargeCategory = () => {
       }
     } finally {
       deleteInFlight.current = false;
+      setApplyingDelete(false);
     }
   };
   // Handle edit action
@@ -202,7 +210,9 @@ const FinanceChargeCategory = () => {
   };
 
   const handleCloseDeleteDialog = () => {
-    if (isDeletionBusy || deleteInFlight.current) return;
+    if (isDeleting || deleteInFlight.current) return;
+    deletionCheckSequence.current += 1;
+    setIsCheckingUsage(false);
     confirm.onFalse();
     setSelectedEntry(null);
     setDeletionUsage(null);
@@ -537,22 +547,22 @@ const FinanceChargeCategory = () => {
       <FinanceImpactDialog
         open={confirm.value}
         onClose={handleCloseDeleteDialog}
-        disableCancel={isDeletionBusy}
+        disableCancel={isApplyingDelete}
         icon={
           <Iconify
-            icon={isCategoryInUse ? GlobalIcons.warning : GlobalIcons.delete}
+            icon={GlobalIcons.delete}
             width={24}
-            color={isCategoryInUse ? 'warning.main' : 'error.main'}
+            color="error.main"
           />
         }
         title="Delete Charge Category?"
-        cancelText={isCategoryInUse ? 'Close' : 'Cancel'}
         content={
-          <Stack spacing={2} sx={{ overflowWrap: 'anywhere' }}>
+          <Stack spacing={2} sx={{ overflowWrap: 'anywhere', minHeight: 64 }} aria-busy={isCheckingUsage}>
             {isCheckingUsage ? (
-              <Typography id={deletionDescriptionId} variant="body2" role="status">
-                Checking charge dependencies…
-              </Typography>
+              <Stack spacing={1} role="status" id={deletionDescriptionId}>
+                <Typography variant="body2" color="text.secondary">Checking charge dependencies…</Typography>
+                <LinearProgress aria-hidden color="inherit" />
+              </Stack>
             ) : isCategoryInUse ? (
               <>
                 <Typography id={deletionDescriptionId} variant="body2">
@@ -587,36 +597,36 @@ const FinanceChargeCategory = () => {
                 {deleteError}
               </Typography>
             )}
+            {deleteError && !deletionUsage && (
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                color="inherit"
+                startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                onClick={() => {
+                  if (selectedEntry?.id) checkDeletionUsage(selectedEntry.id);
+                }}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                Retry
+              </Button>
+            )}
           </Stack>
         }
         action={
-          isCategoryInUse ? null : deleteError && !deletionUsage ? (
-            <Button
-              type="button"
-              size="small"
-              variant="contained"
-              color="inherit"
-              startIcon={<Iconify icon={GlobalIcons.refresh} />}
-              onClick={() => {
-                if (selectedEntry?.id) checkDeletionUsage(selectedEntry.id);
-              }}
-            >
-              Retry
-            </Button>
-          ) : (
-            <LoadingButton
+          <LoadingButton
               type="button"
               startIcon={<Iconify icon={GlobalIcons.delete} />}
               variant="contained"
               color="error"
               size="small"
-              disabled={isCheckingUsage || !deletionUsage?.canDelete}
+              disabled={!canDelete || isCheckingUsage || !deletionUsage?.canDelete}
               loading={isDeleting}
               onClick={handleDelete}
             >
               Delete
-            </LoadingButton>
-          )
+          </LoadingButton>
         }
       />
       {/* Status Confirmation Dialog */}

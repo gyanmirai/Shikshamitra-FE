@@ -44,6 +44,7 @@ const mocked = vi.hoisted(() => ({
   getPlan: vi.fn(),
   getRoute: vi.fn(),
   driverOptions: vi.fn(),
+  vehicleOptions: vi.fn(),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -67,7 +68,7 @@ vi.mock('src/redux/transport/vehicle-management/route-planning-api', async (impo
 vi.mock('./route-endpoint-fields', () => ({ RouteEndpointFields: () => null }));
 vi.mock('./route-timing-fields', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./route-timing-fields')>()),
-  useTripVehicleOptions: () => ({ options: [] }),
+  useTripVehicleOptions: () => mocked.vehicleOptions(),
   useTripDriverOptions: () => mocked.driverOptions(),
 }));
 vi.mock('./use-route-setup-save', () => ({
@@ -82,6 +83,8 @@ beforeEach(() => {
   mocked.publish.mockReset();
   mocked.driverOptions.mockReset();
   mocked.driverOptions.mockReturnValue({ options: [], canView: false });
+  mocked.vehicleOptions.mockReset();
+  mocked.vehicleOptions.mockReturnValue({ options: [], canView: false });
 });
 
 function openRouteSetup(onPublished = vi.fn()) {
@@ -201,6 +204,11 @@ it('saves only the changed direction from the timing step', async () => {
   expect(tuesday).toHaveTextContent(/^T$/);
   expect(tuesday).toHaveAttribute('aria-pressed', 'false');
   expect(drawer.getByRole('button', { name: 'Monday' })).toHaveAttribute('aria-pressed', 'true');
+  expect(drawer.getByRole('button', { name: 'Monday' })).toHaveTextContent(/^M$/);
+  expect(drawer.getByRole('button', { name: 'Wednesday' })).toHaveTextContent(/^W$/);
+  expect(drawer.getByRole('button', { name: 'Thursday' })).toHaveTextContent(/^T$/);
+  expect(drawer.getByRole('button', { name: 'Friday' })).toHaveTextContent(/^F$/);
+  expect(drawer.getByRole('button', { name: 'Saturday' })).toHaveTextContent(/^S$/);
   expect(drawer.getByRole('button', { name: 'Sunday' })).toHaveTextContent(/^S$/);
   await user.click(tuesday);
   await user.click(next());
@@ -213,6 +221,52 @@ it('saves only the changed direction from the timing step', async () => {
   expect(drawer.getByRole('button', { name: 'Done' })).toBeVisible();
   expect(mocked.publish).not.toHaveBeenCalled();
 });
+
+it(
+  'displays compact vehicle options and opens the timetable using its accessible icon action',
+  { timeout: 15000 },
+  async () => {
+    const user = userEvent.setup();
+    const options = [
+      { value: 'bus-1', label: 'BUS01 - BUS01', name: 'BUS01', code: 'BUS01', seatingCapacity: 26 },
+      {
+        value: 'bus-2',
+        label: 'GJ01 AB 1234 - School Bus',
+        name: 'School Bus',
+        code: 'GJ01 AB 1234',
+        seatingCapacity: 32,
+      },
+    ];
+    mocked.vehicleOptions.mockReturnValue({ options, currentData: options, canView: true });
+    openRouteSetup();
+
+    const drawer = within(await screen.findByRole('dialog', { name: 'Edit Route' }));
+    const next = () => drawer.getByRole('button', { name: 'Save & Next' });
+    await user.click(next());
+    await user.click(next());
+    await user.click(drawer.getByRole('combobox', { name: 'Vehicle' }));
+    expect(await screen.findByRole('option', { name: 'GJ01 AB 1234 - School Bus' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'BUS01 - BUS01' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'BUS01' }));
+    expect(drawer.getByRole('textbox', { name: /seat capacity/i })).toHaveValue('26');
+    expect(drawer.queryByText('Selected vehicle has 26 seats.')).not.toBeInTheDocument();
+    expect(drawer.getByText('1 stop selected')).toBeVisible();
+    const timetable = drawer.getByRole('button', { name: 'Stop timetable' });
+    expect(timetable).toHaveTextContent(/^Stop timetable$/);
+    await user.click(timetable);
+    const timetableDialog = within(await screen.findByRole('dialog', { name: 'Stop Timetable' }));
+    expect(timetableDialog.getByText('Library')).toBeVisible();
+    await user.click(timetableDialog.getByRole('button', { name: 'Apply' }));
+    await user.click(next());
+    expect(mocked.persist).toHaveBeenCalledExactlyOnceWith(
+      2,
+      expect.objectContaining({
+        pickup: expect.objectContaining({ vehicleId: 'bus-1', seatCapacity: '26' }),
+      }),
+      ['Pickup']
+    );
+  }
+);
 
 it('assigns the selected transport driver to the published pickup timing', async () => {
   const user = userEvent.setup();
@@ -251,7 +305,7 @@ it('leaves multiple saved timings for the same direction read-only', async () =>
   await user.click(next());
   await user.click(next());
   expect(drawer.getByText(/Multiple timings are saved for this direction/)).toBeVisible();
-  expect(drawer.queryByRole('button', { name: 'Edit stop timetable' })).not.toBeInTheDocument();
+  expect(drawer.queryByRole('button', { name: 'Stop timetable' })).not.toBeInTheDocument();
   await user.click(next());
   expect(mocked.persist).not.toHaveBeenCalled();
 });

@@ -9,7 +9,7 @@ import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { HrSetupEditorContext } from 'src/screens/hr/setup/hr-setup-editor-context';
-import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import { PayrollComponentForm } from './payroll-component-form';
 import { PayrollComponentScreen } from './payroll-component-screen';
@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   deductionOptionItems: [] as any[],
   optionsError: false,
   tableFetching: false,
+  deletePreviewFetching: false,
   currentRowsAvailable: true,
   earning: {
     id: 'earning-1',
@@ -95,7 +96,8 @@ vi.mock('src/redux/hr/employee-payroll-api', () => {
   });
   const previewQuery = () => ({
     data: { previewHash: 'preview-hash' },
-    isFetching: false,
+    currentData: mocks.deletePreviewFetching ? undefined : { previewHash: 'preview-hash' },
+    isFetching: mocks.deletePreviewFetching,
     isError: false,
     refetch: mocks.refetch,
   });
@@ -174,6 +176,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.optionsError = false;
   mocks.tableFetching = false;
+  mocks.deletePreviewFetching = false;
   mocks.currentRowsAvailable = true;
   mocks.earningOptionItems = [mocks.earning];
   mocks.deductionOptionItems = [mocks.deduction];
@@ -199,6 +202,25 @@ afterEach(() => {
 });
 
 describe.each(cases)('$kind component sessions', ({ kind, row, add, update }) => {
+  it('keeps the delete confirmation mounted and blocks deletion until impact loads', async () => {
+    mocks.deletePreviewFetching = true;
+    const view = renderEditor(<PayrollComponentScreen kind={kind} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: new RegExp(`Delete ${kind} Component`, 'i') });
+    const deleteButton = within(dialog).getByRole('button', { name: 'Delete' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Loading payroll impact');
+    expect(deleteButton).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    fireEvent.click(deleteButton);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    mocks.deletePreviewFetching = false;
+    view.rerender(<PayrollComponentScreen kind={kind} />);
+    expect(screen.getByRole('dialog', { name: new RegExp(`Delete ${kind} Component`, 'i') })).toBe(dialog);
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledExactlyOnceWith({ id: row.id, previewHash: 'preview-hash' }));
+  });
+
   it('keeps the pressed Edit button mounted when a background refresh begins', async () => {
     const view = renderEditor(<PayrollComponentScreen kind={kind} />);
     const edit = screen.getByRole('button', { name: 'Edit' });

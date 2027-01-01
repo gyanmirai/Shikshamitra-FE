@@ -17,6 +17,7 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
+import { Scrollbar } from 'src/components/scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -36,7 +37,6 @@ import {
   Alert,
   Stack,
   Button,
-  Divider,
   Skeleton,
   Typography,
   ListItemText,
@@ -75,7 +75,7 @@ const stopWorkspaceSx = {
   flex: 1,
   minHeight: 0,
   minWidth: 0,
-  gap: 2,
+  gap: 1,
 };
 
 export default function TransportAttendanceScreen() {
@@ -360,43 +360,52 @@ function AttendanceWorkspace({
       .join(' · ');
   };
 
+  const completeAction = showComplete ? (
+    <CustomTooltip
+      title={
+        completionBlocked
+          ? completeTooltip
+          : 'Confirm everyone has left the bus and complete attendance.'
+      }
+      arrow
+    >
+      <Box component="span" sx={{ display: 'inline-flex' }}>
+        <Button
+          size="small"
+          variant="contained"
+          color="inherit"
+          disabled={!canComplete || busy}
+          startIcon={<Iconify icon="mdi:check-circle-outline" />}
+          onClick={() => setCompletionOpen(true)}
+        >
+          Complete
+        </Button>
+      </Box>
+    </CustomTooltip>
+  ) : undefined;
+
+  const showOverview = !invalidDate && !dateMismatch && (detail || loading);
   const selectView = (
     <Card
       component="section"
       aria-label="Route Selection"
       variant="outlined"
-      sx={{ p: 1, flexShrink: 0, minWidth: 0, borderRadius: 2 }}
+      sx={{
+        p: 1,
+        flexShrink: 0,
+        minWidth: 0,
+        borderRadius: 2,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
+      }}
     >
-      <Stack spacing={1.5}>
+      <Stack spacing={1} sx={{ minWidth: 0 }}>
         <FormSectionHeader
           icon={GlobalIcons.transportSchedules}
           title="Route Selection"
           descriptionTooltip="Choose a date, direction and route. Mark the first student to begin attendance, or review saved attendance for earlier dates. Absent counts students marked as did not ride."
-          action={
-            showComplete ? (
-              <CustomTooltip
-                title={
-                  completionBlocked
-                    ? completeTooltip
-                    : 'Confirm everyone has left the bus and complete attendance.'
-                }
-                arrow
-              >
-                <Box component="span" sx={{ display: 'inline-flex' }}>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="inherit"
-                    disabled={!canComplete || busy}
-                    startIcon={<Iconify icon="mdi:check-circle-outline" />}
-                    onClick={() => setCompletionOpen(true)}
-                  >
-                    Complete
-                  </Button>
-                </Box>
-              </CustomTooltip>
-            ) : undefined
-          }
+          action={completeAction}
         />
         <Box
           sx={{
@@ -463,7 +472,7 @@ function AttendanceWorkspace({
             value={tripId ?? ''}
             fullWidth
             disabled={!options.length || busy || invalidDate || dateMismatch}
-            formControlProps={{ sx: { minWidth: 0, gridColumn: { sm: '1 / -1', md: 'auto' } } }}
+            formControlProps={{ sx: { minWidth: 0, gridColumn: { xs: '1 / -1', md: 'auto' } } }}
             options={options.map((item) => ({
               value: item.scheduledTripId,
               label: routeLabel(item),
@@ -471,24 +480,37 @@ function AttendanceWorkspace({
             onChange={(value) => resetTripSelection(String(value))}
           />
         </Box>
-        {!invalidDate && !dateMismatch && (detail || loading) && (
-          <>
-            <Divider />
-            {detail ? (
-              <RouteOverview detail={detail} />
-            ) : (
-              <Stack direction="row" aria-hidden spacing={2} alignItems="center">
+      </Stack>
+      {showOverview && (
+        <Box
+          sx={{
+            minWidth: 0,
+            borderTop: 1,
+            borderColor: 'divider',
+            pt: 1,
+          }}
+        >
+          {detail ? (
+            <RouteOverview detail={detail} />
+          ) : (
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={1}
+              alignItems={{ md: 'center' }}
+              aria-hidden
+            >
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1 }}>
                 <Skeleton variant="rounded" width={36} height={36} />
                 <Box sx={{ flex: 1 }}>
-                  <Skeleton width="35%" />
                   <Skeleton width="55%" />
+                  <Skeleton width="70%" />
                 </Box>
-                <Skeleton width="40%" height={44} />
               </Stack>
-            )}
-          </>
-        )}
-      </Stack>
+              <Skeleton sx={{ width: { xs: '100%', md: '40%' } }} height={44} />
+            </Stack>
+          )}
+        </Box>
+      )}
     </Card>
   );
 
@@ -512,7 +534,7 @@ function AttendanceWorkspace({
       <Stack
         role="region"
         aria-label="Transport attendance workspace"
-        spacing={2}
+        spacing={1}
         sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
       >
         {selectView}
@@ -738,14 +760,16 @@ function RouteOverview({ detail }: { detail: AttendanceDetail }) {
   const counts = attendanceCounts(detail.riders);
   const { trip } = detail;
   return (
-    <Stack
+    <Box
       component="section"
       aria-label="Route Overview"
-      direction={{ xs: 'column', lg: 'row' }}
-      alignItems={{ lg: 'center' }}
-      justifyContent="space-between"
-      gap={1.5}
-      sx={{ minWidth: 0 }}
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+        alignItems: 'center',
+        gap: 1,
+        minWidth: 0,
+      }}
     >
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <FormSectionHeader
@@ -808,7 +832,12 @@ function RouteOverview({ detail }: { detail: AttendanceDetail }) {
           </Box>
         ))}
       </Box>
-    </Stack>
+      {counts.expected === 0 && (
+        <Typography variant="caption" color="text.secondary" sx={{ gridColumn: '1 / -1' }}>
+          No students are assigned to this trip.
+        </Typography>
+      )}
+    </Box>
   );
 }
 
@@ -847,7 +876,7 @@ function StopList({
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
-        gap: 2,
+        gap: 1,
         borderRadius: 2,
       }}
     >
@@ -868,35 +897,34 @@ function StopList({
         options={detail.stops.map((item) => ({ value: item.id, label: item.name }))}
         onChange={(value) => selectStop(String(value))}
       />
-      <Box
-        component="nav"
-        aria-label="Route stops"
-        sx={{ display: { xs: 'none', lg: 'block' }, flex: 1, minHeight: 0, overflowY: 'auto' }}
-      >
-        {detail.stops.map((item) => {
-          const count = progress.get(item.id);
-          return (
-            <ListItemButton
-              key={item.id}
-              selected={stop.id === item.id}
-              aria-current={stop.id === item.id ? 'step' : undefined}
-              disabled={busy}
-              onClick={() => selectStop(item.id)}
-              sx={{ borderRadius: 1, px: 1, py: 0.5 }}
-            >
-              <ListItemText
-                primary={item.name}
-                secondary={[
-                  attendanceTime(item.time),
-                  count && `${count.marked}/${count.expected} marked`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              />
-            </ListItemButton>
-          );
-        })}
-      </Box>
+      <Scrollbar sx={{ display: { xs: 'none', lg: 'flex' }, flex: 1, minHeight: 0 }}>
+        <Box component="nav" aria-label="Route stops" sx={{ pr: 0.5 }}>
+          {detail.stops.map((item) => {
+            const count = progress.get(item.id);
+            return (
+              <ListItemButton
+                key={item.id}
+                selected={stop.id === item.id}
+                aria-current={stop.id === item.id ? 'step' : undefined}
+                disabled={busy}
+                onClick={() => selectStop(item.id)}
+                sx={{ borderRadius: 1, px: 1, py: 0.5 }}
+              >
+                <ListItemText
+                  sx={{ my: 0.25 }}
+                  primary={item.name}
+                  secondary={[
+                    attendanceTime(item.time),
+                    count && `${count.marked}/${count.expected} marked`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
+              </ListItemButton>
+            );
+          })}
+        </Box>
+      </Scrollbar>
       {next && (
         <Box
           sx={{

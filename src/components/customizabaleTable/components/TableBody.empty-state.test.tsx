@@ -138,4 +138,42 @@ describe('CustomizableTable empty state', () => {
     expect(screen.queryByText('No employees exist')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeVisible();
   });
+  it('uses the compact empty state and preserves search reset behavior', () => {
+    const clear = vi.fn();
+    const props = {
+      isLoading: false,
+      data: [],
+      columns: [{ id: 'name', label: 'Name' }],
+      columnVisibility: { name: true },
+      getStickyStyle: () => ({}),
+      dense: true,
+      onRowClick: vi.fn(),
+      rowProps: () => ({}),
+      expandedRows: {},
+      onExpandRow: vi.fn(),
+      noDataText: 'No students assigned to Nana Mava for this trip',
+      emptyStatePresentation: {
+        icon: <span data-testid="compact-icon" />,
+        description: 'There are no students to mark at this stop.',
+      },
+      tableRef: 600,
+      onClearCriteria: clear,
+    };
+    const { rerender } = render(
+      <table>
+        <TableBody {...props} />
+      </table>
+    );
+    expect(screen.getByTestId('compact-icon')).toBeInTheDocument();
+    expect(screen.getByText(props.noDataText)).toBeVisible();
+    expect(screen.queryByTestId('default-empty-content')).not.toBeInTheDocument();
+    rerender(
+      <table>
+        <TableBody {...props} searchTerm="Kavya" />
+      </table>
+    );
+    expect(screen.getByText('No results found for “Kavya”')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(clear).toHaveBeenCalledOnce();
+  });
 });

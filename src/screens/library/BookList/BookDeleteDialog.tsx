@@ -18,7 +18,6 @@ export function BookDeleteDialog({ deletion }: { deletion: ReturnType<typeof use
       disableCancel={deleting}
       bodyBusy={deleting}
       busyLabel="Deleting book"
-      cancelText={canConfirm ? 'Cancel' : 'Close'}
       content={
         state && (
           <Stack spacing={1.5}>
@@ -29,7 +28,22 @@ export function BookDeleteDialog({ deletion }: { deletion: ReturnType<typeof use
             {state.checking ? (
               <LinearProgress aria-label="Checking title deletion" />
             ) : state.error ? (
-              <Alert severity="error">{state.error}</Alert>
+              <Alert
+                severity="error"
+                action={
+                  <Button
+                    type="button"
+                    size="small"
+                    color="inherit"
+                    startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                    onClick={retry}
+                  >
+                    Retry check
+                  </Button>
+                }
+              >
+                {state.error}
+              </Alert>
             ) : !canConfirm ? (
               <Alert severity="warning">{state.reason}</Alert>
             ) : null}
@@ -37,28 +51,17 @@ export function BookDeleteDialog({ deletion }: { deletion: ReturnType<typeof use
         )
       }
       action={
-        canConfirm ? (
-          <LoadingButton
-            type="button"
-            variant="contained"
-            color="error"
-            loading={deleting}
-            startIcon={<Iconify icon={GlobalIcons.delete} />}
-            onClick={confirm}
-          >
-            Delete
-          </LoadingButton>
-        ) : state?.error ? (
-          <Button
-            type="button"
-            variant="contained"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.refresh} />}
-            onClick={retry}
-          >
-            Retry check
-          </Button>
-        ) : null
+        <LoadingButton
+          type="button"
+          variant="contained"
+          color="error"
+          loading={deleting}
+          disabled={!canConfirm || Boolean(state?.checking)}
+          startIcon={<Iconify icon={GlobalIcons.delete} />}
+          onClick={confirm}
+        >
+          Delete
+        </LoadingButton>
       }
     />
   );

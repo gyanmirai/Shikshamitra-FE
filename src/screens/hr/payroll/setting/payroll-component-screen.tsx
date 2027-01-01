@@ -2,8 +2,9 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Add } from '@mui/icons-material';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
@@ -11,6 +12,7 @@ import CustomDialog from 'src/components/customDialog';
 import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -23,15 +25,11 @@ import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 import {
   Box,
   Alert,
+  Stack,
   Button,
-  Dialog,
   MenuItem,
   MenuList,
   Typography,
-  DialogTitle,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
 } from '@mui/material';
 import {
   useGetEarningComponentsQuery,
@@ -73,6 +71,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
   const [editorSession, setEditorSession] = useState(0);
   const [editorBusy, setEditorBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const deleteInFlight = useRef(false);
   const editor = useBoolean();
 
   const [deleteComponent, { isLoading: deleteComponentLoading }] = useQueryAndMutation({
@@ -82,13 +81,20 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
       : useDeleteDeductionComponentMutation,
   });
   const {
-    data: deleteImpactPreview,
+    currentData: deleteImpactPreview,
     isFetching: deleteImpactPreviewLoading,
     isError: deleteImpactPreviewError,
     refetch: refetchDeleteImpactPreview,
   } = useDeletePreview(
     { id: deleteId || '', includeEmployees: true, maxResultCount: 5 },
-    { skip: !canDelete || !confirm.value || !deleteId }
+    { skip: !canDelete || !confirm.value || !deleteId, refetchOnMountOrArgChange: true }
+  );
+  const deleteReady = Boolean(
+    canDelete &&
+      deleteId &&
+      deleteImpactPreview?.previewHash &&
+      !deleteImpactPreviewLoading &&
+      !deleteImpactPreviewError
   );
 
   const {
@@ -136,6 +142,31 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
     if (isSubmit || !isChanges || window.confirm('Are you sure you want to leave this page?'))
       closeEditor();
   };
+  const closeDelete = () => {
+    if (deleteComponentLoading || deleteInFlight.current) return;
+    confirm.onFalse();
+    setDeleteId(null);
+  };
+  const confirmDelete = async () => {
+    if (!deleteReady || deleteComponentLoading || deleteInFlight.current) return;
+    deleteInFlight.current = true;
+    try {
+      await deleteComponent({
+        id: deleteId,
+        previewHash: deleteImpactPreview?.previewHash,
+      }).unwrap();
+      shikshaMitraToast.success({ message: `${title} deleted successfully` });
+      confirm.onFalse();
+      setDeleteId(null);
+      setEditData(null);
+      refetch();
+    } catch {
+      // The shared mutation handler reports the rejected request; recheck the impact before retrying.
+      refetchDeleteImpactPreview();
+    } finally {
+      deleteInFlight.current = false;
+    }
+  };
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <CustomBreadcrumbs
@@ -174,106 +205,96 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
           </Box>
         }
       />
-      <Dialog
+      <ConfirmDialog
         open={confirm.value}
-        onClose={() => {
-          confirm.onFalse();
-          setDeleteId(null);
-        }}
+        onClose={closeDelete}
+        title={`Delete ${title}?`}
+        icon="error"
         maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>Delete {title}</DialogTitle>
-        <DialogContent>
-          {deleteImpactPreviewLoading ? (
-            <HrLoadingNotice>Loading payroll impact...</HrLoadingNotice>
-          ) : deleteImpactPreviewError ? (
-            <Alert
-              severity="error"
-              action={
-                <Button size="small" color="inherit" onClick={() => refetchDeleteImpactPreview()}>
-                  Retry
-                </Button>
-              }
-            >
-              Unable to load payroll impact. Please retry before deleting this component.
-            </Alert>
-          ) : deleteImpactPreview?.previewHash ? (
-            <>
-              <DialogContentText sx={{ mb: 2 }}>
-                This component is linked to {deleteImpactPreview.linkedEmployeeCount} staff payroll
-                profiles. It will be removed from staff payroll profiles going forward. Finalized
-                salary slips will not change. Draft salary slips will update only after
-                regeneration.
-              </DialogContentText>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  gap: 1.5,
-                }}
-              >
-                <HrNotice severity="info">
-                  Synced staff: {deleteImpactPreview?.syncedEmployeeCount ?? 0}
-                </HrNotice>
-                <Alert severity="warning">
-                  Manual overrides: {deleteImpactPreview?.manualOverrideEmployeeCount ?? 0}
-                </Alert>
-                <Alert severity="success">
-                  Draft slips: {deleteImpactPreview?.draftSlipCount ?? 0}
-                </Alert>
-                <Alert severity="error">
-                  Finalized slips: {deleteImpactPreview?.finalizedSlipCount ?? 0}
-                </Alert>
-              </Box>
-            </>
-          ) : (
-            <HrNotice severity="info">Payroll impact is not loaded yet.</HrNotice>
-          )}
-          {!!deleteImpactPreview?.previewHash && !!deleteImpactPreview?.syncedEmployees?.length && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              Sample linked staff:{' '}
-              {deleteImpactPreview.syncedEmployees
-                .map((employee) => employee.employeeName)
-                .join(', ')}
-            </Typography>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Iconify icon="mdi:close" />}
-            onClick={() => {
-              confirm.onFalse();
-              setDeleteId(null);
+        disableCancel={deleteComponentLoading}
+        content={
+          <Stack
+            spacing={2}
+            aria-busy={deleteImpactPreviewLoading}
+            sx={{
+              height: { xs: 'min(320px, 48dvh)', sm: 'min(240px, 48dvh)' },
+              overflowY: 'auto',
+              '& > *': { flexShrink: 0 },
             }}
           >
-            Cancel
-          </Button>
+            {deleteImpactPreviewLoading ? (
+              <HrLoadingNotice>Loading payroll impact...</HrLoadingNotice>
+            ) : deleteImpactPreviewError ? (
+              <Alert
+                severity="error"
+                action={
+                  <Button size="small" color="inherit" onClick={() => refetchDeleteImpactPreview()}>
+                    Retry
+                  </Button>
+                }
+              >
+                Unable to load payroll impact. Please retry before deleting this component.
+              </Alert>
+            ) : deleteImpactPreview?.previewHash ? (
+              <>
+                <Typography variant="body2">
+                  This component is linked to {deleteImpactPreview.linkedEmployeeCount} staff payroll
+                  profiles. It will be removed from staff payroll profiles going forward. Finalized
+                  salary slips will not change. Draft salary slips will update only after
+                  regeneration.
+                </Typography>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                    gap: 1.5,
+                  }}
+                >
+                  <HrNotice severity="info">
+                    Synced staff: {deleteImpactPreview?.syncedEmployeeCount ?? 0}
+                  </HrNotice>
+                  <Alert severity="warning">
+                    Manual overrides: {deleteImpactPreview?.manualOverrideEmployeeCount ?? 0}
+                  </Alert>
+                  <Alert severity="success">
+                    Draft slips: {deleteImpactPreview?.draftSlipCount ?? 0}
+                  </Alert>
+                  <Alert severity="error">
+                    Finalized slips: {deleteImpactPreview?.finalizedSlipCount ?? 0}
+                  </Alert>
+                </Box>
+              </>
+            ) : (
+              <HrNotice severity="info">Payroll impact is not loaded yet.</HrNotice>
+            )}
+            {!deleteImpactPreviewLoading &&
+              !deleteImpactPreviewError &&
+              !!deleteImpactPreview?.previewHash &&
+              !!deleteImpactPreview?.syncedEmployees?.length && (
+                <Typography variant="body2" color="text.secondary">
+                  Sample linked staff:{' '}
+                  {deleteImpactPreview.syncedEmployees
+                    .map((employee) => employee.employeeName)
+                    .join(', ')}
+                </Typography>
+              )}
+          </Stack>
+        }
+        action={
           <Button
+            type="button"
             variant="contained"
             color="error"
             size="small"
-            loading={deleteComponentLoading || deleteImpactPreviewLoading}
-            disabled={!deleteImpactPreview?.previewHash || deleteImpactPreviewError}
-            onClick={async () => {
-              if (!canDelete) return;
-              await deleteComponent({
-                id: deleteId || '',
-                previewHash: deleteImpactPreview?.previewHash,
-              }).unwrap();
-              shikshaMitraToast.success({ message: `${title} deleted successfully` });
-              confirm.onFalse();
-              setDeleteId(null);
-              setEditData(null);
-              refetch();
-            }}
+            loading={deleteComponentLoading}
+            disabled={!deleteReady}
+            startIcon={<Iconify icon={GlobalIcons.delete} />}
+            onClick={confirmDelete}
           >
             Delete
           </Button>
-        </DialogActions>
-      </Dialog>
+        }
+      />
       <CustomizableTable
         showColumns
         showExport

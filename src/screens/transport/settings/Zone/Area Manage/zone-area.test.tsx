@@ -85,7 +85,11 @@ describe('Zone/Area Configuration', () => {
       { refetchOnMountOrArgChange: true }
     );
     expect(api.remove).not.toHaveBeenCalled();
-    const confirmation = within(screen.getByRole('dialog', { name: 'Delete Zone/Area?' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Zone/Area?' });
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to delete North Zone? This action cannot be undone.'
+    );
+    const confirmation = within(dialog);
     fireEvent.click(confirmation.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(api.remove).toHaveBeenCalledExactlyOnceWith({
@@ -108,9 +112,10 @@ describe('Zone/Area Configuration', () => {
     });
     setup([view, remove]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete North Zone' }));
-    const review = within(screen.getByRole('dialog', { name: 'Zone/Area Deletion Blocked' }));
+    const review = within(screen.getByRole('dialog', { name: 'Delete Zone/Area?' }));
+    expect(review.getByText('This zone or area is in use.')).toBeVisible();
     expect(review.getByText('North stop')).toBeVisible();
-    expect(review.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(review.getByRole('button', { name: 'Delete' })).toBeDisabled();
     expect(api.remove).not.toHaveBeenCalled();
   });
 
