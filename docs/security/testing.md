@@ -10,6 +10,10 @@ audience: humans-and-agents
 
 # Validate Security frontend changes
 
+## Password-policy feedback
+
+Run `node scripts/qa/security-suite.mjs src/utils/api-problem-details.test.ts src/screens/login/hooks/use-reset-password-form.test.tsx src/screens/host-tenants/services/tenant-password.test.ts src/layouts/components/change-password-dialog.test.tsx --maxWorkers=1`. Verify that a weak-password response explains how to choose another password, retains the form for retry, and does not complete the reset. The reset form continues to use a generic error for unrelated failures. The backend identity password validator is authoritative. Do not copy the offline password blocklist into the browser or send a candidate password to an external password-checking service.
+
 ## Rich-text previews
 
 Run `node scripts/qa/security-suite.mjs src/utils/sanitize-html.test.ts --maxWorkers=1`. The tests use DOMPurify in jsdom and check safe formatting, permitted editor classes, removal of external CSS resources, rejection of layout-overriding styles, stripping of executable markup and empty output when a DOM is unavailable. Only literal text alignment, foreground and background colors are retained from inline styles. Other rich-text styles and arbitrary CSS classes are discarded. The screening applies to previews that use the shared sanitizer. Review other rendering contexts and server-generated email and document templates separately.

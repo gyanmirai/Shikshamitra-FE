@@ -3,6 +3,7 @@ import { useFormik } from 'formik';
 import { useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import {
   useResetPasswordMutation,
@@ -107,8 +108,14 @@ export function useResetPasswordForm() {
         });
         setComplete(true);
         formik.resetForm();
-      } catch {
-        setErrorMessage('Unable to reset your password. Please try again.');
+      } catch (failure) {
+        const problem = parseApiProblemDetail(failure);
+        const policyRejection = /^Volo\.Abp\.Identity[:.](PasswordCommonOrCompromised|PasswordContextual)$/.test(
+          problem.errorCode ?? ''
+        );
+        setErrorMessage(
+          policyRejection ? problem.detail : 'Unable to reset your password. Please try again.'
+        );
       }
     },
   });
