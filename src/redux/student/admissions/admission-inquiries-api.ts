@@ -501,33 +501,6 @@ export const admissionInquiriesApi = api.injectEndpoints({
       ) => unwrap(response),
       providesTags: [{ type: studentAdmissionsCrmType.admissionInquiry, id: 'COUNSELLORS' }],
     }),
-    assignAdmissionInquiryCounsellor: builder.mutation<
-      AdmissionInquiry,
-      { id: string; body: AssignAdmissionInquiryCounsellor }
-    >({
-      query: ({ id, body }) => ({
-        url: `/student/enrollment/admissions/inquiries/${id}/assign`,
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (response: Result<AdmissionInquiry> | AdmissionInquiry) =>
-        unwrap(response),
-      invalidatesTags: inquiryMutationTags,
-    }),
-    bulkAssignAdmissionInquiryCounsellor: builder.mutation<
-      BulkAdmissionInquiryResult,
-      { inquiryIds: string[]; assignment: AssignAdmissionInquiryCounsellor }
-    >({
-      query: (body) => ({
-        url: '/student/enrollment/admissions/inquiries/bulk/assign',
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (
-        response: Result<BulkAdmissionInquiryResult> | BulkAdmissionInquiryResult
-      ) => unwrap(response),
-      invalidatesTags: inquiryMutationTags,
-    }),
     createAdmissionInquiryCommunication: builder.mutation<
       AdmissionInquiryCommunicationResult,
       { id: string; body: CreateAdmissionInquiryCommunication }
@@ -561,7 +534,5 @@ export const {
   useGetAdmissionInquiryTimelineQuery,
   useCheckAdmissionInquiryDuplicatesMutation,
   useGetAdmissionInquiryAssignableCounsellorsQuery,
-  useAssignAdmissionInquiryCounsellorMutation,
-  useBulkAssignAdmissionInquiryCounsellorMutation,
   useCreateAdmissionInquiryCommunicationMutation,
 } = admissionInquiriesApi;

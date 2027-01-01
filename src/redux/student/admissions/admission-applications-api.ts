@@ -481,19 +481,6 @@ export const admissionApplicationsApi = api.injectEndpoints({
       ) => unwrap(response),
       providesTags: [studentAdmissionsCrmType.admissionApplication],
     }),
-    assignAdmissionApplicationCounsellor: builder.mutation<
-      AdmissionApplication,
-      { id: string; input: AssignAdmissionApplicationCounsellorInput }
-    >({
-      query: ({ id, input }) => ({
-        url: `/student/enrollment/admissions/applications/${id}/assign-counsellor`,
-        method: 'POST',
-        body: input,
-      }),
-      transformResponse: (response: Result<AdmissionApplication> | AdmissionApplication) =>
-        unwrap(response),
-      invalidatesTags: applicationMutationTags,
-    }),
     startAdmissionApplication: builder.mutation<
       AdmissionApplication,
       { applicantId: string; offeringId: string; inquiryId?: string }
@@ -981,7 +968,6 @@ export const {
   useGetAdmissionApplicationQuery,
   useLazyGetAdmissionApplicationQuery,
   useGetAdmissionApplicationCounsellorsQuery,
-  useAssignAdmissionApplicationCounsellorMutation,
   useStartAdmissionApplicationMutation,
   useLazyFindAdmissionDirectFamiliesQuery,
   useReviewAdmissionDirectRegistrationMutation,

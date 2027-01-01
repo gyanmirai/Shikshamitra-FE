@@ -246,7 +246,6 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(within(row).getAllByRole('button')).toEqual([
       view,
       upload,
-      screen.getByRole('button', { name: 'Waive Requirement' }),
     ]);
     await userEvent.hover(upload);
     expect(
@@ -319,7 +318,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(view).toHaveFocus();
   });
 
-  it('respects incomplete evidence and collection/waiver permissions inside View', async () => {
+  it('respects incomplete evidence and excludes retired collection actions inside View', async () => {
     renderTable(reviewedSummary());
     await userEvent.click(
       await screen.findByRole('button', { name: 'View Document For Birth certificate' })
@@ -328,14 +327,10 @@ describe('admission document table', { timeout: 15000 }, () => {
     expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeEnabled();
     await userEvent.click(within(dialog).getByRole('button', { name: /^close$/i }));
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' })
-    );
-    expect(screen.getByRole('menuitem', { name: 'Record Physical Original' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Waive Requirement' }));
-    const waiverDialog = await screen.findByRole('dialog', { name: 'Waive Requirement' });
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(within(waiverDialog).getByRole('textbox', { name: 'Reason' })).toBeInTheDocument();
+    const moreActions = screen.queryByRole('button', { name: 'More Actions For Birth certificate' });
+    if (moreActions) await userEvent.click(moreActions);
+    expect(screen.queryByRole('menuitem', { name: 'Record Physical Original' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Waive Requirement' })).not.toBeInTheDocument();
   });
 
   it('explains when independent review prevents approval', async () => {

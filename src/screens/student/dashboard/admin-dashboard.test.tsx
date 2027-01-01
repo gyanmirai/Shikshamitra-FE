@@ -570,11 +570,11 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     expect(screen.queryByRole('link', { name: 'Unassigned class' })).not.toBeInTheDocument();
   });
 
-  it('refreshes admissions, activity and task data after successful owner assignment and preserves reads after rejection', async () => {
+  it('refreshes admissions, activity and task data after successful cancellation and preserves reads after rejection', async () => {
     let admissionsReads = 0;
     let attentionCount = 21;
-    let rejectAssignment = false;
-    const assignments: unknown[] = [];
+    let rejectCancellation = false;
+    const cancellations: unknown[] = [];
     mswServer.use(
       http.get('*/api/students/dashboard/sections/admissions', () => {
         admissionsReads += 1;
@@ -586,19 +586,18 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
           ),
         });
       }),
-      http.put('*/api/student/onboarding/case-1/owner', async ({ request }) => {
-        assignments.push(await request.json());
-        if (rejectAssignment)
+      http.post('*/api/student/onboarding/case-1/cancel', async ({ request }) => {
+        cancellations.push(await request.json());
+        if (rejectCancellation)
           return HttpResponse.json(
-            { detail: 'The case changed. Reload before assigning an owner.' },
+            { detail: 'The case changed. Reload before cancelling.' },
             { status: 409 }
           );
         attentionCount = 20;
         return HttpResponse.json({
           data: {
             id: 'case-1',
-            assignedToUserId: 'owner-2',
-            assignedToUserName: 'Meera Joshi',
+            status: 5,
             concurrencyStamp: 'case-stamp-2',
           },
         });
@@ -614,9 +613,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     await act(async () => {
       await store
         .dispatch(
-          studentOnboardingApi.endpoints.assignStudentOnboardingOwner.initiate({
+          studentOnboardingApi.endpoints.cancelStudentOnboarding.initiate({
             id: 'case-1',
-            userId: 'owner-2',
+            reason: 'Family withdrew',
             concurrencyStamp: 'case-stamp-1',
           })
         )
@@ -631,12 +630,12 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     ['records', 'attendance', 'context', 'filters'].forEach((path) =>
       expect(adminRequests.filter((request) => request.path === path)).toHaveLength(1)
     );
-    rejectAssignment = true;
+    rejectCancellation = true;
     await act(async () => {
       const result = await store.dispatch(
-        studentOnboardingApi.endpoints.assignStudentOnboardingOwner.initiate({
+        studentOnboardingApi.endpoints.cancelStudentOnboarding.initiate({
           id: 'case-1',
-          userId: 'owner-3',
+          reason: 'Stale cancellation',
           concurrencyStamp: 'stale-stamp',
         })
       );
@@ -650,9 +649,9 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     ['records', 'attendance', 'context', 'filters'].forEach((path) =>
       expect(adminRequests.filter((request) => request.path === path)).toHaveLength(1)
     );
-    expect(assignments).toEqual([
-      { userId: 'owner-2', concurrencyStamp: 'case-stamp-1' },
-      { userId: 'owner-3', concurrencyStamp: 'stale-stamp' },
+    expect(cancellations).toEqual([
+      { reason: 'Family withdrew', concurrencyStamp: 'case-stamp-1' },
+      { reason: 'Stale cancellation', concurrencyStamp: 'stale-stamp' },
     ]);
     expect(setupRow()).toHaveTextContent('20');
   });

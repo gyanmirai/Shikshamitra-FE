@@ -35,7 +35,6 @@ import {
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useCheckStudentOnboardingPhysicalOriginalMutation,
   useUploadStudentOnboardingWorkflowDocumentMutation,
-  useRecordStudentOnboardingWorkflowOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowPhysicalReceiptMutation,
 } from 'src/redux/student/onboarding/student-onboarding-api';
@@ -45,7 +44,7 @@ import { getOnboardingErrorMessage } from './student-onboarding-messages';
 import { StudentOnboardingDocumentWorkspace } from './student-onboarding-document-workspace';
 
 type Selection = {
-  action: Exclude<DocumentAction, 'waive'>;
+  action: DocumentAction;
   summary: ApplicationDocumentVerification;
   requirement: AdmissionDocumentRequirement;
 };
@@ -175,7 +174,6 @@ export default function StudentOnboardingWorkflowDocuments({
   const query = useGetStudentOnboardingWorkflowDocumentsQuery(caseId);
   const permissions = useDocumentPermissions();
   const [upload] = useUploadStudentOnboardingWorkflowDocumentMutation();
-  const [original] = useRecordStudentOnboardingWorkflowOriginalMutation();
   const [review] = useReviewStudentOnboardingWorkflowDocumentMutation();
   const [recordReceipt] = useRecordStudentOnboardingWorkflowPhysicalReceiptMutation();
   const [receiptSelection, setReceiptSelection] = useState<{
@@ -192,13 +190,6 @@ export default function StudentOnboardingWorkflowDocuments({
         stageId: summary.stageInstanceId,
         code: requirement.code,
         file: values.file,
-        notes,
-      }).unwrap();
-    if (action === 'original')
-      return original({
-        ...key,
-        stageId: summary.stageInstanceId,
-        code: requirement.code,
         notes,
       }).unwrap();
     const evidence = requirement.evidence.at(-1);
@@ -311,7 +302,7 @@ export default function StudentOnboardingWorkflowDocuments({
                 : undefined
             }
             onAction={(action, requirement) => {
-              if (action !== 'waive' && canManage) setSelection({ action, summary, requirement });
+              if (canManage) setSelection({ action, summary, requirement });
             }}
             onRecordPhysicalReceipt={
               canManage ? (requirement) => setReceiptSelection({ summary, requirement }) : undefined
@@ -325,7 +316,7 @@ export default function StudentOnboardingWorkflowDocuments({
             disabled={query.isFetching || !canManage}
             readOnly={!canManage}
             onAction={(action, requirement) => {
-              if (action !== 'waive' && canManage) setSelection({ action, summary, requirement });
+              if (canManage) setSelection({ action, summary, requirement });
             }}
             onRecordPhysicalReceipt={
               canManage ? (requirement) => setReceiptSelection({ summary, requirement }) : undefined

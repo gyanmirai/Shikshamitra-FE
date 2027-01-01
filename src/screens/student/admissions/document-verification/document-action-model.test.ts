@@ -16,13 +16,10 @@ it('enforces configured file size and format while allowing a permitted file lar
   await expect(schema.validate({ file: null, notes: '' })).rejects.toThrow('Choose a document');
 });
 
-it.each(['original', 'reject', 'waive'] as const)(
-  'requires an audit reason for %s',
-  async (action) => {
-    const schema = documentActionSchema(action, ['pdf'], 10);
+it('requires an audit reason for rejection', async () => {
+    const schema = documentActionSchema('reject', ['pdf'], 10);
     await expect(schema.validate({ file: null, notes: '   ' })).rejects.toThrow();
     await expect(
       schema.validate({ file: null, notes: 'Checked with admissions administrator' })
     ).resolves.toBeDefined();
-  }
-);
+});

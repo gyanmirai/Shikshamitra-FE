@@ -148,30 +148,6 @@ export const admissionIntakeProfilesApi = api.injectEndpoints({
       transformResponse: (response: Envelope<AdmissionIntakeProfile[]>) => unwrap(response),
       providesTags: [tag],
     }),
-    createAdmissionIntakeProfile: builder.mutation<
-      AdmissionIntakeProfile,
-      SaveAdmissionIntakeProfileInput
-    >({
-      query: (body) => ({
-        url: '/student/enrollment/admissions/intake-profiles',
-        method: 'POST',
-        body,
-      }),
-      transformResponse: (response: Envelope<AdmissionIntakeProfile>) => unwrap(response),
-      invalidatesTags: [tag],
-    }),
-    updateAdmissionIntakeProfile: builder.mutation<
-      AdmissionIntakeProfile,
-      { id: string; body: SaveAdmissionIntakeProfileInput }
-    >({
-      query: ({ id, body }) => ({
-        url: `/student/enrollment/admissions/intake-profiles/${id}`,
-        method: 'PUT',
-        body,
-      }),
-      transformResponse: (response: Envelope<AdmissionIntakeProfile>) => unwrap(response),
-      invalidatesTags: [tag],
-    }),
     getAdmissionIntakeSetups: builder.query<
       AdmissionIntakeSetup[],
       { includeArchived?: boolean } | void
@@ -184,50 +160,10 @@ export const admissionIntakeProfilesApi = api.injectEndpoints({
       transformResponse: (response: Envelope<AdmissionIntakeSetup[]>) => unwrap(response),
       providesTags: [tag],
     }),
-    createAdmissionIntakeSetup: builder.mutation<
-      AdmissionIntakeSetup,
-      SaveAdmissionIntakeSetupInput
-    >({
-      query: (body) => ({ url: setupBaseUrl, method: 'POST', body }),
-      transformResponse: (response: Envelope<AdmissionIntakeSetup>) => unwrap(response),
-      invalidatesTags: [tag],
-    }),
-    updateAdmissionIntakeSetup: builder.mutation<
-      AdmissionIntakeSetup,
-      { id: string; body: SaveAdmissionIntakeSetupInput }
-    >({
-      query: ({ id, body }) => ({ url: `${setupBaseUrl}/${id}`, method: 'PUT', body }),
-      transformResponse: (response: Envelope<AdmissionIntakeSetup>) => unwrap(response),
-      invalidatesTags: [tag],
-    }),
     getAdmissionIntakeSetupUsage: builder.query<AdmissionIntakeSetupUsage, string>({
       query: (id) => `${setupBaseUrl}/${id}/usage`,
       transformResponse: (response: Envelope<AdmissionIntakeSetupUsage>) => unwrap(response),
       providesTags: [tag],
-    }),
-    archiveAdmissionIntakeSetup: builder.mutation<
-      AdmissionIntakeSetup,
-      { id: string; concurrencyStamp: string }
-    >({
-      query: ({ id, concurrencyStamp }) => ({
-        url: `${setupBaseUrl}/${id}/archive`,
-        method: 'POST',
-        body: { concurrencyStamp },
-      }),
-      transformResponse: (response: Envelope<AdmissionIntakeSetup>) => unwrap(response),
-      invalidatesTags: [tag],
-    }),
-    restoreAdmissionIntakeSetup: builder.mutation<
-      AdmissionIntakeSetup,
-      { id: string; concurrencyStamp: string }
-    >({
-      query: ({ id, concurrencyStamp }) => ({
-        url: `${setupBaseUrl}/${id}/restore`,
-        method: 'POST',
-        body: { concurrencyStamp },
-      }),
-      transformResponse: (response: Envelope<AdmissionIntakeSetup>) => unwrap(response),
-      invalidatesTags: [tag],
     }),
     getAdmissionPublicInquiryLinkOptions: builder.query<AdmissionPublicInquiryLinkOption[], string>(
       {
@@ -336,15 +272,9 @@ export const admissionIntakeProfilesApi = api.injectEndpoints({
 export const {
   useGetAdmissionIntakeCounsellorsQuery,
   useGetAdmissionIntakeProfilesQuery,
-  useCreateAdmissionIntakeProfileMutation,
-  useUpdateAdmissionIntakeProfileMutation,
   useGetAdmissionIntakeSetupsQuery,
-  useCreateAdmissionIntakeSetupMutation,
-  useUpdateAdmissionIntakeSetupMutation,
   useGetAdmissionIntakeSetupUsageQuery,
   useLazyGetAdmissionIntakeSetupUsageQuery,
-  useArchiveAdmissionIntakeSetupMutation,
-  useRestoreAdmissionIntakeSetupMutation,
   useGetAdmissionPublicInquiryLinksQuery,
   useGetAdmissionPublicInquiryLinkOptionsQuery,
   useCreateAdmissionPublicInquiryLinkMutation,

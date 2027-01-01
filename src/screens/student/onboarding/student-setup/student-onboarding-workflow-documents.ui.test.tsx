@@ -92,12 +92,6 @@ vi.mock('src/screens/student/admissions/document-verification/document-checklist
         Birth certificate
         {!readOnly && (
           <>
-            <button
-              type="button"
-              onClick={() => onAction('original', mocks.summary.requirements[0])}
-            >
-              Record physical original
-            </button>
             <button type="button" onClick={() => onAction('upload', mocks.summary.requirements[0])}>
               Upload document
             </button>
@@ -192,35 +186,24 @@ it('reuses Offering requirements and disables the waiver capability', () => {
 });
 it('retains document notes on Cancel and only closes after an explicit discard', () => {
   render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Record physical original' }));
-  fireEvent.change(screen.getByLabelText(/Original verification notes/i), {
+  fireEvent.click(screen.getByRole('button', { name: 'Upload document' }));
+  fireEvent.change(screen.getByLabelText('Notes'), {
     target: { value: 'Keep these notes' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(screen.getByLabelText(/Original verification notes/i)).toHaveValue('Keep these notes');
+  expect(screen.getByLabelText('Notes')).toHaveValue('Keep these notes');
   fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
-  expect(screen.getByLabelText(/Original verification notes/i)).toHaveValue('Keep these notes');
+  expect(screen.getByLabelText('Notes')).toHaveValue('Keep these notes');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-  expect(screen.queryByLabelText(/Original verification notes/i)).not.toBeInTheDocument();
-  expect(mocks.original).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('Notes')).not.toBeInTheDocument();
+  expect(mocks.upload).not.toHaveBeenCalled();
 });
-it('records originals using the captured application evidence stamp', async () => {
+it('exposes no retired original recording action to an editable case', () => {
   render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Record physical original' }));
-  fireEvent.change(screen.getByLabelText(/Original verification notes/i), {
-    target: { value: 'Physical birth certificate checked' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  await waitFor(() =>
-    expect(mocks.original).toHaveBeenCalledWith({
-      id: 'case-1',
-      stageId: 'stage-1',
-      code: 'birth',
-      concurrencyStamp: 'app-stamp',
-      notes: 'Physical birth certificate checked',
-    })
-  );
+  expect(screen.queryByRole('button', { name: 'Record physical original' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Upload document' })).toBeEnabled();
+  expect(mocks.original).not.toHaveBeenCalled();
 });
 
 it('shows the selected file before submitting through the shared Admission upload fields', async () => {
@@ -252,7 +235,7 @@ it('shows the selected file before submitting through the shared Admission uploa
 it('shows a read-only checklist to Onboarding viewers', () => {
   render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage={false} />);
   expect(
-    screen.queryByRole('button', { name: 'Record physical original' })
+    screen.queryByRole('button', { name: 'Upload document' })
   ).not.toBeInTheDocument();
 });
 it('keeps a frozen empty Offering checklist separate from legacy school requirements', () => {

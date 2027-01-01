@@ -124,19 +124,6 @@ vi.mock('../admission-academic-filters', () => ({
     );
   },
 }));
-vi.mock('./use-bulk-pipeline-counsellor', () => ({
-  useBulkPipelineCounsellor: (input: any) => {
-    context.bulkInput = input;
-    return {
-      selectedIds: [],
-      eligibleIds: input.canAssign ? input.rows.map((row: any) => row.id) : [],
-      busy: context.bulkBusy,
-      toggleSelection: vi.fn(),
-      toggleAll: vi.fn(),
-    };
-  },
-}));
-vi.mock('./bulk-pipeline-counsellor', () => ({ BulkPipelineCounsellor: () => null }));
 vi.mock('./admission-pipeline-more-filters', () => ({
   AdmissionPipelineMoreFilters: (props: any) => {
     context.filterProps = props;

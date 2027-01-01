@@ -200,17 +200,6 @@ describe('student onboarding API', () => {
     );
     await store
       .dispatch(
-        studentOnboardingApi.endpoints.recordStudentOnboardingWorkflowOriginal.initiate({
-          id: 'case-1',
-          stageId: 'stage-1',
-          code: 'birth-cert',
-          concurrencyStamp: 'application-stamp',
-          notes: 'Physical original checked',
-        })
-      )
-      .unwrap();
-    await store
-      .dispatch(
         studentOnboardingApi.endpoints.reviewStudentOnboardingWorkflowDocument.initiate({
           id: 'case-1',
           evidenceId: 'evidence-1',
@@ -223,10 +212,6 @@ describe('student onboarding API', () => {
       id: 'case-1', stageId: 'stage-1', code: 'birth-cert', concurrencyStamp: 'application-stamp',
     })).unwrap();
     expect(requests).toEqual([
-      {
-        path: '/api/student/onboarding/case-1/workflow-documents/stage-1/birth-cert/original',
-        body: { concurrencyStamp: 'application-stamp', notes: 'Physical original checked' },
-      },
       {
         path: '/api/student/onboarding/case-1/workflow-documents/evidence/evidence-1/review',
         body: { concurrencyStamp: 'application-stamp', decision: 'accepted' },
@@ -569,14 +554,10 @@ describe('student onboarding API', () => {
     });
   });
 
-  it('uses explicit owner, cancellation, and service-handoff operation routes', async () => {
+  it('uses explicit cancellation and service-handoff operation routes', async () => {
     const commandBodies: Record<string, Record<string, unknown>> = {};
 
     mswServer.use(
-      http.put('*/api/student/onboarding/case-1/owner', async ({ request }) => {
-        commandBodies.owner = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ data: onboardingCase });
-      }),
       http.post('*/api/student/onboarding/case-1/cancel', async ({ request }) => {
         commandBodies.cancel = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ data: onboardingCase });
@@ -600,15 +581,6 @@ describe('student onboarding API', () => {
     );
 
     const { endpoints } = studentOnboardingApi;
-    await store
-      .dispatch(
-        endpoints.assignStudentOnboardingOwner.initiate({
-          id: 'case-1',
-          concurrencyStamp: 'case-stamp-1',
-          userId: 'user-1',
-        })
-      )
-      .unwrap();
     await store
       .dispatch(
         endpoints.cancelStudentOnboarding.initiate({
@@ -637,7 +609,6 @@ describe('student onboarding API', () => {
       .unwrap();
 
     expect(commandBodies).toEqual({
-      owner: { concurrencyStamp: 'case-stamp-1', userId: 'user-1' },
       cancel: {
         concurrencyStamp: 'case-stamp-2',
         reason: 'Family withdrew before activation.',
@@ -963,50 +934,16 @@ it('uses the onboarding credential status and request contracts', async () => {
   query.unsubscribe();
 });
 
-it('sends individual and all document overrides through the authenticated owning API', async () => {
+it('keeps historical override evidence readable through the document checklist', async () => {
   const documents = {
-    caseId: 'case-1',
-    studentId: 'student-1',
-    concurrencyStamp: 'new-stamp',
-    canUpload: true,
-    canOverride: true,
-    documents: [],
+    caseId: 'case-1', studentId: 'student-1', concurrencyStamp: 'new-stamp',
+    canUpload: true, canOverride: false,
+    documents: [{ documentTypeId: 'doc-1', isOverridden: true, overrideReason: 'Historical school decision' }],
   };
-  const bodies: any[] = [];
   mswServer.use(
-    http.post('*/api/student/onboarding/case-1/documents/override', async ({ request }) => {
-      bodies.push(await request.json());
-      return HttpResponse.json({ data: documents });
-    })
+    http.get('*/api/student/onboarding/case-1/documents', () => HttpResponse.json({ data: documents }))
   );
-  const submitOverride = async (overrideAll: boolean) => {
-    const result = await store
-      .dispatch(
-        studentOnboardingApi.endpoints.overrideStudentOnboardingDocuments.initiate({
-          caseId: 'case-1',
-          documentTypeIds: overrideAll ? [] : ['doc-1'],
-          overrideAll,
-          reason: 'Authorized exception',
-          concurrencyStamp: 'stamp',
-        })
-      )
-      .unwrap();
-    expect(result).toEqual(documents);
-  };
-  await submitOverride(false);
-  await submitOverride(true);
-  expect(bodies).toEqual([
-    {
-      documentTypeIds: ['doc-1'],
-      overrideAll: false,
-      reason: 'Authorized exception',
-      concurrencyStamp: 'stamp',
-    },
-    {
-      documentTypeIds: [],
-      overrideAll: true,
-      reason: 'Authorized exception',
-      concurrencyStamp: 'stamp',
-    },
-  ]);
+  const query = store.dispatch(studentOnboardingApi.endpoints.getStudentOnboardingDocuments.initiate('case-1'));
+  expect(await query.unwrap()).toEqual(documents);
+  query.unsubscribe();
 });

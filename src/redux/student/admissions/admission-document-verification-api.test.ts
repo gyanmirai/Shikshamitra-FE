@@ -73,7 +73,7 @@ it('uploads private multipart evidence with an application stamp and refreshes c
   );
 });
 
-it('uses the application concurrency stamp for original, reviewer and waiver decisions', async () => {
+it('uses the application concurrency stamp for physical receipt and reviewer decisions', async () => {
   const requests: { path: string; body: unknown }[] = [];
   mswServer.use(
     http.post(`${documentPath}/*`, async ({ request }) => {
@@ -87,10 +87,7 @@ it('uses the application concurrency stamp for original, reviewer and waiver dec
   const key = { ...documentKey, code: 'BIRTH_CERTIFICATE', concurrencyStamp: 'application-stamp' };
   await store
     .dispatch(
-      documents.endpoints.recordAdmissionDocumentOriginal.initiate({
-        ...key,
-        notes: 'Original checked',
-      })
+      documents.endpoints.recordAdmissionDocumentPhysicalReceipt.initiate(key)
     )
     .unwrap();
   await store
@@ -103,18 +100,10 @@ it('uses the application concurrency stamp for original, reviewer and waiver dec
       })
     )
     .unwrap();
-  await store
-    .dispatch(
-      documents.endpoints.waiveAdmissionDocument.initiate({
-        ...key,
-        reason: 'Approved transfer exception',
-      })
-    )
-    .unwrap();
   expect(requests).toEqual([
     {
-      path: 'original',
-      body: { concurrencyStamp: 'application-stamp', notes: 'Original checked' },
+      path: 'physical-receipt',
+      body: { concurrencyStamp: 'application-stamp' },
     },
     {
       path: 'review',
@@ -123,10 +112,6 @@ it('uses the application concurrency stamp for original, reviewer and waiver dec
         decision: 'rejected',
         reason: 'Unreadable seal',
       },
-    },
-    {
-      path: 'waive',
-      body: { concurrencyStamp: 'application-stamp', reason: 'Approved transfer exception' },
     },
   ]);
 });

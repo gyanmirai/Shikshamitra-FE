@@ -1,13 +1,11 @@
 import * as Yup from 'yup';
 
-export type DocumentAction = 'upload' | 'original' | 'accept' | 'reject' | 'waive';
+export type DocumentAction = 'upload' | 'accept' | 'reject';
 export type DocumentActionValues = { file: File | null; notes: string };
 export const documentActionLabels: Record<DocumentAction, string> = {
   upload: 'Upload Document',
-  original: 'Record Physical Original',
   accept: 'Accept Document',
   reject: 'Request Replacement',
-  waive: 'Waive Requirement',
 };
 export function documentActionSchema(
   action: DocumentAction,
@@ -38,12 +36,6 @@ export function documentActionSchema(
   const notes = Yup.string().trim().max(1024, 'Use 1,024 characters or fewer');
   return Yup.object({
     file,
-    notes: ['original', 'reject', 'waive'].includes(action)
-      ? notes.required(
-          action === 'original'
-            ? 'Describe the original document you checked'
-            : 'Give a reason for this decision'
-        )
-      : notes,
+    notes: action === 'reject' ? notes.required('Give a reason for this decision') : notes,
   });
 }

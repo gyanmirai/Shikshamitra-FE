@@ -183,32 +183,6 @@ vi.mock('./application-detail/application-progress-card', () => ({
   ApplicationProgressCard: () => <div>Journey workspace</div>,
 }));
 
-vi.mock('./application-detail/application-counsellor-card', () => ({
-  ApplicationCounsellorCard: ({
-    onBusyChange,
-    presentation,
-    renderHeaderAction,
-    disabled,
-  }: {
-    onBusyChange?: (busy: boolean) => void;
-    presentation?: string;
-    renderHeaderAction?: (context: {
-      canEdit: boolean;
-      busy: boolean;
-      onEdit: () => void;
-    }) => React.ReactNode;
-    disabled?: boolean;
-  }) => (
-    <div data-testid="counsellor-control" data-presentation={presentation}>
-      Journey counsellor
-      {renderHeaderAction?.({ canEdit: false, busy: Boolean(disabled), onEdit: vi.fn() })}
-      <button type="button" onClick={() => onBusyChange?.(true)}>
-        Start counsellor update
-      </button>
-    </div>
-  ),
-}));
-
 vi.mock('./application-detail/application-current-task', () => ({
   ApplicationCurrentTask: ({ onReviewForm }: { onReviewForm: () => void }) => (
     <button type="button" onClick={onReviewForm}>

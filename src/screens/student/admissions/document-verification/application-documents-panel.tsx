@@ -107,10 +107,9 @@ export function ApplicationDocumentsPanel({
       summary?.requirements.some(
         (requirement) =>
           requirement.canUpload ||
-          requirement.canRecordOriginal ||
           requirement.canRecordPhysicalReceipt ||
           requirement.canReview ||
-          requirement.canWaive
+          requirement.canAccept
       )
     );
   const stageBlockers =
@@ -343,8 +342,7 @@ export function ApplicationDocumentsPanel({
                 getDocumentReviewActions(
                   selected.requirement,
                   permissions,
-                  historical || selected.readOnly === true,
-                  selected.summary.policy?.allowWaivers === true
+                  historical || selected.readOnly === true
                 ).includes(selected.action)
               }
               onClose={() => setSelected(null)}

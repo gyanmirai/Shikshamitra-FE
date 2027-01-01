@@ -344,9 +344,10 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
       grants
     );
     await screen.findByText('Birth certificate is required.');
-    ['Upload Document', 'Record Original', 'Accept', 'Request Replacement'].forEach((name) => {
+    ['Upload Document', 'Accept', 'Request Replacement'].forEach((name) => {
       expect(Boolean(screen.queryByRole('button', { name }))).toBe(canAdd);
     });
+    expect(screen.queryByRole('button', { name: 'Record Original' })).not.toBeInTheDocument();
     expect(Boolean(screen.queryByRole('button', { name: 'Waive Requirement' }))).toBe(canWaive);
   });
 
