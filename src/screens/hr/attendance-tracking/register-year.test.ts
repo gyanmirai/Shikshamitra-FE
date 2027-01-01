@@ -1,11 +1,13 @@
-import type { RootState } from 'src/redux/store';
+import type { RootState, AppDispatch } from 'src/redux/store';
 
 import { api } from 'src/redux/service';
-import { it, expect, afterEach } from 'vitest';
 import { yearApi } from 'src/redux/year/yearApi';
 import { configureStore } from '@reduxjs/toolkit';
+import { it, vi, expect, afterEach } from 'vitest';
+import { hrPermissions } from 'src/constants/hr-menus';
 import { userScopeApi } from 'src/redux/userScope/userScopeApi';
 
+import { startRegisterEntry } from './register-entry';
 import { selectRegisterYearId } from './register-year';
 
 const store = configureStore({
@@ -52,6 +54,34 @@ const loadScope = (year: string, userId = user.sub, args = scopeArgs) =>
 
 afterEach(() => {
   store.dispatch(api.util.resetApiState());
+});
+
+it('requires the same current session and all three route grants before the first read', async () => {
+  await loadYears();
+  await loadScope('current');
+  const permissions = [
+    hrPermissions.root,
+    hrPermissions.attendance.root,
+    `${hrPermissions.attendance.attendanceTracking}.View`,
+  ].map((name) => ({ name, isGranted: true }));
+  const state = {
+    ...store.getState(),
+    globalState: { currentYear: {} },
+    auth: { ...auth, permissions },
+  } as unknown as RootState;
+  const dispatch = vi.fn() as unknown as AppDispatch;
+  const verified = state.auth.sessionContext!;
+  startRegisterEntry({ ...verified })(dispatch, () => state);
+  permissions.forEach((denied) => {
+    const grants = permissions.filter((grant) => grant !== denied);
+    startRegisterEntry(verified)(dispatch, () => ({
+      ...state,
+      auth: { ...state.auth, permissions: grants },
+    }));
+  });
+  expect(dispatch).not.toHaveBeenCalled();
+  startRegisterEntry(verified)(dispatch, () => state);
+  expect(dispatch).toHaveBeenCalledTimes(1);
 });
 
 it('uses the header default only when both scoped reads are ready', async () => {

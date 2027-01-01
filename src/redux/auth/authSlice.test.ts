@@ -29,6 +29,23 @@ const schoolSession = {
 describe('loadUser authentication bootstrap', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('commits verified access before notifying workspace subscribers on an opted-in entry', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...tenantContext, permissions: [] })));
+    const store = createStore();
+    let mounted = false;
+    const unsubscribe = store.subscribe(() => {
+      if (store.getState().auth.permissionsInitialized) mounted = true;
+    });
+    try {
+      await store.dispatch(loadUser({ ...schoolSession, batchWorkspaceEntry: true })).unwrap();
+      expect(store.getState().auth.isAuthenticated).toBe(true);
+      expect(mounted).toBe(false);
+      await vi.waitFor(() => expect(mounted).toBe(true));
+    } finally {
+      unsubscribe();
+    }
+  });
+
   it('does not restore an old identity after clearing initialization', async () => {
     let resolveContext!: (value: unknown) => void;
     vi.stubGlobal(
@@ -134,6 +151,7 @@ describe('loadUser authentication bootstrap', () => {
       { name: 'HR', isGranted: true, grantedByBuiltInAdmin: 'true' },
     ] }],
     ['incomplete grant', { ...tenantContext, permissions: [null] }],
+    ['sparse grants', { ...tenantContext, permissions: Array(1) }],
   ])('rejects %s without restoring school permissions', async (_, context) => {
     const fetch = vi.fn().mockResolvedValueOnce(response(context));
     vi.stubGlobal('fetch', fetch);

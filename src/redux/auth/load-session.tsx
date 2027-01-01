@@ -156,7 +156,17 @@ export default function LoadSession() {
       if (loadedIdentity.current !== identity || loadedVersion.current !== initializationVersion) {
         clear();
         if (freshProviderSession && currentSession) primeTenantSession(currentSession);
-        contextRequest = dispatch(loadUser(currentSession));
+        const directRegister = () =>
+          window.location.pathname.replace(/\/+$/, '') === hrPaths.attendance.attendanceTracking &&
+          !window.location.search;
+        // Load only the direct register's query code during session verification.
+        // If the chunk is unavailable the protected screen still owns its read.
+        const register = directRegister()
+          ? import('src/screens/hr/attendance-tracking/register-entry').catch(() => null)
+          : null;
+        contextRequest = dispatch(
+          loadUser(register ? { ...currentSession, batchWorkspaceEntry: true } : currentSession)
+        );
         contextRequest
           .unwrap()
           .then((result) => {
@@ -164,6 +174,11 @@ export default function LoadSession() {
             loadedIdentity.current = identity;
             loadedVersion.current = initializationVersion;
             invalidatedToken.current = null;
+            register?.then((entry) => {
+              if (entry && isCurrent() && directRegister() && !isSessionRecoveryInProgress()) {
+                dispatch(entry.startRegisterEntry(result.sessionContext));
+              }
+            });
             if (result.sessionContext.accountMode === 'tenant') loadEmployee();
           })
           .catch(handleFailure);

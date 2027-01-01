@@ -1,4 +1,5 @@
 import type { Dayjs } from 'dayjs';
+import type { GetGroupedAttendanceRegisterParams } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 
@@ -37,6 +38,29 @@ export const getDefaultFilters = () => ({
 });
 
 export const MAX_REGISTER_DATE_SPAN = 366;
+
+export const REGISTER_PAGE_SIZE = 50;
+
+export const registerParamsFor = (
+  filters: ReturnType<typeof getDefaultFilters>,
+  academicYearId: string | undefined,
+  page: number,
+  pageSize: number
+): GetGroupedAttendanceRegisterParams => ({
+  startDate: filters.startDate ? filters.startDate.format('YYYY-MM-DD') : '',
+  endDate: filters.endDate ? filters.endDate.format('YYYY-MM-DD') : '',
+  academicYearId,
+  educationMediumStageIds: filters.educationMediumStageIds,
+  employeeId: filters.employeeId,
+  employeeGroup: filters.employeeGroup === 'all' ? undefined : filters.employeeGroup,
+  department: filters.department,
+  status: filters.status === 'all' ? undefined : filters.status,
+  payrollState: filters.payrollState,
+  exceptionFilter: filters.exceptionFilter,
+  search: filters.search,
+  skipCount: (page - 1) * pageSize,
+  maxResultCount: pageSize,
+});
 
 export function getDashboardFilters(
   start: string | null,

@@ -1,10 +1,13 @@
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { act, render, cleanup, waitFor } from '@testing-library/react';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from '../service';
 import LoadSession from './load-session';
+import { yearApi } from '../year/yearApi';
+import { userScopeApi } from '../userScope/userScopeApi';
 import { clearCachedAuthSession } from '../session-cache';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import globalStateReducer, { setCurrentYear } from '../globalState/globalSlice';
@@ -160,6 +163,49 @@ afterEach(() => {
   cleanup();
   clearCachedAuthSession();
   vi.unstubAllGlobals();
+});
+
+it('starts the scoped summary once after live access but before the attendance table mounts', async () => {
+  auth.segments = ['(auth-route)', 'hr', 'attendance-tracking'];
+  window.history.replaceState(null, '', hrPaths.attendance.attendanceTracking);
+  let finish!: (response: Response) => void;
+  const context = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const requests: URL[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: Request | string) => {
+    const url = new URL(input instanceof Request ? input.url : input, window.location.origin);
+    if (url.pathname.endsWith('/host/session-context')) return context;
+    if (url.pathname.endsWith('/academic-year'))
+      return jsonResponse({ items: [{ id: 'year', startDate: '2020-01-01', endDate: '2100-12-31' }] });
+    if (url.pathname.endsWith('/user-scope-hierarchy'))
+      return jsonResponse({ userId: 'user-1', accessibleHierarchy: [{ academicYearId: 'year' }] });
+    requests.push(url);
+    return jsonResponse({ items: [], totalCount: 0 });
+  }));
+  const { store } = renderSession();
+  const scope = { userId: 'user-1', cacheTenantId: 'school-1', yearsOnly: true };
+  try {
+    await waitFor(() => {
+      expect(yearApi.endpoints.getYear.select(undefined)(store.getState()).isSuccess).toBe(true);
+      expect(userScopeApi.endpoints.getUserScopeHierarchy.select(scope)(store.getState()).isSuccess).toBe(true);
+    });
+    expect(requests).toHaveLength(0);
+    const permissions = [
+      hrPermissions.root,
+      hrPermissions.attendance.root,
+      `${hrPermissions.attendance.attendanceTracking}.View`,
+    ].map((name) => ({ name, isGranted: true }));
+    finish(jsonResponse({ ...schoolContext, permissions }));
+    await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(true));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].pathname).toMatch(/\/api\/hr\/attendance\/register\/grouped$/);
+    expect(requests[0].searchParams.get('academicYearId')).toBe('year');
+    expect(requests[0].searchParams.get('includeDays')).toBe('false');
+    expect(requests[0].searchParams.get('maxResultCount')).toBe('50');
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
 });
 
 it('leaves academic requests to the deferred header on direct approval entry', async () => {

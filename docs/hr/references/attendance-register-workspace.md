@@ -20,7 +20,14 @@ Backend query, scope and export semantics are owned by [the HR API contract](htt
 
 The register at `src/screens/hr/attendance-tracking/index.tsx` starts with 50 staff per page and keeps its expandable staff/day tables and adjustment dialogs.
 The first page requests summaries without day data and fetches days for the selected staff member on expansion.
-On direct entry, the protected screen can use the header's current-year default as soon as both the year list and the signed-in user's school scope confirm it.
+On direct entry without a query string, the register can start its first summary while the workspace renders.
+This requires a newly verified school session, all three HR route grants, the current academic year and matching live user scope.
+On this path Redux records successful tenant verification immediately and batches the workspace render with the first authorized request.
+The header mounts alongside the register so the school name, logo and year picker can load independently of the navigation menu.
+The menu mounts on the next commit without waiting for a low-priority transition between header responses.
+Session failures and other routes retain their normal notification timing.
+The screen subscribes to the same scoped summary and starts the request itself if the academic reads finish later.
+Reopening the register still refreshes its data.
 An explicit year takes precedence.
 An unresolved or restricted year leaves the summary pending until the header resolves the selection.
 The employee link from the dashboard retains its own period and employee scope.

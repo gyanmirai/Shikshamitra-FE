@@ -11,6 +11,7 @@ import { useLazyGetEmployeeQuery } from 'src/redux/hr/employeeApi';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
+import { NavigationPending } from 'src/components/nav-section/navigation-pending';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   useGetGroupedAttendanceRegisterQuery,
@@ -25,6 +26,8 @@ import {
 } from './attendance-register-model';
 import {
   getDefaultFilters,
+  registerParamsFor,
+  REGISTER_PAGE_SIZE,
   getDashboardFilters,
   registerFilterLabels,
   MAX_REGISTER_DATE_SPAN,
@@ -64,6 +67,7 @@ export const getEmployeeOptionLabel = (option: RegisterEmployeeOption | string) 
 
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
 export function useAttendanceRegister(queryLocked: boolean) {
+  const directEntry = React.useContext(NavigationPending);
   const dashboardParams = useSearchParams();
   const selectedYear = useSelector(selectRegisterYearId);
   const academicYearReady = useSelector((state: RootState) => state.globalState.academicYearReady);
@@ -93,7 +97,7 @@ export function useAttendanceRegister(queryLocked: boolean) {
   const [selectedEmployeeOption, setSelectedEmployeeOption] =
     useState<RegisterEmployeeOption | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(REGISTER_PAGE_SIZE);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
   const [periodError, setPeriodError] = useState('');
@@ -132,21 +136,7 @@ export function useAttendanceRegister(queryLocked: boolean) {
   }, [academicYearId]);
 
   const queryParams = useMemo(
-    () => ({
-      startDate: filters.startDate ? filters.startDate.format('YYYY-MM-DD') : '',
-      endDate: filters.endDate ? filters.endDate.format('YYYY-MM-DD') : '',
-      academicYearId,
-      educationMediumStageIds: filters.educationMediumStageIds,
-      employeeId: filters.employeeId,
-      employeeGroup: filters.employeeGroup === 'all' ? undefined : filters.employeeGroup,
-      department: filters.department,
-      status: filters.status === 'all' ? undefined : filters.status,
-      payrollState: filters.payrollState,
-      exceptionFilter: filters.exceptionFilter,
-      search: filters.search,
-      skipCount: (page - 1) * pageSize,
-      maxResultCount: pageSize,
-    }),
+    () => registerParamsFor(filters, academicYearId, page, pageSize),
     [academicYearId, filters, page, pageSize]
   );
 
@@ -171,7 +161,9 @@ export function useAttendanceRegister(queryLocked: boolean) {
     { ...registerParams, includeDays: false },
     {
       skip: skipRegister || active,
-      refetchOnMountOrArgChange: true,
+      // The first verified entry has just reset the API cache and may have
+      // already completed this exact summary. Later visits always revalidate.
+      refetchOnMountOrArgChange: !directEntry || Boolean(dashboardFilters),
       refetchOnReconnect: true,
     }
   );
