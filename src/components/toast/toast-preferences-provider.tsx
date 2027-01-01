@@ -5,7 +5,7 @@ import type { RootState } from 'src/redux/store';
 import { useSelector } from 'react-redux';
 import { usePathname } from 'next/navigation';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { publicAdmissionsPaths } from 'src/constants/public-admissions';
+import { isPublicRegistration } from 'src/constants/public-admissions';
 import {
   useRef,
   useMemo,
@@ -60,7 +60,7 @@ export function ToastPreferencesProvider({ children }: { children: React.ReactNo
     state.auth.isAuthenticated ? state.auth.user : null
   ) as { sub?: string; tenantid?: string } | null;
   const owner =
-    pathname !== publicAdmissionsPaths.registration && profile?.sub
+    !isPublicRegistration(pathname) && profile?.sub
       ? `${profile.tenantid}:${profile.sub}`
       : undefined;
   const { currentData, isFetching, isError, refetch } = useGetToastPreferencesQuery(

@@ -95,6 +95,11 @@ Check the session request count separately from server latency because NextAuth 
 Run `src/app/school-session-provider.test.tsx` and `src/app/parent-registration-providers.test.tsx` alongside the session tests.
 On direct HR entry verify one browser session lookup, parallel live access and year reads and no protected page request before permission verification.
 Check a cross-tab account change while the first lookup is pending and confirm public registration still performs no private bootstrap.
+Repeat with a sign-out after the response arrives but before the provider mounts.
+Check both `/admission-registration` and `/admission-registration/` with a signed-in browser and expect zero session and school access requests.
+Test blocked and absent BroadcastChannel separately, along with a delayed read, a page exit and an intervening public visit.
+For production timings, record process readiness, document response, script transfer, browser session start and finish, any token refresh and the first school request separately.
+Compare empty and primed HTTP caches on the same connection profile and verify a protected non-HR route.
 
 Use `src/redux/auth/authSlice.test.ts` and `load-session-recovery.test.tsx` to verify one session request and no early access.
 Confirm that missing or malformed school permissions and mismatched schools block initialization.

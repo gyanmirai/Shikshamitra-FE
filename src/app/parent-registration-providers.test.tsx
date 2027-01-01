@@ -33,18 +33,22 @@ vi.mock('redux-persist/integration/react', () => ({
   PersistGate: ({ children }: any) => children,
 }));
 
-it('mounts the public capability route without a session request or authenticated bootstrap', () => {
-  render(
-    <NextAuthSessionProvider>
-      <ReduxProvider>
-        <p>Private registration</p>
-      </ReduxProvider>
-    </NextAuthSessionProvider>
-  );
-  expect(screen.getByText('Private registration')).toBeVisible();
-  expect(state.session).not.toHaveBeenCalled();
-  expect(state.bootstrap).not.toHaveBeenCalled();
-});
+it.each(['/admission-registration', '/admission-registration/'])(
+  'skips staff session and bootstrap on %s',
+  (path) => {
+    state.pathname = path;
+    render(
+      <NextAuthSessionProvider>
+        <ReduxProvider>
+          <p>Private registration</p>
+        </ReduxProvider>
+      </NextAuthSessionProvider>
+    );
+    expect(screen.getByText('Private registration')).toBeVisible();
+    expect(state.session).not.toHaveBeenCalled();
+    expect(state.bootstrap).not.toHaveBeenCalled();
+  }
+);
 
 it('keeps the existing session provider and bootstrap on staff routes', () => {
   state.pathname = '/student/admissions/pipeline';
