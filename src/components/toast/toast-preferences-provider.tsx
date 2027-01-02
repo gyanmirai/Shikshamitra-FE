@@ -1,11 +1,6 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-
-import { useSelector } from 'react-redux';
 import { usePathname } from 'next/navigation';
-import { skipToken } from '@reduxjs/toolkit/query';
-import { isPublicRegistration } from 'src/constants/public-admissions';
 import {
   useRef,
   useMemo,
@@ -15,7 +10,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import {
-  useGetToastPreferencesQuery,
   useLazyGetToastPreferencesQuery,
   useUpdateToastPreferencesMutation,
 } from 'src/redux/user/toast-preferences-api';
@@ -25,6 +19,7 @@ import { shikshaMitraToast, clearPreviousRouteToastActions } from './index';
 import { getLoginToastPreferences, rememberLoginErrorDialog } from './login-error-preference';
 import { setActiveToastPreferences, createToastPreferencesStore } from './toast-preferences-store';
 
+import type { ToastPreferencesRead } from './use-toast-preferences-read';
 import type { NotificationPatch, NotificationPreferences } from './toast-preferences';
 
 type ContextValue = {
@@ -53,22 +48,16 @@ const ToastPreferencesContext = createContext<ContextValue>({
 
 export const useToastPreferences = () => useContext(ToastPreferencesContext);
 
-export function ToastPreferencesProvider({ children }: { children: React.ReactNode }) {
+export function ToastPreferencesProvider({
+  children,
+  read,
+}: {
+  children: React.ReactNode;
+  read: ToastPreferencesRead;
+}) {
   const pathname = usePathname();
   const isLogin = pathname === '/login' || pathname === '/login/';
-  const profile = useSelector((state: RootState) =>
-    state.auth.isAuthenticated ? state.auth.user : null
-  ) as { sub?: string; tenantid?: string } | null;
-  const owner =
-    !isPublicRegistration(pathname) && profile?.sub
-      ? `${profile.tenantid}:${profile.sub}`
-      : undefined;
-  const { currentData, isFetching, isError, refetch } = useGetToastPreferencesQuery(
-    owner ?? skipToken,
-    {
-      refetchOnMountOrArgChange: true,
-    }
-  );
+  const { owner, currentData, isFetching, isError, refetch } = read;
   const [save] = useUpdateToastPreferencesMutation();
   const [reload] = useLazyGetToastPreferencesQuery();
   const store = useMemo(

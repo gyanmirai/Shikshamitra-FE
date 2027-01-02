@@ -5,7 +5,8 @@ import { act, screen, within, renderHook } from '@testing-library/react';
 import { shikshaMitraToast } from './index';
 import { defaultToastPreferences } from './toast-preferences';
 import { NotificationDialogHost } from './notification-dialog';
-import { ToastPreferencesProvider } from './toast-preferences-provider';
+import { useToastPreferencesRead } from './use-toast-preferences-read';
+import { ToastPreferencesProvider as Provider } from './toast-preferences-provider';
 import { getActiveToastPreferences, setActiveToastPreferences } from './toast-preferences-store';
 
 import type { NotificationRules } from './toast-preferences';
@@ -30,6 +31,11 @@ vi.mock('src/redux/user/toast-preferences-api', () => ({
   useLazyGetToastPreferencesQuery: () => [mocks.reload],
   useUpdateToastPreferencesMutation: () => [mocks.save],
 }));
+
+function ToastPreferencesProvider({ children }: { children: React.ReactNode }) {
+  const read = useToastPreferencesRead(mocks.pathname());
+  return <Provider read={read}>{children}</Provider>;
+}
 
 function loadAccountPreferences(notifications: NotificationRules) {
   mocks.pathname.mockReturnValue('/dashboard');

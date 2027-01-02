@@ -1,6 +1,7 @@
 'use client';
 
 import type { SettingsProviderProps } from 'src/components/settings/types';
+import type { ToastPreferencesRead } from 'src/components/toast/use-toast-preferences-read';
 
 import { Snackbar } from 'src/components/snackbar';
 import { ThemeProvider } from 'src/theme/theme-provider';
@@ -14,14 +15,18 @@ import { LocalizationProvider } from 'src/components/Localization-provider/local
 
 import { AppContent } from './app-content';
 
-export default function WorkspaceShell({ children, settings }: SettingsProviderProps) {
+export default function WorkspaceShell({
+  children,
+  settings,
+  preferences,
+}: SettingsProviderProps & { preferences: ToastPreferencesRead }) {
   return (
     <>
       <KeyboardShortcut />
       <LocalizationProvider>
         <SettingsProvider settings={settings}>
           <ThemeProvider>
-            <ToastPreferencesProvider>
+            <ToastPreferencesProvider read={preferences}>
               <Snackbar />
               <NotificationDialogHost />
               <ProgressBar />
