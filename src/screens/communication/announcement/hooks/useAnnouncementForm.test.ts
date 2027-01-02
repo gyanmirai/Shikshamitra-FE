@@ -106,7 +106,7 @@ it('retains existing documents and retries only failed uploads before saving the
   const first = new File(['guidelines'], 'Guidelines.pdf', { type: 'application/pdf' });
   const second = new File(['schedule'], 'Schedule.pdf', { type: 'application/pdf' });
   upload.mockReturnValueOnce({ unwrap: async () => '/api/files/Guidelines.pdf' });
-  upload.mockReturnValueOnce({ unwrap: async () => { throw new Error('Upload failed'); } });
+  upload.mockReturnValueOnce({ unwrap: vi.fn().mockRejectedValue({ status: 503 }) });
 
   await act(async () => {
     await result.current.formik.setValues({
@@ -118,6 +118,11 @@ it('retains existing documents and retries only failed uploads before saving the
   });
   await act(async () => result.current.submit('draft'));
   expect(add).not.toHaveBeenCalled();
+  expect(result.current.formik.values.title).toBe('Assembly');
+  expect(result.current.formik.values.attachment).toEqual([saved.url, first, second]);
+  expect(shikshaMitraToast.error).toHaveBeenCalledWith({
+    message: 'File uploads are temporarily unavailable. Try again in a few minutes.',
+  });
 
   await act(async () => result.current.submit('draft'));
   expect(upload.mock.calls).toEqual([[first], [second], [second]]);
@@ -243,9 +248,7 @@ it('maps the backend SMS business rule to actionable warning toast and field fee
     });
   });
   schedule.mockReturnValueOnce({
-    unwrap: async () => {
-      throw { data: { detail: 'One or more business rules were violated.', errorCode: 'Communication:SmsUnavailable' } };
-    },
+    unwrap: vi.fn().mockRejectedValue({ data: { detail: 'One or more business rules were violated.', errorCode: 'Communication:SmsUnavailable' } }),
   });
   await act(async () => result.current.submit('schedule', true));
   expect(shikshaMitraToast.warning).toHaveBeenCalledWith({ message: `Draft saved. ${SMS_UNAVAILABLE_MESSAGE}` });
@@ -260,9 +263,7 @@ it('does not report a draft as saved when the save request itself fails', async 
   const { result } = renderHook(() => useAnnouncementForm({ initialValues: null, onClose }));
   await act(async () => result.current.formik.setFieldValue('title', 'Notice'));
   add.mockReturnValueOnce({
-    unwrap: async () => {
-      throw { data: { detail: 'One or more business rules were violated.' } };
-    },
+    unwrap: vi.fn().mockRejectedValue({ data: { detail: 'One or more business rules were violated.' } }),
   });
   await act(async () => result.current.submit('draft'));
   expect(shikshaMitraToast.error).toHaveBeenCalledWith({

@@ -224,6 +224,9 @@ const addValidationErrorCandidates = (candidates: string[], validationErrors: un
   });
 };
 
+export const UPLOAD_UNAVAILABLE_MESSAGE =
+  'File uploads are temporarily unavailable. Try again in a few minutes.';
+
 export function parseApiProblemDetail(error: any): ParsedApiProblemDetail {
   // RTK Query preserves the real HTTP status when the response cannot be parsed as JSON.
   // Its parser exception and raw response body aren't suitable for user-facing feedback.
