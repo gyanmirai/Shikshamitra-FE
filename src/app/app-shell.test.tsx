@@ -21,7 +21,14 @@ const { session, shell, release } = vi.hoisted(() => {
 
 vi.mock('./workspace-shell', async () => {
   await shell;
-  return { default: ({ children }: { children: React.ReactNode }) => children };
+  const { useGetTenantByIdQuery } = await import('src/redux/tenant/tenantApi');
+  const { useGetSchoolBrandingImageQuery } = await import('src/redux/InstituteSetup/schoolIdentityApi');
+  function Navigation({ children }: { children: React.ReactNode }) {
+    useGetTenantByIdQuery('school');
+    useGetSchoolBrandingImageQuery({ kind: 'logo', tenantId: 'school', navigation: true });
+    return children;
+  }
+  return { default: Navigation };
 });
 vi.mock('next/navigation', () => ({
   usePathname: () => '/hr/attendance-tracking',
@@ -32,11 +39,16 @@ vi.mock('next-auth/react', () => ({
   getSession: vi.fn(),
 }));
 
-it('starts the three live school checks even when the presentation bundle is still loading', async () => {
+it('starts the school checks, then shares verified header reads while the shell loads', async () => {
   const requests: Request[] = [];
+  let verify!: (response: Response) => void;
   const fetch = vi.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     requests.push(request);
+    if (new URL(request.url).pathname.endsWith('/session-context')) {
+      return new Promise<Response>((resolve) => { verify = resolve; });
+    }
+    if (request.url.includes('/branding/logo')) return new Response(null, { status: 204 });
     return Response.json({});
   });
   vi.stubGlobal('fetch', fetch);
@@ -56,9 +68,26 @@ it('starts the three live school checks even when the presentation bundle is sti
     expect(requests.every((request) => request.headers.get('Authorization') === 'Bearer synthetic')).toBe(true);
     expect(view.getByRole('progressbar', { name: 'Checking HR access' })).toBeVisible();
     expect(view.queryByText('Shell ready')).toBeNull();
+    await act(async () => verify(Response.json({
+      accountMode: 'tenant',
+      tenantId: 'school',
+      setupCompleted: true,
+      canViewTenants: false,
+      canCreateTenants: false,
+      canUpdateTenants: false,
+      canManageTenantStatus: false,
+      permissions: [],
+    })));
+    await waitFor(() => expect(requests.slice(3).map((r) => new URL(r.url).pathname).sort()).toEqual([
+      '/api/institute-setup/school-identity/branding/logo',
+      '/api/me/preferences',
+      '/api/multi-tenancy/tenants/school',
+    ]));
+    expect(requests.every((r) => r.headers.get('Authorization') === 'Bearer synthetic')).toBe(true);
+    expect(view.queryByText('Shell ready')).toBeNull();
     await act(async () => release());
     expect(await view.findByText('Shell ready')).toBeVisible();
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(6);
   } finally {
     release();
     clearCachedAuthSession();

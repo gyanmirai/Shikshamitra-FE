@@ -267,6 +267,9 @@ A year-only response cannot grant access to a board.
 On direct entry to the Attendance Register or Staff Directory, the guarded page mounts before the navigation list and school branding.
 The Directory retains its year picker during this render.
 The direct register entry waits for the current session, year list and year scope in any order without waiting for the picker.
+After the school session is verified, the register subscribes to the same tenant and navigation logo queries as the header while the presentation code loads.
+The app shell owns the signed-in account's existing notification preferences read and passes its result to the toast provider.
+Neither the header reads nor preferences gate the attendance query.
 It checks the route, session and permissions again before dispatch and uses the mounted screen's query key.
 If the current year cannot be proven, the screen retains control of year selection.
 Expanding a staff row constructs its day details, and opening Profile loads the employee card.
