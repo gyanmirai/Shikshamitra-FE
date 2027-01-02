@@ -1,8 +1,8 @@
 import type { RootState, AppDispatch } from 'src/redux/store';
 import type { HostSessionContext } from 'src/redux/host-tenants/types';
 
-import { hrPermissions } from 'src/constants/hr-menus';
-import { attendanceApi } from 'src/redux/hr/attendanceApi';
+import { registerPermissions } from 'src/constants/hr-workspace';
+import { attendanceRegisterApi } from 'src/redux/hr/attendanceRegisterApi';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 
 import { selectRegisterYearId } from './register-year';
@@ -18,9 +18,9 @@ export const startRegisterEntry =
       auth.sessionContext !== verified ||
       globalState.currentYear?.id ||
       globalState.academicYearReady ||
-      !hasGrantedPermission(auth.permissions, hrPermissions.root) ||
-      !hasNavigationPermission(auth.permissions, hrPermissions.attendance.root) ||
-      !hasNavigationPermission(auth.permissions, hrPermissions.attendance.attendanceTracking)
+      !hasGrantedPermission(auth.permissions, registerPermissions.module) ||
+      !hasNavigationPermission(auth.permissions, registerPermissions.attendance) ||
+      !hasNavigationPermission(auth.permissions, registerPermissions.tracking)
     )
       return;
 
@@ -30,7 +30,7 @@ export const startRegisterEntry =
       ...registerParamsFor(getDefaultFilters(), year, 1, REGISTER_PAGE_SIZE),
       includeDays: false,
     };
-    const endpoint = attendanceApi.endpoints.getGroupedAttendanceRegister;
+    const endpoint = attendanceRegisterApi.endpoints.getGroupedAttendanceRegister;
     if (endpoint.select(params)(state).isUninitialized) {
       dispatch(endpoint.initiate(params, { subscribe: false }));
     }

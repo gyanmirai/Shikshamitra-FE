@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-31
+updated_on: 2027-01-02
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -233,7 +233,7 @@ Use this map to find the first screen and client:
 | Employee Statements        | `/hr/payroll/employee-statements`    | `hrReportsApi.ts` |
 | School Payroll Register    | `/hr/payroll/school-payroll-register` | `hrReportsApi.ts` |
 | Manual attendance          | `/hr/manual-attendance`                                                     | `attendanceApi.ts`                           |
-| Attendance tracking        | `/hr/attendance-tracking`                                                   | `attendanceApi.ts`                           |
+| Attendance tracking        | `/hr/attendance-tracking`                                                   | `attendanceRegisterApi.ts`, `attendanceApi.ts` |
 | Attendance import          | Device or file import screens                                               | `attendanceApi.ts`, `attendanceImportApi.ts` |
 | Leave policy setup         | `/hr/leave-policies`                                                        | `leaveApi.ts`                                |
 | Leave request and approval | `/hr/apply-leave`, `/hr/leave-approvals`, `/hr/leave-center`                | `leaveApi.ts`                                |

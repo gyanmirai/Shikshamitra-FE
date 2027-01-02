@@ -5,6 +5,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
 import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
+import { startRegisterEntry } from 'src/screens/hr/attendance-tracking/register-entry';
 import { financeEntryPaths, isFinancePolicyWorkspace } from 'src/constants/finance-workspace';
 import { isHrWorkspace, approvalWorkflowPath, attendanceTrackingPath } from 'src/constants/hr-workspace';
 
@@ -174,11 +175,9 @@ export default function LoadSession() {
         const directRegister = () =>
           window.location.pathname.replace(/\/+$/, '') === attendanceTrackingPath &&
           !window.location.search;
-        // Load only the direct register's query code during session verification.
-        // If the chunk is unavailable the protected screen still owns its read.
-        const register = directRegister()
-          ? import('src/screens/hr/attendance-tracking/register-entry').catch(() => null)
-          : null;
+        // The small query definition travels with the session code. Keep the
+        // screen and editors lazy, and check the route again after verification.
+        const register = directRegister();
         contextRequest = dispatch(
           loadUser(register ? { ...currentSession, batchWorkspaceEntry: true } : currentSession)
         );
@@ -191,11 +190,9 @@ export default function LoadSession() {
             verifiedAt.current = Date.now();
             loadedVersion.current = initializationVersion;
             invalidatedToken.current = null;
-            register?.then((entry) => {
-              if (entry && isCurrent() && directRegister() && !isSessionRecoveryInProgress()) {
-                dispatch(entry.startRegisterEntry(result.sessionContext));
-              }
-            });
+            if (register && directRegister() && !isSessionRecoveryInProgress()) {
+              dispatch(startRegisterEntry(result.sessionContext));
+            }
             if (result.sessionContext.accountMode === 'tenant') loadEmployee();
           })
           .catch(handleFailure);

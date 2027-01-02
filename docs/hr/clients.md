@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-31
+updated_on: 2027-01-02
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -119,7 +119,8 @@ Use this table before searching `src/redux`:
 | `payroll-preview-run-api.ts`       | Read-only month lookup, explicit calculation, status polling, and paged results                   | HR payroll operations           |
 | `statutory-scheme-api.ts`          | ESI rule, earning classifications, registration details, exceptions, staff attention and employee impact | HR payroll statutory settings   |
 | `esi-configuration-api.ts` | ESIC settings read and direct save with concurrency stamp and idempotency key | HR payroll statutory settings |
-| `attendanceApi.ts`                 | Attendance tracking, employee attendance, import preview, confirm, template, register, adjust | HR attendance and leaves        |
+| `attendanceApi.ts`                 | Attendance tracking, employee attendance, import preview, confirm, template, flat register, adjust | HR attendance and leaves        |
+| `attendanceRegisterApi.ts` | Grouped summaries and employee days share the same RTK Query endpoint across direct entry and the screen | HR attendance and leaves |
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
 | `leaveApi.ts`                      | Leave policies, leave requests, actions, balances                                             | HR attendance and leaves        |
 | `hr-policy-api.ts`                 | Work calendars, policies, assignments, impact, versions, audit                                | HR policies                     |

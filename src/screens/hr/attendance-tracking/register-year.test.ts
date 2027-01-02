@@ -6,9 +6,11 @@ import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, afterEach } from 'vitest';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { userScopeApi } from 'src/redux/userScope/userScopeApi';
+import { attendanceRegisterApi } from 'src/redux/hr/attendanceRegisterApi';
 
 import { startRegisterEntry } from './register-entry';
 import { selectRegisterYearId } from './register-year';
+import { getDefaultFilters, registerParamsFor, REGISTER_PAGE_SIZE } from './register-filters';
 
 const store = configureStore({
   reducer: { [api.reducerPath]: api.reducer },
@@ -81,6 +83,18 @@ it('requires the same current session and all three route grants before the firs
   });
   expect(dispatch).not.toHaveBeenCalled();
   startRegisterEntry(verified)(dispatch, () => state);
+  expect(dispatch).toHaveBeenCalledTimes(1);
+
+  // If the screen won the race, direct entry must reuse its scoped summary.
+  const params = registerParamsFor(getDefaultFilters(), 'current', 1, REGISTER_PAGE_SIZE);
+  await store.dispatch(
+    attendanceRegisterApi.util.upsertQueryData(
+      'getGroupedAttendanceRegister',
+      { ...params, includeDays: false, sorting: undefined },
+      { items: [], totalCount: 0 }
+    )
+  );
+  startRegisterEntry(verified)(dispatch, () => ({ ...state, ...store.getState() }));
   expect(dispatch).toHaveBeenCalledTimes(1);
 });
 

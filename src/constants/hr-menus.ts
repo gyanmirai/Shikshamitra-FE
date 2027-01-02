@@ -2,8 +2,8 @@ import { hrPath } from 'src/routes/paths';
 
 import menuIconView from './icon-view';
 import { defaultModulePermissionName } from './student-menu';
-import { approvalWorkflowPath, attendanceTrackingPath } from './hr-workspace';
 import { hrLeavePolicyPermissions, hrPolicyActionPermissions } from './hr-policy-permissions';
+import { registerPermissions, approvalWorkflowPath, attendanceTrackingPath } from './hr-workspace';
 
 const defaultHrPermissionName = 'HR.';
 
@@ -130,7 +130,7 @@ export const schoolCpdPermissions = [...teacherPilotCpdPermissions, hrPilotPermi
 export const teacherPilotPermissions = Object.values(hrPilotPermissions);
 export const performancePermissions = [...appraisalPermissions, ...teacherPilotPermissions];
 export const hrPermissions = {
-  root: `${defaultModulePermissionName}HR`,
+  root: registerPermissions.module,
   dashboard: `${defaultModulePermissionName}${defaultHrPermissionName}Dashboard`,
   dashboardView: `${defaultHrPermissionName}Dashboard.View`,
   policies: {
@@ -206,12 +206,12 @@ export const hrPermissions = {
     },
   },
   attendance: {
-    root: `${defaultModulePermissionName}${defaultHrPermissionName}AttendanceManagement`,
+    root: registerPermissions.attendance,
     dashboard: `${defaultHrPermissionName}AttendanceAndLeave.Dashboard`,
     markAttendance: `${defaultHrPermissionName}AttendanceAndLeave.MarkAttendance`,
     biometricAttendance: `${defaultHrPermissionName}AttendanceAndLeave.BiometricAttendance`,
     leaveManagement: `${defaultHrPermissionName}AttendanceAndLeave.LeaveManagement`,
-    attendanceTracking: `${defaultHrPermissionName}AttendanceAndLeave.AttendanceTracking`,
+    attendanceTracking: registerPermissions.tracking,
     evaluationsViewAudit: `${defaultHrPermissionName}AttendanceAndLeave.Evaluations.ViewAudit`,
     setting: {
       root: `${defaultModulePermissionName}${defaultHrPermissionName}AttendanceManagement.Settings`,
