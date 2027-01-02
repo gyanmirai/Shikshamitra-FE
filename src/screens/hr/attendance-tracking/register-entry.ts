@@ -8,8 +8,8 @@ import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permiss
 import { selectRegisterYearId } from './register-year';
 import { getDefaultFilters, registerParamsFor, REGISTER_PAGE_SIZE } from './register-filters';
 
-// Direct entry only. If academic reads are still pending the mounted screen
-// takes over. The same RTK cache key covers both orders without a second GET.
+// The mounted screen may already own the read when the last prerequisite
+// settles. Check the same RTK cache key before starting a direct entry.
 export const startRegisterEntry =
   (verified: HostSessionContext) => (dispatch: AppDispatch, getState: () => RootState) => {
     const state = getState();

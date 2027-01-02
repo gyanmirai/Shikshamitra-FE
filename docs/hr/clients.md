@@ -266,7 +266,9 @@ The header uses the same tenant and user cache key and leaves board and medium l
 A year-only response cannot grant access to a board.
 On direct entry to the Attendance Register or Staff Directory, the guarded page mounts before the navigation list and school branding.
 The Directory retains its year picker during this render.
-The register can use the live verified year and scope already in the store while its picker mounts.
+The direct register entry waits for the current session, year list and year scope in any order without waiting for the picker.
+It checks the route, session and permissions again before dispatch and uses the mounted screen's query key.
+If the current year cannot be proven, the screen retains control of year selection.
 Expanding a staff row constructs its day details, and opening Profile loads the employee card.
 Neither action is required for the first page of staff.
 The HR access check renders no private content while the session is verified.

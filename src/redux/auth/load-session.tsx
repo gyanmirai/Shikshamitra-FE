@@ -4,8 +4,8 @@ import { useRef, useEffect } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useSelectedLayoutSegments } from 'next/navigation';
-import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 import { startRegisterEntry } from 'src/screens/hr/attendance-tracking/register-entry';
+import { webPushOwner, setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 import { financeEntryPaths, isFinancePolicyWorkspace } from 'src/constants/finance-workspace';
 import { isHrWorkspace, approvalWorkflowPath, attendanceTrackingPath } from 'src/constants/hr-workspace';
 
@@ -48,6 +48,7 @@ export default function LoadSession() {
   const segments = useSelectedLayoutSegments();
   const isPublicRoute = segments.includes('(public-route)');
   const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`;
+  const isRegister = pathname === attendanceTrackingPath;
   // InitialWorkspaceReads gives approval settings the first request on direct entry.
   const isHrAcademicEntry =
     isHrWorkspace(pathname) && pathname !== approvalWorkflowPath;
@@ -64,6 +65,7 @@ export default function LoadSession() {
   const previousAcademicContext = useRef(academicContext);
   previousAcademicContext.current = academicContext;
   const loadedIdentity = useRef<string | null>(null);
+  const registerReads = useRef<Promise<void> | null>(null);
   const verifiedAccess = useRef<string | null>(null);
   const verifiedAt = useRef(0);
   const resumePending = useRef(false);
@@ -183,17 +185,21 @@ export default function LoadSession() {
         );
         contextRequest
           .unwrap()
-          .then((result) => {
+          .then(async (result) => {
             if (!isCurrent()) return;
             loadedIdentity.current = identity;
             verifiedAccess.current = accessSnapshot(result);
             verifiedAt.current = Date.now();
             loadedVersion.current = initializationVersion;
             invalidatedToken.current = null;
-            if (register && directRegister() && !isSessionRecoveryInProgress()) {
+            if (result.sessionContext.accountMode === 'tenant') loadEmployee();
+            if (!register) return;
+            // The last response may be the year or scope. Reuse both live reads
+            // and recheck the session and route before starting the register.
+            await registerReads.current;
+            if (isCurrent() && directRegister() && !isSessionRecoveryInProgress()) {
               dispatch(startRegisterEntry(result.sessionContext));
             }
-            if (result.sessionContext.accountMode === 'tenant') loadEmployee();
           })
           .catch(handleFailure);
       } else {
@@ -281,13 +287,15 @@ export default function LoadSession() {
         ...(!isFullFinanceEntry && { yearsOnly: true }),
       })
     );
+    registerReads.current = isRegister ? Promise.all([years, scope]).then(() => undefined) : null;
     return () => {
+      registerReads.current = null;
       years.unsubscribe();
       boards?.unsubscribe();
       scope.unsubscribe();
     };
   }, [
-    dispatch, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, identity, userId, tenantId, accessToken,
+    dispatch, isRegister, isAcademicEntry, isHrAcademicEntry, isPolicyEntry, isFullFinanceEntry, isPublicRoute, status, identity, userId, tenantId, accessToken,
     sessionError, initializationVersion,
   ]);
   return null;

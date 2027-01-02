@@ -1,6 +1,6 @@
-import { act, render, screen, fireEvent } from '@testing-library/react';
-import { FeeCollectionStatusType, FeeMonth } from 'src/enums/fee-collection-type';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { FeeMonth, FeeCollectionStatusType } from 'src/enums/fee-collection-type';
 
 import FeeHeadRefundTable from './FeeHeadRefundTable';
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   group: vi.fn(),
 }));
 
+vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('react-redux', () => ({ useSelector: () => ({ currentYear: { id: 'year' } }) }));
 vi.mock('../../components/FinancePrerequisiteState', () => ({
   default: ({ requirements }: any) => (

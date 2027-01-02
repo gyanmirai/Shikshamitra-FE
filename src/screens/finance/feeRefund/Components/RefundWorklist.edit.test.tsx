@@ -32,6 +32,7 @@ vi.mock('react-redux', () => ({
       },
     }),
 }));
+vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/label', () => ({ Label: ({ children }: any) => <span>{children}</span> }));
 vi.mock('src/screens/finance/components/FinanceAcademicContextFilter', () => ({
   default: () => <span>Board</span>,
