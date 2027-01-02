@@ -10,6 +10,7 @@ import { openLibraryApi } from 'src/redux/library/LibraryDataSearch';
 import { act, render, cleanup, waitFor } from '@testing-library/react';
 import { academicSetupViewPermissions } from 'src/constants/academic-menu';
 import auth, { loadUser, retrySessionInitialization } from 'src/redux/auth/authSlice';
+import { registerPermissions, attendanceTrackingPath } from 'src/constants/hr-workspace';
 import { useAcademicOptions } from 'src/layouts/components/global-academic-search/use-academic-options';
 
 import { AcademicWorkspaceReads } from './academic-workspace-reads';
@@ -115,6 +116,59 @@ function mount() {
   const view = render(tree());
   return { store, redraw: (header = false) => view.rerender(tree(header)), ...view };
 }
+
+it.each(['years', 'scope', 'session', 'leave'] as const)(
+  'guards the first register query without a mounted header (last event: %s)',
+  async (last) => {
+    const path = window.location.pathname;
+    state.pathname = attendanceTrackingPath;
+    window.history.replaceState(null, '', state.pathname);
+    const pending = new Map<string, (response: Response) => void>();
+    const reads: string[] = [];
+    vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/register/grouped')) {
+        reads.push(url.searchParams.get('academicYearId') ?? '');
+        return Response.json({ items: [], totalCount: 0 });
+      }
+      const key = url.pathname.endsWith('/academic-year')
+        ? 'years'
+        : url.pathname.endsWith('/user-scope-hierarchy') ? 'scope' : 'session';
+      return new Promise<Response>((resolve) => pending.set(key, resolve));
+    });
+    const replies = {
+      years: Response.json({ items: [{ id: 'active', startDate: '2020-01-01', endDate: '2100-12-31' }] }),
+      scope: Response.json({ userId: 'reader', isAdmin: true }),
+      session: Response.json({
+        ...(await school().json()),
+        permissions: [
+          registerPermissions.module,
+          registerPermissions.attendance,
+          `${registerPermissions.tracking}.View`,
+        ].map((name) => ({ name, isGranted: true })),
+      }),
+    };
+    const view = mount();
+    try {
+      await waitFor(() => expect(pending.size).toBe(3));
+      const deferred = last === 'leave' ? 'years' : last;
+      await act(async () => {
+        Object.entries(replies).forEach(([key, response]) => {
+          if (key !== deferred) pending.get(key)!(response);
+        });
+      });
+      expect(reads).toEqual([]);
+      if (last === 'leave') window.history.replaceState(null, '', '/hr');
+      await act(async () => pending.get(deferred)!(replies[deferred]));
+      if (last !== 'leave') await waitFor(() => expect(reads).toEqual(['active']));
+      else expect(reads).toEqual([]);
+    } finally {
+      view.unmount();
+      window.history.replaceState(null, '', path);
+    }
+  }
+);
 
 it.each(['/library/dashboard/', '/library/book-list', '/library/member-management'])(
   'loads only the verified year choices for %s and restores full scope for circulation',
