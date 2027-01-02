@@ -290,8 +290,9 @@ linked-refund creation retain their existing refund invalidation.
 
 The collection ledger preserves `refundAmount` / `refundDescription` as completed-payout
 history and maps optional `pendingRefundAmount` / `pendingRefundDescription` separately
-through both month and fee-head views. It displays the server's retained `paid` value without
-adding or subtracting either refund figure. Refund creation, approval, rejection, cancellation,
+through both month and fee-head views. The paid summary and installment amounts display the
+server's gross paid values under the [collection contract](../../../Shikshamitra-BE/docs/modules/finance/api.md#installment-refunds).
+Refund creation, approval, rejection, cancellation,
 payout failure, legacy processing and reversal refresh subscribed collection forms and fee
 details so awaiting-payout context does not remain stale.
 
