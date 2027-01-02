@@ -591,6 +591,35 @@ describe('Collect Fees presentation and shared ledger', () => {
     }
   });
 
+  it('shows gross paid fees after a full refund and keeps settled installments unavailable', () => {
+    mocks.data = buildForm(true);
+    mocks.data.summary = { totalFee: 3000, paidFee: 2000, pendingFee: 0, refundedAmount: 2000 };
+    mocks.data.charges = [];
+    Object.assign(mocks.data.ledger[0].items[0], {
+      total: 3000,
+      concessionAmount: 1000,
+      refundAmount: 2000,
+    });
+    render(<FeeCollectComponentForm student={student} />);
+
+    for (const [label, amount] of [
+      ['Paid fees', 2000],
+      ['Total refunds', 2000],
+      ['Total outstanding', 0],
+    ] as const) {
+      expect(
+        within(screen.getByText(label).parentElement!).getByText(formatNumber(amount, 'INR'))
+      ).toBeVisible();
+    }
+
+    const row = within(ledger().getByRole('row', { name: 'Open Class 3 Tuition Fee, June 2026' }));
+    expect(row.getByText(formatNumber(2000, 'INR'))).toBeVisible();
+    expect(row.getByText('Paid')).toBeVisible();
+    expect(row.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByLabelText(/Amount to collect/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Collect Payment' })).toBeDisabled();
+  });
+
   it('keeps approved charges collectible without a scheduled fee assignment', () => {
     mocks.data.student.isFeeStructureAssigned = false;
     mocks.data.ledger = [];
