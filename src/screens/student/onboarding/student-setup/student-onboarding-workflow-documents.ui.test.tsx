@@ -232,6 +232,28 @@ it('shows the selected file before submitting through the shared Admission uploa
     )
   );
 });
+it('keeps the document and notes available to retry after an upload outage', async () => {
+  mocks.upload.mockReturnValueOnce({
+    unwrap: vi.fn().mockRejectedValue({
+      status: 503,
+      data: { detail: 'File uploads are temporarily unavailable.' },
+    }),
+  });
+  render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload document' }));
+  const file = new File(['certificate'], 'birth.pdf', { type: 'application/pdf' });
+  const input = screen.getByRole('group', { name: 'Document' }).querySelector('input[type="file"]');
+  fireEvent.change(input!, { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Keep these notes' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1));
+  expect(screen.getByLabelText('Notes')).toHaveValue('Keep these notes');
+  expect(screen.getByRole('status')).toHaveTextContent('Selected file: birth.pdf');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(2));
+  expect(mocks.upload).toHaveBeenLastCalledWith(expect.objectContaining({ file, notes: 'Keep these notes' }));
+});
+
 it('shows a read-only checklist to Onboarding viewers', () => {
   render(<StudentOnboardingWorkflowDocuments caseId="case-1" canManage={false} />);
   expect(

@@ -5,6 +5,7 @@ import type { FetchArgs } from '@reduxjs/toolkit/query/react';
 import { toast } from 'sonner';
 import { signOut } from 'next-auth/react';
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { UPLOAD_UNAVAILABLE_MESSAGE } from 'src/utils/api-problem-details';
 import { setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
 import { retrySessionInitialization } from './auth/authSlice';
@@ -164,6 +165,14 @@ export const baseQueryWithAuth: typeof rawBaseQuery = async (
       const responseError = result.error;
       const { status } = responseError;
       const data = responseError.data as { errorCode?: string } | undefined;
+      if (
+        argBody instanceof FormData &&
+        (status === 503 || (status === 'PARSING_ERROR' && responseError.originalStatus === 503))
+      ) {
+        const problem = data && typeof data === 'object' ? data : {};
+        result.error = { status: 503, data: { ...problem, detail: UPLOAD_UNAVAILABLE_MESSAGE } };
+        return result;
+      }
       const isCurrentSession =
         typeof window === 'undefined' ||
         isAuthSessionCacheCurrent(sessionRevision, sessionAccessToken);

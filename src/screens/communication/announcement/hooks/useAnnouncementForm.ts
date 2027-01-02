@@ -8,6 +8,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import {
+  UPLOAD_UNAVAILABLE_MESSAGE,
   isApiProblemCodeMessage,
   isGenericApiProblemMessage,
   parseApiProblemDetail,
@@ -110,9 +111,14 @@ export const useAnnouncementForm = ({
                 const url = await upload(file).unwrap();
                 saved = { name: file.name, url, contentType: file.type, sizeInBytes: file.size };
                 uploadedFiles.current.set(file, saved);
-              } catch {
-                setFieldError('attachment', `Could not upload ${file.name}. Try saving again.`);
-                setStatus({ submissionError: 'Could not upload the attachments.' });
+              } catch (error) {
+                const unavailable =
+                  error && typeof error === 'object' && 'status' in error && error.status === 503;
+                shikshaMitraToast.error({
+                  message: unavailable
+                    ? UPLOAD_UNAVAILABLE_MESSAGE
+                    : `Could not upload ${file.name}. Try saving again.`,
+                });
                 return;
               }
             }

@@ -21,6 +21,9 @@ const probeApi = api.injectEndpoints({
         ...(blob ? { responseHandler: (response: Response) => response.blob() } : {}),
       }),
     }),
+    uploadProbe: builder.mutation<unknown, FormData>({
+      query: (body) => ({ url: '/files', method: 'POST', body }),
+    }),
     unknownPermissionProbe: builder.query<unknown, void>({
       query: () => '/unknown/private-record-id?email=private@example.test',
     }),
@@ -60,6 +63,20 @@ const respond = (status: number, body: unknown) => {
     )
   );
 };
+
+it.each(['application/json', 'text/html'])('explains upload outages for %s responses', async (type) => {
+  const body = new FormData();
+  body.append('file', new File(['test'], 'notes.pdf'));
+  const response = type === 'text/html' ? '<html>Unavailable</html>' : '{"detail":"The request failed."}';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+    new Response(response, { status: 503, headers: { 'Content-Type': type } })
+  ));
+  const { error } = await store.dispatch(probeApi.endpoints.uploadProbe.initiate(body));
+  expect(error).toMatchObject({
+    status: 503,
+    data: { detail: 'File uploads are temporarily unavailable. Try again in a few minutes.' },
+  });
+});
 
 it.each(['GET', 'POST'])('adds reviewed operation context to a %s request without inferring a grant', async (method) => {
   respond(403, { detail: generic, traceId: 'synthetic-trace' });
