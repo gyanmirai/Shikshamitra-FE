@@ -1,6 +1,16 @@
 import { academicType, employeeType, workShiftType } from 'src/redux/tagTypes';
 
 import { employeeApi } from './employeeApi';
+import { buildAttendanceRegisterParams, type GetAttendanceRegisterParams } from './attendanceRegisterApi';
+
+export {
+  attendanceRegisterReadTags,
+  buildAttendanceRegisterParams,
+  type GetAttendanceRegisterParams,
+  useGetGroupedAttendanceRegisterQuery,
+  type GetGroupedAttendanceRegisterParams,
+  useLazyGetGroupedAttendanceRegisterQuery,
+} from './attendanceRegisterApi';
 
 export type AttendanceUploadPreview = {
   previewToken: string | null;
@@ -89,65 +99,11 @@ export interface LockAttendanceDayParams {
   attendanceDate: string;
 }
 
-export interface GetAttendanceRegisterParams {
-  startDate: string;
-  endDate: string;
-  academicYearId?: string;
-  educationMediumStageId?: string;
-  educationMediumStageIds?: string[];
-  sorting?: string;
-  employeeId?: string;
-  employeeGroup?: 'Teaching' | 'NonTeaching';
-  department?: string;
-  roleId?: string;
-  isTeaching?: boolean;
-  status?: 'Present' | 'HalfDayLeave' | 'FullDayLeave';
-  payrollState?: 'All' | 'Editable' | 'Locked';
-  search?: string;
-  skipCount?: number;
-  maxResultCount?: number;
-}
-
-export interface GetGroupedAttendanceRegisterParams extends GetAttendanceRegisterParams {
-  includeDays?: boolean;
-  exceptionFilter?: 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
-}
-
-const compactParams = (params: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(params).filter(
-      ([, value]) => value !== undefined && value !== null && value !== ''
-    )
-  );
-
-export const buildAttendanceRegisterParams = (params: GetAttendanceRegisterParams) => {
-  const { educationMediumStageIds = [], ...rest } = params;
-  return compactParams({
-    ...rest,
-    ...Object.fromEntries(
-      [...new Set(educationMediumStageIds)].map((id, index) => [
-        `educationMediumStageIds[${index}]`,
-        id,
-      ])
-    ),
-    skipCount: params.skipCount ?? 0,
-    maxResultCount: params.maxResultCount ?? 50,
-  });
-};
-
 export const markAttendanceReadTags = [
   employeeType.attendance,
   employeeType.employee,
   employeeType.attendanceRule,
   workShiftType.workShift,
-];
-
-export const attendanceRegisterReadTags = [
-  employeeType.attendance,
-  employeeType.employee,
-  employeeType.attendanceRule,
-  employeeType.runPayroll,
-  employeeType.salarySlip,
 ];
 
 export const attendancePayrollInvalidationTags = [
@@ -299,15 +255,6 @@ export const attendanceApi = employeeApi.injectEndpoints({
       }),
       providesTags: [employeeType.attendance],
     }),
-    getGroupedAttendanceRegister: builder.query({
-      query: (params: GetGroupedAttendanceRegisterParams) => ({
-        url: '/hr/attendance/register/grouped',
-        method: 'GET',
-        timeout: 30_000,
-        params: buildAttendanceRegisterParams(params),
-      }),
-      providesTags: attendanceRegisterReadTags,
-    }),
     adjustAttendanceRegister: builder.mutation({
       query: (body) => ({
         url: '/hr/attendance/register/adjust',
@@ -342,8 +289,6 @@ export const {
   useUnlockDayAttendanceMutation,
   useGetDayAttendanceQuery,
   useGetAttendanceRegisterQuery,
-  useGetGroupedAttendanceRegisterQuery,
-  useLazyGetGroupedAttendanceRegisterQuery,
   useAdjustAttendanceRegisterMutation,
   useBulkAdjustAttendanceRegisterMutation,
 } = attendanceApi;
